@@ -34,8 +34,8 @@ jobs:
           set -euo pipefail
           docker pull supabase/postgres@sha256:fbf77524fc188126c1775fd2d2e54040bde295438a3e6f07936f3c39e6f688ed
           /usr/bin/sha256sum --check --strict <<'REVIEWED_INPUTS'
-          edf046bfee522838fc0d4a48fef82862865debf705e3d96a4d04e89d29506bcc  package.json
-          d8c17d9e50b99b641dfd44722b2f6000d015f702a9c18719813bfaba2b2476f3  package-lock.json
+          f1a2669ce06eba26e83cb1bedc22035a2eb01bca9d2c8ef7d81f6db7b33b35d4  package.json
+          9d10cc8ae1a1116636cbeab604fff8fa925f8f2c04f566b5c006241903fef5d5  package-lock.json
           6437d19f892910fda47da67c7a85a0ac9cbdf80a06955f481f46e32f6a19b37e  scripts/legacy-activation-http-tests.mjs
           b2fe3d3dd2c1b7619d5cb7869a865ef44284269264cd6e0f931cdbbf930141d0  scripts/release-pair-consumer-regression-tests.mjs
           9c330f91a9795187cbfb1edb92f2283b121935b609169e33effdb07f52e88e12  scripts/run-isolated-release-recorder-tests.mjs
