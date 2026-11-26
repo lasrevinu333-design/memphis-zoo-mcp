@@ -26,10 +26,15 @@ const applied={ok:true,production_committed:true,production_target_verified:true
   plan_sha256:authorization.plan_sha256,candidate_commit:candidateCommit,candidate_tree:candidateTree,
   verified_rehearsal_receipt_sha256:'e'.repeat(64),target_catalog_fingerprint:target.catalog.fingerprint,
   target_catalog_counts:target.catalog.counts,target_ledger_count:target.ledger_count,target_ledger_head:target.ledger_head,
-  target_ledger_sha256:target.ledger_sha256,sql_employee_week_civil_chicago:{working_coverage:true},schedule_api_liveness:{ok:true}};
+  target_ledger_sha256:target.ledger_sha256,target_ledger_metadata_sha256:'1'.repeat(64),sql_employee_week_civil_chicago:{working_coverage:true},schedule_api_liveness:{ok:true}};
 
+const authenticatedRun={repository:'lasrevinu333-design/memphis-zoo-mcp',
+  workflow:'.github/workflows/production-backup-migration-rehearsal.yml',workflow_sha:candidateCommit,
+  run_attempt:'1',run_id:applied.run_id,rehearsal_verified:true,apply_verified:true,
+  rehearsal_artifact_id:'1111',apply_artifact_id:'2222',apply_receipt_sha256:'b'.repeat(64),
+  rehearsal_receipt_sha256:applied.verified_rehearsal_receipt_sha256};
 test('exact forward release requires the same rehearsed and applied catalog, ledger and usable Schedule',()=>{
-  const bind=opts=>bindAppliedCurrent429({authorization,applied,candidateCommit,candidateTree,...opts});
+  const bind=opts=>bindAppliedCurrent429({authorization,applied,candidateCommit,candidateTree,authenticatedRun,...opts});
   const accepted=bind();
   assert.equal(accepted.target_ledger_sha256, target.ledger_sha256);
   assertBoundCurrent429Ledger(ledger,accepted);
@@ -42,6 +47,10 @@ test('exact forward release requires the same rehearsed and applied catalog, led
     assert.throws(()=>bind({applied:{...applied,...replacement}}));
   }
   assert.throws(()=>bind({authorization:{...authorization,rollback_verified:false}}));
+  assert.throws(()=>bind({applied:{...applied,run_id:'5555'}}));
+  assert.throws(()=>bind({applied:{...applied,verified_rehearsal_receipt_sha256:'0'.repeat(64)}}));
+  assert.throws(()=>bind({authenticatedRun:{...authenticatedRun,apply_verified:false}}));
+  assert.throws(()=>bind({authenticatedRun:null}));
   const staged=resolveActiveReleaseSchemaTarget(resolve(new URL('..',import.meta.url).pathname));
   assert.equal(staged.forward?.target_ledger_head??'STAGED',staged.forwardPending?'STAGED':current429DeploymentPlan.ledger_head);
 });
@@ -129,4 +138,33 @@ test('PostgREST readiness only reads the intended project and verifies all three
   delete paths['/rpc/msg_set_memphis_thread_context_for_turn'];
   assert.equal(await current429PostgrestReady({url,key,fetchImpl}),false);
   assert.equal(reads,2);
+});
+
+test('a signed recent Render API readback must match both currently reviewed deployment IDs',async()=>{
+  const {assertRenderActivation}=await import('./verify-render-activation.mjs');
+  const {generateKeyPairSync,sign}=await import('node:crypto');
+  const {stableJson}=await import('./disaster-recovery-crypto.mjs');
+  const {publicKey,privateKey}=generateKeyPairSync('ed25519'),keyId='synthetic-local-key';
+  const current=Date.parse('2026-11-26T12:00:00Z');
+  const app={backend_commit_sha:'a'.repeat(40),frontend_commit_sha:'b'.repeat(40),release_id:'synthetic',signature:{key_id:keyId}};
+  const scheduler={...app,backend_commit_sha:'c'.repeat(40)};
+  const services={
+    backend:{service_id:'srv-d7fsvg57vvec73bhe2r0',deployment_id:'dep-actualapi',deployment_commit:app.backend_commit_sha,
+      public_url:'https://api.example.invalid',status:'live',auto_deploy_off:true},
+    static_weekly_control_plane:{service_id:'srv-da56jjou01pc73e67dn0',deployment_id:'dep-actualscheduler',deployment_commit:scheduler.backend_commit_sha,
+      public_url:'https://scheduler.example.invalid',status:'live',auto_deploy_off:true}};
+  const configuration={services:structuredClone(services)};
+  const proof={schema:'custodial.render-activation-readback.v1',workspace_id:'tea-d7fskul8nd3s73ffje80',
+    frontend_commit_sha:app.frontend_commit_sha,release_id:app.release_id,observed_at:new Date(current-1000).toISOString(),services};
+  const envelope={proof,algorithm:'ed25519',key_id:keyId,
+    signature:sign(null,Buffer.from(stableJson(proof)+'\n'),privateKey).toString('base64')};
+  const args={envelope,configuration,appAttestation:app,schedulerAttestation:scheduler,
+    publicKeyPem:publicKey.export({type:'spki',format:'pem'}),
+    trustRoots:[{keyId,publicKeySpkiSha256:hash(publicKey.export({type:'spki',format:'der'}))}],now:current};
+  assert.deepEqual(assertRenderActivation(args),services);
+  const old=structuredClone(configuration);
+  old.services.backend.deployment_id='dep-previoussamecode';
+  assert.throws(()=>assertRenderActivation({...args,configuration:old}),/live Render deployment_id differs/);
+  assert.throws(()=>assertRenderActivation({...args,now:current+20*60_000}),/Fresh authenticated Render/);
+  assert.throws(()=>assertRenderActivation({...args,envelope:{proof}}));
 });

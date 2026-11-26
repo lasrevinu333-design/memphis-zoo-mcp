@@ -17,7 +17,7 @@ const sha = bytes => createHash('sha256').update(bytes).digest('hex');
 const digest = /^[0-9a-f]{64}$/;
 const commit = /^[0-9a-f]{40}$/;
 
-export function bindAppliedCurrent429({authorization, applied, candidateCommit, candidateTree}) {
+export function bindAppliedCurrent429({authorization, applied, candidateCommit, candidateTree, authenticatedRun}) {
   const target = authorization?.target;
   assert.equal(applied.ok, true, 'Confirmed successful production application required');
   assert.equal(applied.production_committed, true);
@@ -26,7 +26,15 @@ export function bindAppliedCurrent429({authorization, applied, candidateCommit, 
   assert.equal(authorization.rollback_verified, true);
   assert.equal(applied.sql_employee_week_civil_chicago?.working_coverage, true);
   assert.equal(applied.schedule_api_liveness?.ok, true);
-  assert.equal(applied.run_attempt, '1');
+  assert.equal(authenticatedRun?.repository, 'lasrevinu333-design/memphis-zoo-mcp');
+  assert.equal(authenticatedRun.workflow, '.github/workflows/production-backup-migration-rehearsal.yml');
+  assert.equal(authenticatedRun.workflow_sha,candidateCommit);
+  assert.equal(authenticatedRun.run_attempt,'1');
+  assert.equal(authenticatedRun.rehearsal_verified,true);
+  assert.equal(authenticatedRun.apply_verified,true);
+  assert.equal(applied.run_attempt, authenticatedRun.run_attempt);
+  assert.equal(applied.run_id, authenticatedRun.run_id);
+  assert.equal(applied.verified_rehearsal_receipt_sha256,authenticatedRun.rehearsal_receipt_sha256);
   assert.match(applied.run_id, /^[1-9][0-9]*$/);
   assert.equal(applied.candidate_commit, candidateCommit);
   assert.equal(applied.candidate_tree, candidateTree);
@@ -49,12 +57,17 @@ export function bindAppliedCurrent429({authorization, applied, candidateCommit, 
     archive_digest: applied.archive_digest,
     plan_sha256: applied.plan_sha256,
     run_id: applied.run_id,
+    run_attempt: applied.run_attempt,
+    rehearsal_artifact_id: authenticatedRun.rehearsal_artifact_id,
+    apply_artifact_id: authenticatedRun.apply_artifact_id,
+    apply_receipt_sha256: authenticatedRun.apply_receipt_sha256,
     candidate_commit: applied.candidate_commit,
     candidate_tree: applied.candidate_tree,
     verified_rehearsal_receipt_sha256: applied.verified_rehearsal_receipt_sha256,
     target_catalog_fingerprint: applied.target_catalog_fingerprint,
     target_catalog_counts: applied.target_catalog_counts,
     target_ledger_sha256: applied.target_ledger_sha256,
+    target_ledger_metadata_sha256: applied.target_ledger_metadata_sha256,
     target_ledger_count: applied.target_ledger_count,
     target_ledger_head: applied.target_ledger_head,
   };
@@ -69,8 +82,11 @@ export function validateAppliedCurrent429Binding(binding) {
   assert.equal(binding.target_ledger_count, current429DeploymentPlan.ledger_count);
   assert.equal(binding.target_ledger_head, current429DeploymentPlan.ledger_head);
   assert.match(binding.run_id, /^[1-9][0-9]*$/);
+  assert.equal(binding.run_attempt,'1');
+  for (const name of ['rehearsal_artifact_id','apply_artifact_id']) assert.match(binding[name],/^[1-9][0-9]*$/);
+  assert.notEqual(binding.rehearsal_artifact_id,binding.apply_artifact_id);
   for (const name of ['candidate_commit','candidate_tree']) assert.match(binding[name], commit);
-  for (const name of ['verified_rehearsal_receipt_sha256','target_catalog_fingerprint','target_ledger_sha256'])
+  for (const name of ['verified_rehearsal_receipt_sha256','apply_receipt_sha256','target_catalog_fingerprint','target_ledger_sha256','target_ledger_metadata_sha256'])
     assert.match(binding[name], digest);
   const counts = binding.target_catalog_counts;
   assert.ok(Number.isSafeInteger(counts?.functions) && counts.functions > 0);

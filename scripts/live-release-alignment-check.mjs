@@ -2,6 +2,7 @@
 import {resolveActiveReleaseSchemaTarget} from './current429-release-binding.mjs';
 import {verifyExactPagesAssets} from './verify-exact-pages-assets.mjs';
 import {assertSchedulerObservation} from './release-monitor-observations.mjs';
+import {assertRenderActivation} from './verify-render-activation.mjs';
 import {migrationManifestSha256} from '../src/production-release-deployment-recorder.js';
 import assert from "node:assert/strict";
 import { lstatSync, readFileSync, realpathSync } from "node:fs";
@@ -74,6 +75,11 @@ const schedulerReadyUrl = requiredEnv("STATIC_WEEKLY_CONTROL_PLANE_READY_URL");
 const split = schemaTarget.forward ? JSON.parse(requiredEnv('BACKUP_RUNTIME_CONFIGURATION_JSON')) : null;
 const schedulerAttestation = split
   ? readReadonlyExternalAttestation(requiredEnv('LIVE_SCHEDULER_ATTESTATION_INPUT')) : attestation;
+const platform = split ? assertRenderActivation({
+  envelope:JSON.parse(requiredEnv('RENDER_ACTIVATION_ATTESTATION_JSON')),configuration:split,
+  appAttestation:attestation,schedulerAttestation,
+  publicKeyPem:requiredEnv('MEMPHIS_RELEASE_ATTESTATION_PUBLIC_KEY').replaceAll('\\n','\n'),
+}) : null;
 const schedulerSubject = new URL(schedulerReadyUrl);
 assert.ok(['/ready','/health'].includes(schedulerSubject.pathname), 'Expected the dedicated scheduler readiness route');
 assert.equal(schedulerSubject.protocol, 'https:');
@@ -163,9 +169,9 @@ if (split) {
   splitIdentity={scheduler_commit_sha:schedulerAttestation.backend_commit_sha,
     scheduler_tree_sha:schedulerAttestation.backend_tree_sha,
     scheduler_evidence_sha256:schedulerAttestation.backend_evidence_sha256,
-    backend_service_id:services.backend.service_id,backend_deployment_id:services.backend.deployment_id,
-    scheduler_service_id:services.static_weekly_control_plane.service_id,
-    scheduler_deployment_id:services.static_weekly_control_plane.deployment_id,
+    backend_service_id:platform.backend.service_id,backend_deployment_id:platform.backend.deployment_id,
+    scheduler_service_id:platform.static_weekly_control_plane.service_id,
+    scheduler_deployment_id:platform.static_weekly_control_plane.deployment_id,
     scheduler_origin:schedulerSubject.origin,frontend_release_manifest_sha256:pages.manifestSha256,
     production_ledger_sha256:schemaTarget.forward.target_ledger_sha256,
     application_migration_source_sha256:migrationManifestSha256(backend.schema.migrations)};

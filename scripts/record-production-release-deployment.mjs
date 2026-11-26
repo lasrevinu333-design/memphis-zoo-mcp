@@ -286,7 +286,8 @@ try {
     await client.query("commit");
     console.log(JSON.stringify({ ok: true, apply: true, plan_sha256: plan.plan_sha256,
       release_id: target.release_id, archived_release_id: plan.archive_release_id,
-      prior_deployed_release_ids: plan.prior_deployed_release_ids, runtime_configuration_sha256: runtimeConfigurationSha256 }, null, 2));
+      prior_deployed_release_ids: plan.prior_deployed_release_ids, runtime_configuration_sha256: runtimeConfigurationSha256,
+      ...(forward ? {recorded_release:selected.rows[0]} : {}) }, null, 2));
   }
 } catch (error) {
   try { await client.query("rollback"); } catch {}
