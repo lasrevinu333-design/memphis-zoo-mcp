@@ -1,15 +1,9 @@
 {
   "artifact": "integrated-backend-authority-release-evidence.v2",
   "release_id": "release-2026.07.19.custodial-v3.12",
-  "frontend_commit_sha": "a99f58b8cabe59e0f9d384a62cb5ffc7dc72ea18",
+  "frontend_commit_sha": "9b12ddc4a2c4e672168f0004c0f8a849e629cf22",
   "frontend_commit_state": "final_pair_bound",
   "schema_fingerprint": "fea262d4eb49204e7c920662cef476c36015c28330435cafd238a358defd79dc",
-  "schema_transition": {
-    "transition_id": "custodial-existing235-to-current311-20261104",
-    "from_fingerprint": "0096e7c488aca86f1d38b061561696b2d4ac409036f063ffc9f196625b9ee9c2",
-    "to_fingerprint": "fea262d4eb49204e7c920662cef476c36015c28330435cafd238a358defd79dc",
-    "expires_at": "2026-11-05T01:00:00Z"
-  },
   "frontend_source_fingerprint": "fea262d4eb49204e7c920662cef476c36015c28330435cafd238a358defd79dc",
   "backend_contract": {
     "scan": "scan.v4.snapshot-bound-authority",
@@ -1520,7 +1514,7 @@
       {
         "path": "release/frontend-release-manifest.json",
         "mode": "100644",
-        "object_id": "8e15814a5957d324ac9b05b1a91cff70f9ccacb9"
+        "object_id": "cb071ce098c52dab6869cb2c3a16c9a151b12457"
       },
       {
         "path": "release/installed-source/20261006031304_custodial_owner_delegated_actions.sql",
@@ -1930,7 +1924,7 @@
       {
         "path": "release/schema-alignment-input.json",
         "mode": "100644",
-        "object_id": "ab33f089961d98e26478800bcff29ffd26389207"
+        "object_id": "be2989a82d4a718b550c9d07e4b44be6056470e5"
       },
       {
         "path": "release/schema-evidence/EIGHT_ACTIVE302_EXACT_CAPTURE_SOURCE_F85E.mjs",
@@ -2980,7 +2974,7 @@
       {
         "path": "scripts/create-release-attestation.mjs",
         "mode": "100644",
-        "object_id": "204b9b2f517647e1504dc740ac433bfd0ed2b4d6"
+        "object_id": "c0ca76e5c99f151c1129176b676ac35f1a93639c"
       },
       {
         "path": "scripts/create-release-migration-authorization.mjs",
@@ -3156,6 +3150,11 @@
         "path": "scripts/current311-production-profile-tests.mjs",
         "mode": "100644",
         "object_id": "67aade6af23b117b8a0d4e95603e3268934f6298"
+      },
+      {
+        "path": "scripts/current429-release-binding.mjs",
+        "mode": "100644",
+        "object_id": "3c8a45661a75e62f9d27ec1345343ce9630a2a04"
       },
       {
         "path": "scripts/custodial-atomic-commit-database-tests.mjs",
@@ -6560,7 +6559,7 @@
       {
         "path": "scripts/refresh-release-schema-alignment.mjs",
         "mode": "100644",
-        "object_id": "4b112d56132de7f7a1c4fa7baf09204784232c9f"
+        "object_id": "7380b39f1979eabd3baf50231a673238be4e4de6"
       },
       {
         "path": "scripts/refresh-schema-fingerprint.mjs",
@@ -7345,7 +7344,7 @@
       {
         "path": "scripts/static-weekly-control-plane-tests.mjs",
         "mode": "100644",
-        "object_id": "be15d467ca89e41143ca15d61fea66f651c131c0"
+        "object_id": "9986e5d76658daabdf97915d88b87bde00e81267"
       },
       {
         "path": "scripts/static-weekly-current-manager-219-manifest-tests.mjs",
@@ -9480,7 +9479,7 @@
       {
         "path": "src/release-manifest.js",
         "mode": "100644",
-        "object_id": "04db3bd7af63b07fd3fea1c892e770182340e8ad"
+        "object_id": "78d6f99174a00e2b1fffa8da8928c7233fefe8b6"
       },
       {
         "path": "src/request-json-parser.js",
@@ -9625,12 +9624,12 @@
       {
         "path": "src/static-weekly-control-plane-runtime.js",
         "mode": "100644",
-        "object_id": "87cc769cd6152b8e51127e6f528f53e96da52c3a"
+        "object_id": "364f8d159a492a1c4c909caee029b0497a878179"
       },
       {
         "path": "src/static-weekly-control-plane.js",
         "mode": "100644",
-        "object_id": "db89e520cbb3919d9305b286906c4e71ec0d65cc"
+        "object_id": "9058a03237fa120ec9855d868283bea92c71a3eb"
       },
       {
         "path": "src/static-weekly-coverall-access.js",
@@ -12178,7 +12177,7 @@
         "object_id": "017e9f51b1e7e62fbf534830224101a49cfde99b"
       }
     ],
-    "authority_path_count": 2410,
+    "authority_path_count": 2411,
     "migration_path_count": 317,
     "generated_evidence_excluded_path": "release/integrated-backend-authority-evidence.json",
     "binding": "The executable cutover gate verifies one external Ed25519-signed release attestation, deterministically enumerates every tracked entry in its exact backend tree, rejects non-regular or symlink authority entries and forbidden index flags, compares every worktree byte sequence and mode with its exact tree blob and mode, and separately verifies this generated evidence file against the signed digest and exact tree blob."
