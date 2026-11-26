@@ -14,7 +14,7 @@ import {approvedInitialRequest,approvedInitialSelectionRequest,approvedManualAct
 import {isMapDashboardSession} from "./auth/map-manager-identity.js";
 import { createRecurringOperationRunner } from "./static-weekly-recurring-operation-runner.js";
 import { runRecurringWithRestoreCustody } from "./static-weekly-recurring-operation-handler.js";
-import { assertConfiguredReleaseIdentity } from "./release-manifest.js";
+import { assertConfiguredReleaseIdentity, resolvedDeploymentFingerprint, releaseAttestationRequired, hasVerifiedCurrent429Deployment } from "./release-manifest.js";
 import { makeRestoreMutationGate } from "./restore-mutation-gate.js";
 import { renderCoverAllPdfPair } from "./static-weekly-coverall-print.js";
 import { createDatedTransitionManagerRouter } from "./static-weekly-dated-transition-manager-router.js";
@@ -180,6 +180,9 @@ export function createStaticWeeklyControlPlaneRuntime({
       backend_tree_sha: releaseIdentity.backend_tree_sha,
       frontend_commit_sha: releaseIdentity.frontend_commit_sha,
       schema_fingerprint: releaseIdentity.schema_fingerprint,
+      backend_evidence_sha256: releaseIdentity.backend_evidence_sha256,
+      deployment_fingerprint: resolvedDeploymentFingerprint(),
+      render_service_id: env.RENDER_SERVICE_ID || null,
     } : null;
   }
   function respond(operation) {
@@ -566,10 +569,12 @@ app.post("/static-weekly/contractor-capacity", requireManagerCoverAll, namedSche
 
 export function startStaticWeeklyControlPlaneRuntime(options = {}) {
   const env = options.env || process.env;
+  return listenToStaticWeeklyControlPlane(createStaticWeeklyControlPlaneRuntime({ ...options, env }), options, env);
+}
+
+function listenToStaticWeeklyControlPlane(runtime, options, env) {
   const port = Number(env.STATIC_WEEKLY_CONTROL_PLANE_PORT || env.PORT || 3100);
   if (!Number.isInteger(port) || port < 0 || port > 65_535) throw fail("static_weekly_control_plane_port_invalid", "The scheduler control-plane port must be an integer from 0 through 65535.");
-  const runtime = createStaticWeeklyControlPlaneRuntime({ ...options, env });
-
   const processTarget = options.processTarget || process;
   const logger = options.logger || console;
   const server = runtime.app.listen(port, () => logger.log(`Static weekly control plane listening on ${server.address()?.port || port}`));
@@ -606,4 +611,20 @@ export function startStaticWeeklyControlPlaneRuntime(options = {}) {
   return { ...runtime, server, shutdown };
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) startStaticWeeklyControlPlaneRuntime();
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  if (releaseAttestationRequired() && hasVerifiedCurrent429Deployment()) {
+    const runtime = createStaticWeeklyControlPlaneRuntime();
+    try {
+      const health = await runtime.controlPlane.health();
+      if (health.ready !== true || health.initial_fill_ready !== true) {
+        throw new Error("Current429 scheduler authority is not ready. The candidate is not serving traffic.");
+      }
+      listenToStaticWeeklyControlPlane(runtime, {}, process.env);
+    } catch (error) {
+      await runtime.controlPlane.close();
+      throw error;
+    }
+  } else {
+    startStaticWeeklyControlPlaneRuntime();
+  }
+}

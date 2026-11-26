@@ -1,4 +1,4 @@
-import {resolveReleaseSchemaTarget} from '../scripts/production-target-schema-profile.mjs';
+import {resolveActiveReleaseSchemaTarget} from '../scripts/current429-release-binding.mjs';
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
@@ -7,8 +7,10 @@ import { assertExactReleaseAttestation } from "./release-contract.js";
 
 const repoRoot = dirname(dirname(fileURLToPath(import.meta.url)));
 // Deployment source is immutable: validate the complete profile once, not on each health probe.
-const schemaTarget = Object.freeze(resolveReleaseSchemaTarget(repoRoot));
+const schemaTarget = Object.freeze(resolveActiveReleaseSchemaTarget(repoRoot));
 const deploymentProfileSha256 = schemaTarget.profileSha256;
+export function resolvedDeploymentFingerprint() { return schemaTarget.deploymentFingerprint; }
+export function hasVerifiedCurrent429Deployment() { return Boolean(schemaTarget.forward); }
 
 function readText(path, fallback = "") {
   try {
@@ -42,6 +44,7 @@ export function releaseAttestationRequired(env = process.env) {
 }
 
 export function assertConfiguredReleaseIdentity({ required = releaseAttestationRequired() } = {}) {
+  if (required && schemaTarget.forwardPending) throw new Error("Verified current429 production readback is required before activation.");
   const attestation = configuredReleaseAttestation();
   if (!attestation) {
     if (required) throw new Error("The signed integrated release attestation is required in production.");
@@ -126,6 +129,7 @@ export function buildReleaseManifest({ appVersion, releaseId, contracts = {} } =
           || "unknown",
       ),
       tree_sha: configuredAttestation?.backend_tree_sha || null,
+      render_service_id: process.env.RENDER_SERVICE_ID || null,
       app_version: appVersion,
       runtime_release_id: releaseId,
       evidence: {
@@ -145,7 +149,8 @@ export function buildReleaseManifest({ appVersion, releaseId, contracts = {} } =
       fingerprint: readText(canonicalFingerprintPath).trim() || "unknown",
       fingerprint_file: "supabase/canonical/schema-fingerprint.txt",
       deployment_fingerprint: schemaTarget.deploymentFingerprint,
-      deployment_profile_file: schemaTarget.profile ? "release/production-target-schema-profile.json" : null,
+      deployment_profile_file: schemaTarget.profilePath || (schemaTarget.profile ? "release/production-target-schema-profile.json" : null),
+      ...(schemaTarget.forward ? { current429_plan_sha256: schemaTarget.forward.plan_sha256 } : {}),
       deployment_profile_sha256: deploymentProfileSha256,
       migrations: listSqlFiles(join(repoRoot, "supabase/migrations")),
     },

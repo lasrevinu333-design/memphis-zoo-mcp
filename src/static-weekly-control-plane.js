@@ -1720,10 +1720,13 @@ export function createStaticWeeklyControlPlane({
         const authority = await transaction(async (client) => {
           const base = await call(client, "static_weekly_v3_authority_health", []);
           const dayChanges = await call(client, "static_weekly_v4_day_changes_health", []);
+          const initialFill = await call(client, "static_weekly_initial_fill_slots", [[]]);
+          const initialFillReady = Array.isArray(initialFill) && initialFill.length === 0;
           return {
             ...base,
             day_changes: dayChanges,
-            ready: base?.ready === true && dayChanges?.ready === true,
+            initial_fill_ready: initialFillReady,
+            ready: base?.ready === true && dayChanges?.ready === true && initialFillReady,
           };
         }, { health: true });
         try {

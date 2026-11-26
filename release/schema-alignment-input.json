@@ -1,13 +1,8 @@
 {
   "release_id": "release-2026.07.19.custodial-v3.12",
-  "frontend_commit_sha": "a99f58b8cabe59e0f9d384a62cb5ffc7dc72ea18",
+  "frontend_commit_sha": "9b12ddc4a2c4e672168f0004c0f8a849e629cf22",
   "frontend_commit_state": "final_pair_bound",
   "backend_minimum_version": "release-2026.07.19.custodial-v3.12",
-  "schema_from_fingerprint": "0096e7c488aca86f1d38b061561696b2d4ac409036f063ffc9f196625b9ee9c2",
-  "schema_transition": {
-    "transition_id": "custodial-existing235-to-current311-20261104",
-    "expires_at": "2026-11-05T01:00:00Z"
-  },
   "api_contract_versions": {
     "scan": "scan.v4.snapshot-bound-authority",
     "dashboard": "dashboard.v1",
@@ -43,5 +38,16 @@
   "minimum_supported": {
     "frontend_version": "release-2026.07.19.custodial-v3.12",
     "backend_version": "release-2026.07.19.custodial-v3.12"
+  },
+  "frontend_release_manifest_sha256": "5d6e7c754151f155751936bca236d02d072ab11f283f131c13fb9eda635a0498",
+  "current429_deployment": {
+    "plan": {
+      "backup_run_id": "45645963579",
+      "archive_digest": "f305655a56e2538b41a21293f76750c752ec063196cac452ad11d9fe9865c489",
+      "plan_sha256": "e4c75bc238aaf08c64ac6205bfd2c7910d99e59608b532a1e98e698e0e76ecde",
+      "ledger_count": 433,
+      "ledger_head": "20261126010802"
+    },
+    "binding_sha256": null
   }
 }

@@ -73,9 +73,32 @@ function stableLiveIdentity(liveCheck, target) {
       throw new Error(`Live release identity field ${field} is missing or malformed.`);
     }
   }
-  return Object.fromEntries(["release_id", "backend_commit_sha", "backend_tree_sha",
+  const stable = Object.fromEntries(["release_id", "backend_commit_sha", "backend_tree_sha",
     "backend_evidence_sha256", "frontend_commit_sha", "observed_production_schema_fingerprint",
     "schema_alignment_mode", "schema_transition_id"].map(key => [key, liveCheck[key] ?? null]));
+  if (target.details_json?.recovery_service_identity) {
+    const split = liveCheck.split_identity;
+    if (!split || typeof split !== "object" || Array.isArray(split)) throw new Error("Verified split live identity required.");
+    const fields = {scheduler_commit_sha:40,scheduler_tree_sha:40,scheduler_evidence_sha256:64,
+      frontend_release_manifest_sha256:64,production_ledger_sha256:64,application_migration_source_sha256:64};
+    for (const [name,length] of Object.entries(fields)) {
+      if (!new RegExp(`^[0-9a-f]{${length}}$`).test(text(split[name]))) throw new Error(`Malformed split release ${name}.`);
+    }
+    const services = target.details_json.recovery_service_identity;
+    if (target.details_json.static_render_commit !== split.scheduler_commit_sha ||
+        services.backend.service_id !== split.backend_service_id || services.backend.deployment_id !== split.backend_deployment_id ||
+        services.static_weekly_control_plane.service_id !== split.scheduler_service_id ||
+        services.static_weekly_control_plane.deployment_id !== split.scheduler_deployment_id ||
+        new URL(services.static_weekly_control_plane.public_url).origin !== split.scheduler_origin ||
+        target.details_json.production_ledger_sha256 !== split.production_ledger_sha256 ||
+        target.migration_manifest_sha256 !== split.application_migration_source_sha256) {
+      throw new Error("Observed split services or ledger do not match the proposed recording.");
+    }
+    stable.split_identity = JSON.parse(stableJson(split));
+  } else if (liveCheck.split_identity) {
+    throw new Error("Split live release requires a split recording target.");
+  }
+  return stable;
 }
 function stableWorkflowIdentity(provenance, target) {
   if (provenance?.kind !== "github-actions" || !text(provenance.repository)
@@ -110,7 +133,8 @@ export function buildRecordingPlan({ currentBase, otherDeployed = [], target, li
     prior_deployed_release_ids,
     prior_deployed_releases,
     target: targetSummary,
-    live_identity: stableLiveIdentity(liveCheck, targetSummary),
+    live_identity: stableLiveIdentity(liveCheck, target),
+    ...(target.details_json?.recovery_service_identity ? {target_deployment_details: JSON.parse(stableJson(target.details_json))} : {}),
     workflow_identity: stableWorkflowIdentity(provenance, targetSummary),
     runtime_configuration_sha256: text(runtimeConfigurationSha256),
   };

@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 
 import assert from "node:assert/strict";
+import {resolveActiveReleaseSchemaTarget} from "./current429-release-binding.mjs";
 import { execFileSync } from "node:child_process";
 import { createHash, createPrivateKey, createPublicKey, sign } from "node:crypto";
 import { chmodSync, closeSync, lstatSync, openSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
@@ -33,6 +34,7 @@ const tree = git(["rev-parse", "HEAD^{tree}"]);
 const evidencePath = resolve(root, "release/integrated-backend-authority-evidence.json");
 const evidenceBytes = readFileSync(evidencePath);
 const input = JSON.parse(readFileSync(resolve(root, "release/schema-alignment-input.json"), "utf8"));
+assert.ok(!resolveActiveReleaseSchemaTarget(root).forwardPending, "Cannot sign a forward release before verified production readback");
 const fingerprint = readFileSync(resolve(root, "supabase/canonical/schema-fingerprint.txt"), "utf8").trim();
 const privateKey = createPrivateKey(readFileSync(privatePath));
 const publicKey = createPublicKey(privateKey);

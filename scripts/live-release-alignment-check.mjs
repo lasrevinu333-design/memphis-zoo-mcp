@@ -1,6 +1,8 @@
 #!/usr/bin/env node
-import {resolveReleaseSchemaTarget} from './production-target-schema-profile.mjs';
-import {createHash} from 'node:crypto';
+import {resolveActiveReleaseSchemaTarget} from './current429-release-binding.mjs';
+import {verifyExactPagesAssets} from './verify-exact-pages-assets.mjs';
+import {assertSchedulerObservation} from './release-monitor-observations.mjs';
+import {migrationManifestSha256} from '../src/production-release-deployment-recorder.js';
 import assert from "node:assert/strict";
 import { lstatSync, readFileSync, realpathSync } from "node:fs";
 import { isAbsolute, relative, resolve, sep } from "node:path";
@@ -11,8 +13,9 @@ import { assertDashboardReleaseCompatibility } from "../src/dashboard-release-co
 
 const root = realpathSync(resolve(fileURLToPath(new URL("..", import.meta.url))));
 const canonicalInput = JSON.parse(readFileSync(resolve(root, "release/schema-alignment-input.json"), "utf8"));
-const schemaTarget = resolveReleaseSchemaTarget(root);
-const profileSha256 = schemaTarget.profile ? createHash("sha256").update(readFileSync(resolve(root,"release/production-target-schema-profile.json"))).digest("hex") : null;
+const schemaTarget = resolveActiveReleaseSchemaTarget(root);
+assert.ok(!schemaTarget.forwardPending, 'Verify the 433 target before attempting live alignment');
+const profileSha256 = schemaTarget.profileSha256;
 
 function outsideRoot(path) {
   const value = relative(root, path);
@@ -59,7 +62,7 @@ const healthUrl = String(process.env.BACKEND_HEALTH_URL || new URL("/admin-api/r
 const authorityHealthUrl = String(process.env.BACKEND_AUTHORITY_HEALTH_URL || new URL("/admin-api/release-monitor/authority", backendUrl).toString());
 const dashboardCanaryUrl = new URL("/admin-api/release-monitor/dashboard-canary", backendUrl).toString();
 // Existing machine observer token is confined to fixed same-origin GET diagnostics.
-for(const [url,path] of [[healthUrl,'/admin-api/release-monitor/dependencies'],[authorityHealthUrl,'/admin-api/release-monitor/authority'],[dashboardCanaryUrl,'/admin-api/release-monitor/dashboard-canary']]) {
+for(const [url,path] of [[identityUrl,'/admin-api/release-schema-identity'],[healthUrl,'/admin-api/release-monitor/dependencies'],[authorityHealthUrl,'/admin-api/release-monitor/authority'],[dashboardCanaryUrl,'/admin-api/release-monitor/dashboard-canary']]) {
   const target=new URL(url),base=new URL(backendUrl);
   assert.equal(target.origin,base.origin,'Monitor credentials cannot leave the canonical backend origin');
   assert.equal(target.pathname,path,'Monitor requires the protected release-observer diagnostic route');
@@ -68,16 +71,36 @@ for(const [url,path] of [[healthUrl,'/admin-api/release-monitor/dependencies'],[
 const monitorHeaders={authorization:`Bearer ${schemaToken}`};
 const schedulerReadyUrl = requiredEnv("STATIC_WEEKLY_CONTROL_PLANE_READY_URL");
 
-const [frontend, deployment, backend, observed, healthProbe, authorityHealth, schedulerReady, dashboardCanary] = await Promise.all([
-  fetchJson(frontendReleaseUrl, "frontend release manifest"),
-  fetchJson(frontendDeploymentUrl, "frontend deployment manifest"),
+const split = schemaTarget.forward ? JSON.parse(requiredEnv('BACKUP_RUNTIME_CONFIGURATION_JSON')) : null;
+const schedulerAttestation = split
+  ? readReadonlyExternalAttestation(requiredEnv('LIVE_SCHEDULER_ATTESTATION_INPUT')) : attestation;
+const schedulerSubject = new URL(schedulerReadyUrl);
+assert.ok(['/ready','/health'].includes(schedulerSubject.pathname), 'Expected the dedicated scheduler readiness route');
+assert.equal(schedulerSubject.protocol, 'https:');
+assert.equal(schedulerSubject.username + schedulerSubject.password + schedulerSubject.search + schedulerSubject.hash, '');
+if (split) {
+  const appOrigin = new URL(split.services.backend.public_url).origin;
+  const schedulerOrigin = new URL(split.services.static_weekly_control_plane.public_url).origin;
+  assert.equal(new URL(backendUrl).origin, appOrigin);
+  assert.equal(schedulerSubject.origin, schedulerOrigin);
+  assert.notEqual(appOrigin, schedulerOrigin);
+}
+const pagesPromise = canonicalInput.frontend_release_manifest_sha256
+  ? verifyExactPagesAssets({releaseUrl:frontendReleaseUrl,deploymentUrl:frontendDeploymentUrl,
+    commit:attestation.frontend_commit_sha,expectedDigest:canonicalInput.frontend_release_manifest_sha256})
+  : Promise.all([fetchJson(frontendReleaseUrl, "frontend release manifest"),
+    fetchJson(frontendDeploymentUrl, "frontend deployment manifest")]).then(([frontend,deployment])=>({frontend,deployment}));
+const [pages,backend,observed,healthProbe,authorityHealth,schedulerReady,dashboardCanary,schedulerRoute] = await Promise.all([
+  pagesPromise,
   fetchJson(backendUrl, "backend release manifest"),
-  fetchJson(identityUrl, "authenticated production schema identity", { authorization: `Bearer ${schemaToken}` }),
+  fetchJson(identityUrl, "authenticated production schema identity", monitorHeaders),
   fetchTimedJson(healthUrl, "backend dependency health", monitorHeaders),
   fetchJson(authorityHealthUrl, "canonical custodial authority health", monitorHeaders),
   fetchJson(schedulerReadyUrl, "static weekly scheduler readiness"),
   fetchJson(dashboardCanaryUrl, "actual application-reader Dashboard execution", monitorHeaders),
+  split ? fetchJson(new URL('/scheduler-runtime-config',backendUrl), 'browser scheduler discovery') : null,
 ]);
+const {frontend,deployment}=pages;
 const health = healthProbe.json;
 assertDashboardReleaseCompatibility({ canary: dashboardCanary, health, releaseId: attestation.release_id, appVersion: backend.backend?.app_version, backendCommitSha: attestation.backend_commit_sha });
 
@@ -123,11 +146,29 @@ assert.equal(health.release_canary?.paused, false, "one-phone release canary rem
 assert.equal(authorityHealth.data?.release_canary?.configured, true, "authority health does not expose the configured canary");
 assert.equal(authorityHealth.data?.release_canary?.control_initialized, true, "authority health does not prove initialized canary control");
 assert.equal(authorityHealth.data?.release_canary?.paused, false, "authority health reports an operator-paused canary");
-assert.equal(schedulerReady.ok, true, "static weekly scheduler readiness is not green");
-assert.equal(schedulerReady.data?.ready, true, "static weekly scheduler authority is not ready");
-assert.equal(schedulerReady.data?.solver?.available, true, "static weekly HiGHS solver is unavailable");
-for (const field of ["release_id", "backend_commit_sha", "backend_tree_sha", "frontend_commit_sha", "schema_fingerprint"]) {
-  assert.equal(schedulerReady.release_identity?.[field], attestation[field], `static weekly scheduler ${field} is not the signed exact attestation`);
+assertSchedulerObservation(schedulerReady,schedulerAttestation,attestation);
+let splitIdentity;
+if (split) {
+  assert.equal(health.current429_callers_ready, true);
+  assert.equal(schedulerReady.data?.initial_fill_ready, true);
+  assert.equal(schedulerReady.release_identity?.deployment_fingerprint, schemaTarget.deploymentFingerprint);
+  assert.equal(schedulerReady.release_identity?.backend_evidence_sha256, schedulerAttestation.backend_evidence_sha256);
+  const services=split.services;
+  assert.equal(backend.backend?.render_service_id, services.backend.service_id);
+  assert.equal(schedulerReady.release_identity?.render_service_id, services.static_weekly_control_plane.service_id);
+  assert.equal(services.backend.deployment_commit,attestation.backend_commit_sha);
+  assert.equal(services.static_weekly_control_plane.deployment_commit,schedulerAttestation.backend_commit_sha);
+  assert.equal(schedulerRoute?.ok,true);
+  assert.equal(new URL(schedulerRoute.data.public_url).origin,schedulerSubject.origin);
+  splitIdentity={scheduler_commit_sha:schedulerAttestation.backend_commit_sha,
+    scheduler_tree_sha:schedulerAttestation.backend_tree_sha,
+    scheduler_evidence_sha256:schedulerAttestation.backend_evidence_sha256,
+    backend_service_id:services.backend.service_id,backend_deployment_id:services.backend.deployment_id,
+    scheduler_service_id:services.static_weekly_control_plane.service_id,
+    scheduler_deployment_id:services.static_weekly_control_plane.deployment_id,
+    scheduler_origin:schedulerSubject.origin,frontend_release_manifest_sha256:pages.manifestSha256,
+    production_ledger_sha256:schemaTarget.forward.target_ledger_sha256,
+    application_migration_source_sha256:migrationManifestSha256(backend.schema.migrations)};
 }
 
 console.log(JSON.stringify({ ok: true, release_id: attestation.release_id, backend_commit_sha: attestation.backend_commit_sha,
@@ -136,4 +177,5 @@ console.log(JSON.stringify({ ok: true, release_id: attestation.release_id, backe
   schema_alignment_mode: schemaAlignment.mode, schema_transition_id: schemaAlignment.transition?.transition_id || null,
   canonical_application_schema_fingerprint: schemaTarget.canonicalFingerprint,
   expected_deployment_schema_fingerprint: schemaTarget.deploymentFingerprint, production_catalog_profile_sha256: profileSha256,
+  ...(splitIdentity ? {split_identity:splitIdentity} : {}),
   backend_health_latency_ms: Math.round(healthProbe.elapsed_ms), operational_backlog: health.worker?.backlog || 0 }, null, 2));

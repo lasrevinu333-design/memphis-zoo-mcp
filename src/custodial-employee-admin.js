@@ -316,7 +316,7 @@ async function resolveNativeDevice(db, identifier) {
 async function assignDevice(db, req, deviceId, employeeId, values = {}) {
   if (!Object.hasOwn(values, "expected_current_employee_id") || !Number.isSafeInteger(values.expected_assignment_epoch)
       || values.expected_assignment_epoch < 1) {
-    throw Object.assign(new Error("Refresh and review the exact current employee and assignment generation."), { status: 409 });
+    throw Object.assign(new Error("Reload Phone Assignments in Manager Hub and review the current employee and assignment generation before saving."), { status: 409 });
   }
   if (values.move_existing === true) {
     throw Object.assign(new Error("Review and update each phone independently."), { status: 409 });
@@ -398,10 +398,10 @@ export function installCustodialEmployeeAdminRoutes(app, { env = process.env, su
     res.status(410).json({ ok: false, code: "employee_enrollment_code_retired", error: "Employee-facing setup codes are retired. Use assigned-phone activation." });
   });
 
-  // Compatibility routes keep already-installed manager test builds working while
-  // the unified Phone Assignments screen rolls out.
+  // Existing Manager clients can still read assignments and resume activation.
+  // Changing an assignment requires the exact displayed generation.
   app.get("/leadership-api/phone-assignments", configured, requireCustodialRead, async (_req, res) => {
-    try { res.json({ ok: true, data: legacySnapshot(await loadPhoneAdminSnapshot(db)) }); }
+    try { res.json({ ok: true, data: { ...legacySnapshot(await loadPhoneAdminSnapshot(db)), assignment_contract: "assignment.epoch.v1" } }); }
     catch (error) { fail(res, error, "Employee phones could not be loaded."); }
   });
 

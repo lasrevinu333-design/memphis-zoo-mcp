@@ -336,6 +336,7 @@ function createAuthorityDatabase({ revision: initialRevision = 0, failReconcilia
       }
       if (statement.includes("static_weekly_v3_authority_health")) return { rows: [{ result: { ready: true, active_key_count: 1, key_ids: [{ key_id: "static-weekly-authority-hmac-v3", state: "active" }] } }] };
       if (statement.includes("static_weekly_v4_day_changes_health")) return { rows: [{ result: { ready: true, receipt_model: "deterministic_child_projection_chain.v1" } }] };
+      if (statement.includes("static_weekly_initial_fill_slots")) return { rows: [{ result: [] }] };
       if (statement.includes("static_weekly_v4_begin_day_changes")) {
         const operations = JSON.parse(values[4]);
         const parent = values[7];
@@ -443,6 +444,7 @@ const healthReserveDatabase = {
       async query(statement, values = []) {
         if (statement.includes("static_weekly_v3_authority_health")) return { rows: [{ result: { ready: true } }] };
         if (statement.includes("static_weekly_v4_day_changes_health")) return { rows: [{ result: { ready: true } }] };
+        if (statement.includes("static_weekly_initial_fill_slots")) return { rows: [{ result: [] }] };
         if (statement.includes("static_weekly_v3_read_manager_snapshot")) {
           startedSnapshotReads += 1;
           await snapshotReadGate;
@@ -505,6 +507,7 @@ const boundedHealthDatabase = {
           return { rows: [{ result: { ready: true } }] };
         }
         if (statement.includes("static_weekly_v4_day_changes_health")) return { rows: [{ result: { ready: true } }] };
+        if (statement.includes("static_weekly_initial_fill_slots")) return { rows: [{ result: [] }] };
         return { rows: [] };
       },
       release() {

@@ -143,9 +143,9 @@ const db = {
     databaseCalls.push({ kind: "rpc", name, args: structuredClone(args) });
     if (name === "custodial_create_employee") return { data: { employee: structuredClone(employee) }, error: null };
     if (name === "custodial_set_employee_active") return { data: { employee: { ...structuredClone(employee), active: args.p_active } }, error: null };
-    if (name === "custodial_assign_employee_device") {
-      if (args.p_expected_owner_provided === true
-          && (device.assigned_employee_id || null) !== (args.p_expected_current_employee_id || null)) {
+    if (name === "custodial_assign_employee_device_at_epoch") {
+      if (args.p_expected_assignment_epoch !== device.assignment_epoch
+          || (device.assigned_employee_id || null) !== args.p_expected_current_employee_id) {
         return { data: null, error: { code: "40001", message: "This phone assignment changed. Refresh and try again." } };
       }
       return { data: { device: structuredClone(device) }, error: null };
@@ -209,8 +209,8 @@ const managerMutations = [
     family: "device assignment",
     method: "PUT",
     path: "/custodial-admin-api/devices/KIOSK_02/assignment",
-    body: { employee_id: employeeId, reason: "Authorization contract" },
-    rpc: "custodial_assign_employee_device",
+    body: { employee_id: employeeId, expected_current_employee_id: employeeId, expected_assignment_epoch: device.assignment_epoch, reason: "Authorization contract" },
+    rpc: "custodial_assign_employee_device_at_epoch",
   },
   {
     family: "assigned-phone activation preparation",
@@ -223,8 +223,8 @@ const managerMutations = [
     family: "legacy device assignment",
     method: "POST",
     path: "/leadership-api/phone-assignments/KIOSK_02",
-    body: { employee_id: employeeId, expected_current_employee_id: employeeId },
-    rpc: "custodial_assign_employee_device",
+    body: { employee_id: employeeId, expected_current_employee_id: employeeId, expected_assignment_epoch: device.assignment_epoch },
+    rpc: "custodial_assign_employee_device_at_epoch",
   },
   {
     family: "legacy-manager assigned-phone activation preparation",
@@ -347,30 +347,39 @@ try {
     assert.equal(databaseCalls.length, callsBefore, "retired employee-code route must not touch the database");
   }
 
-  const assignmentCalls = databaseCalls.filter((call) => call.kind === "rpc" && call.name === "custodial_assign_employee_device");
-  assert.equal(assignmentCalls[0].args.p_expected_owner_provided, false,
-    "omitted expected owner must remain distinguishable from expected null");
-  assert.equal(assignmentCalls[0].args.p_expected_current_employee_id, null);
-  assert.equal(assignmentCalls[1].args.p_expected_owner_provided, true);
-  assert.equal(assignmentCalls[1].args.p_expected_current_employee_id, employeeId);
+  const assignmentCalls = databaseCalls.filter((call) => call.kind === "rpc" && call.name === "custodial_assign_employee_device_at_epoch");
+  assert.equal(assignmentCalls[0].args.p_expected_assignment_epoch,device.assignment_epoch);
+  assert.equal(assignmentCalls[1].args.p_expected_current_employee_id,employeeId);
+  for (const route of managerMutations.filter(route=>route.rpc==="custodial_assign_employee_device_at_epoch")) {
+    const writes = databaseCalls.filter(call=>call.kind==="rpc").length;
+    for (const missing of ["expected_assignment_epoch","expected_current_employee_id"]) {
+      const body = {...route.body};delete body[missing];
+      const reply=await request(route.path,{method:route.method,token:fullAccessToken,body});
+      assert.equal(reply.status,409,missing);
+    }
+    assert.equal(databaseCalls.filter(call=>call.kind==="rpc").length,writes);
+    const stale=await request(route.path,{method:route.method,token:fullAccessToken,
+      body:{...route.body,expected_assignment_epoch:device.assignment_epoch-1}});
+    assert.equal(stale.status,409,"same owner with a newer assignment epoch rejects stale preferences");
+  }
 
   const staleUnassigned = await request("/custodial-admin-api/devices/KIOSK_02/assignment", {
     method: "PUT",
     token: fullAccessToken,
-    body: { employee_id: employeeId, expected_current_employee_id: null, reason: "Expected unassigned" },
+    body: { employee_id: employeeId, expected_current_employee_id: null, expected_assignment_epoch: device.assignment_epoch, reason: "Expected unassigned" },
   });
   assert.equal(staleUnassigned.status, 409,
     "explicit expected null must conflict when the serialized current owner is non-null");
   assert.match(staleUnassigned.body.error, /assignment changed/i);
-  const staleNullCall = databaseCalls.filter((call) => call.kind === "rpc" && call.name === "custodial_assign_employee_device").at(-1);
-  assert.equal(staleNullCall.args.p_expected_owner_provided, true);
+  const staleNullCall = databaseCalls.filter((call) => call.kind === "rpc" && call.name === "custodial_assign_employee_device_at_epoch").at(-1);
+  assert.equal(staleNullCall.args.p_expected_assignment_epoch, device.assignment_epoch);
   assert.equal(staleNullCall.args.p_expected_current_employee_id, null);
 
   device.assigned_employee_id = null;
   const initiallyUnassigned = await request("/custodial-admin-api/devices/KIOSK_02/assignment", {
     method: "PUT",
     token: fullAccessToken,
-    body: { employee_id: employeeId, expected_current_employee_id: null, reason: "Claim initially unassigned phone" },
+    body: { employee_id: employeeId, expected_current_employee_id: null, expected_assignment_epoch: device.assignment_epoch, reason: "Claim initially unassigned phone" },
   });
   assert.equal(initiallyUnassigned.status, 200,
     "explicit expected null must succeed when the serialized current owner is null");
@@ -454,10 +463,10 @@ assert.match(routeSource, /missingRelation\(result\.error, "custodial_offline_sc
   "the transition-compatible manager read may omit only an absent snapshot ledger, not arbitrary query errors");
 assert.match(routeSource, /\.eq\("device_id", deviceRow\.id\)[\s\S]*?\.limit\(1\)[\s\S]*?\.maybeSingle\(\)/,
   "manager reads must fetch the newest valid offline authority independently for each phone");
-assert.match(routeSource, /Object\.prototype\.hasOwnProperty\.call\(values, "expected_current_employee_id"\)/,
-  "assignment CAS must preserve omitted versus explicit null owner input");
-assert.match(routeSource, /p_expected_owner_provided: expectedOwnerProvided/,
-  "assignment CAS presence must reach the serialized database RPC");
+assert.match(routeSource, /Object\.hasOwn\(values, "expected_current_employee_id"\)/,
+  "the exact comparison must distinguish omitted owner from explicit null");
+assert.match(routeSource, /p_expected_assignment_epoch: values.expected_assignment_epoch/,
+  "assignment generation must reach the serialized database RPC");
 assert.doesNotMatch(routeSource, /if \(expected && String\(current\?\.assigned_employee_id/,
   "assignment CAS must not use the old truthy JavaScript pre-read check");
 assert.match(routeSource, /function serviceSecret\(env\) \{\s*const value = envText\(env, "DEVICE_CREDENTIAL_SECRET"\);/,

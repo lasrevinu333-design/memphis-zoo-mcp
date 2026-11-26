@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import {resolveReleaseSchemaTarget} from './production-target-schema-profile.mjs';
+import {resolveActiveReleaseSchemaTarget,assertBoundCurrent429Ledger} from './current429-release-binding.mjs';
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
@@ -66,7 +66,8 @@ const liveCheck = JSON.parse(execFileSync(process.execPath, ["scripts/live-relea
 assert.equal(liveCheck.ok, true, "Live integrated release alignment is not green.");
 
 const state = JSON.parse(readFileSync(resolve(root, "release/production-migration-state.json"), "utf8"));
-const schemaTarget = resolveReleaseSchemaTarget(root);
+const schemaTarget = resolveActiveReleaseSchemaTarget(root);
+const forward = schemaTarget.forward;
 assert.equal(liveCheck.observed_production_schema_fingerprint, schemaTarget.deploymentFingerprint);
 assert.equal(attestation.schema_fingerprint, schemaTarget.canonicalFingerprint,
   "Signed application schema does not equal the canonical source identity.");
@@ -83,9 +84,14 @@ const provenance = {
 assert.equal(provenance.workflow_sha, attestation.backend_commit_sha,
   "Recorder workflow is not executing the signed release commit.");
 const migrations = migrationManifest();
-assert.equal(migrations.length, state.target.source_authority_migration_count,
-  "Migration source count differs from the reviewed release target.");
 const migrationManifestDigest = migrationManifestSha256(migrations);
+if (forward) {
+  assert.equal(migrationManifestDigest, liveCheck.split_identity?.application_migration_source_sha256,
+    "Live signed application migration source differs from the exact recorder tree.");
+} else {
+  assert.equal(migrations.length, state.target.source_authority_migration_count,
+    "Migration source count differs from the reviewed release target.");
+}
 const runtimeContractPath = resolve(root, "release/disaster-recovery-runtime-contract.json");
 const runtimeContract = loadRecoveryRuntimeContract(runtimeContractPath);
 const runtimeConfigurationText = requiredEnv("BACKUP_RUNTIME_CONFIGURATION_JSON");
@@ -96,11 +102,26 @@ const target = {
   release_id: attestation.release_id,
   backend_commit: attestation.backend_commit_sha,
   frontend_commit: attestation.frontend_commit_sha,
-  migration_head: state.target.source_migration_version,
+  migration_head: forward?.target_ledger_head ?? state.target.source_migration_version,
   migration_manifest_sha256: migrationManifestDigest,
   environment_contract_version: runtimeContract.format,
   status: "deployed",
 };
+if (forward) {
+  const split = liveCheck.split_identity;
+  const exactService = ({service_id,deployment_id,deployment_commit,public_url}) =>
+    ({service_id,deployment_id,deployment_commit,public_url});
+  target.details_json = {
+    static_render_commit: split.scheduler_commit_sha,
+    recovery_service_identity: {
+      backend: exactService(runtimeConfiguration.services.backend),
+      static_weekly_control_plane: exactService(runtimeConfiguration.services.static_weekly_control_plane),
+    },
+    production_ledger_sha256: forward.target_ledger_sha256,
+    current429_plan_sha256: forward.plan_sha256,
+    current429_apply_run_id: forward.run_id,
+  };
+}
 validateRecoveryRuntimeConfiguration({ contract: runtimeContract, configuration: runtimeConfiguration,
   releaseIdentity: target, projectRef });
 const runtimeConfigurationSha256 = sha256(stableJson(runtimeConfiguration));
@@ -114,12 +135,18 @@ await client.connect();
 try {
   await client.query(apply ? "begin" : "begin read only");
   if (apply) await client.query("select public.custodial_begin_application_mutation()");
-  const ledger = await client.query(`select count(*)::int ledger_count,max(version)::text ledger_head
-    from supabase_migrations.schema_migrations`);
-  assert.deepEqual(ledger.rows[0], {
-    ledger_count: state.target.production_ledger_count,
-    ledger_head: state.target.source_migration_version,
-  }, "Production migration ledger is not the exact admitted target.");
+  if (forward) {
+    if (apply) await client.query("lock table supabase_migrations.schema_migrations in share mode");
+    const ledger = await client.query("select version::text,name::text,statements from supabase_migrations.schema_migrations order by version");
+    assertBoundCurrent429Ledger(ledger.rows, forward);
+  } else {
+    const ledger = await client.query(`select count(*)::int ledger_count,max(version)::text ledger_head
+      from supabase_migrations.schema_migrations`);
+    assert.deepEqual(ledger.rows[0], {
+      ledger_count: state.target.production_ledger_count,
+      ledger_head: state.target.source_migration_version,
+    }, "Production migration ledger is not the exact admitted target.");
+  }
   const current = await client.query(`select release_id,backend_commit,frontend_commit,migration_head,
     migration_manifest_sha256,environment_contract_version,status,details_json,
     to_char(created_at at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') created_at,
@@ -208,6 +235,7 @@ try {
       assert.equal(retired.rowCount, 1, `Superseded deployed release ${original.release_id} was not retired exactly once.`);
     }
     const details = {
+      ...target.details_json,
       recorder: "production-release-recorder.v1", recorded_at: recordedAt, provenance,
       plan_sha256: plan.plan_sha256, schema_fingerprint: attestation.schema_fingerprint,
       observed_production_schema_fingerprint: liveCheck.observed_production_schema_fingerprint,
@@ -247,11 +275,14 @@ try {
         runtime_configuration_sha256: runtimeConfigurationSha256,
         archive_release_id: plan.archive_release_id, prior_deployed_release_ids: plan.prior_deployed_release_ids })]);
     const selected = await client.query(`select release_id,backend_commit,frontend_commit,migration_head,
-      migration_manifest_sha256,environment_contract_version,status from public.release_deployment_manifest
-      where status='deployed' order by deployed_at desc nulls last,created_at desc,release_id`);
+      migration_manifest_sha256,environment_contract_version,status,details_json from public.release_deployment_manifest
+      where status='deployed'  order by deployed_at desc nulls last,created_at desc,release_id`);
     assert.equal(selected.rowCount, 1, "Recording must leave exactly one deployed release identity.");
     assert.equal(sameReleaseIdentity(selected.rows[0], target), true,
       "The newly selected deployed release does not equal the signed target.");
+    assert.deepEqual(selected.rows[0].details_json,details,"The full recorded deployment evidence differs on readback.");
+    validateRecoveryRuntimeConfiguration({contract:runtimeContract,configuration:runtimeConfiguration,
+      releaseIdentity:selected.rows[0],projectRef});
     await client.query("commit");
     console.log(JSON.stringify({ ok: true, apply: true, plan_sha256: plan.plan_sha256,
       release_id: target.release_id, archived_release_id: plan.archive_release_id,
