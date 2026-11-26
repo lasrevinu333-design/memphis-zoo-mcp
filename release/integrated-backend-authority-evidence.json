@@ -3560,7 +3560,7 @@
       {
         "path": "scripts/events-chicago-time-tests.mjs",
         "mode": "100644",
-        "object_id": "dab67b08a9371ff067fe75c234e69bbc9872f2e8"
+        "object_id": "8ca55a4391b28b4091434fdc35ea3546aca58618"
       },
       {
         "path": "scripts/exact-git-blob-batch-tests.mjs",
@@ -6605,7 +6605,7 @@
       {
         "path": "scripts/operations-mail-ledger-tests.mjs",
         "mode": "100644",
-        "object_id": "5d3e67eccbde5f349ff2f99128014fb2d67f564a"
+        "object_id": "79d3d18eb33491503886b5304506eeea66aff5d4"
       },
       {
         "path": "scripts/operations-mail-sync-adapter-tests.mjs",
@@ -6975,7 +6975,7 @@
       {
         "path": "scripts/public-dashboard-details-tests.mjs",
         "mode": "100644",
-        "object_id": "6d19edc465185ba1d5e2665e071ec03ef8749c42"
+        "object_id": "334e9d5200f31c60fb976c2427ac121cf771cffd"
       },
       {
         "path": "scripts/public-operations-viewer-tests.mjs",
@@ -9440,7 +9440,7 @@
       {
         "path": "src/index.js",
         "mode": "100644",
-        "object_id": "445967ec2f34d332c664f0979beaee5de36d5a00"
+        "object_id": "231eaa7bfa82a5e3076ef7655a0ec393de0e4a3b"
       },
       {
         "path": "src/integrated-backend-authority-release-evidence.js",
@@ -9500,7 +9500,7 @@
       {
         "path": "src/manual-events-parser.js",
         "mode": "100644",
-        "object_id": "82f306d57cdfb54e9a7745ebce3fcf6144fe3ed7"
+        "object_id": "3095b8298a2f40ef94199a6e4253c863ac451613"
       },
       {
         "path": "src/manual-events-router.js",
@@ -9875,7 +9875,7 @@
       {
         "path": "src/operations-board.js",
         "mode": "100644",
-        "object_id": "64e720037558ae341ded72c2deb5cff839c3e66c"
+        "object_id": "4b292bf7427a85a9b1fc6e78d566aaab6259c5a1"
       },
       {
         "path": "src/operations-mail-contract.js",
@@ -10135,7 +10135,7 @@
       {
         "path": "src/shared-events-feed.js",
         "mode": "100644",
-        "object_id": "955224b0850e9adf2de3ea38919f05126cfb975c"
+        "object_id": "68f967fd57827effc8d1606d02147321df766907"
       },
       {
         "path": "src/static-weekly-approved-initial-request.js",
