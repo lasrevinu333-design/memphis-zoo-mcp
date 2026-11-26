@@ -1,15 +1,9 @@
 {
   "artifact": "integrated-backend-authority-release-evidence.v2",
   "release_id": "release-2026.07.19.custodial-v3.12",
-  "frontend_commit_sha": "a99f58b8cabe59e0f9d384a62cb5ffc7dc72ea18",
+  "frontend_commit_sha": "9b12ddc4a2c4e672168f0004c0f8a849e629cf22",
   "frontend_commit_state": "final_pair_bound",
   "schema_fingerprint": "fea262d4eb49204e7c920662cef476c36015c28330435cafd238a358defd79dc",
-  "schema_transition": {
-    "transition_id": "custodial-existing235-to-current311-20261104",
-    "from_fingerprint": "0096e7c488aca86f1d38b061561696b2d4ac409036f063ffc9f196625b9ee9c2",
-    "to_fingerprint": "fea262d4eb49204e7c920662cef476c36015c28330435cafd238a358defd79dc",
-    "expires_at": "2026-11-05T01:00:00Z"
-  },
   "frontend_source_fingerprint": "fea262d4eb49204e7c920662cef476c36015c28330435cafd238a358defd79dc",
   "backend_contract": {
     "scan": "scan.v4.snapshot-bound-authority",
@@ -215,7 +209,7 @@
       {
         "path": ".github/workflows/production-release-deployment-record.yml",
         "mode": "100644",
-        "object_id": "6950d5349a2526c47796b26bda8883eba1b73dc6"
+        "object_id": "eacf3909dcbff86509111ddcde756ea6c938c4ef"
       },
       {
         "path": ".github/workflows/production-schema-c674-bootstrap.yml",
@@ -1540,7 +1534,7 @@
       {
         "path": "release/frontend-release-manifest.json",
         "mode": "100644",
-        "object_id": "8e15814a5957d324ac9b05b1a91cff70f9ccacb9"
+        "object_id": "cb071ce098c52dab6869cb2c3a16c9a151b12457"
       },
       {
         "path": "release/installed-source/20261006031304_custodial_owner_delegated_actions.sql",
@@ -1950,7 +1944,7 @@
       {
         "path": "release/schema-alignment-input.json",
         "mode": "100644",
-        "object_id": "ab33f089961d98e26478800bcff29ffd26389207"
+        "object_id": "be2989a82d4a718b550c9d07e4b44be6056470e5"
       },
       {
         "path": "release/schema-evidence/EIGHT_ACTIVE302_EXACT_CAPTURE_SOURCE_F85E.mjs",
@@ -3010,7 +3004,7 @@
       {
         "path": "scripts/create-release-attestation.mjs",
         "mode": "100644",
-        "object_id": "204b9b2f517647e1504dc740ac433bfd0ed2b4d6"
+        "object_id": "c0ca76e5c99f151c1129176b676ac35f1a93639c"
       },
       {
         "path": "scripts/create-release-migration-authorization.mjs",
@@ -3188,6 +3182,16 @@
         "object_id": "67aade6af23b117b8a0d4e95603e3268934f6298"
       },
       {
+        "path": "scripts/current429-release-binding-tests.mjs",
+        "mode": "100644",
+        "object_id": "88c4efed53a3b8f5a282627e657e71d54ed94ce1"
+      },
+      {
+        "path": "scripts/current429-release-binding.mjs",
+        "mode": "100644",
+        "object_id": "3c8a45661a75e62f9d27ec1345343ce9630a2a04"
+      },
+      {
         "path": "scripts/custodial-atomic-commit-database-tests.mjs",
         "mode": "100644",
         "object_id": "c2a3366ab833ba9dc129713db30423f0360a7aa4"
@@ -3215,7 +3219,7 @@
       {
         "path": "scripts/custodial-employee-admin-authorization-tests.mjs",
         "mode": "100644",
-        "object_id": "df10d99d85869c505c033e67f4f9337abef3b988"
+        "object_id": "ac049e5b895bc78870bfb237b5ae3028d5a5ec31"
       },
       {
         "path": "scripts/custodial-employee-phone-contract-tests.mjs",
@@ -5560,7 +5564,7 @@
       {
         "path": "scripts/live-release-alignment-check.mjs",
         "mode": "100644",
-        "object_id": "77eb2a25196d6d3d5719d631fb5d5a95fef14ea1"
+        "object_id": "2beabedab39218615bb8065f0bc8c4e9a85a0233"
       },
       {
         "path": "scripts/local-enrollment-retention-sql-tests.mjs",
@@ -7000,7 +7004,7 @@
       {
         "path": "scripts/record-production-release-deployment.mjs",
         "mode": "100644",
-        "object_id": "af7f03955565d86576398e0052966a39a52eb57f"
+        "object_id": "c1f93b0d10401cd9e30f5a82f6ac8c0be62e6a9a"
       },
       {
         "path": "scripts/record-repair-database-extension.mjs",
@@ -7055,7 +7059,7 @@
       {
         "path": "scripts/refresh-release-schema-alignment.mjs",
         "mode": "100644",
-        "object_id": "4b112d56132de7f7a1c4fa7baf09204784232c9f"
+        "object_id": "7380b39f1979eabd3baf50231a673238be4e4de6"
       },
       {
         "path": "scripts/refresh-schema-fingerprint.mjs",
@@ -7241,6 +7245,11 @@
         "path": "scripts/release-monitor-contract-tests.mjs",
         "mode": "100644",
         "object_id": "962e0969fd51f4789c679206a0d266dd2a651afe"
+      },
+      {
+        "path": "scripts/release-monitor-observations.mjs",
+        "mode": "100644",
+        "object_id": "6a0ab11103d6c4b6b997e5428159580c9a2a6bf7"
       },
       {
         "path": "scripts/release-pair-consumer-regression-tests.mjs",
@@ -7860,7 +7869,7 @@
       {
         "path": "scripts/static-weekly-control-plane-tests.mjs",
         "mode": "100644",
-        "object_id": "be15d467ca89e41143ca15d61fea66f651c131c0"
+        "object_id": "9986e5d76658daabdf97915d88b87bde00e81267"
       },
       {
         "path": "scripts/static-weekly-current-manager-219-manifest-tests.mjs",
@@ -8733,6 +8742,11 @@
         "object_id": "c8f15fb1cb73e5a6696e0cc210fe445e44c2a728"
       },
       {
+        "path": "scripts/verify-exact-pages-assets.mjs",
+        "mode": "100644",
+        "object_id": "42e6105fbcb634989c8898acb34fe7f74580773d"
+      },
+      {
         "path": "scripts/verify-isolated-rehearsal-backend-dependencies.sh",
         "mode": "100644",
         "object_id": "4e53b2bc6196936ffee0987c6c0ae9e7d5d05bd9"
@@ -8990,7 +9004,7 @@
       {
         "path": "src/ai/memphis-ai-thread-context.js",
         "mode": "100644",
-        "object_id": "4f2da8b8fcd6fd224042f4df24dc73ff61aeebec"
+        "object_id": "5d6978670367daffaa7cdbb572f51436becdebfd"
       },
       {
         "path": "src/ai/memphis-ai-utils.js",
@@ -9293,6 +9307,11 @@
         "object_id": "4d274e02121948d210b0169003dff857662611ac"
       },
       {
+        "path": "src/current429-rpc-readiness.js",
+        "mode": "100644",
+        "object_id": "cd96755dfade2c50ce82431f94282a3c4d20de6e"
+      },
+      {
         "path": "src/custodial-cohort-place-input.mjs",
         "mode": "100644",
         "object_id": "22f819c7995110304ebb80d0faad22cc703b509a"
@@ -9305,7 +9324,7 @@
       {
         "path": "src/custodial-employee-admin.js",
         "mode": "100644",
-        "object_id": "cb1fb8f54c8ab49689c0a8cbb96f1e4d681fb192"
+        "object_id": "c94b36d9071f65135ab825ba61865d029fbb0c7f"
       },
       {
         "path": "src/custodial-leadership-pin.js",
@@ -9455,7 +9474,7 @@
       {
         "path": "src/index.js",
         "mode": "100644",
-        "object_id": "231eaa7bfa82a5e3076ef7655a0ec393de0e4a3b"
+        "object_id": "fbb57b4a93505660974a5f0f973666724abd4a94"
       },
       {
         "path": "src/integrated-backend-authority-release-evidence.js",
@@ -9585,12 +9604,12 @@
       {
         "path": "src/memphis-ai.js",
         "mode": "100644",
-        "object_id": "cd19955b5554f596df2d261feaec1e08474b66d2"
+        "object_id": "753e1f766a8af882d986ba1c2cedbd0f726d2080"
       },
       {
         "path": "src/messaging-api.js",
         "mode": "100644",
-        "object_id": "fe3977a800f35a8cd99ed178246a460cbea968f4"
+        "object_id": "35c8cdf43b0615e4272909c5172e3bcf640ca0ff"
       },
       {
         "path": "src/messaging-original-outcome.js",
@@ -9985,7 +10004,7 @@
       {
         "path": "src/production-release-deployment-recorder.js",
         "mode": "100644",
-        "object_id": "50b740c9b07be1316f17a19bbbe87b6c858f76fe"
+        "object_id": "e9a1c3dd16eed682d2d49a3d12390cf510db8a2b"
       },
       {
         "path": "src/production-schema-identity.js",
@@ -10020,7 +10039,7 @@
       {
         "path": "src/release-manifest.js",
         "mode": "100644",
-        "object_id": "93bc25afe9701e6409f8d01eb485da3e6eeb1397"
+        "object_id": "336f416543cd2f38d6f89cd325ad35814a2ff121"
       },
       {
         "path": "src/request-json-parser.js",
@@ -10170,12 +10189,12 @@
       {
         "path": "src/static-weekly-control-plane-runtime.js",
         "mode": "100644",
-        "object_id": "87cc769cd6152b8e51127e6f528f53e96da52c3a"
+        "object_id": "364f8d159a492a1c4c909caee029b0497a878179"
       },
       {
         "path": "src/static-weekly-control-plane.js",
         "mode": "100644",
-        "object_id": "db89e520cbb3919d9305b286906c4e71ec0d65cc"
+        "object_id": "9058a03237fa120ec9855d868283bea92c71a3eb"
       },
       {
         "path": "src/static-weekly-coverall-access.js",
@@ -12733,7 +12752,7 @@
         "object_id": "017e9f51b1e7e62fbf534830224101a49cfde99b"
       }
     ],
-    "authority_path_count": 2521,
+    "authority_path_count": 2526,
     "migration_path_count": 319,
     "generated_evidence_excluded_path": "release/integrated-backend-authority-evidence.json",
     "binding": "The executable cutover gate verifies one external Ed25519-signed release attestation, deterministically enumerates every tracked entry in its exact backend tree, rejects non-regular or symlink authority entries and forbidden index flags, compares every worktree byte sequence and mode with its exact tree blob and mode, and separately verifies this generated evidence file against the signed digest and exact tree blob."
