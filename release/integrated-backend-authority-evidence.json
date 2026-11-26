@@ -7584,7 +7584,7 @@
       {
         "path": "scripts/schema-transition-contract-tests.mjs",
         "mode": "100644",
-        "object_id": "1e683c62a6e34d93127b2d0e5a317cf4393ff703"
+        "object_id": "a09e1b40145f0626bee2c40cd2c42c2a9cc676f3"
       },
       {
         "path": "scripts/school-exact-block-duplicate-tests.mjs",
