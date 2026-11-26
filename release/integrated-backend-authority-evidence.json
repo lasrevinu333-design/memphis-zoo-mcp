@@ -145,7 +145,7 @@
       {
         "path": ".github/workflows/custodial-production-repair.yml",
         "mode": "100644",
-        "object_id": "c9b923a27c5b6cb695cbfdfd9faafed0e7c46e75"
+        "object_id": "5c6311d402f2a673373b4755aba533b4387a178e"
       },
       {
         "path": ".github/workflows/device-credential-foundation.yml",
@@ -160,7 +160,7 @@
       {
         "path": ".github/workflows/foundation-security-gate.yml",
         "mode": "100644",
-        "object_id": "db5b319e6fa4f4d4bc428c8b9ea3791f5b56707d"
+        "object_id": "0943ae195c2df87d66a2380c53dd5f3dc4aff2cd"
       },
       {
         "path": ".github/workflows/integrated-release-attestation.yml",
@@ -745,12 +745,12 @@
       {
         "path": "package-lock.json",
         "mode": "100644",
-        "object_id": "358eae0dbbaf91c800f6b0856ac05db19143d9a5"
+        "object_id": "7e9256cecdd45999ad12b0e3f15e4c4c7dc4e8e2"
       },
       {
         "path": "package.json",
         "mode": "100644",
-        "object_id": "765c8de65eeb34ec06087cdbbb384cf4640619da"
+        "object_id": "df93435e62d4d2df25d9fdd3243717edebb3f8f6"
       },
       {
         "path": "proposals/approved-manual-coverall-management.sql",
@@ -5685,7 +5685,7 @@
       {
         "path": "scripts/manager-scheduler-http-tests.mjs",
         "mode": "100644",
-        "object_id": "e3494a6cbd61a3e7eaf9cd15f5691367a5a87abb"
+        "object_id": "74584c0c30ff8b4a21f746403ac9c8270d968270"
       },
       {
         "path": "scripts/manual-period-boundary-tests.mjs",
@@ -6540,7 +6540,7 @@
       {
         "path": "scripts/oc24-coverall-print-tests.mjs",
         "mode": "100644",
-        "object_id": "a69a24b17ab88d7d6795f66704714e9dd8afb2a0"
+        "object_id": "7f7ce168b65b9b3b242ea07bc8f39dec73d01b02"
       },
       {
         "path": "scripts/oc24-gregory-lunch-analysis.mjs",
@@ -9273,6 +9273,21 @@
         "object_id": "0e3a392b3225a5a582632a11d29943fdf8f6d23c"
       },
       {
+        "path": "src/coverall-fonts/DroidSansFallbackFull.ttf",
+        "mode": "100644",
+        "object_id": "89959f52fd0f487c2cb772fcfd30152546cd44b3"
+      },
+      {
+        "path": "src/coverall-fonts/LICENSE-Apache-2.0.txt",
+        "mode": "100644",
+        "object_id": "d645695673349e3947e8e5ae42332d0ac3164cd7"
+      },
+      {
+        "path": "src/coverall-fonts/NOTICE.txt",
+        "mode": "100644",
+        "object_id": "1eace1d1ab04799e55998ed7e2ee86e4f27b1d0e"
+      },
+      {
         "path": "src/coverall-language.js",
         "mode": "100644",
         "object_id": "4d274e02121948d210b0169003dff857662611ac"
@@ -10155,7 +10170,7 @@
       {
         "path": "src/static-weekly-control-plane-runtime.js",
         "mode": "100644",
-        "object_id": "732b3959837825eb8cdd06c02c55f9a4f5a0bd2c"
+        "object_id": "87cc769cd6152b8e51127e6f528f53e96da52c3a"
       },
       {
         "path": "src/static-weekly-control-plane.js",
@@ -10165,12 +10180,12 @@
       {
         "path": "src/static-weekly-coverall-access.js",
         "mode": "100644",
-        "object_id": "cf62db5ed71fa7e5cebcc7309f1d047dfb707ad7"
+        "object_id": "356b1c05d0586b7aa822062c44b8347342097260"
       },
       {
         "path": "src/static-weekly-coverall-print.js",
         "mode": "100644",
-        "object_id": "a0d93d768ce33bfea82c2c768fdba7c3f8289410"
+        "object_id": "75968c0a1b9b0755f7478589ddc28f7a193bbdb5"
       },
       {
         "path": "src/static-weekly-dated-transition-manager-router.js",
@@ -12718,7 +12733,7 @@
         "object_id": "017e9f51b1e7e62fbf534830224101a49cfde99b"
       }
     ],
-    "authority_path_count": 2518,
+    "authority_path_count": 2521,
     "migration_path_count": 319,
     "generated_evidence_excluded_path": "release/integrated-backend-authority-evidence.json",
     "binding": "The executable cutover gate verifies one external Ed25519-signed release attestation, deterministically enumerates every tracked entry in its exact backend tree, rejects non-regular or symlink authority entries and forbidden index flags, compares every worktree byte sequence and mode with its exact tree blob and mode, and separately verifies this generated evidence file against the signed digest and exact tree blob."
