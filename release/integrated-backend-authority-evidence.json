@@ -209,7 +209,7 @@
       {
         "path": ".github/workflows/production-release-deployment-record.yml",
         "mode": "100644",
-        "object_id": "eacf3909dcbff86509111ddcde756ea6c938c4ef"
+        "object_id": "609c381abf093238e7737b9dcb1430ac72b387e3"
       },
       {
         "path": ".github/workflows/production-schema-c674-bootstrap.yml",
@@ -3184,12 +3184,12 @@
       {
         "path": "scripts/current429-release-binding-tests.mjs",
         "mode": "100644",
-        "object_id": "88c4efed53a3b8f5a282627e657e71d54ed94ce1"
+        "object_id": "7f38ae8b687d1c0904d9291753499ee7160e6a6e"
       },
       {
         "path": "scripts/current429-release-binding.mjs",
         "mode": "100644",
-        "object_id": "3c8a45661a75e62f9d27ec1345343ce9630a2a04"
+        "object_id": "d5aa2c14d385347778c2b20fa4f6e250d2d59aa7"
       },
       {
         "path": "scripts/custodial-atomic-commit-database-tests.mjs",
@@ -5564,7 +5564,7 @@
       {
         "path": "scripts/live-release-alignment-check.mjs",
         "mode": "100644",
-        "object_id": "2beabedab39218615bb8065f0bc8c4e9a85a0233"
+        "object_id": "a04408512409466dc8b120e850a7108f52253797"
       },
       {
         "path": "scripts/local-enrollment-retention-sql-tests.mjs",
@@ -7004,7 +7004,7 @@
       {
         "path": "scripts/record-production-release-deployment.mjs",
         "mode": "100644",
-        "object_id": "c1f93b0d10401cd9e30f5a82f6ac8c0be62e6a9a"
+        "object_id": "d51b1d74a5c681c2b54e5ec79284f3f3ebe128f9"
       },
       {
         "path": "scripts/record-repair-database-extension.mjs",
@@ -8760,6 +8760,11 @@
         "path": "scripts/verify-isolated-source-lease-state.mjs",
         "mode": "100644",
         "object_id": "7bf901b855236890d2327ede95c30892ed1a5575"
+      },
+      {
+        "path": "scripts/verify-render-activation.mjs",
+        "mode": "100644",
+        "object_id": "09bec307ee4336b97be6330ebde06852a65b7f21"
       },
       {
         "path": "scripts/visitor-attendance-boundary-tests.mjs",
@@ -12752,7 +12757,7 @@
         "object_id": "017e9f51b1e7e62fbf534830224101a49cfde99b"
       }
     ],
-    "authority_path_count": 2526,
+    "authority_path_count": 2527,
     "migration_path_count": 319,
     "generated_evidence_excluded_path": "release/integrated-backend-authority-evidence.json",
     "binding": "The executable cutover gate verifies one external Ed25519-signed release attestation, deterministically enumerates every tracked entry in its exact backend tree, rejects non-regular or symlink authority entries and forbidden index flags, compares every worktree byte sequence and mode with its exact tree blob and mode, and separately verifies this generated evidence file against the signed digest and exact tree blob."
