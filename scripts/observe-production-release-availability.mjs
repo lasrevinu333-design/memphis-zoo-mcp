@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-import {resolveReleaseSchemaTarget} from './production-target-schema-profile.mjs';
-import {createHash} from 'node:crypto';
+import {resolveActiveReleaseSchemaTarget} from './current429-release-binding.mjs';
+import {verifyExactPagesAssets} from './verify-exact-pages-assets.mjs';
 import assert from "node:assert/strict";
 import { lstatSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { isAbsolute, relative, resolve, sep } from "node:path";
@@ -12,8 +12,8 @@ import { assertSchedulerObservation,observeReleaseEndpoints,releaseMonitorEndpoi
 
 const root = realpathSync(resolve(fileURLToPath(new URL("..", import.meta.url))));
 const canonicalInput = JSON.parse(readFileSync(resolve(root, "release/schema-alignment-input.json"), "utf8"));
-const schemaTarget = resolveReleaseSchemaTarget(root);
-const profileSha256 = schemaTarget.profile ? createHash("sha256").update(readFileSync(resolve(root,"release/production-target-schema-profile.json"))).digest("hex") : null;
+const schemaTarget = resolveActiveReleaseSchemaTarget(root);
+const profileSha256 = schemaTarget.profileSha256;
 
 function outsideRoot(path) {
   const value = relative(root, path);
@@ -54,8 +54,10 @@ const report = { schema:'custodial.availability-observation.v1',started_at:new D
   release_target:null,probes:[],integrated_release:'unverified',failed_check:null };
 let check = 'configuration';
 try {
+assert.ok(!schemaTarget.forwardPending,'Verified production catalog binding is not yet available');
 const attestation = readReadonlyExternalAttestation(requiredEnv("LIVE_RELEASE_ATTESTATION_INPUT"));
 const schedulerInput = String(process.env.STATIC_WEEKLY_RELEASE_ATTESTATION_INPUT || '').trim();
+if(schemaTarget.forward)assert.ok(schedulerInput,'Exact split scheduler attestation required');
 const schedulerAttestation = schedulerInput ? readReadonlyExternalAttestation(schedulerInput) : attestation;
 report.release_target={release_id:attestation.release_id,backend_commit_sha:attestation.backend_commit_sha,
   scheduler_commit_sha:schedulerAttestation.backend_commit_sha,frontend_commit_sha:attestation.frontend_commit_sha,
@@ -103,6 +105,25 @@ assert.equal(health.required_schema_present, true, "backend required schema is i
 assert.equal(health.worker?.dead_letters, 0, "backend has dead operational jobs");
 assert.equal(health.worker?.expired_leases, 0, "backend has expired operational-job leases");
 assert.ok(healthProbe.elapsedMs <= 4_000, `backend dependency health exceeded four seconds (${healthProbe.elapsedMs.toFixed(0)} ms)`);
+if(schemaTarget.forward){
+  check='exact_pages_and_scheduler_subject';
+  const pages=await verifyExactPagesAssets({releaseUrl:requiredEnv('FRONTEND_RELEASE_MANIFEST_URL'),
+    deploymentUrl:requiredEnv('FRONTEND_DEPLOYMENT_MANIFEST_URL'),commit:attestation.frontend_commit_sha,
+    expectedDigest:canonicalInput.frontend_release_manifest_sha256});
+  assert.deepEqual(pages.frontend,frontend,'Observed Pages release changed between checks');
+  assert.deepEqual(pages.deployment,deployment,'Observed Pages deployment changed between checks');
+  const backendUrl=new URL(requiredEnv('BACKEND_RELEASE_MANIFEST_URL'));
+  const schedulerUrl=new URL(requiredEnv('STATIC_WEEKLY_CONTROL_PLANE_READY_URL'));
+  const response=await fetch(new URL('/scheduler-runtime-config',backendUrl),{redirect:'error',signal:AbortSignal.timeout(15000)});
+  assert.equal(response.ok,true,'The browser scheduler discovery endpoint is unavailable');
+  const discovery=await response.json();
+  assert.equal(discovery.ok,true);
+  assert.equal(new URL(discovery.data.public_url).origin,schedulerUrl.origin);
+  assert.equal(schedulerReady.release_identity?.deployment_fingerprint,schemaTarget.deploymentFingerprint);
+  assert.equal(schedulerReady.release_identity?.backend_evidence_sha256,schedulerAttestation.backend_evidence_sha256);
+  assert.equal(schedulerReady.data?.initial_fill_ready,true);
+  assert.equal(health.current429_callers_ready,true);
+}
 check='custodial_authority';
 assert.equal(authorityHealth.ok, true, "canonical custodial authority health endpoint failed");
 assert.equal(authorityHealth.data?.ok, true, "canonical custodial authority inventory is not green");
