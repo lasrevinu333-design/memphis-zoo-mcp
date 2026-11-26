@@ -2854,6 +2854,11 @@ export function createStaticWeeklyControlPlane({
           throw fail("static_weekly_staffing_source_unavailable");
         if (original?.source_id !== id || !original.compiler_input || !Array.isArray(original.compiler_input.slots))
           throw fail("static_weekly_staffing_registered_source_unavailable");
+        const ids = snapshot.roster.map(row=>row.slot_id);
+        if(ids.length>200||new Set(ids).size!==ids.length)throw fail("static_weekly_staffing_roster_unavailable");
+        const initialFill = await call(client,"static_weekly_initial_fill_slots",[ids]);
+        if(!Array.isArray(initialFill)||new Set(initialFill).size!==initialFill.length||initialFill.some(id=>!ids.includes(id)))
+          throw fail("static_weekly_staffing_fill_eligibility_unavailable");
         return {schema:"custodial.roster-source-details.v1",manager_id:actor.managerId,
           source_id:id,effective_start:date,week_start:week,authority_revision:revision,
           current_source_digest:postgresJsonbContentDigest(registered.compiler_input),
@@ -2861,7 +2866,7 @@ export function createStaticWeeklyControlPlane({
           registered_compiler_input:clone(original.compiler_input),
           compiler_input:clone(registered.compiler_input),current_roster:clone(snapshot.roster),
           publication_id:snapshot.current_publication?.publication_id || null,
-          phone_released:false};
+          initial_fill_slot_ids:initialFill,phone_released:false};
       });
     },
     async createVacantRosterSlot({ manager, slotId, slotLabel, expectedRevision, idempotencyKey }) {

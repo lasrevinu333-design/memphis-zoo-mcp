@@ -1241,7 +1241,7 @@ export function createMessagingRouter({ runReadOnlySql, runRpc, buildHealthPaylo
     return raw;
   }
 
-  async function buildMemphisReply({ userId = "", deviceId = "", threadId = "", body = "", sourceMessageId = "" } = {}) {
+  async function buildMemphisReply({ userId = "", deviceId = "", threadId = "", body = "", sourceMessageId = "", signal } = {}) {
     try {
       const directContact = await directContactReply(body, userId);
       if (directContact) {
@@ -1257,7 +1257,7 @@ export function createMessagingRouter({ runReadOnlySql, runRpc, buildHealthPaylo
         };
       }
       const routedBody = normalizeMemphisPromptForLocalRouting(body);
-      let reply = await memphisResponder.generateReply({ userId, deviceId, threadId, userMessage: routedBody, sourceMessageId });
+      let reply = await memphisResponder.generateReply({ userId, deviceId, threadId, userMessage: routedBody, sourceMessageId, signal });
       if (routedBody !== body) {
         reply = {
           ...reply,
@@ -1402,7 +1402,7 @@ export function createMessagingRouter({ runReadOnlySql, runRpc, buildHealthPaylo
     }
   }
 
-  async function processMemphisBotReplyJob(job = {}) {
+  async function processMemphisBotReplyJob(job = {}, mutationLease = {}) {
     const sourceMessageId = String(job.source_id || job.payload_json?.message_id || "").trim();
     if (!isUuid(sourceMessageId)) throw new Error("Memphis background job is missing its source message.");
     const sourceRows = await runReadOnlySql(`
@@ -1434,8 +1434,10 @@ export function createMessagingRouter({ runReadOnlySql, runRpc, buildHealthPaylo
       threadId: source.thread_id,
       body: source.body,
       sourceMessageId: source.id,
+      signal: mutationLease.signal,
     });
     await requireCurrentCohortMessageActor(source);
+    mutationLease.assertActive?.();
     const botMessage = await runRpc("msg_send_message", {
       p_thread_id: source.thread_id,
       p_sender_user_id: memphisUserId,
@@ -2428,7 +2430,6 @@ export function createMessagingRouter({ runReadOnlySql, runRpc, buildHealthPaylo
     }
   });
 
-  // MEDIUM #13: Use requireOpsManagerAuth on diagnose endpoint.
   router.post("/memphis/diagnose", requireOpsManagerAuth, async (req, res) => {
     res.setHeader('Cache-Control','private, no-store');
     try {

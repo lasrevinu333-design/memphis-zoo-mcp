@@ -674,20 +674,20 @@ function summarizeCoverageCandidates(rows = [], groupName = "") {
   return rows.slice(0, 6).map((row, index) => `#${index + 1} ${row.employee_name} scored ${Number(row.recommendation_score || 0).toFixed(1)}. ${row.explanation || ""}`.trim()).join(" ");
 }
 
-async function fetchThreadContext(runReadOnlySql, threadId) {
-  return await sharedFetchThreadContext(runReadOnlySql, threadId);
+async function fetchThreadContext(runReadOnlySql, turn) {
+  return await sharedFetchThreadContext(runReadOnlySql, turn);
 }
 
-async function fetchRecentThreadMessages(runReadOnlySql, threadId, limit = 10) {
-  return await sharedFetchRecentThreadMessages(runReadOnlySql, threadId, limit);
+async function fetchRecentThreadMessages(runReadOnlySql, turn, limit = 10) {
+  return await sharedFetchRecentThreadMessages(runReadOnlySql, turn, limit);
 }
 
 function formatRecentThreadMessages(messages = []) {
   return sharedFormatRecentThreadMessages(messages);
 }
 
-async function saveThreadContext(runRpc, threadId, context = {}) {
-  return await sharedSaveThreadContext(runRpc, threadId, context);
+async function saveThreadContext(runRpc, turn, context = {}) {
+  return await sharedSaveThreadContext(runRpc, turn, context);
 }
 
 async function getDefaultServiceDate(runReadOnlySql) {
@@ -779,6 +779,11 @@ function rewriteFollowUpWithContext(text = "", threadContext = {}) {
   const lastLocationCode = String(threadContext?.last_location_code || "").trim();
   const lastQuestionShape = String(threadContext?.context_json?.last_question_shape || "").trim();
   const lastSubjectKind = String(threadContext?.context_json?.last_subject_kind || "").trim();
+
+  if (/\b(events?|tickets?|maintenance|work|assignment|schedule|covers?)\b/i.test(raw)) return raw;
+  const hasNewLocation = Boolean(findLocationCode(raw) || hasLocationKeyword(raw));
+  if (lastIntent === "upcoming_events") return `events ${hasNewLocation ? '' : lastGroupName} ${raw}`.trim();
+  if (lastIntent === "open_tickets") return `open tickets ${hasNewLocation ? '' : lastLocationCode} ${raw}`.trim();
 
   if ((lastIntent === "current_owner" || lastQuestionShape === "current_owner") && (lastGroupName || lastLocationCode)) {
     const ownerSubject = lastSubjectKind === "group" && lastGroupName
@@ -993,11 +998,11 @@ function mergeContextDate(text, threadContext = {}, explicitServiceDate = null) 
   if (explicitServiceDate) return explicitServiceDate;
   const direct = extractExplicitDate(text);
   if (direct) return direct;
-  return threadContext?.last_service_date || null;
+  return isFollowUpPrompt(text) ? (threadContext?.last_service_date || null) : null;
 }
 
-async function fetchWeatherForMemphisTn(location = DEFAULT_WEATHER_LOCATION) {
-  return await sharedFetchWeatherForMemphisTn(location);
+async function fetchWeatherForMemphisTn(location = DEFAULT_WEATHER_LOCATION, { signal } = {}) {
+  return await sharedFetchWeatherForMemphisTn(location, { signal });
 }
 
 // MEDIUM #4: Removed duplicated weatherCodeToText — already defined in memphis-ai-weather.js module.
@@ -1011,7 +1016,7 @@ function sanitizeUserMessageForPrompt(text) {
   return sanitized;
 }
 
-async function tryGeminiConversation({ apiKey, userMessage, webEnabled, threadContext, recentMessages = [] }) {
+async function tryGeminiConversation({ apiKey, userMessage, webEnabled, threadContext, recentMessages = [], signal }) {
   const generalKnowledge = isBroadGeneralQuestion(userMessage);
   const locationHint = isWeatherQuestion(userMessage) ? `The default weather location is ${DEFAULT_WEATHER_LOCATION}. If the user says here, local, or asks weather without another city, use ${DEFAULT_WEATHER_LOCATION}.` : "";
   const priorHint = threadContext?.last_subject_type === "weather" ? `Previous exchange was about weather in ${threadContext?.context_json?.weather_location || DEFAULT_WEATHER_LOCATION}.` : "";
@@ -1048,6 +1053,7 @@ async function tryGeminiConversation({ apiKey, userMessage, webEnabled, threadCo
   contents.push({ role: "user", parts: [{ text: `--- Current user message ---\n${sanitizeUserMessageForPrompt(promptBase)}` }] });
   const response = await fetchWithTimeout(`${GEMINI_BASE_URL}/${encodeURIComponent(DEFAULT_MODEL)}:generateContent`, {
     method: "POST",
+    signal,
     headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
     body: JSON.stringify({
       systemInstruction: { parts: [{ text: systemInstruction }] },
@@ -1083,6 +1089,7 @@ export function createMemphisResponder({ runReadOnlySql, runRpc }) {
     if (name === "get_upcoming_events") {
       const days = toSafeInt(args.days, 14, 1, 60);
       const area = String(args.area || "").trim();
+      const serviceDate = normalizeDate(args.service_date);
       const manager = args.manager === true;
       const employeeId = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(args.employee_id || '')
         ? args.employee_id : null;
@@ -1115,8 +1122,8 @@ export function createMemphisResponder({ runReadOnlySql, runRpc }) {
           and (place.authority->>'admissible')::boolean is true
           ${manager ? '' : `and (e.audience_scope in ('assigned_location','all_working_employees')
             ${employeeId ? `or (e.audience_scope = 'specific_employees' and '${esc(employeeId)}'::uuid = any(e.audience_employee_ids))` : ''})`}
-          and coalesce(e.end_date, e.event_date) >= (now() at time zone 'America/Chicago')::date
-          and e.event_date <= (now() at time zone 'America/Chicago')::date + ${days}
+          and coalesce(e.end_date, e.event_date) >= ${serviceDate ? `'${esc(serviceDate)}'::date` : "(now() at time zone 'America/Chicago')::date"}
+          and e.event_date <= ${serviceDate ? `'${esc(serviceDate)}'::date` : `(now() at time zone 'America/Chicago')::date + ${days}`}
           ${area ? `and (
             coalesce(nullif(place.authority->>'primary_display_name',''),nullif(e.display_location, ''), ev.display_name, lg.group_name) ilike ${sqlLikeLiteral(area)}
             or ev.venue_code ilike ${sqlLikeLiteral(area)}
@@ -1404,10 +1411,9 @@ export function createMemphisResponder({ runReadOnlySql, runRpc }) {
     throw new Error(`Unknown Memphis tool: ${name}`);
   }
 
-  async function generateSystemReply(userMessage, { deviceId = "", threadId = "", userRole = "", viewerIdentity = null } = {}) {
+  async function generateSystemReply(userMessage, { deviceId = "", userRole = "", viewerIdentity = null, threadContext = {}, route = {}, saveContext = async () => {}, signal } = {}) {
     const isManager = String(userRole || "").trim().toLowerCase() === "manager";
     const canReadOperations = isManager || String(userRole || '').trim().toLowerCase() === 'employee';
-    const threadContext = await fetchThreadContext(runReadOnlySql, threadId);
     const rewrittenMessage = rewriteFollowUpWithContext(userMessage, threadContext);
     const text = promptForMatching(rewrittenMessage).trim();
     const lower = text.toLowerCase();
@@ -1415,7 +1421,8 @@ export function createMemphisResponder({ runReadOnlySql, runRpc }) {
     const explicitDate = extractExplicitDate(text);
     const explicitToday = /\btoday\b/i.test(text);
     const weekdayRef = extractWeekdayReference(text);
-    let relativeServiceDate = explicitToday ? todayServiceDate : (mergeContextDate(text, threadContext, explicitDate) || todayServiceDate);
+    let relativeServiceDate = explicitToday ? todayServiceDate : (mergeContextDate(userMessage, threadContext, explicitDate) || todayServiceDate);
+    const asksExactDate = Boolean(explicitDate || explicitToday || weekdayRef || inferRelativeDateOffset(text) !== 0);
     if (!explicitDate && weekdayRef && todayServiceDate) {
       relativeServiceDate = computeWeekdayDate(todayServiceDate, weekdayRef.weekday, weekdayRef.modifier) || relativeServiceDate;
     } else if (!explicitDate && !weekdayRef) {
@@ -1427,7 +1434,7 @@ export function createMemphisResponder({ runReadOnlySql, runRpc }) {
     if (isContactLookupPrompt(text)) {
       const contactReply = await answerInternalContactQuestion(runReadOnlySql, text, userRole);
       if (contactReply) {
-        await saveThreadContext(runRpc, threadId, {
+        await saveContext({
           last_intent: "internal_contact_lookup",
           last_service_date: relativeServiceDate,
           last_subject_type: "contact",
@@ -1442,13 +1449,13 @@ export function createMemphisResponder({ runReadOnlySql, runRpc }) {
         ? await resolveAreaRow(runReadOnlySql, relativeServiceDate, text, threadContext)
         : null;
       const weekly = await generateWeeklyScheduleReply({ runReadOnlySql, runRpc, text, todayServiceDate, relativeServiceDate, areaTarget });
-      await saveThreadContext(runRpc, threadId, { last_intent: areaTarget ? "weekly_area_schedule" : "weekly_staff_schedule", last_group_name: areaTarget?.group_name || null, last_service_date: weekly.meta?.dates?.[0] || relativeServiceDate, last_subject_type: areaTarget ? "group" : "summary", context_json: { dates: weekly.meta?.dates || [], last_question_shape: areaTarget ? "weekly_area_schedule" : "weekly_staff_schedule", last_subject_kind: areaTarget ? "group" : "staffing", last_subject_label: areaTarget?.group_name || null } });
+      await saveContext({ last_intent: areaTarget ? "weekly_area_schedule" : "weekly_staff_schedule", last_group_name: areaTarget?.group_name || null, last_service_date: weekly.meta?.dates?.[0] || relativeServiceDate, last_subject_type: areaTarget ? "group" : "summary", context_json: { dates: weekly.meta?.dates || [], last_question_shape: areaTarget ? "weekly_area_schedule" : "weekly_staff_schedule", last_subject_kind: areaTarget ? "group" : "staffing", last_subject_label: areaTarget?.group_name || null } });
       return weekly;
     }
 
     if (shouldTreatAsPureOpener(text)) {
       const subjectType = isWeatherQuestion(text) ? "weather" : "conversation";
-      await saveThreadContext(runRpc, threadId, {
+      await saveContext({
         last_intent: "conversation",
         last_service_date: relativeServiceDate,
         last_subject_type: subjectType,
@@ -1462,8 +1469,8 @@ export function createMemphisResponder({ runReadOnlySql, runRpc }) {
     if (isWeatherQuestion(text)) {
       const location = inferWeatherLocation(text, threadContext) || DEFAULT_WEATHER_LOCATION;
       try {
-        const weather = await fetchWeatherForMemphisTn(location);
-        await saveThreadContext(runRpc, threadId, {
+        const weather = await fetchWeatherForMemphisTn(location, { signal });
+        await saveContext({
           last_intent: "weather",
           last_service_date: relativeServiceDate,
           last_subject_type: "weather",
@@ -1471,7 +1478,7 @@ export function createMemphisResponder({ runReadOnlySql, runRpc }) {
         });
         return { text: summarizeWeatherPayload(weather), meta: { fallback: true, mode: "local_weather_direct" } };
       } catch (error) {
-        await saveThreadContext(runRpc, threadId, {
+        await saveContext({
           last_intent: "weather",
           last_service_date: relativeServiceDate,
           last_subject_type: "weather",
@@ -1486,7 +1493,7 @@ export function createMemphisResponder({ runReadOnlySql, runRpc }) {
       const identity = isManager ? viewerIdentity : (deviceId ? await fetchDeviceIdentity(runReadOnlySql, deviceId) : null);
       const name = assignedEmployee?.assigned_employee_name || identity?.display_name || identity?.user_name || "";
       if (name) {
-        await saveThreadContext(runRpc, threadId, { last_intent: "self_identity", last_employee_name: name, last_subject_type: "employee", context_json: mergeContextJson(threadContext, { last_question_shape: "self_identity", last_subject_kind: "employee", last_subject_label: name }) });
+        await saveContext({ last_intent: "self_identity", last_employee_name: name, last_subject_type: "employee", context_json: mergeContextJson(threadContext, { last_question_shape: "self_identity", last_subject_kind: "employee", last_subject_label: name }) });
         return { text: `You are ${name}.`, meta: { fallback: true, mode: "local_self_identity" } };
       }
       return { text: "I do not have your assigned identity on this device yet.", meta: { fallback: true, mode: "local_self_identity_missing" } };
@@ -1500,8 +1507,8 @@ export function createMemphisResponder({ runReadOnlySql, runRpc }) {
       };
     }
 
-    const asksEventListing = /\b(events?|upcoming|coming up|happening)\b/i.test(text)
-      && !/\b(custodian|custodians|custodial|who has|who covers|who owns|assigned|assignment|assignments|clean|cleans|cleaning|schedule|weekly|each week|work|working|staff|staffing)\b/i.test(text);
+    const asksEventListing = route.intent === "events" || (/\b(events?|upcoming|coming up|happening)\b/i.test(text)
+      && !/\b(custodian|custodians|custodial|who has|who covers|who owns|assigned|assignment|assignments|clean|cleans|cleaning|schedule|weekly|each week|work|working|staff|staffing)\b/i.test(text));
     if (asksEventListing) {
       const areaRow = await resolveAreaRow(runReadOnlySql, relativeServiceDate, text, threadContext);
       const eventArea = areaRow?.group_name === "Event Center" && !/\b(event center|event centre|ec)\b/i.test(text) ? "" : (areaRow?.group_name || "");
@@ -1509,12 +1516,12 @@ export function createMemphisResponder({ runReadOnlySql, runRpc }) {
         && assignedEmployee?.employee_active === true ? assignedEmployee.assigned_employee_id : null;
       let data;
       try {
-        data = await executeTool("get_upcoming_events", { days: 14, area: eventArea, manager: isManager, employee_id: employeeId });
+        data = await executeTool("get_upcoming_events", { days: 14, area: eventArea, manager: isManager, employee_id: employeeId, service_date: asksExactDate ? relativeServiceDate : null });
       } catch {
         return { text: "I couldn't verify the published event records right now. Please try Events again later.",
           meta: { fallback: true, mode: "local_events", source_state: "unavailable", sources: ["events_app_events"] } };
       }
-      await saveThreadContext(runRpc, threadId, { last_intent: "upcoming_events", last_group_name: areaRow?.group_name || null, last_service_date: relativeServiceDate, last_subject_type: "group", context_json: mergeContextJson(threadContext, { last_question_shape: "upcoming_events", last_subject_kind: "group", last_subject_label: areaRow?.group_name || null }) });
+      await saveContext({ last_intent: "upcoming_events", last_group_name: areaRow?.group_name || null, last_service_date: relativeServiceDate, last_subject_type: "group", context_json: mergeContextJson(threadContext, { last_question_shape: "upcoming_events", last_subject_kind: "group", last_subject_label: areaRow?.group_name || null }) });
       return { text: `${summarizeEvents(data.events)} Published event records checked ${data.source_checked_at}. Outlook collection completeness is not verified.`,
         meta: { fallback: true, mode: "local_events", source_state: "snapshot", source_checked_at: data.source_checked_at,
           mailbox_completeness_verified: false, sources: ["events_app_events", "event_venues", "location_groups"] } };
@@ -1523,8 +1530,12 @@ export function createMemphisResponder({ runReadOnlySql, runRpc }) {
     // H3: Use word-boundary regex with maintenance context to avoid misrouting
     // (e.g., "I have a ticket for the event" should not trigger maintenance tickets).
     if (canReadOperations && /\b(tickets?|maintenance|broken|out of order|repair|fixture)\b/i.test(text) && !asksEventListing) {
+      if (asksExactDate && relativeServiceDate !== todayServiceDate) return {
+        text: 'I can check tickets that are open now. Choose today for the current list.',
+        meta: { fallback: true, mode: 'local_tickets', source_state: 'date_unavailable', sources: [] },
+      };
       const data = await executeTool("get_open_tickets", { location: findLocationCode(text) || "" });
-      await saveThreadContext(runRpc, threadId, { last_intent: "open_tickets", last_location_code: findLocationCode(text) || null, last_service_date: relativeServiceDate, last_subject_type: "location" });
+      await saveContext({ last_intent: "open_tickets", last_location_code: findLocationCode(text) || null, last_service_date: relativeServiceDate, last_subject_type: "location" });
       return { text: summarizeTickets(data.tickets, findLocationCode(text)), meta: { fallback: true, mode: "local_tickets", sources: ["v_open_maintenance_tickets"] } };
     }
 
@@ -1533,13 +1544,13 @@ export function createMemphisResponder({ runReadOnlySql, runRpc }) {
     if (isManager && /\b(pto|p\.?t\.?o\.?|time off|callout|call out|sick|vacation|absent|absence|absences|out on|out today|out tomorrow|who is out|who's out)\b/i.test(text) && !isContradictionFollowUp(text)) {
       const employeeName = await guessEmployeeName(runRpc, text) || (shouldUseEmployeeContext(text) ? threadContext?.last_employee_name : "") || "";
       const data = await executeTool("get_absence_coverage", { employee_name: employeeName, service_date: relativeServiceDate });
-      await saveThreadContext(runRpc, threadId, { last_intent: "absence_coverage", last_employee_name: employeeName || null, last_service_date: relativeServiceDate, last_subject_type: "employee" });
+      await saveContext({ last_intent: "absence_coverage", last_employee_name: employeeName || null, last_service_date: relativeServiceDate, last_subject_type: "employee" });
       return { text: summarizeAbsenceCoverage(data, employeeName), meta: { fallback: true, mode: "local_absence_coverage", sources: ["custodial_memphis_schedule_day", "static_weekly_v6_read_schedule_segments"] } };
     }
 
     if ((lower.includes("my schedule") || lower === "schedule" || lower.includes("what am i assigned") || lower.includes("what am i doing today")) && assignedEmployee?.assigned_employee_name) {
       const data = await executeTool("get_my_schedule", { device_id: deviceId, service_date: relativeServiceDate });
-      await saveThreadContext(runRpc, threadId, { last_intent: "my_schedule", last_employee_name: data.employee_name || assignedEmployee.assigned_employee_name, last_service_date: relativeServiceDate, last_subject_type: "employee", context_json: mergeContextJson(threadContext, { last_question_shape: "my_schedule", last_subject_kind: "employee", last_subject_label: data.employee_name || assignedEmployee.assigned_employee_name }) });
+      await saveContext({ last_intent: "my_schedule", last_employee_name: data.employee_name || assignedEmployee.assigned_employee_name, last_service_date: relativeServiceDate, last_subject_type: "employee", context_json: mergeContextJson(threadContext, { last_question_shape: "my_schedule", last_subject_kind: "employee", last_subject_label: data.employee_name || assignedEmployee.assigned_employee_name }) });
       return { text:data.work_status==='unavailable'?`I can't verify your current published schedule for ${data.service_date}.`
         :summarizeEmployeeAssignments(data.assignments, data.employee_name || assignedEmployee.assigned_employee_name,
           data.service_date,{scheduled_off:data.work_status==='off',employee_name:data.employee_name}),
@@ -1550,7 +1561,7 @@ export function createMemphisResponder({ runReadOnlySql, runRpc }) {
       const areaRow = await resolveAreaRow(runReadOnlySql, relativeServiceDate, text, threadContext);
       const timeWindow = extractTimeWindow(text) || {};
       const data = await executeTool("get_coverage_candidates", { service_date: relativeServiceDate, area: areaRow?.group_name || text, coverage_start: timeWindow.start, coverage_end: timeWindow.end });
-      await saveThreadContext(runRpc, threadId, { last_intent: "coverage_candidates", last_group_name: areaRow?.group_name || null, last_service_date: relativeServiceDate, last_subject_type: "group", context_json: { coverage_start: data.coverage_start || null, coverage_end: data.coverage_end || null } });
+      await saveContext({ last_intent: "coverage_candidates", last_group_name: areaRow?.group_name || null, last_service_date: relativeServiceDate, last_subject_type: "group", context_json: { coverage_start: data.coverage_start || null, coverage_end: data.coverage_end || null } });
       return { text: data.availability_status==='unavailable'
         ? `I can't verify current published coverage for ${relativeServiceDate}.`
         : `${data.open_segments.length?`Current published open work exists for ${data.group_name || 'that area'}.`:`I do not see current published open work for ${data.group_name || 'that area'}.`} I can't rank qualified replacement candidates from an accepted current source. A manager needs to review and confirm any coverage change.`,
@@ -1560,21 +1571,21 @@ export function createMemphisResponder({ runReadOnlySql, runRpc }) {
     if (/(open segments|what is open|what's open|anything open|any open segments|uncovered|unassigned)/i.test(lower)) {
       const areaRow = await resolveAreaRow(runReadOnlySql, relativeServiceDate, text, threadContext);
       const data = await executeTool("get_open_segments", { service_date: relativeServiceDate, area: areaRow?.group_name || "" });
-      await saveThreadContext(runRpc, threadId, { last_intent: "open_segments", last_group_name: areaRow?.group_name || null, last_service_date: relativeServiceDate, last_subject_type: "group" });
+      await saveContext({ last_intent: "open_segments", last_group_name: areaRow?.group_name || null, last_service_date: relativeServiceDate, last_subject_type: "group" });
       return { text: data.availability_status==='unavailable'?`I can't verify current published open segments for ${data.service_date}.`:summarizeOpenSegments(data.open_segments, data.service_date), meta: { fallback: true, mode: "local_open_segments", sources: ["custodial_memphis_schedule_day", "static_weekly_v6_read_schedule_segments"] } };
     }
 
     if (/(load|workload|heaviest|busy)/i.test(lower)) {
       const employeeName = await guessEmployeeName(runRpc, text) || (shouldUseEmployeeContext(text) ? threadContext?.last_employee_name : "") || "";
       const data = await executeTool("get_employee_load_summary", { service_date: relativeServiceDate, employee_name: employeeName });
-      await saveThreadContext(runRpc, threadId, { last_intent: "employee_load_summary", last_employee_name: employeeName || null, last_service_date: relativeServiceDate, last_subject_type: employeeName ? "employee" : "summary" });
+      await saveContext({ last_intent: "employee_load_summary", last_employee_name: employeeName || null, last_service_date: relativeServiceDate, last_subject_type: employeeName ? "employee" : "summary" });
       return { text: data.availability_status==='unavailable'?`I can't verify current published workload for ${data.service_date}.`:summarizeLoadSummary(data.load_rows, data.service_date), meta: { fallback: true, mode: "local_load_summary", sources: ["custodial_memphis_schedule_day", "static_weekly_v6_read_schedule_segments"] } };
     }
 
     if (/(why is .* open|why is .* uncovered|why open)/i.test(lower)) {
       const areaRow = await resolveAreaRow(runReadOnlySql, relativeServiceDate, text, threadContext);
       const data = await executeTool("explain_open_segment", { service_date: relativeServiceDate, area: areaRow?.group_name || text });
-      await saveThreadContext(runRpc, threadId, { last_intent: "explain_open_segment", last_group_name: areaRow?.group_name || null, last_service_date: relativeServiceDate, last_subject_type: "group" });
+      await saveContext({ last_intent: "explain_open_segment", last_group_name: areaRow?.group_name || null, last_service_date: relativeServiceDate, last_subject_type: "group" });
       if(data.availability_status==='unavailable')return {text:`I can't verify current published open work for ${relativeServiceDate}.`,meta:{fallback:true,mode:'local_explain_open'}};
       if (!data.open_segments?.length) return { text: `I do not see an open segment for ${areaRow?.group_name || text} on ${relativeServiceDate}.`, meta: { fallback: true, mode: "local_explain_open" } };
       return { text: summarizeOpenSegments(data.open_segments, data.service_date), meta: { fallback: true, mode: "local_explain_open" } };
@@ -1585,7 +1596,7 @@ export function createMemphisResponder({ runReadOnlySql, runRpc }) {
       const employeeName = await guessEmployeeName(runRpc, text) || (shouldUseEmployeeContext(text) ? threadContext?.last_employee_name : "") || "";
       if (employeeName) {
         const profile = await executeTool("get_employee_profile", { employee_name: employeeName });
-        await saveThreadContext(runRpc, threadId, { last_intent: "employee_profile", last_employee_name: employeeName, last_service_date: relativeServiceDate, last_subject_type: "employee" });
+        await saveContext({ last_intent: "employee_profile", last_employee_name: employeeName, last_service_date: relativeServiceDate, last_subject_type: "employee" });
         return { text: summarizeEmployeeProfile(profile), meta: { fallback: true, mode: "local_employee_profile" } };
       }
     }
@@ -1596,7 +1607,7 @@ export function createMemphisResponder({ runReadOnlySql, runRpc }) {
       const query = code || text || threadContext?.last_group_name || "";
       const data = await executeTool("get_location_details", { location: query });
       if (data?.location) {
-        await saveThreadContext(runRpc, threadId, { last_intent: "location_details", last_group_name: data.location.location_name || null, last_location_code: data.location.location_code || null, last_service_date: relativeServiceDate, last_subject_type: "location" });
+        await saveContext({ last_intent: "location_details", last_group_name: data.location.location_name || null, last_location_code: data.location.location_code || null, last_service_date: relativeServiceDate, last_subject_type: "location" });
         return { text: summarizeLocationDetails(data), meta: { fallback: true, mode: "local_location_details", sources: ["locations", "location_groups"] } };
       }
     }
@@ -1607,7 +1618,7 @@ export function createMemphisResponder({ runReadOnlySql, runRpc }) {
       const explicitLocationCode = findLocationCode(text);
       const shouldTreatAsLocationOwner = Boolean(!areaRow?.group_name && (explicitLocationCode || locationRow?.location_code));
       const ownerText = await summarizeOwnerQuestion(runReadOnlySql, runRpc, relativeServiceDate, todayServiceDate, text, threadContext);
-      await saveThreadContext(runRpc, threadId, {
+      await saveContext({
         last_intent: "current_owner",
         last_location_code: shouldTreatAsLocationOwner ? (locationRow?.location_code || explicitLocationCode || threadContext?.last_location_code || null) : null,
         last_group_name: areaRow?.group_name || locationRow?.group_names?.[0] || threadContext?.last_group_name || null,
@@ -1632,11 +1643,11 @@ export function createMemphisResponder({ runReadOnlySql, runRpc }) {
         // H9: Check if this location's group is reminder-only.
         const areaRow = await resolveAreaRow(runReadOnlySql, relativeServiceDate, text, threadContext);
         if (areaRow?.group_code && isReminderOnlyGroup(areaRow.group_code)) {
-          await saveThreadContext(runRpc, threadId, { last_intent: "scan_state_reminder_only", last_location_code: code, last_service_date: relativeServiceDate, last_subject_type: "location" });
+          await saveContext({ last_intent: "scan_state_reminder_only", last_location_code: code, last_service_date: relativeServiceDate, last_subject_type: "location" });
           return { text: `${areaRow.group_name || code} is a reminder-only assignment — no NFC scan tracking or dashboard status required.`, meta: { fallback: true, mode: "local_scan_reminder_only", sources: ["location-classification"] } };
         }
         const stateValue = await executeTool("get_scan_state", { location_code: code });
-        await saveThreadContext(runRpc, threadId, { last_intent: "scan_state", last_location_code: code, last_service_date: relativeServiceDate, last_subject_type: "location" });
+        await saveContext({ last_intent: "scan_state", last_location_code: code, last_service_date: relativeServiceDate, last_subject_type: "location" });
         return { text: joinBullets([
           formatLead("Scan state", stateValue.suggested_action || stateValue.status || "available"),
           stateValue.location_name || stateValue.location_code ? `Location: ${stateValue.location_name || stateValue.location_code}.` : "",
@@ -1647,7 +1658,7 @@ export function createMemphisResponder({ runReadOnlySql, runRpc }) {
 
     if (!hasLocationKeyword(text) && !findLocationCode(text) && /\b(who works|who work|who is working|who's working|who all works|which custodians work|which ops managers work|would is working|staff|staffing|custodian|custodians|scheduled)\b/i.test(text)) {
       const daily = await generateDailyStaffScheduleReply({ runReadOnlySql, runRpc, serviceDate: relativeServiceDate, queryText: text });
-      await saveThreadContext(runRpc, threadId, { last_intent: "daily_staff_schedule", last_service_date: relativeServiceDate, last_subject_type: "summary", context_json: mergeContextJson(threadContext, { last_question_shape: "daily_staff_schedule", last_subject_kind: "staffing" }) });
+      await saveContext({ last_intent: "daily_staff_schedule", last_service_date: relativeServiceDate, last_subject_type: "summary", context_json: mergeContextJson(threadContext, { last_question_shape: "daily_staff_schedule", last_subject_kind: "staffing" }) });
       return daily;
     }
 
@@ -1655,7 +1666,7 @@ export function createMemphisResponder({ runReadOnlySql, runRpc }) {
       const employeeName = await guessEmployeeName(runRpc, text) || (shouldUseEmployeeContext(text) ? threadContext?.last_employee_name : "") || "";
       if (employeeName) {
         const workStatus = await executeTool("get_employee_work_status", { employee_name: employeeName, service_date: relativeServiceDate });
-        await saveThreadContext(runRpc, threadId, {
+        await saveContext({
           last_intent: "employee_work_status",
           last_employee_name: workStatus?.employee_name || employeeName,
           last_service_date: relativeServiceDate,
@@ -1671,7 +1682,7 @@ export function createMemphisResponder({ runReadOnlySql, runRpc }) {
       }
       const areaRow = await resolveAreaRow(runReadOnlySql, relativeServiceDate, text, threadContext);
       const data = await executeTool("get_area_schedule", { area: areaRow?.group_name || text, service_date: relativeServiceDate });
-      await saveThreadContext(runRpc, threadId, { last_intent: "area_schedule", last_group_name: areaRow?.group_name || data.group_name || null, last_service_date: relativeServiceDate, last_subject_type: "group", context_json: mergeContextJson(threadContext, { last_question_shape: "area_schedule", last_subject_kind: "group", last_subject_label: areaRow?.group_name || data.group_name || null }) });
+      await saveContext({ last_intent: "area_schedule", last_group_name: areaRow?.group_name || data.group_name || null, last_service_date: relativeServiceDate, last_subject_type: "group", context_json: mergeContextJson(threadContext, { last_question_shape: "area_schedule", last_subject_kind: "group", last_subject_label: areaRow?.group_name || data.group_name || null }) });
       if(data.availability_status==='unavailable')return {text:`I can't verify a current published assignment for ${areaRow?.group_name||data.group_name||'that area'} on ${relativeServiceDate}.`,
         meta:{fallback:true,mode:'local_area_schedule',sources:['custodial_memphis_schedule_day','static_weekly_v6_read_schedule_segments']}};
       const noAssignmentsText = data.service_date && data.service_date > todayServiceDate
@@ -1684,7 +1695,7 @@ export function createMemphisResponder({ runReadOnlySql, runRpc }) {
     // not part of the employee query or reply projection.
     if (canReadOperations && (/\b(dashboard|summary|status|metrics|attendance|guests?|visitors?|overdue|due soon)\b/i.test(text))) {
       const data = await executeTool("get_dashboard_summary", { employee: !isManager });
-      await saveThreadContext(runRpc, threadId, { last_intent: "dashboard_summary", last_service_date: relativeServiceDate, last_subject_type: "summary" });
+      await saveContext({ last_intent: "dashboard_summary", last_service_date: relativeServiceDate, last_subject_type: "summary" });
       const attendanceOnly = /\b(attendance|guest|guests|visitor|visitors)\b/i.test(text);
       const fetchedAt=Date.parse(String(data.attendance?.fetched_at||''));
       const age=Date.now()-fetchedAt;
@@ -1698,7 +1709,7 @@ export function createMemphisResponder({ runReadOnlySql, runRpc }) {
 
     const weatherLocation = inferWeatherLocation(text, threadContext);
     const subjectType = isWeatherQuestion(text) ? "weather" : (isGeneralKnowledgeQuestion(text) ? "general_knowledge" : "generic");
-    await saveThreadContext(runRpc, threadId, { last_intent: "generic", last_service_date: relativeServiceDate, last_subject_type: subjectType, context_json: mergeContextJson(threadContext, weatherLocation ? { weather_location: weatherLocation, last_question_shape: "generic" } : { last_question_shape: "generic" }) });
+    await saveContext({ last_intent: "generic", last_service_date: relativeServiceDate, last_subject_type: subjectType, context_json: mergeContextJson(threadContext, weatherLocation ? { weather_location: weatherLocation, last_question_shape: "generic" } : { last_question_shape: "generic" }) });
     return { text: genericConversationalFallback(text, threadContext), meta: { fallback: true, mode: "local_generic" } };
   }
 
@@ -1709,7 +1720,7 @@ export function createMemphisResponder({ runReadOnlySql, runRpc }) {
     "tickets", "scan_state", "dashboard", "events"
   ]);
 
-  async function generateReply({ deviceId = "", userId = "", userMessage = "", threadId = "", sourceMessageId = "" }) {
+  async function generateReply({ deviceId = "", userId = "", userMessage = "", threadId = "", sourceMessageId = "", signal }) {
     const _userId = String(userId || "").trim();
     const identity = await fetchResponderIdentity(runReadOnlySql, _userId, deviceId, sourceMessageId);
     if (_userId && !identity) {
@@ -1717,20 +1728,29 @@ export function createMemphisResponder({ runReadOnlySql, runRpc }) {
         meta:{fallback:true,mode:'identity_unavailable'}};
     }
 
-    const threadContext = await fetchThreadContext(runReadOnlySql, threadId);
+    signal?.throwIfAborted();
+    const turn = { threadId, userId: _userId, sourceMessageId };
+    const useContext = isFollowUpPrompt(userMessage) || shouldUseEmployeeContext(userMessage) || isContradictionFollowUp(userMessage);
+    const threadContext = useContext ? await fetchThreadContext(runReadOnlySql, turn).catch(() => ({})) : {};
+    const saveContext = async patch => {
+      signal?.throwIfAborted();
+      return saveThreadContext(runRpc, turn, patch).catch(() => null);
+    };
     const rewrittenMessage = rewriteFollowUpWithContext(userMessage, threadContext);
     const effectiveUserMessage = String(rewrittenMessage || "").trim() || userMessage;
 
     const apiKey = getGeminiApiKey(["MEMPHIS_GEMINI_API_KEY"]);
     const webEnabled = allowWebSearch({ deviceId, identityRole: identity?.role || "" });
-    const recentMessages = await fetchRecentThreadMessages(runReadOnlySql, threadId, 10);
     const route = classifyMemphisIntentLocal(effectiveUserMessage, threadContext);
+    const local = () => generateSystemReply(userMessage, {
+      deviceId, userRole: identity?.role || "", viewerIdentity:identity, threadContext, route, saveContext, signal,
+    });
     if (route.clarification && route.confidence < 0.35) {
       return annotateMemphisReply({ text: route.clarification, meta: { fallback: true, mode: "local_clarification" } }, route, [], ["low_intent_confidence"]);
     }
 
     if (isMemphisIdentityQuestion(effectiveUserMessage)) {
-      await saveThreadContext(runRpc, threadId, {
+      await saveContext({
         last_intent: "memphis_identity",
         last_subject_type: "conversation",
         context_json: mergeContextJson(threadContext, {
@@ -1755,36 +1775,39 @@ export function createMemphisResponder({ runReadOnlySql, runRpc }) {
       || (route.confidence >= 0.5 && !isGeneralKnowledgeQuestion(effectiveUserMessage));
 
     if (!apiKey || explicitSystem) {
-      const reply = await generateSystemReply(effectiveUserMessage, { deviceId, threadId, userRole: identity?.role || "", viewerIdentity:identity });
+      const reply = await local();
       return annotateMemphisReply(reply, route, reply?.meta?.sources || []);
     }
 
     if (isWeatherQuestion(effectiveUserMessage)) {
       const location = inferWeatherLocation(effectiveUserMessage, threadContext) || DEFAULT_WEATHER_LOCATION;
       try {
-        const weather = await fetchWeatherForMemphisTn(location);
-        await saveThreadContext(runRpc, threadId, { last_intent: "weather", last_subject_type: "weather", context_json: mergeContextJson(threadContext, { weather_location: location, last_question_shape: "weather", last_subject_kind: "weather", last_subject_label: location }) });
+        const weather = await fetchWeatherForMemphisTn(location, { signal });
+        await saveContext({ last_intent: "weather", last_subject_type: "weather", context_json: mergeContextJson(threadContext, { weather_location: location, last_question_shape: "weather", last_subject_kind: "weather", last_subject_label: location }) });
         return annotateMemphisReply({ text: summarizeWeatherPayload(weather), meta: { fallback: false, provider: "weather_direct", mode: "conversation_weather_direct", source: "open_meteo", location } }, route, ["open_meteo"], []);
       } catch (error) {
         console.error("memphis direct weather path failed:", error);
-        await saveThreadContext(runRpc, threadId, { last_intent: "weather", last_subject_type: "weather", context_json: mergeContextJson(threadContext, { weather_location: location, last_question_shape: "weather", last_subject_kind: "weather", last_subject_label: location }) });
+        await saveContext({ last_intent: "weather", last_subject_type: "weather", context_json: mergeContextJson(threadContext, { weather_location: location, last_question_shape: "weather", last_subject_kind: "weather", last_subject_label: location }) });
         return annotateMemphisReply({ text: `I could not pull live weather for ${location} right now. I am not going to guess.`, meta: { fallback: true, provider: "weather_direct", mode: "conversation_weather_failed", source: "open_meteo", location, error: error?.message || "weather_failed" } }, route, [], [error?.message || "weather_failed"]);
       }
     }
 
     try {
-      const text = await tryGeminiConversation({ apiKey, userMessage: effectiveUserMessage, webEnabled, threadContext, recentMessages });
+      const recentMessages = await fetchRecentThreadMessages(runReadOnlySql, turn, 10).catch(() => []);
+      signal?.throwIfAborted();
+      const text = await tryGeminiConversation({ apiKey, userMessage: effectiveUserMessage, webEnabled, threadContext, recentMessages, signal });
       if (text) {
         const subjectType = isWeatherQuestion(effectiveUserMessage) ? "weather" : (isGeneralKnowledgeQuestion(effectiveUserMessage) ? "general_knowledge" : "conversation");
         const weatherLocation = inferWeatherLocation(effectiveUserMessage, threadContext);
-        await saveThreadContext(runRpc, threadId, { last_intent: "conversation", last_subject_type: subjectType, context_json: mergeContextJson(threadContext, weatherLocation ? { weather_location: weatherLocation, last_question_shape: "conversation", last_subject_kind: subjectType, last_subject_label: weatherLocation } : { last_question_shape: "conversation", last_subject_kind: subjectType }) });
+        await saveContext({ last_intent: "conversation", last_subject_type: subjectType, context_json: mergeContextJson(threadContext, weatherLocation ? { weather_location: weatherLocation, last_question_shape: "conversation", last_subject_kind: subjectType, last_subject_label: weatherLocation } : { last_question_shape: "conversation", last_subject_kind: subjectType }) });
         return annotateMemphisReply({ text, meta: { fallback: false, provider: "gemini", model: DEFAULT_MODEL, mode: "conversation_first" } }, route, ["gemini_conversation"]);
       }
     } catch (error) {
       console.error("memphis conversation gemini path failed:", error);
     }
 
-    const reply = await generateSystemReply(effectiveUserMessage, { deviceId, threadId, userRole: identity?.role || "", viewerIdentity:identity });
+    signal?.throwIfAborted();
+    const reply = await local();
     return annotateMemphisReply(reply, route, reply?.meta?.sources || []);
   }
 

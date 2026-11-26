@@ -2051,7 +2051,13 @@ async function createSystemFeedbackItem(payload = {}, { revalidate, assertActive
     device_id: deviceId, page_url: pageUrl, summary, metadata_json: metadata,
   };
   assertActive?.();
-  await runOperationalCommand("feedback_create", command);
+  if (hubContext === "employee") {
+    // The fixed database entry locks and rechecks the current original
+    // assignment in the same transaction as feedback_create.
+    await runRpc("custodial_feedback_create_current_employee", { p_payload: command });
+  } else {
+    await runOperationalCommand("feedback_create", command);
+  }
   // A failed mutation/readback cannot disown the original's private object.
   // A concurrent admitted retry can still publish its exact reference.
   const rows = await runReadOnlySql(`

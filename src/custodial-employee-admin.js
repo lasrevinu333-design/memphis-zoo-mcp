@@ -314,21 +314,24 @@ async function resolveNativeDevice(db, identifier) {
 }
 
 async function assignDevice(db, req, deviceId, employeeId, values = {}) {
-  const expectedOwnerProvided = Object.prototype.hasOwnProperty.call(values, "expected_current_employee_id");
-  const expectedOwner = expectedOwnerProvided && values.expected_current_employee_id != null
-    ? String(values.expected_current_employee_id).trim()
-    : null;
-  if (expectedOwner && !validUuid(expectedOwner)) {
+  if (!Object.hasOwn(values, "expected_current_employee_id") || !Number.isSafeInteger(values.expected_assignment_epoch)
+      || values.expected_assignment_epoch < 1) {
+    throw Object.assign(new Error("Refresh and review the exact current employee and assignment generation."), { status: 409 });
+  }
+  if (values.move_existing === true) {
+    throw Object.assign(new Error("Review and update each phone independently."), { status: 409 });
+  }
+  const expectedOwner = values.expected_current_employee_id;
+  if (expectedOwner !== null && (typeof expectedOwner !== "string" || !validUuid(expectedOwner))) {
     throw Object.assign(new Error("expected_current_employee_id must be a valid employee ID or null."), { status: 400 });
   }
-  const result = await db.rpc("custodial_assign_employee_device", {
+  const result = await db.rpc("custodial_assign_employee_device_at_epoch", {
     p_device_identifier: normalizeDeviceId(deviceId),
     p_employee_id: employeeId || null,
     p_changed_by_manager_id: req.memphisAuth.manager_id,
     p_reason: clip(values.reason, 500) || null,
-    p_move_existing: values.move_existing === true,
-    p_expected_owner_provided: expectedOwnerProvided,
     p_expected_current_employee_id: expectedOwner,
+    p_expected_assignment_epoch: values.expected_assignment_epoch,
   });
   if (result.error) {
     if (String(result.error.code || "") === "40001") result.error.status = 409;
@@ -415,7 +418,8 @@ export function installCustodialEmployeeAdminRoutes(app, { env = process.env, su
       if (!validKioskId(requestedDevice)) return res.status(400).json({ ok: false, error: "Choose KIOSK_02 through KIOSK_10." });
       const assignment = await assignDevice(db, req, requestedDevice, employeeId, {
         reason: "Phone assignment updated",
-        move_existing: false,
+        move_existing: req.body?.move_existing,
+        expected_assignment_epoch: req.body?.expected_assignment_epoch,
         ...(Object.prototype.hasOwnProperty.call(req.body || {}, "expected_current_employee_id")
           ? { expected_current_employee_id: req.body.expected_current_employee_id }
           : {}),
