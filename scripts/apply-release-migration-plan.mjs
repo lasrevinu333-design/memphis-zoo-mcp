@@ -114,6 +114,12 @@ if (captureContext && sourceLedgerSha256 !== captureContext.source_ledger_sha256
   throw new Error('Target capture must bind the exact authenticated populated archive ledger.');
 }
 let authorizationId = null;
+let authorizationExpiry = null;
+function requireLiveAuthorization(now = Date.now()) {
+  if (authorizationExpiry !== null && now >= authorizationExpiry) {
+    throw new Error("Original release migration authorization expired before commit admission.");
+  }
+}
 let authorizationProvenanceKind = rehearsal ? "isolated-rehearsal" : null;
 if (rehearsal) {
   if (!allowFailureProbe || !/^[0-9a-f]{64}$/.test(sourceLedgerSha256)) {
@@ -160,7 +166,7 @@ if (rehearsal) {
       || !/^[0-9a-f]{64}$/.test(String(intent.rehearsal?.receipt_sha256 || ""))
       || !/^[0-9a-f]{64}$/.test(String(intent.rehearsal?.attestation_sha256 || ""))
       || !/^[a-zA-Z0-9._:-]{1,120}$/.test(String(intent.rehearsal?.attestation_key_id || ""))
-      || Number(intent.rehearsal?.active_mutation_leases) !== 0 || Number(intent.rehearsal?.expired_mutation_leases) !== 0
+      || intent.rehearsal?.active_mutation_leases !== 0 || intent.rehearsal?.expired_mutation_leases !== 0
       || !Number.isFinite(expiresAt) || expiresAt <= Date.now() || expiresAt > Date.now() + 24 * 60 * 60 * 1000
       || !Number.isFinite(approvedAt) || approvedAt < rehearsalCompletedAt || approvedAt > Date.now()
       || !Number.isFinite(backupCompletedAt) || !Number.isFinite(rehearsalCompletedAt)
@@ -172,6 +178,7 @@ if (rehearsal) {
   }
   sourceLedgerSha256 = intent.source_migration_ledger_sha256;
   authorizationId = intent.authorization_id;
+  authorizationExpiry = expiresAt;
   authorizationProvenanceKind = rehearsalProvenanceKind;
 }
 const failAfterOrder = Number(process.env.RELEASE_MIGRATION_TEST_FAIL_AFTER_ORDER || 0);
@@ -182,6 +189,7 @@ const db = new Client({
 });
 let isolatedPreservationArchive=null;
 let transactionStarted=false;
+let originalCommitAttempt;
 try {
 // BEGIN ISOLATED PRESERVATION ARCHIVE
 // New301/302 plans require the SAME complete source-derived closure before
@@ -261,6 +269,7 @@ isolatedPreservationArchive=rehearsal&&([160,163,164,165,166].includes(plan.leng
   // END ISOLATED PRESERVATION SNAPSHOT
   const applied = [];
   for (const migration of plan) {
+    requireLiveAuthorization();
     try {
       await runTargetCaptureStep({db,migration,targetCapture,
         productionRefusal:!targetCapture && !rehearsal,
@@ -386,7 +395,23 @@ isolatedPreservationArchive=rehearsal&&([160,163,164,165,166].includes(plan.leng
       source_catalog_fingerprint:beforeCatalogIdentity.fingerprint,target_catalog_fingerprint:afterCatalogIdentity.fingerprint,
       applied_count:applied.length,output:captureContext.output}));
   } else {
+  const targetLedgerSha256 = ledgerFileSha256(afterLedger.rows);
+  requireLiveAuthorization();
+  if (!rehearsal) {
+    const admission = await db.query("select clock_timestamp() < $1::timestamptz as authorized", [new Date(authorizationExpiry).toISOString()]);
+    if (admission.rows[0]?.authorized !== true) throw new Error("Original release migration authorization expired at the database.");
+    requireLiveAuthorization();
+    originalCommitAttempt = Object.freeze({
+      schema: "custodial.build52-original-migration-commit.v1",
+      authorization_id: authorizationId, project_ref: projectRef, candidate_commit: candidateCommit,
+      candidate_tree: candidateTree, plan_sha256: planSha256,
+      source_catalog_fingerprint: beforeCatalogIdentity.fingerprint, source_ledger_sha256: sourceLedgerSha256,
+      target_catalog_fingerprint: afterCatalogIdentity.fingerprint, target_ledger_sha256: targetLedgerSha256,
+      expires_at: new Date(authorizationExpiry).toISOString(), outcome: "UNKNOWN", retry_safe: false,
+    });
+  }
   await db.query("commit");
+  originalCommitAttempt = null;
   console.log(JSON.stringify({
     ok: true,
     project_ref: projectRef,
@@ -410,6 +435,15 @@ isolatedPreservationArchive=rehearsal&&([160,163,164,165,166].includes(plan.leng
   }, null, 2));
   }
 } catch (error) {
+  if (originalCommitAttempt) {
+    const receipt = JSON.stringify(originalCommitAttempt, null, 2) + "\n";
+    console.error(receipt);
+    if (process.env.RUNNER_TEMP) {
+      writeFileSync(resolve(process.env.RUNNER_TEMP, "build52-production-migration-commit-unknown.json"),
+        receipt, { mode: 0o600, flag: "wx" });
+    }
+    throw new Error("Original production migration COMMIT is unresolved. Use read-only original source/target reconciliation.");
+  }
   // Archive/profile admission can fail before a connection or transaction exists.
   // pg queues queries before connect; never queue a rollback on that path.
   if (!transactionStarted) throw error;

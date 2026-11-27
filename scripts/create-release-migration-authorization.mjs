@@ -118,9 +118,9 @@ if (summary.format !== "memphis-zoo-disaster-recovery.v4" || summary.ok !== true
     || rehearsal?.target_catalog_fingerprint !== state.target.canonical_source_schema_fingerprint
     || rehearsal?.target_migration_head !== state.target.source_migration_version
     || Number(rehearsal?.target_migration_count) !== Number(state.target.production_ledger_count)
-    || Number(rehearsal?.active_mutation_leases) !== 0 || Number(rehearsal?.expired_mutation_leases) !== 0
+    || rehearsal?.active_mutation_leases !== 0 || rehearsal?.expired_mutation_leases !== 0
     || rehearsal?.authority_health !== true || rehearsal?.direct_dml_denied !== true
-    || Number(rehearsal?.live_production_reads) !== 0
+    || rehearsal?.live_production_reads !== 0
     || rehearsalAttestation.receipt_sha256 !== sha256(receiptBytes)
     || rehearsalAttestation.result_sha256 !== rehearsalResultSha256
     || rehearsalAttestation.result_completed_at !== rehearsal?.completed_at
@@ -132,7 +132,7 @@ if (summary.format !== "memphis-zoo-disaster-recovery.v4" || summary.ok !== true
       || rehearsal?.source_tree !== rehearsalAttestation.candidate_tree
       || rehearsal?.archive_digest !== rehearsalAttestation.archive_digest
       || rehearsal?.archive_local_only !== true
-      || Number(rehearsal?.external_uploads) !== 0
+      || rehearsal?.external_uploads !== 0
     ))) {
   throw new Error("Backup and rehearsal evidence do not bind the exact candidate, source state, target state, and zero-lease recovery result.");
 }

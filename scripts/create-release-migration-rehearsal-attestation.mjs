@@ -94,13 +94,13 @@ if (provenanceKind === "github-actions") {
     attested_at: attestedAt,
     runner_path: TASK_LOCAL_RUNNER_PATH,
     runner_sha256: runnerSha256,
-    active_mutation_leases: Number(result.active_mutation_leases),
-    expired_mutation_leases: Number(result.expired_mutation_leases),
+    active_mutation_leases: result.active_mutation_leases,
+    expired_mutation_leases: result.expired_mutation_leases,
     authority_health: result.authority_health,
     direct_dml_denied: result.direct_dml_denied,
-    live_production_reads: Number(result.live_production_reads),
+    live_production_reads: result.live_production_reads,
     archive_local_only: result.archive_local_only,
-    external_uploads: Number(result.external_uploads),
+    external_uploads: result.external_uploads,
   };
   if (result.provenance_kind !== TASK_LOCAL_PROVENANCE_KIND
       || result.local_execution_id !== localExecutionId

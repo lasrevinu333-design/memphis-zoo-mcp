@@ -2604,11 +2604,13 @@ if(process.argv.includes('--immutable-unknown-commit-source-only')||process.argv
   const run=async(name,body)=>{if(handoffOnly!==name.startsWith('ORIGINAL_STATUS_HANDOFF_NEW '))return;if(selected&&selected!==name)return;await body();cases.push(name);console.log(JSON.stringify({case:name,status:'PASS_SOURCE_RECORDING_ONLY'}));};
   try{
     const applyText=readFileSync(new URL('./production-restore.mjs',import.meta.url),'utf8');
-    const start=applyText.lastIndexOf('\n} catch (error) {')+1,finallyStart=applyText.indexOf('\n} finally {',start),end=applyText.indexOf('\n}',finallyStart+'\n} finally {'.length)+2;
-    assert.ok(start>0&&finallyStart>start&&end>finallyStart,'Exact outer CLI catch/finally required');
+    const start=applyText.indexOf('\n} catch (error) {\n  const outcomeUnknown')+1;
+    const marker='\n  throw error;\n}';
+    const end=applyText.indexOf(marker,start)+marker.length;
+    assert.ok(start>0&&end>start,'Exact original DATA outcome classifier required');
     const AsyncFunction=Object.getPrototypeOf(async function(){}).constructor;
     const settle=new AsyncFunction('originalError','prepared','restoreId','generation','archiveDigest','projectRef','restorePhase','restoreTable','mutationFenceHeld','setControl','recordEvent','db','console',
-      'try {throw originalError;\n'+applyText.slice(start,end));
+      'let freshFailureOutput; const freshPrivateDatabase=false; try {throw originalError;\n'+applyText.slice(start,end));
     const original={restoreId:'11111111-2222-4333-8444-555555555555',generation:7,archiveDigest:'a'.repeat(64)};
     const invoke=async(error,prepared=true)=>{
       const writes=[],cleanup=[],logs=[];
@@ -2618,8 +2620,7 @@ if(process.argv.includes('--immutable-unknown-commit-source-only')||process.argv
         async(...args)=>{writes.push({control:args});},async(...args)=>{writes.push({event:args});},db,{error:line=>logs.push(JSON.parse(line))});}
       catch(failure){thrown=failure;}
       assert.equal(thrown,error,'Original error must survive catch/finally');assert.equal(logs.length,1);
-      assert.equal(cleanup.length,3);assert.ok(cleanup[0].sql.includes('memphis-zoo-production-restore'));
-      assert.ok(cleanup[1].sql.includes('memphis-zoo-application-mutation-fence'));assert.deepEqual(cleanup[2],{end:true});
+      assert.deepEqual(cleanup, [], 'Original outcome projection performs no SQL or connection disposal');
       return {writes,cleanup,log:logs[0]};
     };
     await run('UNKNOWN_COMMIT_NEW unknown prepared and unprepared preserve original identity without failure writes',async()=>{
@@ -2676,7 +2677,7 @@ if(process.argv.includes('--immutable-unknown-commit-source-only')||process.argv
           async()=>assert.fail('No failure-state write'),async()=>assert.fail('No failure event'),
           {query:async()=>cleanup.push('unlock'),end:async()=>cleanup.push('end')},{error:line=>logs.push(JSON.parse(line))}),e=>e===error);
         assert.equal(logs.length,1);assert.equal(Object.hasOwn(logs[0],'original_status_request'),false);
-        assert.deepEqual(cleanup,['unlock','unlock','end']);
+        assert.deepEqual(cleanup,[]);
       }
       for(const generation of ['7','9223372036854775807']){
         const logs=[],error=Object.assign(new Error('SYNTHETIC_UNKNOWN'),{code:'IMMUTABLE_PRIVATE_DATA_COMMIT_OUTCOME_UNKNOWN',outcome:'UNKNOWN',retry_safe:false});
@@ -2774,7 +2775,7 @@ if(process.argv.includes('--immutable-unknown-commit-source-only')||process.argv
       assert.ok(issuerText.indexOf('await refuseUnreconciledImmutableRetry')<issuerText.indexOf('signature: signBinding('));
     });
     await run('UNKNOWN_COMMIT_NEW private unsupported hold remains before client creation and connection',async()=>{
-      const hold=applyText.indexOf('if (privateImportBlocker !== null) {'),client=applyText.indexOf('const db = new Client('),connect=applyText.indexOf('await db.connect();',client);
+      const hold=applyText.indexOf('if (privateImportBlocker !== null && !freshPrivateDatabase) {'),client=applyText.indexOf('const db = new Client('),connect=applyText.indexOf('await db.connect();',client);
       assert.ok(hold>=0&&client>hold&&connect>client);
       const end=applyText.indexOf('\n}',hold);assert.ok(end>hold);
       assert.ok(applyText.slice(hold,end).includes('failure.code = privateImportBlocker;'));
