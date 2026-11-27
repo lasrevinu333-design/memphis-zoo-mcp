@@ -1256,9 +1256,16 @@ if(process.argv.includes('--approved-confirmation-status-only')){
     returned=original(kind);mutate(returned);const before=calls.length;
     await assert.rejects(cp[method]({manager,confirmationKey:key}));assert.ok(calls.slice(before).some(q=>q.sql==='rollback'));checks++;
    }
-   for(const bad of [{manager:{...manager,read_only:true},confirmationKey:key},{manager,confirmationKey:'not-the-original'},
+   for(const bad of [{manager:{...manager,read_only:true},confirmationKey:key},{manager,confirmationKey:kind==='initial'?' ':'not-the-original'},
     {manager:{...manager,auth_mode:'admin_api_key'},confirmationKey:key}]){
     const before=calls.length;await assert.rejects(cp[method](bad));assert.equal(calls.length,before);checks++;
+   }
+   if(kind==='initial'){
+    const textKey='approved initial 2026-11-23';
+    returned=original(kind);returned.request.idempotencyKey=textKey;
+    const before=calls.length,found=await cp[method]({manager,confirmationKey:textKey});
+    assert.equal(found.state,'ACCEPTED');assert.equal(found.confirmationKey,textKey);
+    assert.deepEqual(calls.slice(before).find(q=>q.sql.includes('read_approved_initial_confirmation')).args,[manager.manager_id,textKey]);checks++;
    }
    returned=original(kind);sqlFailure=Object.assign(Error('UNIT unresolved original read'),{code:'55P03'});
    const before=calls.length;await assert.rejects(cp[method]({manager,confirmationKey:key}));

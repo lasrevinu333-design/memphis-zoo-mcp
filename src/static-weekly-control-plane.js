@@ -1,3 +1,4 @@
+import {isMapDashboardSession} from "./auth/map-manager-identity.js";
 import {coverAllAccessTokenHash,coverAllCanonicalBinding,scopeCanonicalCoverAllDocument} from './static-weekly-coverall-access.js';
 import { AsyncLocalStorage } from "node:async_hooks";
 import { types } from "node:util";
@@ -488,15 +489,27 @@ export function createStaticWeeklyControlPlane({
   // Carry the request through queueing and nested asynchronous helpers without
   // sharing mutable credentials between concurrent manager operations.
   const managerRequest = new AsyncLocalStorage();
-  async function runManagerOperation({manager,signal,deadlineAt,permission="write"},work) {
+  async function runManagerOperation({manager,signal,deadlineAt,permission="write",verifyMapSnapshot=null},work) {
     if(typeof work!=="function" || !signal || !Number.isFinite(deadlineAt))
       throw fail("static_weekly_recurring_operation_deadline_invalid");
     operationRemaining(deadlineAt,signal);
-    return managerRequest.run(Object.freeze({manager:Object.freeze({...manager}),signal,deadlineAt,permission,leadershipRequestId:randomUUID()}),work);
+    return managerRequest.run(Object.freeze({manager:Object.freeze({...manager}),signal,deadlineAt,permission,verifyMapSnapshot,leadershipRequestId:randomUUID()}),work);
   }
   async function verifyRequestActor(client,context){
     if(!context)return;
     const manager=context.manager;
+    if (isMapDashboardSession(manager)) {
+      if (context.permission !== "read" || typeof context.verifyMapSnapshot !== "function") {
+        throw fail("42501", "Map access is limited to the named manager schedule read.");
+      }
+      // The SQL reader takes a shared lock on the active manager row. Recheck
+      // the signed Map identity's registry mapping while that same lock is held.
+      const actor = await call(client, "static_weekly_v3_manager_actor", [manager.manager_id]);
+      if (actor?.manager_id !== manager.manager_id || !(await context.verifyMapSnapshot(manager))) {
+        throw fail("42501", "The current Map manager association could not be verified.");
+      }
+      return;
+    }
     const cohort=isCustodialLeadershipManagementSession(manager);
     if(cohort){
       if(typeof leadershipRequestActorVerifier!=="function")throw fail("42501","Cohort transaction binding unavailable.");
@@ -1117,7 +1130,8 @@ export function createStaticWeeklyControlPlane({
   // and does not borrow an optimized certificate. Source/catalog/roster are
   // server reads; only the distinct initial SQL boundary may publish it.
   async function approvedConfirmationStatus(kind,{manager,confirmationKey}) {
-    const actor=requireManager(manager),key=requireUuid(confirmationKey,'recurring_confirmation_key_required');
+    const actor=requireManager(manager);
+    const key=kind==='initial'?requireIdempotencyKey(confirmationKey):requireUuid(confirmationKey,'recurring_confirmation_key_required');
     const refuse=()=>{throw fail('static_template_original_confirmation_unavailable',
       'The exact approved schedule receipt is unavailable. Keep the saved original; do not resend it.');};
     const data=(value,keys)=>{
@@ -2414,18 +2428,39 @@ export function createStaticWeeklyControlPlane({
       if (hasCreatedAt !== hasOperationId || (hasCreatedAt && Number.isNaN(Date.parse(afterCreatedAt)))) {
         throw fail("staffing_page_cursor_invalid");
       }
+      const timestamp = !hasCreatedAt ? null : /(?:Z|[+-]\d{2}:?\d{2})$/i.test(afterCreatedAt)
+        ? text(afterCreatedAt) : new Date(afterCreatedAt).toISOString();
+      const operationId = hasOperationId ? requireUuid(afterOperationId, "staffing_page_cursor_invalid") : null;
       return transaction(async client => {
-        const page = await call(client, "static_weekly_v10_list_pending_staffing_commands", [
-        actor.managerId,
-        pageLimit,
-        hasCreatedAt ? new Date(afterCreatedAt).toISOString() : null,
-        hasOperationId ? requireUuid(afterOperationId, "staffing_page_cursor_invalid") : null,
-        ]);
-        if (manager?.read_only === true) {
-          if (!Array.isArray(page?.commands)) throw fail("staffing_operation_unavailable");
-          page.commands = page.commands.filter(command => command.prepared_by_manager_id === actor.managerId);
-          for (const command of page.commands) requireOriginalStaffingManager(manager, command);
-        }
+        const args = [actor.managerId, pageLimit, timestamp, operationId];
+        if (manager?.read_only !== true) return call(client, "static_weekly_v10_list_pending_staffing_commands", args);
+
+        // The ledger reader pages across preparers. Scan successive batches in one
+        // database snapshot until the caller's own page fills or the ledger ends.
+        const { rows } = await client.query(`
+          with recursive batches(commands,visible_before) as (
+            select public.static_weekly_v10_list_pending_staffing_commands($1::uuid,100,$3::timestamptz,$4::uuid)->'commands',0
+            union all
+            select public.static_weekly_v10_list_pending_staffing_commands($1::uuid,100,
+                     (b.commands->-1->>'created_at')::timestamptz,(b.commands->-1->>'operation_id')::uuid)->'commands',
+                   b.visible_before + v.matches
+            from batches b cross join lateral (
+              select count(*)::int as matches from jsonb_array_elements(b.commands) cmd
+              where cmd->>'prepared_by_manager_id'=$1::uuid::text
+                and cmd#>>'{semantic_body,commandKind}' in ('absence','cancel_absence')
+            ) v where jsonb_array_length(b.commands)=100 and b.visible_before + v.matches < $2::int
+          ), visible as (
+            select cmd, (cmd->>'created_at')::timestamptz as created_at,(cmd->>'operation_id')::uuid as operation_id
+            from batches cross join lateral jsonb_array_elements(commands) cmd
+            where cmd->>'prepared_by_manager_id'=$1::uuid::text
+              and cmd#>>'{semantic_body,commandKind}' in ('absence','cancel_absence')
+            order by created_at,operation_id limit $2::int
+          )
+          select jsonb_build_object('commands',coalesce(jsonb_agg(cmd order by created_at,operation_id),'[]'::jsonb),'limit',$2::int) as result from visible
+        `, args);
+        const page=rows[0]?.result;
+        if (!Array.isArray(page?.commands)) throw fail("staffing_operation_unavailable");
+        for (const command of page.commands) requireOriginalStaffingManager(manager, command);
         return page;
       });
     },

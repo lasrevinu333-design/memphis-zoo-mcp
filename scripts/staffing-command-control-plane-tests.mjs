@@ -6,22 +6,27 @@ import { createStaticWeeklyControlPlane } from '../src/static-weekly-control-pla
 const require = createRequire(import.meta.url);
 const { prepareValue } = require('pg/lib/utils');
 
-if (process.argv.includes('--audit-absence-permission-only')) {
+if (process.argv.includes('--audit-absence-permission-only') || process.argv.includes('--dump-delegated-page-sql')) {
   const id=n=>`99000000-0000-4000-8000-${String(n).padStart(12,'0')}`;
   const manager={manager_id:id(1),manager_display_name:'Synthetic delegated manager',credential_id:id(2),
     device_id:'synthetic-test',auth_mode:'trusted_device',access_level:'read_only',read_only:true,
     permissions:{schema:'custodial.manager-permissions.v1',read:true,owner:false,manage_absences:true}};
-  let kind='absence',preparer=manager.manager_id;const queries=[];
+  let crossPrincipal=false,kind='absence',preparer=manager.manager_id;const queries=[];
   const command=()=>({operation_id:id(3),state:'PREPARED',prepared_by_manager_id:preparer,semantic_body:{commandKind:kind}});
   const client={async query(statement,values=[]){queries.push({statement,values});
     if(statement.includes('custodial_action_actor_v1'))return{rows:[{result:{manager_id:manager.manager_id,credential_id:manager.credential_id,device_id:manager.device_id,owner:false}}]};
+    if(statement.includes('static_weekly_read_coverall_choice_summary'))return{rows:[{result:null}]};
     if(statement.includes('static_weekly_v10_read_staffing_command'))return{rows:[{result:command()}]};
-    if(statement.includes('static_weekly_v10_list_pending_staffing_commands'))return{rows:[{result:{commands:[command(),{...command(),prepared_by_manager_id:id(8)}],limit:50}}]};
+    if(statement.includes('static_weekly_v10_list_pending_staffing_commands'))return{rows:[{result:{commands:[crossPrincipal?{...command(),prepared_by_manager_id:id(8)}:command()],limit:50}}]};
     return{rows:[{result:{operation_id:id(3),state:'ACCEPTED'}}]};},release(){},on(){},removeListener(){}};
   const plane=createStaticWeeklyControlPlane({database:{async connect(){return client;}},initializeSolver:async()=>{},getSolverReadiness:()=>({available:true})});
   const run=fn=>plane.runManagerOperation({manager,permission:'manage_absences',signal:new AbortController().signal,deadlineAt:performance.now()+10000},fn);
   const input={manager,commandKind:'absence',employeeId:id(4),startDate:'2026-10-14',endDate:'2026-10-20',absenceKind:'pto',clientPrepareKey:id(5),expectedRevision:7};
   let checks=0;try{
+    if(process.argv.includes('--dump-delegated-page-sql')){
+      await run(()=>plane.listPendingStaffingCommands({manager}));
+      console.log(queries.find(q=>q.statement.includes('with recursive batches')).statement);process.exit(0);
+    }
     await run(()=>plane.beginStaffingCommand(input));checks++;
     assert.equal(queries.find(q=>q.statement.includes('static_weekly_v10_begin_staffing_command')).values[0].endDate,'2026-10-20');checks++;
     const original={manager,operationId:id(3)};
@@ -29,6 +34,18 @@ if (process.argv.includes('--audit-absence-permission-only')) {
       ()=>plane.getStaffingDeliveryStatus(original),()=>plane.acceptStaffingCommand({...original,previewDigest:'a'.repeat(64),confirmationKey:id(6)}),
       ()=>plane.cancelStaffingPreparation(original)]){await run(fn);checks++;}
     const pending=await run(()=>plane.listPendingStaffingCommands({manager}));assert.equal(pending.commands.length,1);checks++;
+    const cursor={manager,limit:1,afterCreatedAt:'2026-11-23T08:00:00.123456+00:00',afterOperationId:id(3)};
+    await run(()=>plane.listPendingStaffingCommands(cursor));
+    assert.deepEqual(queries.filter(q=>q.statement.includes('with recursive batches')).at(-1).values,
+      [manager.manager_id,1,cursor.afterCreatedAt,cursor.afterOperationId]);checks++;
+    const owner={...manager,read_only:false,access_level:'full_access'};
+    await plane.listPendingStaffingCommands({...cursor,manager:owner});
+    assert.deepEqual(queries.filter(q=>q.statement.startsWith('select public.static_weekly_v10_list_pending_staffing_commands')).at(-1).values,
+      [manager.manager_id,1,cursor.afterCreatedAt,cursor.afterOperationId]);checks++;
+    crossPrincipal=true;
+    await assert.rejects(run(()=>plane.listPendingStaffingCommands({manager})),e=>e.code==='staffing_original_preparer_required');checks++;
+    crossPrincipal=false;
+    await assert.rejects(run(()=>plane.listPendingStaffingCommands({...cursor,afterOperationId:null})),e=>e.code==='staffing_page_cursor_invalid');checks++;
     kind='vacate_roster_slot';let before=queries.length;
     await assert.rejects(run(()=>plane.getStaffingCommand(original)),e=>e.code==='static_weekly_named_manager_required');checks++;
     await assert.rejects(run(()=>plane.acceptStaffingCommand({...original,previewDigest:'a'.repeat(64),confirmationKey:id(6)})),e=>e.code==='static_weekly_named_manager_required');checks++;
