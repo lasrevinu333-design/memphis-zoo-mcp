@@ -262,6 +262,7 @@ if(process.argv[2]==='--historical-311'){
    return bytes;
   };
   retain('release/current291-staged-source-binding.json','41cc607f076e6faaa1ef21331f9d7ff88bf2e0eeb772eccfec21e92bd17bcb23');
+  retain('release/frontend-release-manifest.json','f639122e8a66403b9354d2a2b34150b75b4ae429898e08aa70d8e6d1966dcf04');
   const profile=JSON.parse(retain('release/production-target-schema-profile.json',
    '2bc17896019d8ff1880f646de1370d529ef12b07e317cdecee115d719bb3f9bd'));
   for(const evidence of profile.evidence)retain(evidence.path,evidence.sha256);

@@ -1,6 +1,5 @@
 #!/usr/bin/env node
 import process from 'node:process';
-import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 
 const DEFAULT_API_BASE = 'https://memphis-zoo-mcp.onrender.com/messaging-api';
@@ -188,20 +187,13 @@ function printHelp() {
 Safe dry run, no sends:
   node scripts/thursday-notification-presentation.mjs --json
 
-Verify mapped device identities without sending:
-  node scripts/thursday-notification-presentation.mjs --verify-targets --json
+Historical presentation transport is retired. The plan can be previewed locally.
 
-Live run, one phone per minute:
-  node scripts/thursday-notification-presentation.mjs --send
-
-Morning test with shorter spacing:
-  node scripts/thursday-notification-presentation.mjs --send --interval-seconds 15
-
-Leadership demo with Jennifer/Clayton included, still dry-run unless --send is added:
+Historical leadership demo including Jennifer and Clayton:
   node scripts/thursday-notification-presentation.mjs --include-leadership-demo --verify-targets --json
 
 Skip Daniel if PTO/attendance changes, or leave him last by default:
-  node scripts/thursday-notification-presentation.mjs --send --skip-daniel
+  node scripts/thursday-notification-presentation.mjs --dry-run --skip-daniel
 
 Default targets are intentionally limited to KIOSK_02, KIOSK_04, KIOSK_05, KIOSK_06, KIOSK_07, KIOSK_09, KIOSK_10.
 Default excluded: Ops Manager/KIOSK_01, Michael/KIOSK_03, Karen/KIOSK_08.
@@ -209,145 +201,15 @@ Leadership demo adds KIOSK_03 as Jennifer Sheffield and KIOSK_08 as Clayton Jone
 `);
 }
 
-async function fetchJson(url, options = {}) {
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), options.timeoutMs || 12000);
-  try {
-    const response = await fetch(url, { ...options, signal: controller.signal, headers: { 'Content-Type': 'application/json', ...(options.headers || {}) } });
-    const payload = await response.json().catch(() => null);
-    if (!response.ok || payload?.ok === false) {
-      throw new Error(`${response.status} ${payload?.error || response.statusText || 'request failed'}`);
-    }
-    return payload;
-  } finally {
-    clearTimeout(timeout);
-  }
-}
-
-function apiUrl(apiBase, path) {
-  return `${String(apiBase || DEFAULT_API_BASE).replace(/\/$/, '')}${path}`;
-}
-
-function normalizeThreadId(data) {
-  if (!data) return '';
-  if (typeof data === 'string') return data;
-  if (Array.isArray(data)) return normalizeThreadId(data[0]);
-  return data.thread_id || data.id || data.msg_thread_id || '';
-}
-
-function normalizeUserId(data) {
-  if (!data) return '';
-  return data.msg_user_id || data.id || data.user_id || '';
-}
-
-async function getIdentity(apiBase, deviceId) {
-  const payload = await fetchJson(apiUrl(apiBase, `/me/by-device?device_id=${encodeURIComponent(deviceId)}`), { method: 'GET' });
-  const data = payload?.data || null;
-  const userId = normalizeUserId(data);
-  if (!userId) throw new Error(`Could not resolve msg user for ${deviceId}`);
-  return { ...data, msg_user_id: userId };
-}
-
-async function createDirectThread(apiBase, managerDevice, managerUserId, targetUserId) {
-  const payload = await fetchJson(apiUrl(apiBase, '/thread/direct'), {
-    method: 'POST',
-    body: JSON.stringify({
-      created_by_user_id: managerUserId,
-      other_user_id: targetUserId,
-      device_id: managerDevice
-    })
-  });
-  const threadId = normalizeThreadId(payload?.data);
-  if (!threadId) throw new Error(`Could not resolve direct thread for target ${targetUserId}`);
-  return threadId;
-}
-
-function buildMetadata(item, runId) {
-  if (item.kind === 'direct_message') return {};
-  const base = {
-    source: 'events_app',
-    notification_kind: 'morning_of',
-    presentation_demo: true,
-    run_id: runId,
-    target_device_id: item.device_id,
-    target_display_name: item.employee_name,
-    demo_kind: item.kind,
-    demo_label: item.label,
-    created_by: 'scripts/thursday-notification-presentation.mjs'
-  };
-  if (item.kind === 'event_reminder') {
-    return {
-      ...base,
-      event_name: item.event_name,
-      location_name: item.location_name
-    };
-  }
-  if (item.kind === 'location_status') {
-    return {
-      ...base,
-      demo_alert_kind: 'location_status',
-      service_date: SERVICE_DATE,
-      status_code: item.status_code,
-      form_type: item.form_type,
-      group_code: item.group_code,
-      group_name: item.group_name,
-      location_code: item.location_code,
-      location_name: item.location_name,
-      employee_name: item.employee_name
-    };
-  }
-  return base;
-}
-
-async function sendPlanItem({ apiBase, managerDevice, managerUserId, item, runId }) {
-  const targetIdentity = await getIdentity(apiBase, item.device_id);
-  const targetUserId = normalizeUserId(targetIdentity);
-  const threadId = await createDirectThread(apiBase, managerDevice, managerUserId, targetUserId);
-  const metadata = buildMetadata(item, runId);
-  const messageType = item.kind === 'direct_message' ? 'text' : 'bot_response';
-  const payload = await fetchJson(apiUrl(apiBase, `/thread/${encodeURIComponent(threadId)}/message`), {
-    method: 'POST',
-    body: JSON.stringify({
-      sender_user_id: managerUserId,
-      body: item.body,
-      message_type: messageType,
-      metadata_json: metadata
-    })
-  });
-  return {
-    sequence: item.sequence,
-    device_id: item.device_id,
-    employee_name: item.employee_name,
-    kind: item.kind,
-    label: item.label,
-    thread_id: threadId,
-    message_id: payload?.data?.id || payload?.data?.message_id || null
-  };
-}
-
-async function verifyTargets(apiBase, plan, managerDevice) {
-  const rows = [];
-  const manager = await getIdentity(apiBase, managerDevice).catch((error) => ({ error: error.message }));
-  rows.push({ device_id: managerDevice, expected: 'Ops Manager sender', ok: !manager.error, display_name: manager.display_name || null, error: manager.error || null });
-  for (const item of plan) {
-    const identity = await getIdentity(apiBase, item.device_id).catch((error) => ({ error: error.message }));
-    rows.push({
-      device_id: item.device_id,
-      expected: item.employee_name,
-      ok: !identity.error,
-      display_name: identity.display_name || null,
-      msg_user_id: identity.msg_user_id || null,
-      error: identity.error || null
-    });
-  }
-  return rows;
-}
-
 async function main() {
   const args = parseArgs(process.argv.slice(2));
   if (args.help) {
     printHelp();
     return;
+  }
+
+  if (args.send || args.verifyTargets) {
+    throw new Error('The historical presentation is preview-only. Its original Messenger transport and assignment authority have been retired.');
   }
 
   const plan = buildRunPlan({ skip: args.skip, includeLeadershipDemo: args.includeLeadershipDemo });
@@ -368,33 +230,11 @@ async function main() {
     plan
   };
 
-  if (args.verifyTargets || args.send) {
-    output.target_verification = await verifyTargets(args.apiBase, plan, args.managerDevice);
+  if (args.json) console.log(JSON.stringify(output, null, 2));
+  else {
+    console.log(`Historical preview. ${plan.length} presentation messages.`);
+    for (const item of plan) console.log(`${item.sequence}. ${item.device_id} ${item.employee_name} — ${item.label}`);
   }
-
-  if (!args.send) {
-    if (args.json) console.log(JSON.stringify(output, null, 2));
-    else {
-      console.log(`Dry run only. ${plan.length} presentation notifications ready. Add --send to start.`);
-      for (const item of plan) console.log(`${item.sequence}. ${item.device_id} ${item.employee_name} — ${item.label}`);
-    }
-    return;
-  }
-
-  const managerIdentity = await getIdentity(args.apiBase, args.managerDevice);
-  const managerUserId = normalizeUserId(managerIdentity);
-  output.sent = [];
-  for (let index = 0; index < plan.length; index += 1) {
-    const item = plan[index];
-    const sent = await sendPlanItem({ apiBase: args.apiBase, managerDevice: args.managerDevice, managerUserId, item, runId: args.runId });
-    output.sent.push({ ...sent, sent_at: new Date().toISOString() });
-    const line = `${sent.sequence}/${plan.length} sent ${sent.label} to ${sent.employee_name} (${sent.device_id})`;
-    if (args.json) console.log(JSON.stringify({ ok: true, run_id: args.runId, ...sent }, null, 2));
-    else console.log(line);
-    if (index < plan.length - 1 && args.intervalSeconds > 0) await sleep(args.intervalSeconds * 1000);
-  }
-  output.completed_at = new Date().toISOString();
-  if (args.json) console.log(JSON.stringify({ ok: true, summary: output }, null, 2));
 }
 
 const invokedPath = process.argv[1] ? fileURLToPath(import.meta.url) === process.argv[1] : false;
