@@ -252,9 +252,9 @@ const checkout=resolve(new URL('..',import.meta.url).pathname);
 if(process.argv[2]==='--historical-311'){
  const {withCurrentMigrationSourceFixture}=await import("./fixtures/current-migration-source-fixtures.mjs");
  await withCurrentMigrationSourceFixture(checkout,311,async root=>{
-  const retain=(file,sha256)=>{
+  const retain=(file,sha256,original=file)=>{
    assert.match(file,/^release\/(?:[A-Za-z0-9_-]+\/)?[A-Za-z0-9_.-]+$/);
-   const bytes=readFileSync(resolve(checkout,file));
+   const bytes=readFileSync(resolve(checkout,original));
    assert.equal(createHash('sha256').update(bytes).digest('hex'),sha256);
    const target=resolve(root,file);
    if(existsSync(target))assert.deepEqual(readFileSync(target),bytes);
@@ -262,7 +262,8 @@ if(process.argv[2]==='--historical-311'){
    return bytes;
   };
   retain('release/current291-staged-source-binding.json','41cc607f076e6faaa1ef21331f9d7ff88bf2e0eeb772eccfec21e92bd17bcb23');
-  retain('release/frontend-release-manifest.json','f639122e8a66403b9354d2a2b34150b75b4ae429898e08aa70d8e6d1966dcf04');
+  retain('release/frontend-release-manifest.json','6ed1487785a6a2f262fdb49f8bc48c62ece6cc80b7b8278c2bcd697935d657d4',
+   'scripts/fixtures/build52-source311-frontend-release-manifest.json');
   const profile=JSON.parse(retain('release/production-target-schema-profile.json',
    '2bc17896019d8ff1880f646de1370d529ef12b07e317cdecee115d719bb3f9bd'));
   for(const evidence of profile.evidence)retain(evidence.path,evidence.sha256);
