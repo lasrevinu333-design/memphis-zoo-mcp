@@ -145,13 +145,14 @@ if(process.argv.includes('--approved-pending-queue-protocol-only')||process.argv
    assert.ok(emit<region.indexOf('candidates.push('));
   });
   await check('closed original captured before queue; actual serialized enqueue dispatch; no caller mutation',async()=>{
+   const start=sent.length;
    hold=true;const original=inputFor(),first=submit(original),second=submit(inputFor(5));original.command.operation_id=uuid(99);
-   await new Promise(resolve=>setImmediate(resolve));assert.equal(sent.length,1);assert.equal(sent[0].input.command.operation_id,uuid(1));
-   assert.equal(forks.length,1);assert.equal(forks[0].options.env.MEMPHIS_STATIC_WEEKLY_PREPARATION_PROFILE,'fixed-pending');
-   queue.shift()();const a=await first;await new Promise(resolve=>setImmediate(resolve));assert.equal(sent.length,2);
+   await new Promise(resolve=>setImmediate(resolve));assert.equal(sent.length,start+1);assert.equal(sent[start].input.command.operation_id,uuid(1));
+   const owners=forks.filter(child=>!child.dead);assert.equal(owners.length,1);assert.equal(owners[0].options.env.MEMPHIS_STATIC_WEEKLY_PREPARATION_PROFILE,'fixed-pending');
+   queue.shift()();const a=await first;await new Promise(resolve=>setImmediate(resolve));assert.equal(sent.length,start+2);
    queue.shift()();const b=await second;hold=false;
    assert.equal(a.idempotencyKey,`staffing:${uuid(1)}:2026-10-05`);assert.equal(b.idempotencyKey,`staffing:${uuid(5)}:2026-10-05`);
-   assert.equal(Object.isFrozen(a.envelope.semantic_snapshot.originalCommand),true);assert.equal(sent[0].remainingMilliseconds<5000,true);
+   assert.equal(Object.isFrozen(a.envelope.semantic_snapshot.originalCommand),true);assert.equal(sent[start].remainingMilliseconds<5000,true);
   });
   await check('malformed/private-key/accessor/proxy/sparse/stale original denied before IPC',async()=>{
    const count=sent.length;
@@ -187,7 +188,10 @@ if(process.argv.includes('--approved-pending-queue-protocol-only')||process.argv
    hold=true;const first=submit(inputFor());await new Promise(resolve=>setImmediate(resolve));const count=sent.length,
     expired=submit(inputFor(6),{deadlineAtMilliseconds:performance.now()+10}),
     rejection=assert.rejects(expired,e=>e.code==='static_weekly_compiler_queue_timeout');
-   await new Promise(resolve=>setTimeout(resolve,20));queue.shift()();await first;await rejection;hold=false;assert.equal(sent.length,count);
+   const guard=setTimeout(()=>queue.shift()?.(),750);
+   try { await rejection;assert.equal(queue.length,1,'expired request rejects while the original is still held'); }
+   finally {clearTimeout(guard);queue.shift()?.();}
+   await first;hold=false;assert.equal(sent.length,count);
   });
   await check('worker fixed bootstrap calls no solver/compile; real dispatch calls bound fixed producer only',async()=>{
    const messages=[],handlers={},counts={solver:0,compile:0,fixed:0},p={env:{MEMPHIS_STATIC_WEEKLY_COMPILER_WORKER:'1',MEMPHIS_STATIC_WEEKLY_PREPARATION_PROFILE:'fixed-pending'},
