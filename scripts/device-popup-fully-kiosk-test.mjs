@@ -3,14 +3,15 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
+import { pathToFileURL } from 'node:url';
 import { setTimeout as sleep } from 'node:timers/promises';
 import dotenv from 'dotenv';
 import { createSupabaseAdminClient } from '../src/supabase/client.js';
 
 const DEFAULT_API_BASE = 'https://memphis-zoo-mcp.onrender.com/messaging-api';
 const DEFAULT_FULLY_CONFIG = '~/.hermes/profiles/omega/api-keys/memphis-zoo/fully-kiosk-devices.json';
-const DEFAULT_STREAMS = [1, 2, 3, 4, 5, 9, 10]; // system, ring, music, alarm, notification, TTS, accessibility
-const DEFAULT_VOLUME = 0;
+const DEFAULT_STREAMS = [3]; // Android media, used for the built-in speaker announcement.
+const DEFAULT_VOLUME = 100;
 const DEFAULT_TIMEOUT_MS = 8000;
 
 const FALLBACK_DEVICE_ROWS = [
@@ -58,7 +59,8 @@ function expandHome(value) {
   return value;
 }
 
-function parseArgs(argv) {
+export function parseArgs(argv) {
+  let previewRequested = false;
   const args = {
     apiBase: process.env.MEMPHIS_MESSAGING_API_BASE || DEFAULT_API_BASE,
     target: 'active',
@@ -87,20 +89,24 @@ function parseArgs(argv) {
 
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
-    const next = () => argv[++i];
+    const next = () => {
+      const value = argv[++i];
+      if (!value || value.startsWith('--')) throw new Error(`${arg} requires a value.`);
+      return value;
+    };
     if (arg === '--help' || arg === '-h') args.help = true;
     else if (arg === '--json') args.json = true;
     else if (arg === '--api-base') args.apiBase = next();
     else if (arg === '--target' || arg === '--device' || arg === '--devices') args.target = next();
     else if (arg === '--include-bootstrap') args.includeBootstrap = true;
     else if (arg === '--exclude-managers') args.includeManagers = false;
-    else if (arg === '--send-popup-test' || arg === '--send-popup') { args.sendPopup = true; args.dryRun = false; }
-    else if (arg === '--dry-run') args.dryRun = true;
+    else if (arg === '--send-popup-test' || arg === '--send-popup') args.sendPopup = true;
+    else if (arg === '--dry-run') previewRequested = true;
     else if (arg === '--no-api-verify') args.verifyApi = false;
     else if (arg === '--body') args.body = next();
     else if (arg === '--kind') args.notificationKind = next();
     else if (arg === '--run-id') args.runId = next();
-    else if (arg === '--cleanup-run-id') { args.cleanupRunId = next(); args.dryRun = false; }
+    else if (arg === '--cleanup-run-id') args.cleanupRunId = next();
     else if (arg === '--fully-config') args.fullyConfig = next();
     else if (arg === '--fully-check') args.fullyCheck = true;
     else if (arg === '--fully-popup') args.fullyPopup = true;
@@ -109,17 +115,18 @@ function parseArgs(argv) {
     else if (arg === '--fully-enforce-seconds') args.fullyEnforceSeconds = Number(next());
     else if (arg === '--fully-interval-seconds') args.fullyIntervalSeconds = Number(next());
     else if (arg === '--fully-volume') args.fullyVolume = Number(next());
-    else if (arg === '--fully-streams') args.fullyStreams = String(next()).split(',').map((x) => Number(x.trim())).filter(Number.isFinite);
+    else if (arg === '--fully-streams') args.fullyStreams = next().split(',').map(value => /^\d+$/.test(value.trim()) ? Number(value) : NaN);
     else if (arg === '--timeout-ms') args.timeoutMs = Number(next());
     else throw new Error(`Unknown argument: ${arg}`);
   }
 
-  if (!Number.isFinite(args.fullyVolume) || args.fullyVolume < 0 || args.fullyVolume > 100) {
+  if (!Number.isInteger(args.fullyVolume) || args.fullyVolume < 0 || args.fullyVolume > 100) {
     throw new Error('--fully-volume must be 0-100.');
   }
-  if (!args.fullyStreams.length || args.fullyStreams.some((stream) => stream < 0 || stream > 10)) {
+  if (!args.fullyStreams.length || args.fullyStreams.some((stream) => !Number.isInteger(stream) || stream < 0 || stream > 10)) {
     throw new Error('--fully-streams must be comma-separated stream numbers in the 0-10 range.');
   }
+  args.dryRun = previewRequested || !(args.cleanupRunId || args.sendPopup || args.fullyCheck || args.fullyPopup || args.fullyLockVolume);
   return args;
 }
 
@@ -143,7 +150,7 @@ Backend popup tests:
 Fully Kiosk Remote Admin tests:
   node scripts/device-popup-fully-kiosk-test.mjs --fully-check
   node scripts/device-popup-fully-kiosk-test.mjs --fully-popup --target KIOSK_02
-  node scripts/device-popup-fully-kiosk-test.mjs --fully-lock-volume --fully-volume 0 --target active
+  node scripts/device-popup-fully-kiosk-test.mjs --dry-run --fully-lock-volume --fully-volume 100 --target KIOSK_02
   node scripts/device-popup-fully-kiosk-test.mjs --fully-lock-volume --fully-enforce-seconds 300 --fully-interval-seconds 10
 
 Fully config file (local secret; do not commit):
@@ -449,30 +456,30 @@ async function runFullyPopup(devices, args) {
   return results;
 }
 
-async function setFullyVolumeOnce(devices, args) {
+export async function setFullyVolumeOnce(devices, args, command = fullyCmd) {
   const results = [];
   for (const device of devices) {
     const commands = [];
     try {
       for (const stream of args.fullyStreams) {
-        commands.push(await fullyCmd(device, 'setAudioVolume', { level: args.fullyVolume, stream }, args));
+        commands.push(await command(device, 'setAudioVolume', { level: args.fullyVolume, stream }, args));
       }
       if (args.fullyApplyLockSettings) {
-        const settings = await fullyCmd(device, 'listSettings', {}, args);
-        const candidates = findAudioLockCandidates(settings.payload || {});
+        const settings = await command(device, 'listSettings', {}, args);
+        const candidates = flattenKeys(settings.payload || {});
         const booleanCandidates = candidates
-          .filter(({ leaf, value }) => typeof value === 'boolean' && /(disable.*volume|volume.*button|mute.*audio|audio.*mute|adjust.*volume|volume.*lock)/i.test(leaf))
+          .filter(({ leaf, value }) => value === false && leaf === 'disableVolumeButtons')
           .map(({ leaf }) => leaf);
         for (const key of booleanCandidates) {
-          commands.push(await fullyCmd(device, 'setBooleanSetting', { key, value: true }, args));
+          commands.push(await command(device, 'setBooleanSetting', { key, value: true }, args));
         }
         const restrictionCandidates = candidates
-          .filter(({ leaf, value }) => typeof value === 'string' && /restriction/i.test(leaf))
+          .filter(({ leaf, value }) => typeof value === 'string' && leaf === 'mdmAddUserRestrictions')
           .map(({ leaf, value }) => ({ key: leaf, value }));
         for (const candidate of restrictionCandidates) {
-          if (!String(candidate.value).includes('no_adjust_volume')) {
+          if (!candidate.value.split(/[\s,]+/).includes('no_adjust_volume')) {
             const separator = String(candidate.value).trim() ? '\n' : '';
-            commands.push(await fullyCmd(device, 'setStringSetting', { key: candidate.key, value: `${candidate.value}${separator}no_adjust_volume` }, args));
+            commands.push(await command(device, 'setStringSetting', { key: candidate.key, value: `${candidate.value}${separator}no_adjust_volume` }, args));
           }
         }
       }
@@ -506,6 +513,10 @@ function summarizeCommand(command) {
 function printHumanReport(report) {
   console.log(`\nMemphis device popup/Fully Kiosk test report`);
   console.log(`run_id: ${report.run_id}`);
+  if (report.preview) {
+    for (const row of report.preview.devices) console.log(`- ${row.device_id}: ${row.actions.join(', ') || 'list only'}`);
+    if (report.preview.cleanup_run_id) console.log(`Preview of cleanup for original run ${report.preview.cleanup_run_id}`);
+  }
   if (report.cleanup) console.log(`cleanup: marked ${report.cleanup.deleted_count} popup-test message(s) deleted`);
   console.log(`targets: ${report.targets.length}`);
   for (const target of report.targets) {
@@ -552,21 +563,33 @@ function printHumanReport(report) {
   }
 }
 
-async function main() {
-  loadEnvFiles();
-  const args = parseArgs(process.argv.slice(2));
-  if (args.help) {
-    printHelp();
-    return;
+export async function runDeviceCheck(args, supabase, { readRows = loadDeviceRows, readFullyConfig = loadFullyConfig } = {}) {
+  const report = { run_id: args.runId, targets: [], notes: [] };
+  const needsSupabaseWrite = Boolean(args.cleanupRunId || args.sendPopup);
+  if (needsSupabaseWrite && !args.dryRun && !supabase) {
+    throw new Error('A connected assignment database is required to send or clean up test messages.');
   }
 
-  const report = { run_id: args.runId, targets: [], notes: [] };
-  const hasSupabaseEnv = Boolean(process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY);
-  const needsSupabaseWrite = Boolean(args.cleanupRunId || args.sendPopup);
-  if (needsSupabaseWrite && !hasSupabaseEnv) {
-    throw new Error('SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are required for --send-popup-test or --cleanup-run-id. Dry-run can use the built-in fallback device list.');
+  if (args.dryRun) {
+    report.targets = filterTargets(supabase ? await readRows(supabase) : FALLBACK_DEVICE_ROWS, args);
+    if (!report.targets.length) throw new Error('No target devices matched.');
+    const actions = [];
+    if (args.sendPopup) actions.push('send popup test');
+    if (args.fullyCheck) actions.push('read Fully status');
+    if (args.fullyPopup) actions.push('show Fully popup');
+    if (args.fullyLockVolume) {
+      actions.push(`set volume ${args.fullyVolume}% on streams ${args.fullyStreams.join(',')}`);
+      if (args.fullyApplyLockSettings) actions.push('apply volume lock settings');
+      if (args.fullyEnforceSeconds) actions.push(`repeat for ${args.fullyEnforceSeconds} seconds`);
+    }
+    report.preview = {
+      devices: report.targets.map(({ device_id }) => ({ device_id, actions })),
+      cleanup_run_id: args.cleanupRunId || null,
+      inventory: supabase ? 'current_assignments' : 'historical_fallback'
+    };
+    if (!supabase) report.notes.push('Historical device list. Actual current assignments have not been checked.');
+    return report;
   }
-  const supabase = hasSupabaseEnv ? createSupabaseAdminClient() : null;
 
   if (args.cleanupRunId) {
     const deleted = await cleanupRun(supabase, args.cleanupRunId);
@@ -575,7 +598,7 @@ async function main() {
 
   let allRows;
   if (supabase) {
-    allRows = await loadDeviceRows(supabase);
+    allRows = await readRows(supabase);
   } else {
     allRows = FALLBACK_DEVICE_ROWS;
     report.notes.push('SUPABASE_URL/SUPABASE_SERVICE_ROLE_KEY were not loaded; using the built-in fallback device list for dry-run/fully-config matching only.');
@@ -585,17 +608,13 @@ async function main() {
 
   if (!targets.length) throw new Error('No target devices matched.');
 
-  if (args.dryRun && !args.sendPopup) {
-    report.notes.push('Dry run only. Add --send-popup-test to create live reminder messages. Add Fully flags to hit phone Remote Admin.');
-  }
-
   if (args.sendPopup) {
     report.popup_sent = await sendPopupTests(supabase, targets, args);
     if (args.verifyApi) report.api_verify = await verifyDeviceReminderApi(targets, args);
   }
 
   if (args.fullyCheck || args.fullyPopup || args.fullyLockVolume) {
-    const fullyConfig = loadFullyConfig(args.fullyConfig);
+    const fullyConfig = readFullyConfig(args.fullyConfig);
     const fullyDevices = matchFullyTargets(fullyConfig, targets);
     report.fully_config = { path: fullyConfig.path, exists: fullyConfig.exists, matched_devices: fullyDevices.length };
     if (!fullyConfig.exists) report.notes.push('Fully config file not found, so Remote Admin commands were skipped. Create the local JSON file shown in --help.');
@@ -609,11 +628,22 @@ async function main() {
     if (args.fullyLockVolume && fullyDevices.length) report.fully_volume = await enforceFullyVolume(fullyDevices, args);
   }
 
+  return report;
+}
+
+async function main() {
+  loadEnvFiles();
+  const args = parseArgs(process.argv.slice(2));
+  if (args.help) return printHelp();
+  const hasConnection = Boolean(process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY);
+  const report = await runDeviceCheck(args, hasConnection ? createSupabaseAdminClient() : null);
   if (args.json) console.log(JSON.stringify(report, null, 2));
   else printHumanReport(report);
 }
 
-main().catch((error) => {
-  console.error(`ERROR: ${error.message}`);
-  process.exitCode = 1;
-});
+if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
+  main().catch(error => {
+    console.error(`ERROR: ${error.message}`);
+    process.exitCode = 1;
+  });
+}
