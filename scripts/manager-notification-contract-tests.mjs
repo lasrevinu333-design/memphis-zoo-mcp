@@ -445,7 +445,16 @@ const db={from(table){const q={op:'select',value:null,filters:[],select(){return
      data={queue_id:readStatus==='foreign'?'foreign-job':originalQueue.queue_id,status:readStatus,provider_message_id:providerId};
    } else data=[];
  }
- else throw Error('unexpected table '+table);return {data,error:null,count:0};},maybeSingle(){return this.done();},single(){return this.done();},then(a,b){return this.done().then(a,b);}};return q;},async rpc(name){rpcCalls.push(name);throw Error('Unexpected RPC/provider worker in bounded HTTP test');}};
+ else throw Error('unexpected table '+table);return {data,error:null,count:0};},maybeSingle(){return this.done();},single(){return this.done();},then(a,b){return this.done().then(a,b);}};return q;},async rpc(name,args){
+   if(name==='ops_manager_register_push'){
+     assert.equal(args.p_manager_id,manager.manager_id);
+     assert.equal(args.p_credential_id,row.credential_id);
+     assert.equal(args.p_device_id,row.device_id);
+     push={push_device_id:'30000000-0000-4000-8000-000000000001',credential_id:args.p_credential_id,enabled:true};
+     writes.push({table:'ops_manager_push_devices',op:'registration'});return {data:push,error:null};
+   }
+   rpcCalls.push(name);throw Error('Unexpected RPC/provider worker in bounded HTTP test');
+ }};
 const token=level=>createOpsManagerSession({credentialId:row.credential_id,deviceId:row.device_id,manager,accessLevel:level,maximumAccessLevel:'full_access',authMode:'trusted_device',env}).token;
 const full=token('full_access'),readOnly=token('read_only'),app=express();app.use(express.json({limit:'32kb'}));const runtime=installManagerNotificationRoutes(app,{env,supabase:db});
 const server=app.listen(0,'127.0.0.1');await new Promise(r=>server.once('listening',r));const base='http://127.0.0.1:'+server.address().port;

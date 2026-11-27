@@ -530,26 +530,15 @@ export function installManagerNotificationRoutes(app, { env = process.env, supab
       const platform = String(req.body?.platform || "").trim().toLowerCase();
       if (token.length < 20) throw Object.assign(new Error("A valid FCM registration token is required."), { status: 422 });
       if (!['ios','android'].includes(platform)) throw Object.assign(new Error("Push platform must be ios or android."), { status: 422 });
-      await loadPreferences(identity, { create: true });
-      await db.from("ops_manager_push_devices").update({ enabled: false, revoked_at: new Date().toISOString(), last_error: "token_reassigned" })
-        .eq("fcm_token", token).neq("credential_id", identity.credentialId);
-      const now = new Date().toISOString();
-      const result = await db.from("ops_manager_push_devices").upsert({
-        credential_id: identity.credentialId,
-        manager_id: identity.managerId,
-        device_id: identity.deviceId || `manager-app-${identity.credentialId}`,
-        provider: "fcm",
-        platform,
-        fcm_token: token,
-        enabled: true,
-        app_version: clip(req.body?.app_version, 80) || null,
-        app_build: clip(req.body?.app_build, 80) || null,
-        last_registered_at: now,
-        last_seen_at: now,
-        revoked_at: null,
-        last_error: null,
-        metadata_json: { registered_by: "manager_app", notification_defaults: "messages_on_events_locations_off" },
-      }, { onConflict: "credential_id" }).select("push_device_id,credential_id,manager_id,device_id,platform,enabled,last_registered_at,last_seen_at").single();
+      const result = await db.rpc("ops_manager_register_push", {
+        p_credential_id: identity.credentialId,
+        p_manager_id: identity.managerId,
+        p_device_id: identity.deviceId || `manager-app-${identity.credentialId}`,
+        p_platform: platform,
+        p_token: token,
+        p_app_version: clip(req.body?.app_version, 80) || null,
+        p_app_build: clip(req.body?.app_build, 80) || null,
+      });
       if (result.error) throw result.error;
       res.json({ ok: true, data: { push_device: result.data, provider_configured: runtime.configured } });
     } catch (error) { fail(res, error, "Push registration failed."); }

@@ -13,8 +13,6 @@ const DEVICE_SECURITY_COOKIE_NAME = "memphis_device_security_session";
 const DEFAULT_CREDENTIAL_TTL_DAYS = 3650;
 const DEFAULT_ENROLLMENT_TTL_MINUTES = 30;
 const DEVICE_SECURITY_SESSION_TTL_MS = 15 * 60 * 1000;
-const DEVICE_SECURITY_LOCKOUT_MS = 15 * 60 * 1000;
-const DEVICE_SECURITY_FAILURE_LIMIT = 5;
 const ENROLLMENT_WINDOW_MS = 15 * 60 * 1000;
 const ENROLLMENT_ATTEMPT_LIMIT = 8;
 const enrollmentAttempts = new Map();
@@ -690,29 +688,11 @@ export function createSupabaseDeviceCredentialStore(supabase) {
       return data || null;
     },
     async recordDeviceSecurityFailure(keyHash, metadata = {}) {
-      const now = new Date();
-      const current = await this.getDeviceSecurityRateLimit(keyHash);
-      const firstFailedAt = current?.first_failed_at && Date.parse(current.first_failed_at) > now.getTime() - DEVICE_SECURITY_LOCKOUT_MS
-        ? current.first_failed_at
-        : now.toISOString();
-      const failureCount = current?.first_failed_at && Date.parse(current.first_failed_at) > now.getTime() - DEVICE_SECURITY_LOCKOUT_MS
-        ? Number(current.failure_count || 0) + 1
-        : 1;
-      const lockedUntil = failureCount >= DEVICE_SECURITY_FAILURE_LIMIT
-        ? new Date(now.getTime() + DEVICE_SECURITY_LOCKOUT_MS).toISOString()
-        : null;
-      const { data, error } = await supabase
-        .from("ops_manager_device_security_rate_limits")
-        .upsert({
-          key_hash: keyHash,
-          failure_count: failureCount,
-          first_failed_at: firstFailedAt,
-          last_failed_at: now.toISOString(),
-          locked_until: lockedUntil,
-          metadata_json: metadata,
-        })
-        .select("key_hash,failure_count,first_failed_at,last_failed_at,locked_until")
-        .single();
+      const { data, error } = await supabase.rpc("ops_manager_record_auth_failure", {
+        p_scope: "device_security",
+        p_key_hash: keyHash,
+        p_metadata: metadata && typeof metadata === "object" && !Array.isArray(metadata) ? metadata : {},
+      });
       if (error) throw error;
       return data;
     },

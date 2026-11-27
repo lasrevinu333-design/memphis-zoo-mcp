@@ -1327,29 +1327,11 @@ export function createSupabaseTrustedDeviceStore(supabase) {
       return data || null;
     },
     async recordManagerCodeFailure(keyHash, metadata = {}) {
-      const current = await this.getManagerCodeRateLimit(keyHash);
-      const now = new Date();
-      const firstFailedAt = current?.first_failed_at && (now.getTime() - Date.parse(current.first_failed_at) < ENROLLMENT_WINDOW_MS)
-        ? current.first_failed_at
-        : now.toISOString();
-      const existingCount = firstFailedAt === current?.first_failed_at ? Number(current?.failure_count || 0) : 0;
-      const failureCount = existingCount + 1;
-      const lockedUntil = failureCount >= MANAGER_CODE_ATTEMPT_LIMIT
-        ? new Date(now.getTime() + MANAGER_CODE_LOCKOUT_SECONDS * 1000).toISOString()
-        : null;
-      const row = {
-        key_hash: keyHash,
-        failure_count: failureCount,
-        first_failed_at: firstFailedAt,
-        last_failed_at: now.toISOString(),
-        locked_until: lockedUntil,
-        metadata_json: metadata && typeof metadata === "object" && !Array.isArray(metadata) ? metadata : {},
-      };
-      const { data, error } = await supabase
-        .from("ops_manager_enrollment_code_rate_limits")
-        .upsert(row, { onConflict: "key_hash" })
-        .select("key_hash,failure_count,first_failed_at,last_failed_at,locked_until,metadata_json")
-        .single();
+      const { data, error } = await supabase.rpc("ops_manager_record_auth_failure", {
+        p_scope: "enrollment_code",
+        p_key_hash: keyHash,
+        p_metadata: metadata && typeof metadata === "object" && !Array.isArray(metadata) ? metadata : {},
+      });
       if (error) throw error;
       return data;
     },
