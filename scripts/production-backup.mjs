@@ -380,6 +380,19 @@ try {
     from pg_class c join pg_namespace n on n.oid=c.relnamespace
     where n.nspname in ('custodial_release_identity','custodial_employment','custodial_coverall','custodial_leadership_private') and c.relkind in ('r','p','f') order by n.nspname,c.relname
   `);
+  const inheritedTables = await client.query(`
+    select 1 from pg_inherits i
+    join pg_class parent on parent.oid = i.inhparent
+    join pg_namespace parent_schema on parent_schema.oid = parent.relnamespace
+    join pg_class child on child.oid = i.inhrelid
+    join pg_namespace child_schema on child_schema.oid = child.relnamespace
+    where parent.relkind in ('r','p','f')
+      and (parent_schema.nspname=any($1::text[]) or child_schema.nspname=any($1::text[]))
+    limit 1
+  `, [schemaCandidates]);
+  if (inheritedTables.rowCount !== 0) {
+    throw new Error("Backup cannot sign partitioned or inherited table data in the archive namespaces.");
+  }
   const catalogResult = await client.query(`
     select n.nspname schema_name, c.relname table_name,
            coalesce((
