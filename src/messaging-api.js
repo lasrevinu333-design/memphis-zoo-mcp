@@ -1201,7 +1201,7 @@ export function createMessagingRouter({ runReadOnlySql, runRpc, buildHealthPaylo
 
   function isCapabilityPrompt(body) {
     const raw = String(body || "").trim().toLowerCase().replace(/[^a-z0-9\s']/g, " ").replace(/\s+/g, " ");
-    return /\b(what can you do|what do you do|help|commands|features|abilities|capabilities|how can you help)\b/.test(raw);
+    return /^(?:memphis )?(?:please )?(?:(?:what can you do|what do you do|how can you help)(?: for me| me)?|(?:show |list )?(?:your )?(?:commands|features|abilities|capabilities)|help(?: me)?)(?: please)?$/.test(raw.trim());
   }
 
   function buildCapabilityReply() {
@@ -1234,7 +1234,7 @@ export function createMessagingRouter({ runReadOnlySql, runRpc, buildHealthPaylo
     const asksSelfSchedule = /\b(when do i work|when am i working|when am i in|am i working|do i work|what'?s my shift|what is my shift|my shift|where am i|where do i go|where should i go|what area am i|which area am i|what areas am i|which areas am i|what am i doing|where am i assigned|who do i have|what do i have today)\b/i.test(raw);
     const hasDateOrScheduleContext = /\b(today|tomorrow|tonight|tonite|this morning|this afternoon|sunday|monday|tuesday|wednesday|thursday|friday|saturday|schedule|shift|assigned|assignment|area|areas|work|working)\b/i.test(raw);
 
-    if (asksSelfSchedule || (/\b(i|me|my)\b/i.test(raw) && hasDateOrScheduleContext && /\b(work|working|shift|schedule|assigned|assignment|area|areas)\b/i.test(raw))) {
+    if (asksSelfSchedule || (/\b(i|me|my)\b/i.test(raw.replace(/\bhelp me\b/gi, "")) && hasDateOrScheduleContext && /\b(work|working|shift|schedule|assigned|assignment|area|areas)\b/i.test(raw))) {
       return `my schedule: ${raw}`;
     }
 

@@ -121,7 +121,7 @@ export async function answerOpsManagerScheduleQuestion(runReadOnlySql, text = ""
 
   if (asksWeekly) {
     const rows = await runReadOnlySql(`
-      select s.display_name, c.role_title, c.phone, s.day_of_week, s.shift_start, s.shift_end
+      select s.display_name, c.role_title, ${includePhone ? "c.phone, " : ""}s.day_of_week, s.shift_start, s.shift_end
       from public.ops_manager_weekly_schedules s
       left join public.internal_ops_contacts c on c.id = s.contact_id
       where s.active = true
@@ -134,7 +134,7 @@ export async function answerOpsManagerScheduleQuestion(runReadOnlySql, text = ""
   const day = await resolveRelativeDay(runReadOnlySql, text);
   const nameFilter = buildNameFilter(nameTerm);
   const rows = await runReadOnlySql(`
-    select s.display_name, c.role_title, c.phone, s.day_of_week, s.shift_start, s.shift_end
+    select s.display_name, c.role_title, ${includePhone ? "c.phone, " : ""}s.day_of_week, s.shift_start, s.shift_end
     from public.ops_manager_weekly_schedules s
     left join public.internal_ops_contacts c on c.id = s.contact_id
     where s.active = true

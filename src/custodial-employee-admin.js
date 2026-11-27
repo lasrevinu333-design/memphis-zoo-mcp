@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import {normalizeDeviceIdentifier,isCanonicalEmployeeKiosk as validKioskId} from "./device-identity.js";
 import { createClient } from "@supabase/supabase-js";
 import { makeOpsAccessMiddleware } from "./auth/shared-access-auth.js";
 import { deviceCredentialSecretMetadata } from "./auth/device-credential-auth.js";
@@ -58,11 +59,8 @@ function missingRelation(error, relation) {
     && (!relation || message.toLowerCase().includes(String(relation).toLowerCase()));
 }
 function normalizeDeviceId(value) {
-  const raw = String(value || "").trim().toUpperCase().replace(/^KIOSK[-_ ]?/, "KIOSK_");
-  if (/^KIOSK_[2-9]$/.test(raw)) return `KIOSK_0${raw.slice(7)}`;
-  return raw;
+  return normalizeDeviceIdentifier(value).toUpperCase();
 }
-function validKioskId(value) { return /^KIOSK_(0[2-9]|10)$/.test(normalizeDeviceId(value)); }
 function validUuid(value) { return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(value || "").trim()); }
 function serviceSecret(env) {
   const value = envText(env, "DEVICE_CREDENTIAL_SECRET");

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import express from "express";
 import { readFile } from "node:fs/promises";
 import { createOpsManagerSession } from "../src/auth/shared-access-auth.js";
-import { installCustodialEmployeeAdminRoutes } from "../src/custodial-employee-admin.js";
+import { custodialEmployeeAdminInternals, installCustodialEmployeeAdminRoutes } from "../src/custodial-employee-admin.js";
 
 const root = new URL("../", import.meta.url);
 const env = {
@@ -324,6 +324,21 @@ try {
     );
   }
 
+  for (let n=2;n<=10;n++) {
+    for (const sep of ['','_','-',' ']) {
+      for (const digits of [String(n),String(n).padStart(2,'0')]) {
+        const alias='kIoSk'+sep+digits;
+        assert.equal(custodialEmployeeAdminInternals.normalizeDeviceId(alias),'KIOSK_'+String(n).padStart(2,'0'));
+        assert.equal(custodialEmployeeAdminInternals.validKioskId(alias),true);
+      }
+    }
+  }
+  for(const id of ['KIOSK_1','KIOSK_11','KIOSK_002','KIOSK_A','KIOSK_'])assert.equal(custodialEmployeeAdminInternals.validKioskId(id),false);
+  const assignment=managerMutations.find(route=>route.rpc==='custodial_assign_employee_device_at_epoch');
+  const beforeAlias=databaseCalls.length;
+  const aliasResult=await request(assignment.path.replace('KIOSK_02','kiosk-2'),{method:assignment.method,token:fullAccessToken,body:assignment.body});
+  assert.equal(aliasResult.status,200);
+  assert.equal(databaseCalls.slice(beforeAlias).find(call=>call.name===assignment.rpc).args.p_device_identifier,'KIOSK_02');
   for(const route of retiredActivationRoutes){
     const before=databaseCalls.length;
     const retired=await request(route.path,{method:'POST',token:fullAccessToken,body:{}});

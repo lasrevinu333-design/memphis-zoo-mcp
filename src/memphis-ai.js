@@ -1422,6 +1422,15 @@ export function createMemphisResponder({ runReadOnlySql, runRpc }) {
     }
     const assignedEmployee = await fetchAssignedEmployeeForDevice(runReadOnlySql, deviceId);
 
+    const contactRequested = /\b(phone|number|contact|call|text|reach)\b/i.test(text);
+    if (!contactRequested && isOpsManagerSchedulePrompt(text)) {
+      if (!canReadOperations) return {text:"I couldn't verify your access to the manager schedule.",meta:{fallback:true,mode:"identity_unavailable"}};
+      const answer = await answerOpsManagerScheduleQuestion(runReadOnlySql,text,userRole);
+      if (answer) {
+        await saveContext({last_intent:"ops_manager_schedule",last_service_date:relativeServiceDate,last_subject_type:"manager"});
+        return {text:answer,meta:{fallback:true,mode:"local_ops_manager_schedule",sources:["ops_manager_weekly_schedules"]}};
+      }
+    }
     if (isContactLookupPrompt(text)) {
       const contactReply = await answerInternalContactQuestion(runReadOnlySql, text, userRole);
       if (contactReply) {
