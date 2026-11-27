@@ -55,3 +55,11 @@ for(const timezone of ['UTC','America/Chicago','Pacific/Auckland']){
   else process.env.TZ=prior;
  }
 }
+
+for(const note of ['Cleanup from 3:30 PM to 4:15 PM.','Arrival 9-10 AM.','Cleanup from 15:30–16:15.']){
+ const record=parseManualEventTexts({texts:[['Event Name: Zoo Date Night','Event Date: 2026-11-27',
+  'Start Time: 11:00 AM','End Time: 2:00 PM','Notes: '+note].join('\n')],now:new Date('2026-11-23T13:00Z')})[0];
+ assert.deepEqual([record.start_time,record.end_time],['11:00:00','14:00:00']);
+ assert.equal(record.notes,note);
+}
+console.log('Separate arrival and cleanup ranges retained with the original event window.');

@@ -1095,15 +1095,18 @@ function stripAccountedEventDetails(text, eventName = "", matchedGroup = null, {
   result = result
     .replace(/\b(?:on\s+)?(?:Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday),?\s+(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t|tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\.?\s+\d{1,2}(?:st|nd|rd|th)?(?:(?:,\s*\d{2,4})|(?:\s+\d{4}))?\b/ig, " ")
     .replace(/\b(?:jan|january|feb|february|mar|march|apr|april|may|jun|june|jul|july|aug|august|sep|sept|september|oct|october|nov|november|dec|december)\.?\s+\d{1,2}(?:st|nd|rd|th)?(?:(?:,\s*\d{2,4})|(?:\s+\d{4}))?\b/gi, " ")
-    .replace(/\b\d{1,2}[\/\-]\d{1,2}(?:[\/\-]\d{2,4})?\b/gi, " ")
+    .replace(/\b\d{1,2}[\/\-]\d{1,2}(?:[\/\-]\d{2,4})?\b/gi, match =>
+      preserveOperationalTimes && /^\d{1,2}-\d{1,2}$/.test(match) ? match : " ")
     .replace(/\b(?:with\s+)?\d{1,5}\s+staff\b/gi, " ")
     .replace(/\b(?:guest\s+count|projected\s+attendance|expected\s+attendance|estimated\s+attendance|attendance\s+count)\s*[:\-]?\s*\d{1,5}\b/gi, " ")
     .replace(/\b(?:attendance|attendees|count|projected|expected|guests?)\s*[:\-]?\s*\d{1,5}\b/gi, " ")
     .replace(/\b\d{1,5}\s*(?:attendees|guests|people|ppl|students|kids|children|children's|pax|persons)\b/gi, " ");
-  const timeToken = "(?:noon|midnight|\\d{1,2}(?::?\\d{2})?\\s*(?:a\\.?m\\.?|p\\.?m\\.?|am|pm|a|p)?)";
-  result = result.replace(new RegExp(`\\b(?:from\\s+)?${timeToken}\\s*(?:to|until|thru|through|-|–|—)\\s*${timeToken}\\b`, "ig"), " ");
-  result = result.replace(/\b\d{1,2}\s*(?:-|–|—)\s*\d{1,2}\b/gi, " ");
-  if (!preserveOperationalTimes) result = stripTimeDateNoise(result);
+  if (!preserveOperationalTimes) {
+    const timeToken = "(?:noon|midnight|\\d{1,2}(?::?\\d{2})?\\s*(?:a\\.?m\\.?|p\\.?m\\.?|am|pm|a|p)?)";
+    result = result.replace(new RegExp(`\\b(?:from\\s+)?${timeToken}\\s*(?:to|until|thru|through|-|–|—)\\s*${timeToken}\\b`, "ig"), " ");
+    result = result.replace(/\b\d{1,2}\s*(?:-|–|—)\s*\d{1,2}\b/gi, " ");
+    result = stripTimeDateNoise(result);
+  }
   result = stripEmptyFieldLabels(result);
   result = removeAreaText(result, matchedGroup);
   return cleanupLooseText(result);
@@ -1362,12 +1365,12 @@ function buildNotesFromNarrative(rawText = "", baseNotes = "", eventName = "", m
   const operational = [];
   for (let sentence of sentences) {
     const lower = sentence.toLowerCase();
+    const preserveOperationalTimes = /\b(?:ceremony|cleanup|clean\s*up|after|before|arriv(?:e|al))\b/i.test(sentence);
     const isPureSchedule = /\bevent\s+will\s+run\b/.test(lower) || /\brun\s+from\b/.test(lower);
     const hasOperationalNeed = /\b(request|remain open|open|clean|cleaned|trash|dumpsters?|boxes|restrooms?|bathrooms?|arrive|arrive,|arrival|guests|race crowd|prior to|before|pulled?|after)\b/.test(lower);
-    if (isPureSchedule && !/\b(arrive|guests|trash|dumpsters?|clean|open|restrooms?)\b/.test(lower)) continue;
-    if (!hasOperationalNeed) continue;
+    if (isPureSchedule && !preserveOperationalTimes && !/\b(arrive|guests|trash|dumpsters?|clean|open|restrooms?)\b/.test(lower)) continue;
+    if (!hasOperationalNeed && !preserveOperationalTimes) continue;
 
-    const preserveOperationalTimes = /\b(?:ceremony|cleanup|clean\s*up|after|before|arriv(?:e|al))\b/i.test(sentence);
     sentence = stripAccountedEventDetails(sentence, eventName, matchedGroup, { preserveOperationalTimes });
     sentence = sentence.replace(/\bthe\s+event\s+will\s+run\s+from\s+[^.]+\.?/ig, " " );
     sentence = sentence.replace(/\bI\s+would\s+(?:also\s+)?like\s+to\s+request\s+(?:that\s+)?/ig, "" );
