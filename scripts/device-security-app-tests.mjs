@@ -65,6 +65,7 @@ const passwordHash = await argon2.hash(password, { type: argon2.argon2id, memory
 const sessions = new Map();
 const rateLimits = new Map();
 const enrollmentCodes = new Map();
+const enrollmentStorageCalls = new Map();
 const managers = new Map([
   ["00000000-0000-4000-8000-000000000001", {
     manager_id: "00000000-0000-4000-8000-000000000001",
@@ -91,7 +92,7 @@ const store = {
   async revokeDeviceSecuritySession(id, reason) { const row = sessions.get(id); if (row) { row.revoked_at = new Date().toISOString(); row.revoked_reason = reason; } },
   async revokeAllDeviceSecuritySessions() { for (const row of sessions.values()) row.revoked_at = new Date().toISOString(); return Array.from(sessions.values()); },
   async getPolicy() { return { mode: "observe" }; },
-  async issueEnrollmentCode({ devicePk, expiresAt }) { const row = { enrollment_id: randomUUID(), device_id: devicePk, expires_at: expiresAt, status: "active" }; enrollmentCodes.set(row.enrollment_id, row); return row; },
+  async issueEnrollmentCode(input) { const { devicePk, expiresAt }=input; const row = { enrollment_id: randomUUID(), device_id: devicePk, expires_at: expiresAt, status: "active" }; enrollmentCodes.set(row.enrollment_id, row); enrollmentStorageCalls.set(row.enrollment_id, input); return row; },
   async revokeEnrollmentCode(id) { const row = enrollmentCodes.get(id); if (row) { row.status = "revoked"; row.revoked_at = new Date().toISOString(); } return row || null; },
   async audit() {},
   async auditSecurityCode() {},
@@ -139,7 +140,10 @@ result = await invoke(app.routes.get("POST /admin-api/device-auth/enrollment-cod
 }));
 assert.equal(result.statusCode, 200);
 assert.match(result.payload.data.enrollment_code, /^\d{8}$/);
-assert.equal(JSON.stringify(enrollmentCodes).includes(result.payload.data.enrollment_code), false, "plaintext code must not be stored");
+const storedCode=enrollmentStorageCalls.get(result.payload.data.code_id);
+assert.ok(storedCode,"fixture must observe the inserted enrollment row");
+assert.match(storedCode.codeHash,/^[a-f0-9]{64}$/);
+assert.equal(JSON.stringify(storedCode).includes(result.payload.data.enrollment_code), false, "plaintext code must not be stored");
 
 result = await invoke(app.routes.get("POST /admin-api/device-auth/codes/:codeId/revoke"), req({
   params: { codeId: result.payload.data.code_id },

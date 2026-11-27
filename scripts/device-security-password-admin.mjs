@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { randomBytes } from "node:crypto";
-import { mkdir, writeFile, chmod, readFile } from "node:fs/promises";
+import { mkdir, open, chmod, readFile, rename } from "node:fs/promises";
 import { dirname } from "node:path";
 import argon2 from "argon2";
 import { createClient } from "@supabase/supabase-js";
@@ -24,7 +24,7 @@ async function hashPassword(password) {
   });
 }
 
-async function writePrivatePasswordFile(password) {
+async function stagePrivatePasswordFile(password) {
   await mkdir(dirname(OUT), { recursive: true, mode: 0o700 });
   await chmod(dirname(OUT), 0o700);
   const content = [
@@ -34,8 +34,17 @@ async function writePrivatePasswordFile(password) {
     `DEVICE_SECURITY_APP_CREATED_AT=${new Date().toISOString()}`,
     "",
   ].join("\n");
-  await writeFile(OUT, content, { mode: 0o600 });
-  await chmod(OUT, 0o600);
+  const pending = OUT + ".pending";
+  const file = await open(pending, "wx", 0o600);
+  try {
+    await file.writeFile(content);
+    await file.sync();
+  } finally {
+    await file.close();
+  }
+  const directory = await open(dirname(OUT), "r");
+  try { await directory.sync(); } finally { await directory.close(); }
+  return pending;
 }
 
 function supabase() {
@@ -45,37 +54,34 @@ function supabase() {
   return createClient(url, key, { auth: { persistSession: false } });
 }
 
-async function upsertHash(hash, action) {
-  const client = supabase();
-  if (!client) {
-    console.log("SUPABASE_CONFIG_MISSING");
-    return false;
-  }
+async function applyHash(client, hash, action) {
   const { data: current, error: readError } = await client
     .from("ops_manager_device_security_config")
     .select("password_version")
     .eq("singleton", true)
     .maybeSingle();
   if (readError) throw readError;
-  const nextVersion = Number(current?.password_version || 0) + 1;
-  const { error } = await client
-    .from("ops_manager_device_security_config")
-    .upsert({
-      singleton: true,
-      password_hash: hash,
-      password_version: nextVersion,
-      rotated_at: new Date().toISOString(),
-      sessions_revoked_at: new Date().toISOString(),
-      metadata_json: { updated_by: "scripts/device-security-password-admin.mjs", action },
-    });
-  if (error) throw error;
-  const { error: revokeError } = await client
-    .from("ops_manager_device_security_sessions")
-    .update({ revoked_at: new Date().toISOString(), revoked_reason: "password_rotation" })
-    .is("revoked_at", null);
-  if (revokeError) throw revokeError;
-  console.log("DEVICE_SECURITY_PASSWORD_HASH_APPLIED");
-  return true;
+  const before = current?.password_version ?? 0;
+  if (!Number.isSafeInteger(before) || before < 0) throw new Error("Invalid current password version.");
+  const nextVersion = before + 1;
+  const at = new Date().toISOString();
+  const next = {
+    singleton: true,
+    password_hash: hash,
+    password_version: nextVersion,
+    rotated_at: at,
+    sessions_revoked_at: at,
+    metadata_json: { updated_by: "scripts/device-security-password-admin.mjs", action },
+  };
+  const config = client.from("ops_manager_device_security_config");
+  const update = current
+    ? config.update(next).eq("singleton", true).eq("password_version", before)
+    : config.insert(next);
+  const { data, error } = await update.select("password_version").single();
+  if (error || data?.password_version !== nextVersion) {
+    throw new Error("Password update could not be confirmed. Preserve the old and pending password files for reconciliation.");
+  }
+  return nextVersion;
 }
 
 async function verifyConfig() {
@@ -100,10 +106,18 @@ async function verifyConfig() {
 
 async function main() {
   if (ACTION === "init" || ACTION === "rotate") {
+    const client = supabase();
+    if (!client) throw new Error("SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are required to change the password.");
     const password = strongPassword();
     const hash = await hashPassword(password);
-    await writePrivatePasswordFile(password);
-    await upsertHash(hash, ACTION);
+    const pending = await stagePrivatePasswordFile(password);
+    const version = await applyHash(client, hash, ACTION);
+    await rename(pending, OUT);
+    const { error } = await client.from("ops_manager_device_security_sessions")
+      .update({ revoked_at: new Date().toISOString(), revoked_reason: "password_rotation" })
+      .is("revoked_at", null).lt("password_version", version);
+    if (error) throw new Error("The confirmed password was retained, but revocation of older sessions is unresolved.");
+
     console.log(`DEVICE_SECURITY_PASSWORD_${ACTION.toUpperCase()}_COMPLETE`);
     console.log(`PASSWORD_FILE=${OUT}`);
     return;
