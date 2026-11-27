@@ -30,6 +30,13 @@ export function normalizeDate(value) {
   return /^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw : null;
 }
 
+// Offset the operational date after applying the configured Chicago cutoff.
+export async function readRelativeServiceDate(runReadOnlySql, offset = 0) {
+  if (![-1, 0, 1].includes(offset)) return null;
+  const rows = await runReadOnlySql(`select (public.sch_service_date(now()) + ${offset}) as service_date`);
+  return Array.isArray(rows) && rows.length === 1 ? normalizeDate(rows[0].service_date) : null;
+}
+
 export function extractExplicitDate(text) {
   const match = String(text || "").match(/\b(20\d{2}-\d{2}-\d{2})\b/);
   return match ? match[1] : null;

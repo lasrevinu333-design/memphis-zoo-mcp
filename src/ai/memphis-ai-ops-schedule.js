@@ -1,4 +1,5 @@
-import { esc, normalizeLoose } from "./memphis-ai-utils.js";
+import {isIsoServiceDate, serviceDateWeekday} from '../static-weekly-schedule-model.js';
+import { esc, extractExplicitDate, inferRelativeDateOffset, readRelativeServiceDate, normalizeLoose } from "./memphis-ai-utils.js";
 import { findLocationCode, hasLocationKeyword } from "./memphis-ai-intent.js";
 
 function isManagerRole(role = "") {
@@ -117,7 +118,8 @@ export async function answerOpsManagerScheduleQuestion(runReadOnlySql, text = ""
   // H5: Phone numbers are only exposed to manager role.
   const phoneRequested = /\b(phone|number|contact|call|text|reach)\b/.test(lower);
   const includePhone = phoneRequested && isManagerRole(userRole);
-  const asksWeekly = /\b(weekly|regular|normal|standing|what days|which days|schedule)\b/.test(lower) && Boolean(nameTerm);
+  const dated = extractExplicitDate(text) || extractExplicitDayOfWeek(text) != null || /\b(today|tomorrow|yesterday)\b/.test(lower);
+  const asksWeekly = !dated && Boolean(nameTerm) && /\b(weekly|regular|normal|standing|what days|which days|schedule)\b/.test(lower);
 
   if (asksWeekly) {
     const rows = await runReadOnlySql(`
@@ -132,6 +134,7 @@ export async function answerOpsManagerScheduleQuestion(runReadOnlySql, text = ""
   }
 
   const day = await resolveRelativeDay(runReadOnlySql, text);
+  if (!day) return "I couldn't verify the requested service date for the manager schedule.";
   const nameFilter = buildNameFilter(nameTerm);
   const rows = await runReadOnlySql(`
     select s.display_name, c.role_title, ${includePhone ? "c.phone, " : ""}s.day_of_week, s.shift_start, s.shift_end
@@ -146,18 +149,15 @@ export async function answerOpsManagerScheduleQuestion(runReadOnlySql, text = ""
   return summarizeRows(Array.isArray(rows) ? rows : [], day.label, { includePhone });
 }
 
-// LOW #4: Use shared date resolution instead of duplicating SQL for relative day computation.
 async function resolveRelativeDay(runReadOnlySql, text = "") {
-  const lower = normalizeLoose(text);
+  const exactDate = extractExplicitDate(text);
   const explicitDow = extractExplicitDayOfWeek(text);
-  if (explicitDow != null) return { day_of_week: explicitDow, label: DAY_NAMES[explicitDow] };
+  if (!exactDate && explicitDow != null) return { day_of_week: explicitDow, label: DAY_NAMES[explicitDow] };
 
-  const offset = lower.includes("tomorrow") ? 1 : 0;
-  // Use make_interval with validated integer offset for safety.
-  const intOffset = Math.trunc(offset);
-  const rows = await runReadOnlySql(`select extract(dow from public.sch_service_date(now() + interval '${intOffset} day'))::int as day_of_week, public.sch_service_date(now() + interval '${intOffset} day') as service_date`);
-  const row = Array.isArray(rows) && rows.length ? rows[0] : null;
-  const day = Number(row?.day_of_week ?? 0);
-  const date = row?.service_date || "";
-  return { day_of_week: day, label: offset === 1 ? `tomorrow (${date}, ${DAY_NAMES[day]})` : `today (${date}, ${DAY_NAMES[day]})` };
+  const offset = inferRelativeDateOffset(text);
+  const date = exactDate || await readRelativeServiceDate(runReadOnlySql, offset);
+  if (!isIsoServiceDate(date)) return null;
+  const day = serviceDateWeekday(date);
+  const relative = offset === 1 ? "tomorrow" : offset === -1 ? "yesterday" : "today";
+  return { day_of_week: day, label: exactDate ? `${date} (${DAY_NAMES[day]})` : `${relative} (${date}, ${DAY_NAMES[day]})` };
 }

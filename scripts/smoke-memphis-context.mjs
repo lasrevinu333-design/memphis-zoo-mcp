@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { createMemphisResponder } from "../src/services/index.js";
 
+const fixtureId = n => "70000000-0000-4000-8000-" + String(n).padStart(12, "0");
+const user = fixtureId(1), ownerThread = fixtureId(2), employeeThread = fixtureId(3);
+const actor = {userId:user,deviceId:"KIOSK_08"};
 const contexts = new Map();
 const saves = [];
 
@@ -9,26 +12,17 @@ function setContext(threadId, context) {
 }
 
 const runReadOnlySql = async (sql) => {
-  if (sql.includes("msg_get_memphis_thread_context")) {
-    const match = sql.match(/msg_get_memphis_thread_context\('([^']+)'::uuid\)/);
-    return [{ data: match ? (contexts.get(match[1]) || {}) : {} }];
+  if (sql.includes("from public.msg_users u left join public.ops_manager_managers")) {
+    return [{msg_user_id:user,user_active:true}];
+  }
+  if (sql.includes("join public.msg_memphis_thread_context ctx")) {
+    const thread=[ownerThread,employeeThread].find(id=>sql.includes("m.thread_id='"+id+"'::uuid"));
+    return thread && contexts.has(thread) ? [{data:contexts.get(thread)}] : [];
   }
   if (sql.includes("select public.sch_service_date(now()) as service_date")) return [{ service_date: "2026-05-11" }];
-  if (sql.includes("select public.sch_service_date(now() + interval '1 day') as service_date")) return [{ service_date: "2026-05-12" }];
+  if (sql.includes("select (public.sch_service_date(now()) + 1) as service_date")) return [{ service_date: "2026-05-12" }];
   if (sql.includes("from public.location_groups lg")) {
     return [{ location_group_id: "11111111-1111-4111-8111-111111111111", group_name: "Komodos", group_code: "KOM", aliases: ["lomodos"] }];
-  }
-  if (sql.includes("from public.v_memphis_area_schedule") && sql.includes("'2026-05-12'::date")) {
-    return [{ employee_name: "Tester Tomorrow", coverage_start: "06:00", coverage_end: "15:00", group_name: "Komodos" }];
-  }
-  if (sql.includes("from public.v_memphis_area_schedule") && sql.includes("'2026-05-11'::date")) {
-    return [{ employee_name: "Tester Today", coverage_start: "06:00", coverage_end: "15:00", group_name: "Komodos" }];
-  }
-  if (sql.includes("from public.v_memphis_employee_schedule") && sql.includes("'2026-05-12'::date")) {
-    return [{ group_name: "Aquarium", coverage_start: "06:00", coverage_end: "15:00", employee_name: "Tammy" }];
-  }
-  if (sql.includes("from public.v_memphis_employee_schedule") && sql.includes("'2026-05-11'::date")) {
-    return [{ group_name: "Teton", coverage_start: "06:00", coverage_end: "15:00", employee_name: "Tammy" }];
   }
   if (sql.includes("public.custodial_memphis_schedule_day") && /'2026-05-1[12]'::date/.test(sql)) {
     return [{ data: {schema:'memphis.schedule-day.v1',status:'current',projection_status:'current',
@@ -69,7 +63,7 @@ const runReadOnlySql = async (sql) => {
   }
   if (sql.includes("from public.msg_messages")) return [];
   if (sql.includes("from public.devices d")) return [];
-  if (sql.includes("select * from public.msg_get_user_by_device")) return [];
+  if (sql.includes("select * from public.msg_get_user_by_device")) return [{role:'employee',msg_user_id:user}];
   if (sql.includes("from public.employees") && sql.includes("Tammy")) {
     return [{ id: "22222222-2222-4222-8222-222222222222", display_name: "Tammy" }];
   }
@@ -77,7 +71,9 @@ const runReadOnlySql = async (sql) => {
 };
 
 const runRpc = async (name, args = {}) => {
-  if (name === "msg_set_memphis_thread_context") {
+  if (name === "msg_set_memphis_thread_context_for_turn") {
+    assert.equal(args.p_user_id,user);
+    assert.ok([fixtureId(10),fixtureId(11),fixtureId(12),fixtureId(13)].includes(args.p_source_message_id));
     saves.push({ name, args });
     contexts.set(args.p_thread_id, {
       last_intent: args.p_last_intent,
@@ -97,34 +93,27 @@ const runRpc = async (name, args = {}) => {
 
 const responder = createMemphisResponder({ runReadOnlySql, runRpc });
 
-const identityReply = await responder.generateReply({ threadId: "t-identity", userMessage: "what's your name" });
+const identityReply = await responder.generateReply({ ...actor,sourceMessageId:fixtureId(10),threadId:fixtureId(4), userMessage: "what's your name" });
 assert.equal(identityReply.meta?.mode, "local_memphis_identity");
 assert.match(identityReply.text, /I am Memphis/i);
 
-setContext("t-owner", {
-  last_intent: "current_owner",
-  last_group_name: "Komodos",
-  last_service_date: "2026-05-11",
-  last_subject_type: "group",
-  context_json: { last_question_shape: "current_owner" },
-});
-const ownerFirstReply = await responder.generateReply({ threadId: "t-owner-live-flow", userMessage: "Who has lomodos today?" });
+const ownerFirstReply = await responder.generateReply({ ...actor,sourceMessageId:fixtureId(11),threadId:ownerThread, userMessage: "Who has lomodos today?" });
 assert.equal(ownerFirstReply.meta?.mode, "local_owner");
-assert.equal(contexts.get("t-owner-live-flow")?.last_group_name, "Komodos");
-assert.equal(contexts.get("t-owner-live-flow")?.last_subject_type, "group");
-assert.equal(contexts.get("t-owner-live-flow")?.last_location_code ?? null, null);
-const ownerFollowUpReply = await responder.generateReply({ threadId: "t-owner-live-flow", userMessage: "what about tomorrow?" });
+assert.equal(contexts.get(ownerThread)?.last_group_name, "Komodos");
+assert.equal(contexts.get(ownerThread)?.last_subject_type, "group");
+assert.equal(contexts.get(ownerThread)?.last_location_code ?? null, null);
+const ownerFollowUpReply = await responder.generateReply({ ...actor,sourceMessageId:fixtureId(12),threadId:ownerThread, userMessage: "what about tomorrow?" });
 assert.equal(ownerFollowUpReply.meta?.mode, "local_owner");
 assert.match(ownerFollowUpReply.text, /Komodos: Tester Tomorrow/i);
 
-setContext("t-employee", {
+setContext(employeeThread, {
   last_intent: "employee_schedule",
   last_employee_name: "Tammy",
   last_service_date: "2026-05-11",
   last_subject_type: "employee",
   context_json: { last_question_shape: "employee_schedule" },
 });
-const employeeFollowUpReply = await responder.generateReply({ threadId: "t-employee", userMessage: "what about tomorrow?" });
+const employeeFollowUpReply = await responder.generateReply({ ...actor,sourceMessageId:fixtureId(13),threadId:employeeThread, userMessage: "what about tomorrow?" });
 assert.equal(employeeFollowUpReply.meta?.mode, "local_employee_work_status");
 assert.match(employeeFollowUpReply.text, /Tammy is working on Tuesday, 2026-05-12/i);
 

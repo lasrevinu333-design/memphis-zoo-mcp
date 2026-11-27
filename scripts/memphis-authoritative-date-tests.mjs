@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { answerOpsManagerScheduleQuestion } from '../src/ai/memphis-ai-ops-schedule.js';
 import { createMemphisResponder } from '../src/memphis-ai.js';
 import { getGeminiEnvOrder } from '../src/utils/gemini-config.js';
 
@@ -84,6 +85,29 @@ try {
   const recipe = await ask('Give me a dinner recipe for pretzels');
   assert.doesNotMatch(recipe.reply.text, /Gemini|API|credentials?|token|setup/i, 'Employee fallback must not direct configuration changes'); checks++;
   assert.match(recipe.reply.text, /could not|couldn't|unavailable|not.*answer/i); checks++;
+  const weekdays = [];
+  const managerRead = async sql => {
+    if (sql.includes('sch_service_date')) {
+      assert.match(sql, /sch_service_date\(now\(\)\) \+ 1/);
+      return [{ service_date: '2026-11-01' }];
+    }
+    const matched = sql.match(/s\.day_of_week = ([0-6])/);
+    assert.ok(matched);
+    weekdays.push(Number(matched[1]));
+    return [{display_name:'Synthetic manager',role_title:'Manager',shift_start:'07:00',shift_end:'15:00'}];
+  };
+  assert.match(await answerOpsManagerScheduleQuestion(managerRead, "What is Jennifer's schedule tomorrow?", 'manager'), /2026-11-01, Sunday/);
+  assert.match(await answerOpsManagerScheduleQuestion(managerRead, 'Which managers work on 2026-11-02?', 'manager'), /2026-11-02 \(Monday\)/);
+  assert.deepEqual(weekdays, [0, 1]);
+  const missingDate = async sql => { assert.match(sql, /sch_service_date/); return []; };
+  assert.match(await answerOpsManagerScheduleQuestion(missingDate, 'Which managers work tomorrow?', 'manager'), /couldn't verify/);
+  assert.match(await answerOpsManagerScheduleQuestion(missingDate, 'Which managers work 2026-02-30?', 'manager'), /couldn't verify/);
+  const eventReads = [];
+  const unavailable = createMemphisResponder({runReadOnlySql: async sql => { eventReads.push(sql); return []; }, runRpc: async()=>null});
+  const eventReply = await unavailable.generateReply({userMessage:'What events are tomorrow?'});
+  assert.equal(eventReply.meta.source_state, 'unavailable');
+  assert.ok(!eventReads.some(sql=>sql.includes('from public.events_app_events')));
+  checks += 7;
   console.log(JSON.stringify({ status: 'PASS_MEMPHIS_AUTHORITATIVE_DATE_LOCAL', checks, actualResponder: true, syntheticRows: true, network: false,
     notProven: ['live authenticated projection', 'provider general-answer availability', 'independent review'] }));
 } finally {

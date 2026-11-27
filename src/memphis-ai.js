@@ -1,3 +1,5 @@
+import {readRelativeServiceDate} from './ai/memphis-ai-utils.js';
+import {isIsoServiceDate} from './static-weekly-schedule-model.js';
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
@@ -688,15 +690,6 @@ async function saveThreadContext(runRpc, turn, context = {}) {
 
 async function getDefaultServiceDate(runReadOnlySql) {
   const rows = await runReadOnlySql("select public.sch_service_date(now()) as service_date");
-  return Array.isArray(rows) && rows.length ? rows[0].service_date : null;
-}
-
-// LOW #5: Use validated integer instead of raw string interpolation for interval.
-async function getRelativeServiceDate(runReadOnlySql, offsetDays = 0) {
-  const safeOffset = Number.isFinite(Number(offsetDays)) ? Number(offsetDays) : 0;
-  // Ensure the offset is a safe integer — no injection possible through a validated number.
-  const intOffset = Math.trunc(safeOffset);
-  const rows = await runReadOnlySql(`select public.sch_service_date(now() + interval '${intOffset} day') as service_date`);
   return Array.isArray(rows) && rows.length ? rows[0].service_date : null;
 }
 
@@ -1424,7 +1417,7 @@ export function createMemphisResponder({ runReadOnlySql, runRpc }) {
       relativeServiceDate = computeWeekdayDate(todayServiceDate, weekdayRef.weekday, weekdayRef.modifier) || relativeServiceDate;
     } else if (!explicitDate && !weekdayRef) {
       const relativeOffset = inferRelativeDateOffset(text);
-      if (relativeOffset !== 0) relativeServiceDate = await getRelativeServiceDate(runReadOnlySql, relativeOffset);
+      if (relativeOffset !== 0) relativeServiceDate = await readRelativeServiceDate(runReadOnlySql, relativeOffset);
     }
     const assignedEmployee = await fetchAssignedEmployeeForDevice(runReadOnlySql, deviceId);
 
@@ -1516,6 +1509,10 @@ export function createMemphisResponder({ runReadOnlySql, runRpc }) {
     const asksEventListing = route.intent === "events" || (/\b(events?|upcoming|coming up|happening)\b/i.test(text)
       && !/\b(custodian|custodians|custodial|who has|who covers|who owns|assigned|assignment|assignments|clean|cleans|cleaning|schedule|weekly|each week|work|working|staff|staffing)\b/i.test(text));
     if (asksEventListing) {
+      if (asksExactDate && !isIsoServiceDate(relativeServiceDate)) {
+        return { text: "I couldn't verify the requested service date. Please try Events again later.",
+          meta: { fallback: true, mode: "local_events", source_state: "unavailable", sources: ["events_app_events"] } };
+      }
       const areaRow = await resolveAreaRow(runReadOnlySql, relativeServiceDate, text, threadContext);
       const eventArea = areaRow?.group_name === "Event Center" && !/\b(event center|event centre|ec)\b/i.test(text) ? "" : (areaRow?.group_name || "");
       const employeeId = viewerIdentity?.role === 'employee' && assignedEmployee?.device_active === true
