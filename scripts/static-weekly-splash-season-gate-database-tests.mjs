@@ -237,6 +237,11 @@ try{
  const pool=new Pool({host:'127.0.0.1',port,database:'postgres',user:'supabase_admin',password:'postgres',max:3,connectionTimeoutMillis:3000});
  const holder=await pool.connect(),waiter=await pool.connect();
  try{
+  const witnessArgs=['2027-05-31',JSON.stringify(splash)];
+  const readWitness=async database=>(await database.query(
+   'select public.static_weekly_sch022_work_witness($1::date,$2::jsonb) as witness',witnessArgs
+  )).rows[0].witness;
+  const immediatelyBefore=await readWitness(pool);
   const concurrentMember=randomUUID();
   await holder.query('begin');
   await holder.query("select pg_advisory_xact_lock(hashtextextended('memphis-static-weekly-authority',0))");
@@ -253,7 +258,9 @@ try{
   check('concurrent catalog publication witness waits behind common authority lock',blocked,true);
   await holder.query('commit');
   const after=(await waiting).rows[0].witness;
-  check('waiting witness observes the committed new member, not old preview',after===allowed,false);
+  const freshCommitted=await readWitness(pool);
+  check('committed new member changes the immediately preceding witness',freshCommitted===immediatelyBefore,false);
+  check('waiting witness observes the independently read committed witness',after,freshCommitted);
  }finally{await holder.query('rollback').catch(()=>{});holder.release();waiter.release();await pool.end();}
  for(const role of ['anon','authenticated','service_role','custodial_application_reader','static_weekly_release_operator']){
   reject(role+' private preview denied',`set role ${role};select public.static_weekly_sch022_preview_witness('2027-05-31',${json(splash)},${quote(randomUUID())})`,/42501.*permission denied/s);

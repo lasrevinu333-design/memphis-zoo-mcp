@@ -28,12 +28,19 @@ assert.equal(cases.length,136);assert.equal(cases.filter(c=>c.names.length===1).
 const results=[];
 for(const [index,c]of cases.entries()){
  const file=`CASE_${String(index+1).padStart(3,'0')}.json`,path=resolve(out,file);
- let result;
- if(fs.existsSync(path)){result=JSON.parse(fs.readFileSync(path));assert.equal(result.weekDigest,week.dataDigest);assert.deepEqual(result.absent,c.names);}
- else{
-  const started=performance.now();
-  const input=prepareApprovedManualAbsenceDay({week,source:source.sourceDraft,ownerConfig:source.ownerConfig,serviceDate:c.date,absentPersonIds:c.names.map(name=>week.referenceBindings.people.find(p=>p.approvedName===name).employeeId)});
-  const plan=await solveApprovedManualAbsenceAdjustment(input,{proposal});let validation=null,ownershipChecks=0;
+ const cached=fs.existsSync(path)?JSON.parse(fs.readFileSync(path)):null;
+ const started=performance.now();
+ const input=prepareApprovedManualAbsenceDay({week,source:source.sourceDraft,ownerConfig:source.ownerConfig,serviceDate:c.date,
+  absentPersonIds:c.names.map(name=>week.referenceBindings.people.find(p=>p.approvedName===name).employeeId)});
+ if(cached){
+  assert.equal(cached.case,index+1);assert.equal(cached.day,c.day.day);assert.equal(cached.date,c.date);
+  assert.equal(cached.weekDigest,week.dataDigest);assert.deepEqual(cached.absent,c.names);
+  assert.deepEqual(cached.input,JSON.parse(JSON.stringify(input)));
+  assert.ok(Number.isFinite(cached.elapsedMs)&&cached.elapsedMs>=0);
+ }
+ const plan=cached?cached.plan:await solveApprovedManualAbsenceAdjustment(input,{proposal});
+ assert.ok(['COMPLETE_APPROVED_FORMULA_ADJUSTMENT_DRAFT','COVERAGE_CONSTRAINTS_UNRESOLVED','PROPOSAL_SOLVE_UNAVAILABLE'].includes(plan?.status));
+ let validation=null,ownershipChecks=0;
   if(plan.status==='COMPLETE_APPROVED_FORMULA_ADJUSTMENT_DRAFT'){
    validation=validateApprovedManualAbsenceProposal({plan,input,proposal});
    assert.equal(validation.fullHourLunches,input.roster.length);
@@ -45,9 +52,9 @@ for(const [index,c]of cases.entries()){
   const baselineWindow=c.day.checkedWindow,checkedWindow=input.checkedWindow,baselineWindowGaps=[];
   if(checkedWindow.start>baselineWindow.start)baselineWindowGaps.push({start:baselineWindow.start,end:checkedWindow.start});
   if(checkedWindow.end<baselineWindow.end)baselineWindowGaps.push({start:checkedWindow.end,end:baselineWindow.end});
-  result={case:index+1,day:c.day.day,date:c.date,absent:c.names,weekDigest:week.dataDigest,status:plan.status,elapsedMs:performance.now()-started,baselineWindow,checkedWindow,baselineWindowGaps,fullBaselineWindowCovered:plan.status==='COMPLETE_APPROVED_FORMULA_ADJUSTMENT_DRAFT'&&!baselineWindowGaps.length,ownershipChecks,validation,reason:plan.reason||null,issues:plan.issues||[],solverStatus:plan.solverStatus||null,failedStage:plan.failedStage||null,input,plan,production:false,publication:false};
-  save(file,result);
- }
+  const result={case:index+1,day:c.day.day,date:c.date,absent:c.names,weekDigest:week.dataDigest,status:plan.status,elapsedMs:cached?cached.elapsedMs:performance.now()-started,baselineWindow,checkedWindow,baselineWindowGaps,fullBaselineWindowCovered:plan.status==='COMPLETE_APPROVED_FORMULA_ADJUSTMENT_DRAFT'&&!baselineWindowGaps.length,ownershipChecks,validation,reason:plan.reason||null,issues:plan.issues||[],solverStatus:plan.solverStatus||null,failedStage:plan.failedStage||null,input,plan,production:false,publication:false};
+  if(cached)assert.deepEqual(cached,JSON.parse(JSON.stringify(result)));
+  else save(file,result);
  results.push({file,...Object.fromEntries(['case','day','absent','status','elapsedMs','baselineWindow','checkedWindow','baselineWindowGaps','fullBaselineWindowCovered','ownershipChecks','reason','issues','solverStatus','failedStage'].map(k=>[k,result[k]]))});
  console.log(JSON.stringify(results.at(-1)));
 }

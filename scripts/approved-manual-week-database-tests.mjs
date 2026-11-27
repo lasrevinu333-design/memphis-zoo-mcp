@@ -202,10 +202,25 @@ try{
  where:String(error.where??error.cause?.where??'').slice(0,5000),
  cause:error.cause?{code:error.cause.code??null,message:String(error.cause.message).slice(0,1800)}:null};process.exitCode=1;}
 finally{
- clearTimeout(monitorTimer);await monitorPending;
+ const cleanupFailure=(stage,error)=>{
+  result.status='FAIL';
+  (result.teardownFailures??=[]).push({stage,error:String(error.message).slice(0,1000)});
+  process.exitCode=1;
+ };
+ clearTimeout(monitorTimer);
+ try{await monitorPending;}catch(error){cleanupFailure('monitor',error);}
  if(fixtureConnectionErrors.length){result.status='FAIL';result.fixtureConnectionErrors=fixtureConnectionErrors;process.exitCode=1;}
- if(memoryDiagnostic)save('MEMORY_SAMPLES.json',memorySamples);
- if(pool)await pool.end();
+ try{if(memoryDiagnostic)save('MEMORY_SAMPLES.json',memorySamples);}
+ catch(error){cleanupFailure('memory_diagnostics',error);}
+ if(pool){
+  let watchdog;
+  try{
+   await Promise.race([pool.end(),new Promise((_,reject)=>{
+    watchdog=setTimeout(()=>reject(new Error("PostgreSQL fixture pool did not close")),5000);
+   })]);
+  }catch(error){cleanupFailure('pool_shutdown',error);}
+  finally{clearTimeout(watchdog);}
+ }
  if(fixture){try{
    const inspect=JSON.parse(execFileSync('docker',['inspect',fixture.container],{encoding:'utf8'}))[0];
    save('POSTGRES_STATE.json',{id:inspect.Id,state:inspect.State,memoryLimit:inspect.HostConfig.Memory});
@@ -215,7 +230,9 @@ finally{
   try{await fixture.cleanup();result.cleanup='SUPPORTED_OWNED_FIXTURE_CLEANUP_RETURNED';}
   catch(error){result.status='FAIL';result.cleanup='UNRESOLVED';result.cleanupError=String(error.message).slice(0,1000);process.exitCode=1;}}
  else result.cleanup='NO_RETURNED_FIXTURE_CONSTRUCTION_OWNS_CLEANUP';
- result.finishedAt=new Date().toISOString();save('RESULT.json',result);console.log(JSON.stringify(result));
+ result.finishedAt=new Date().toISOString();
+ try{save('RESULT.json',result);}catch(error){cleanupFailure('result_receipt',error);}
+ console.log(JSON.stringify(result));
 }
 return result;
 }

@@ -134,8 +134,14 @@ export async function qualifyNativeOriginalVisitDashboardJourney({admin,backendR
    assert.deepEqual(JSON.parse(committed.original_completion_arguments_utf8).p_response_json,p.p_response_json);
    const count=Number(committed.actual_commit_result.maintenance_ticket_count||0);
    if(count>0){
-    const tickets=input.acceptedSummary.open_tickets.filter(row=>row.location_code===prepared.location_code);
-    assert.ok(tickets.length>=count,'actual accepted issue tickets must remain separately visible');
+    const completionId=committed.actual_commit_result.completion_response_id;
+    assert.match(completionId,/^[a-f0-9-]{36}$/);
+    const originalTickets=await admin.query(
+     'select id::text id from public.maintenance_tickets where completion_response_id=$1::uuid order by id',[completionId]);
+    assert.equal(originalTickets.rows.length,count,'the original completion must own the exact issue tickets');
+    const displayed=new Set(input.acceptedSummary.open_tickets.map(row=>row.ticket_id));
+    for(const ticket of originalTickets.rows)assert.ok(displayed.has(ticket.id),
+     'the Dashboard must include each original issue ticket ID');
    }
    return originalCompletionDashboardPresentationProof(input);
   },

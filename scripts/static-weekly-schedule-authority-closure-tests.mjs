@@ -210,6 +210,7 @@ try {
     assert.ok(baseline.normalized.owned_scheduler_role_memberships.some((row) => row.granted_role === "static_weekly_control_plane" && row.member_role === "static_weekly_runtime_20260823"));
     assert.ok(baseline.normalized.owned_scheduler_role_memberships.some((row) => row.granted_role === "static_weekly_control_plane"));
     assert.ok(baseline.normalized.routine_grants.some((row) => row.grantee === "static_weekly_control_plane" && row.function_name === "static_weekly_v3_materialize_projection"));
+    let beforeMutation = baseline.fingerprint;
     for (const statement of [
       "alter role static_weekly_control_plane inherit",
       "grant static_weekly_control_plane to service_role",
@@ -217,7 +218,8 @@ try {
     ]) {
       await pool.query(statement);
       const mutated = fingerprintSchemaCatalog(await captureSchemaCatalog(catalog));
-      assert.notEqual(mutated.fingerprint, baseline.fingerprint, `schema fingerprint must change for covered authority mutation: ${statement}`);
+      assert.notEqual(mutated.fingerprint, beforeMutation, `schema fingerprint must change for covered authority mutation: ${statement}`);
+      beforeMutation = mutated.fingerprint;
     }
   }
   await controlPlane.close();
