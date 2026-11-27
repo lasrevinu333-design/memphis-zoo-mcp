@@ -444,7 +444,8 @@ export function createGeminiConsoleRouter({
   }
 
   async function failTurn(messageId, state, code, message) {
-    await supabase.rpc("gemini_console_fail_turn", { p_user_message_id: messageId, p_state: state, p_error_code: code, p_error_message: String(message || "Request failed.").slice(0, 500) });
+    const {error} = await supabase.rpc("gemini_console_fail_turn", { p_user_message_id: messageId, p_state: state, p_error_code: code, p_error_message: String(message || "Request failed.").slice(0, 500) });
+    if (error) throw error;
   }
 
   router.get("/health", async (req, res) => {
@@ -884,12 +885,33 @@ export function createGeminiConsoleRouter({
   router.post("/messages/:messageId/cancel", async (req, res) => {
     try {
       const actor = actorFrom(req);
-      const { data, error } = await supabase.from("gemini_console_messages").select("message_id,manager_id,state").eq("message_id", req.params.messageId).eq("manager_id", actor.managerId).eq("role", "user").maybeSingle();
-      if (error) throw error;
-      if (!data) throw Object.assign(new Error("Message not found."), { status: 404 });
-      inFlight.get(data.message_id)?.controller?.abort();
-      await failTurn(data.message_id, "cancelled", "client_cancelled", "Response cancelled.");
-      res.status(200).json({ ok: true, data: { message_id: data.message_id, state: "cancelled" } });
+      const messageId = req.params.messageId;
+      const readOriginal = async () => {
+        const {data,error} = await supabase.from("gemini_console_messages").select("message_id,manager_id,state")
+          .eq("message_id",messageId).eq("manager_id",actor.managerId).eq("role","user").maybeSingle();
+        if (error) throw error;
+        return data?.message_id === messageId && data.manager_id === actor.managerId ? data : null;
+      };
+      let original;
+      try {
+        original = await readOriginal();
+        if (!original) return res.status(404).json({ok:false,error:"Message not found."});
+        if (original.state === "generating") {
+          inFlight.get(messageId)?.controller?.abort();
+          // Completion can win the conditional update. A lost write reply can
+          // also follow a committed cancellation. Read the same stored turn.
+          try { await failTurn(messageId, "cancelled", "client_cancelled", "Response cancelled."); }
+          catch { /* Its original outcome is checked below. */ }
+          original = await readOriginal();
+        }
+      } catch { original = null; }
+      if (original?.state === "cancelled") {
+        return res.status(200).json({ok:true,data:{message_id:messageId,state:"cancelled"}});
+      }
+      if (["completed","failed","queued"].includes(original?.state)) {
+        return res.status(409).json({ok:false,code:"turn_not_cancelled",data:{message_id:messageId,state:original.state}});
+      }
+      res.status(503).json({ok:false,code:"turn_cancellation_unconfirmed",data:{message_id:messageId,state:original?.state ?? null}});
     } catch (error) { apiError(res, error); }
   });
 

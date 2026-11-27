@@ -61,7 +61,7 @@
     "test:messaging-durability": "node scripts/messaging-durability-contract-tests.mjs && node scripts/messaging-manager-authority-tests.mjs && node scripts/memphis-messaging-route-recovery-tests.mjs",
     "test:messaging-durability-db": "node scripts/messaging-durability-database-tests.mjs",
     "test:messaging-manager-authority": "node scripts/messaging-manager-authority-tests.mjs && node scripts/named-manager-messenger-identity-tests.mjs",
-    "test:gemini-console": "node scripts/gemini-console-foundation-tests.mjs",
+    "test:gemini-console": "node scripts/gemini-console-foundation-tests.mjs && node scripts/gemini-turn-cancellation-tests.mjs",
     "test:gemini-console-db": "node scripts/gemini-console-database-tests.mjs",
     "test:device-security-app": "node scripts/device-security-app-tests.mjs",
     "test:schedule-source-type": "node scripts/schedule-source-type-contract-tests.mjs",
