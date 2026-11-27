@@ -1,6 +1,6 @@
 import {randomUUID} from 'node:crypto';
 import express from 'express';
-import {validateRecordOperation,recordOperationFailure,recordOperationRequiresCsrf} from '../custodial-record-operations.mjs';
+import {isInsightsArchiveAction,validateRecordOperation,recordOperationFailure,recordOperationRequiresCsrf} from '../custodial-record-operations.mjs';
 import {isCustodialLeadershipManagementSession} from './manager-permissions.js';
 const fault=(code,status=403)=>Object.assign(new Error(code),{code,status});
 const path='/custodial-leadership-internal/records';
@@ -20,7 +20,10 @@ export function createCustodialLeadershipRecordOperation({database,service,verif
    const originalRequestId=requestId();const actor=await verifyTransaction(client,{manager:{...manager,token},leadershipRequestId:originalRequestId});
    if(actor?.policy_version!==manager.permissions.policyVersion||actor.claimed_account_id!==manager.claimed_manager_id||actor.request_id!==originalRequestId
     ||actor.identity_assurance!=='SELF_ASSERTED_NAME'||actor.individual_identity_verified!==false)throw fault('record_authority_denied');
-   const r=await client.query('select public.custodial_leadership_record_operation_v1($1::uuid,$2::uuid,$3::text,$4::text,$5::jsonb) as result',[manager.manager_id,manager.credential_id,manager.device_id,action,JSON.stringify(selected)]);
+   const archive = isInsightsArchiveAction(action);
+   const sql=archive?'select public.custodial_leadership_insights_archive_v1($1::uuid,$2::uuid,$3::text,$4::text,$5::jsonb) as result'
+    :'select public.custodial_leadership_record_operation_v1($1::uuid,$2::uuid,$3::text,$4::text,$5::jsonb) as result';
+   const r=await client.query(sql,[manager.manager_id,manager.credential_id,manager.device_id,archive?action.slice('insights_archive_'.length):action,JSON.stringify(selected)]);
    if(r.rows?.length!==1||!r.rows[0].result||typeof r.rows[0].result!=='object')throw fault('record_readback_unavailable',503);
    commitStarted=true;await client.query('commit');return r.rows[0].result;
   }catch(e){if(client)await client.query('rollback').catch(()=>{});if(commitStarted)throw fault('record_outcome_unconfirmed',503);throw e;}
