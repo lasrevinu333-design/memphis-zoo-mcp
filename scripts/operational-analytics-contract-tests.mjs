@@ -217,6 +217,8 @@ function trustedLookup(row) {
     async maybeSingle() { return { data: structuredClone(row), error: null }; },
   };
 }
+const insightsViews=new Set(['v_insights_cleaning_session_facts','v_insights_cleaning_performance_comparison']);
+const insightsReads=[];
 const authorizationApp = express();
 authorizationApp.use(express.json());
 installOperationalAnalyticsRoutes(authorizationApp, {
@@ -225,6 +227,10 @@ installOperationalAnalyticsRoutes(authorizationApp, {
     from(table) {
       if (table === "ops_manager_trusted_devices") return trustedLookup(trustedDeviceRow);
       if (table === "ops_manager_managers") return trustedLookup(trustedManagerRow);
+      if(insightsViews.has(table)){
+        insightsReads.push(table);
+        return {select(){return this;},gte(){return this;},order(){return this;},async limit(){return {data:[],error:null};}};
+      }
       unauthorizedDatabaseCall = true;
       throw new Error("read-only inspection request reached the database");
     },
@@ -272,6 +278,22 @@ try {
   assert.equal(denied.status, 403, "read-only manager sessions cannot create authoritative inspection evidence");
   assert.match(deniedBody.error, /read-only/i);
   assert.equal(unauthorizedDatabaseCall, false);
+  const before=await fetch(`http://127.0.0.1:${address.port}/analytics-api/session-facts`,{
+    headers:{authorization:`Bearer ${readOnlyToken}`,'X-Device-Id':analyticsDeviceId}
+  });
+  assert.equal(before.status,403);assert.deepEqual(insightsReads,[]);
+  // Model a subsequent lookup of the registered full-access owner. Browser claims alone do not grant this role.
+  trustedManagerRow.system_key='eric_custodial_manager';
+  const ownerToken=createOpsManagerSession({credentialId:analyticsCredentialId,deviceId:analyticsDeviceId,
+    manager:trustedManagerRow,authMode:'trusted_device',accessLevel:'full_access',maximumAccessLevel:'full_access',env:authorizationEnv}).token;
+  for(const [path,view] of [['session-facts','v_insights_cleaning_session_facts'],['cleaning-performance','v_insights_cleaning_performance_comparison']]){
+    const res=await fetch(`http://127.0.0.1:${address.port}/analytics-api/${path}`,{headers:{authorization:`Bearer ${ownerToken}`,'X-Device-Id':analyticsDeviceId}});
+    const body=await res.json();
+    assert.equal(res.status,200,JSON.stringify(body));
+    assert.deepEqual(body.data,[]);
+    assert.equal(insightsReads.at(-1),view);
+  }
+  assert.equal(insightsReads.length,2);
 } finally {
   await new Promise((resolve) => authorizationServer.close(resolve));
 }

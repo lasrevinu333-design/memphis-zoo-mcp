@@ -143,7 +143,41 @@ try {
   await roleCall("static_weekly_release_operator", "static_weekly_v3_register_authority_source", [sourceId, registered.canonicalAuthority.compilerInput, "closure-source"]);
   await pool.query(`insert into public.weekly_roster_slots(slot_id,slot_code,slot_label,created_by_manager_id,created_by_manager_name_snapshot,content_digest) values(${quote(slotId)},'CLOSURE_SLOT','Closure stable slot',${quote(manager.manager_id)},${quote(manager.manager_display_name)},repeat('a',64)); insert into public.weekly_roster_slot_incumbencies(slot_id,person_id,person_name_snapshot,effective_start,created_by_manager_id,created_by_manager_name_snapshot,content_digest) values(${quote(slotId)},${quote(oldPersonId)},'Closure Old','2020-01-01',${quote(manager.manager_id)},${quote(manager.manager_display_name)},repeat('b',64));`);
 
-  const controlPlane = createStaticWeeklyControlPlane({ database: pool });
+  // Simulate loss immediately after the database has written the draft, before COMMIT.
+  // The observer is a second physical connection in the same disposable database.
+  const beforeFault=await state();
+  let observedWrite=false;
+  const faultingDatabase={
+    end:()=>pool.end(),
+    async connect(){
+      const writer=await pool.connect();
+      return new Proxy(writer,{get(target,key){
+        if(key==="query")return async(statement,...args)=>{
+          const result=await writer.query(statement,...args);
+          if(!observedWrite && typeof statement==="string" && statement.includes("public.static_weekly_v3_create_draft(")){
+            const version=result.rows[0]?.result?.data?.version_id;
+            assert.ok(version,"typed draft must exist before interruption");
+            const observer=await pool.connect();
+            try{
+              assert.notEqual(observer.processID,writer.processID);
+              const query="select count(*)::int as n from public.weekly_schedule_versions where version_id=$1";
+              const visible=await observer.query(query,[version]);
+              assert.equal(visible.rows[0].n,0,"uncommitted original must be invisible to another connection");
+            }finally{observer.release();}
+            observedWrite=true;throw Error("Synthetic interruption after draft write");
+          }
+          return result;
+        };
+        return typeof target[key]==="function"?target[key].bind(target):target[key];
+      }});
+    }
+  };
+  const controlPlane=createStaticWeeklyControlPlane({database:faultingDatabase});
+  await assert.rejects(controlPlane.createInitialDraft({manager,sourceId,effectiveStart:"2026-11-02",expectedRevision:0,
+    idempotencyKey:"closure-interrupted"}),/Synthetic interruption after draft write/);
+  assert.equal(observedWrite,true);
+  assert.deepEqual(await state(),beforeFault,"the failed original must roll back before routine use");
+  console.log("PASS uncommitted draft invisible to a second connection and rolled back on the original writer");
   const draft = await controlPlane.createInitialDraft({ manager, sourceId, effectiveStart: "2026-11-02", expectedRevision: 0, idempotencyKey: "closure-create" });
   const publication = await controlPlane.publishDraft({ manager, draftVersionId: draft.data.version_id, expectedDraftRevision: 1, expectedRevision: 1, idempotencyKey: "closure-publish" });
   const publicationId = publication.data.publication_id;
