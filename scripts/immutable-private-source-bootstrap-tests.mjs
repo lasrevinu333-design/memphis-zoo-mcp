@@ -3402,10 +3402,12 @@ if(reconciliationCommitMode||reconciliationReplayInt8Mode||reconciliationExpiryJ
  assert.deepEqual(phases(lock),['connect','lock','unlock','end']);assert.equal(lock.output.length,0);
  const own=await invoke({ownQuery:true});assert.equal(own.caught,true);assert.match(own.thrown.message,/native reconciliation client changed/);
  assert.deepEqual(phases(own),['end']);
- const changed=await invoke({changeNative:true});assert.equal(changed.caught,false);assert.equal(changed.output.length,0);
- assert.equal(changed.value.commitAttempted,true);assert.equal(changed.value.commitConfirmed,false);assert.equal(changed.value.duplicateRefused,true);
- assert.equal(count(changed,'commit'),0);assert.equal(count(changed,'rollback'),0);assert.equal(count(changed,'end'),1);
- assert.deepEqual(changed.diagnostics[0].read_request,expectedRequest);assert.equal(changed.diagnostics[0].retry_safe,false);
+ // The original client is checked again before COMMIT admission. A replacement
+ // after the event write is still a known pre-commit failure and rolls back.
+ const changed=await invoke({changeNative:true});
+ assert.equal(changed.caught,true);assert.match(changed.thrown.message,/native reconciliation client changed/);
+ assert.equal(changed.output.length,0);assert.equal(changed.diagnostics.length,0);
+ assert.equal(count(changed,'commit'),0);assert.equal(count(changed,'rollback'),1);assert.equal(count(changed,'end'),1);
  console.log('NEW reconciliation connection/lock/native-method failures: cleanup drains, no native override/duplicate dispatch; Source recording only, no signed intent/native SQL/COMMIT proof');
  }
 }

@@ -24,12 +24,14 @@ const git = (...args) => {
 try {
   mkdirSync(repo);
   for (const name of ['scripts', 'src', 'release', 'supabase/canonical']) mkdirSync(join(repo, name), { recursive: true });
-  for (const name of ['scripts/create-release-attestation.mjs', 'src/release-contract.js']) copyFileSync(join(source, name), join(repo, name));
+  for (const name of ['scripts/create-release-attestation.mjs', 'src/release-contract.js',
+    'scripts/current429-release-binding.mjs', 'scripts/production-target-schema-profile.mjs',
+    'scripts/disaster-recovery-crypto.mjs', 'scripts/schema-fingerprint-catalog.mjs',
+    'supabase/canonical/schema-fingerprint-input.json', 'supabase/canonical/schema-fingerprint.txt']) copyFileSync(join(source, name), join(repo, name));
   writeFileSync(join(repo, 'package.json'), '{"type":"module"}\n');
   writeFileSync(join(repo, 'release/schema-alignment-input.json'), JSON.stringify({
     release_id: 'release-synthetic-signer-test', frontend_commit_sha: '1'.repeat(40),
   }));
-  writeFileSync(join(repo, 'supabase/canonical/schema-fingerprint.txt'), '2'.repeat(64) + '\n');
   writeFileSync(join(repo, 'release/integrated-backend-authority-evidence.json'), '{"synthetic":true}\n');
   // Pin ONLY the disposable copied contract to its generated synthetic key.
   // The real source-pinned production contract is never modified or weakened.

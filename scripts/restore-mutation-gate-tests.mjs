@@ -2665,13 +2665,17 @@ if (process.argv.includes("--abandoned-lease-generation-only")) {
   for(const kind of ["create","apply"]){
     const text=readFileSync(new URL("./"+kind+"-abandoned-mutation-lease-reconciliation.mjs",import.meta.url),"utf8");
     const helperStart=text.indexOf(kind==="create"?"function sha256(":"function iso("),helperEnd=text.indexOf("const db =",helperStart);
-    const start=text.indexOf('try {\n  await db.query("begin ',helperEnd);
+    const start=text.indexOf('try {\n',text.indexOf('await db.connect();',helperEnd));
+    const gateStart=text.indexOf('function requireAuthorizationFresh()');
+    const gateEnd=text.indexOf('\nrequireAuthorizationFresh();',gateStart);
+    const gate=kind==='apply'?text.slice(gateStart,gateEnd):'';
+    if(kind==='apply')assert.ok(gateStart>0&&gateEnd>gateStart);
     assert.ok(helperStart>0&&helperEnd>helperStart&&start>helperEnd,"Actual lease program Source required");
     const names=kind==="create"?"projectRef,evidence,actor,ttlMinutes,key,keyId,MAX_TERMINATION_EVIDENCE_AGE_MS":
-      "projectRef,intent,intentDigest,approvedAt,MAX_TERMINATION_EVIDENCE_AGE_MS";
+      "projectRef,intent,intentDigest,approvedAt,expiresAt,MAX_TERMINATION_EVIDENCE_AGE_MS";
     programs[kind]=new AsyncFunction("db","fixture","createHash","stableJson","abandonedMutationLeaseReconciliationBinding",
-      "randomUUID","signBinding","console","process",
-      "const {"+names+"}=fixture;\n"+text.slice(helperStart,helperEnd)+"\n"+text.slice(start));
+      "randomUUID","signBinding","console","process","Date",
+      gate+"\nconst {"+names+"}=fixture;\n"+text.slice(helperStart,helperEnd)+"\n"+text.slice(start));
   }
   const invoke=async(kind,options={})=>{
     const {expectedGeneration=1,expectedLeaseGeneration=1,prior=false}=options;
@@ -2688,9 +2692,14 @@ if (process.argv.includes("--abandoned-lease-generation-only")) {
     const intent={reconciliation_id:"22222222-2222-4222-8222-222222222222",target_project_ref:projectRef,
       authority_generation:expectedGeneration,restore_id:null,control_state:"READY",leases:[expected],evidence,actor:"Synthetic Actor"};
     const fixture={projectRef,evidence,actor:"Synthetic Actor",ttlMinutes:5,key:null,keyId:"recording-only",
-      MAX_TERMINATION_EVIDENCE_AGE_MS:3600000,intent,intentDigest:"d".repeat(64),approvedAt:now-1000};
+      MAX_TERMINATION_EVIDENCE_AGE_MS:3600000,intent,intentDigest:"d".repeat(64),approvedAt:now-1000,expiresAt:now+30000};
     const trace={uuid:0,sign:0,prior:0,lease_reads:0,deletes:0,inserts:0,commits:0,rollbacks:0,ends:0,exits:0,outputs:[]};
+    let clock = now;
+    class RecordingDate extends Date { static now() { return clock; } }
     const db={async query(sql,args){
+      if ((options.expireAt==='admission' && sql.includes("pg_advisory_xact_lock"))
+        || (options.expireAt==='leased-read' && sql.includes("from custodial_dr.application_mutation_leases order by"))
+        || (options.expireAt==='final-write' && sql.includes("insert into custodial_dr.application_mutation_lease_reconciliations("))) clock=fixture.expiresAt;
       if(sql.includes("from custodial_dr.restore_control"))return{rowCount:1,rows:[{authority_generation:controlGeneration,
         mutations_paused:false,state:"READY",restore_id:null,target_project_ref:projectRef}]};
       if(sql.includes("select intent_sha256 from custodial_dr.application_mutation_lease_reconciliations")){
@@ -2712,7 +2721,7 @@ if (process.argv.includes("--abandoned-lease-generation-only")) {
     let error;
     try{await programs[kind](db,fixture,createHash,stableJson,abandonedMutationLeaseReconciliationBinding,
       ()=>{trace.uuid++;return intent.reconciliation_id;},()=>{trace.sign++;return "RECORDING_NO_SIGNATURE";},
-      {log:value=>trace.outputs.push(JSON.parse(value))},{exit(){trace.exits++;throw Error("Recording replay exit");}});
+      {log:value=>trace.outputs.push(JSON.parse(value))},{exit(){trace.exits++;throw Error("Recording replay exit");}},RecordingDate);
     }catch(value){error=value;}
     return{trace,error,expected};
   };
@@ -2763,6 +2772,13 @@ if (process.argv.includes("--abandoned-lease-generation-only")) {
     for(const kind of ["create","apply"])for(const field of ["controlGeneration","leaseGeneration"])
       assert.ok((await invoke(kind,{[field]:value})).error instanceof Error);
     assert.equal(coercions,0);
+  });
+  await run("ABANDONED_GENERATION_NEW finite approval expires while waiting or writing",async()=>{
+    for(const phase of ['admission','leased-read','final-write']){
+      const {trace,error}=await invoke('apply',{expireAt:phase});assert.match(error.message,/expired/);
+      assert.equal(trace.commits,0);assert.equal(trace.rollbacks,1);assert.equal(trace.ends,1);
+      assert.equal(trace.deletes,phase==='final-write'?1:0);assert.equal(trace.outputs.length,0);
+    }
   });
   assert.ok(cases.length>0,"Unknown or empty abandoned-generation selector");
   console.log(JSON.stringify({scope:"NEW_ABANDONED_LEASE_GENERATION_SOURCE_ONLY",cases,count:cases.length,
