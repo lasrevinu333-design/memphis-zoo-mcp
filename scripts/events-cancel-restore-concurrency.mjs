@@ -60,6 +60,15 @@ async function waitFor(evidence, message) {
 }
 const winnerName = `event_cancel_winner_${firstOperation}`;
 const waiterName = `event_cancel_waiter_${secondOperation}`;
+function blockedByOriginal() {
+  return sql(`
+    select exists(
+      select 1 from pg_stat_activity waiter join pg_stat_activity winner
+        on winner.pid=any(pg_blocking_pids(waiter.pid))
+      where waiter.application_name=${q(waiterName)} and winner.application_name=${q(winnerName)}
+        and waiter.wait_event_type='Lock'
+    );`) === "t";
+}
 const winner = startSession(null, winnerName);
 let waiter;
 let secondSqlstate;
@@ -69,14 +78,9 @@ try {
 `);
   await waitFor(() => winner.output().includes("ORIGINAL_EVENT_CANCELLATION_LOCKED"),
     "Original cancellation did not reach the held transaction.");
+  assert.equal(blockedByOriginal(), false, "A delayed second session cannot supply lock-wait evidence.");
   waiter = startSession("set statement_timeout='10s'; " + call(managers[1], secondOperation), waiterName);
-  await waitFor(() => sql(`
-    select exists(
-      select 1 from pg_stat_activity waiter join pg_stat_activity winner
-        on winner.pid=any(pg_blocking_pids(waiter.pid))
-      where waiter.application_name=${q(waiterName)} and winner.application_name=${q(winnerName)}
-        and waiter.wait_event_type='Lock'
-    );`) === "t", "No simultaneous exact PostgreSQL lock waiter was observed.");
+  await waitFor(blockedByOriginal, "No simultaneous exact PostgreSQL lock waiter was observed.");
   winner.child.stdin.end("commit;\n");
   const [firstResult, secondResult] = await Promise.all([winner.settled, waiter.settled]);
   assert.equal(firstResult.status, 0, `First manager transaction failed: ${firstResult.stderr}`);
@@ -87,7 +91,11 @@ try {
   if (!winner.child.stdin.writableEnded) winner.child.stdin.end("rollback;\n");
   await Promise.allSettled([winner.settled, waiter?.settled]);
 }
+const delayed = await startSession(call(managers[1], randomUUID()), waiterName).settled;
+assert.notEqual(delayed.status, 0);
+assert.match(delayed.stderr, /ERROR:\s+40901:\s+Event changed since this preview/i);
+assert.equal(blockedByOriginal(), false, "The same stale SQLSTATE after serial execution cannot qualify as contention.");
 assert.equal(sql(`select count(*) from public.events_app_transition_receipts where event_id=${q(event.id)}::uuid;`), "1");
 assert.equal(sql(`select status||'|'||revision from public.events_app_events where id=${q(event.id)}::uuid;`), "CANCELLED|2");
 console.log(JSON.stringify({ ok:true, event_id:event.id, first_manager:managers[0],
-  second_manager:managers[1], winner_operation:firstOperation, second_sqlstate:secondSqlstate }));
+  second_manager:managers[1], winner_operation:firstOperation, exact_lock_wait_observed:true, serial_stale_result_without_wait:true, second_sqlstate:secondSqlstate }));
