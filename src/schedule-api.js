@@ -2712,6 +2712,7 @@ export function createScheduleRouter({
       counts[severity] = (counts[severity] || 0) + 1;
     }
     if (counts.critical || counts.error) return `Schedule audit found ${counts.critical} critical and ${counts.error} error issue(s).`;
+    if (issues?.some(issue => issue.type === 'validator_unavailable')) return 'Schedule audit could not verify the operational rules. Review the warnings.';
     if (counts.warning) return `Schedule audit passed hard rules but found ${counts.warning} warning(s) to review.`;
     return "Schedule audit passed: no open coverage, hard-rule, shift-window, or balance warnings detected.";
   }
@@ -2778,77 +2779,88 @@ export function createScheduleRouter({
   }
 
   async function auditScheduleForDate(serviceDate, { includeAi = false, userPrompt = "" } = {}) {
-    const [assignmentRowsRaw, rosterRowsRaw] = await Promise.all([
-      runReadOnlySql(`
-        select dsa.id as assignment_id,
-               dsa.service_date,
-               dsa.location_group_id,
-               lg.group_code,
-               lg.group_name,
-               dsa.segment_number,
-               dsa.assigned_employee_id,
-               e.display_name as assigned_employee_name,
-               e.employee_code,
-               to_char(dsa.coverage_start, 'HH24:MI:SS') as coverage_start,
-               to_char(dsa.coverage_end, 'HH24:MI:SS') as coverage_end,
-               dsa.status,
-               dsa.owner_type,
-               greatest(coalesce(dsa.load_points, 1), 0)::numeric as load_points,
-               coalesce(dsa.coverage_purpose, 'area_owner') as coverage_purpose,
-               coalesce(dsa.source_type, '') as source_type,
-               coalesce(dsa.notes, '') as notes,
-               to_char(dwr.shift_start, 'HH24:MI:SS') as shift_start,
-               to_char(dwr.shift_end, 'HH24:MI:SS') as shift_end,
-               dwr.employee_id is not null as active_roster_employee,
-               (
-                 lower(coalesce(lg.group_name, '')) like '%restroom%'
-                 or lower(coalesce(lg.group_code, '')) like '%restroom%'
-                 or exists (
-                   select 1
-                   from public.location_group_memberships m
-                   join public.locations l on l.id = m.location_id and l.active = true
-                   where m.location_group_id = dsa.location_group_id
-                     and m.active = true
-                     and (
-                       lower(coalesce(l.location_type, '')) like '%restroom%'
-                       or lower(coalesce(l.form_type, '')) like '%restroom%'
-                       or lower(coalesce(l.location_name, '')) like '%restroom%'
-                       or lower(coalesce(l.location_name, '')) like '%bathroom%'
-                     )
-                 )
-               ) as is_restroom
-        from public.daily_schedule_assignments dsa
-        join public.location_groups lg on lg.id = dsa.location_group_id
-        left join public.employees e on e.id = dsa.assigned_employee_id
-        left join public.daily_work_roster dwr
-          on dwr.service_date = dsa.service_date
-         and dwr.employee_id = dsa.assigned_employee_id
-         and dwr.active = true
-        where dsa.service_date = '${esc(serviceDate)}'::date
-        order by dsa.coverage_start, lg.group_name, dsa.segment_number
-      `),
-      runReadOnlySql(`
-        select r.employee_id, e.display_name as employee_name, e.employee_code,
-               to_char(r.shift_start, 'HH24:MI:SS') as shift_start,
-               to_char(r.shift_end, 'HH24:MI:SS') as shift_end,
-               coalesce(r.source_type, '') as source_type,
-               coalesce(r.notes, '') as notes
-        from public.daily_work_roster r
-        join public.employees e on e.id = r.employee_id
-        where r.service_date = '${esc(serviceDate)}'::date
-          and r.active = true
-        order by e.display_name
-      `),
-    ]);
-
-    const assignments = Array.isArray(assignmentRowsRaw) ? assignmentRowsRaw : [];
-    const roster = Array.isArray(rosterRowsRaw) ? rosterRowsRaw : [];
+    const date = `'${esc(serviceDate)}'::date`;
+    // Read the decision, segments and shifts in one statement so a concurrent
+    // publication cannot switch the basis between the three reads.
+    const rows = await runReadOnlySql(`
+      with authority as materialized (
+        select * from public.static_weekly_v6_schedule_authority_state(${date})
+      ), readable as (
+        select * from authority
+        where (governed and projection_status='current' and publication_id is not null and projection_id is not null)
+           or (not governed and projection_status='legacy_ungoverned')
+      ), roster as materialized (
+        select r.* from readable a cross join lateral public.static_weekly_v6_read_roster(a.service_date) r
+      ), segments as materialized (
+        select s.* from readable a cross join lateral public.static_weekly_v6_read_schedule_segments(a.service_date) s
+      ), work as (
+        select s.segment_id as assignment_id, s.service_date, s.location_group_id, s.group_code, s.group_name,
+               s.segment_number, s.assigned_employee_id, s.assigned_employee_name, r.employee_code,
+               s.coverage_start, s.coverage_end, s.status, s.owner_type, s.coverage_purpose, s.notes, s.source_type,
+               s.load_points, r.shift_start, r.shift_end, r.employee_id is not null as active_roster_employee,
+               (s.group_code like '%GIFT_SHOP' and not (
+                  extract(dow from s.service_date) = 1 and coalesce(s.coverage_purpose,'')='reminder'
+                  and s.coverage_start::time between time '08:00' and time '08:30' and s.coverage_end::time <= time '09:45'
+               )) as invalid_gift_reminder,
+               (s.group_code ilike '%restroom%' or s.group_name ilike '%restroom%' or exists (
+                  select 1 from public.locations l where l.id=any(s.included_location_ids)
+                    and (l.location_type ilike '%restroom%' or l.form_type ilike '%restroom%'
+                         or l.location_name ilike '%restroom%' or l.location_name ilike '%bathroom%')
+               )) as is_restroom
+        from segments s left join lateral (
+          select r.employee_code,r.employee_id,r.shift_start,r.shift_end from roster r
+          where r.active and r.employee_id=s.assigned_employee_id
+          order by (s.coverage_start::time>=r.shift_start::time and s.coverage_end::time<=r.shift_end::time) desc nulls last,
+                   r.shift_start,r.shift_end,r.slot_id
+          limit 1
+        ) r on true
+      )
+      select a.governed, a.authority_source as source, a.projection_status, a.publication_id, a.projection_id,
+             not exists (select 1 from (
+               select governed,projection_status,publication_id,projection_id from segments
+               union all select governed,projection_status,publication_id,projection_id from roster
+             ) bindings where (bindings.governed,bindings.projection_status,bindings.publication_id,bindings.projection_id)
+                 is distinct from (a.governed,a.projection_status,a.publication_id,a.projection_id)) as same_authority,
+             (select coalesce(jsonb_agg(to_jsonb(w) order by w.coverage_start,w.group_name,w.segment_number), '[]')
+              from work w) as assignments,
+             (select coalesce(jsonb_agg(jsonb_build_object('employee_id',employee_id,'employee_name',employee_name,
+                'employee_code',employee_code,'shift_start',shift_start,'shift_end',shift_end,'source_type',source_type,
+                'notes',notes) order by employee_name,shift_start,slot_id), '[]')
+              from roster where active and employee_id is not null) as roster
+      from authority a
+    `);
+    const day = Array.isArray(rows) && rows.length === 1 ? rows[0] : null;
+    const published = day?.governed === true && day.source === 'static_weekly_projection'
+      && day.projection_status === 'current' && day.publication_id && day.projection_id;
+    const legacy = day?.governed === false && day.source === 'legacy_daily_schedule' && day.projection_status === 'legacy_ungoverned';
+    if ((!published && !legacy) || day.same_authority !== true || !Array.isArray(day.assignments) || !Array.isArray(day.roster)) {
+      const error = new Error("The schedule audit needs a current, consistent schedule for the requested date.");
+      error.status = 503;
+      error.code = day?.governed === true && day.projection_status !== 'current' ? 'weekly_schedule_rebuild_required' : 'schedule_authority_unavailable';
+      error.readiness = { service_date: serviceDate, source: day?.source ?? null, projection_status: day?.projection_status ?? null };
+      throw error;
+    }
+    const { assignments, roster } = day;
     let hardRuleRows = [];
-    try {
-      const rows = await runReadOnlySql(`select * from public.sch_validate_operational_schedule_rules('${esc(serviceDate)}'::date, '${esc(serviceDate)}'::date)`);
-      hardRuleRows = Array.isArray(rows) ? rows : [];
-    } catch (error) {
-      hardRuleRows = [{ violation_type: "validator_unavailable", notes: error?.message || "Hard-rule validator failed." }];
+    if (legacy) {
+      try {
+        const rules = await runReadOnlySql(`select * from public.sch_validate_operational_schedule_rules(${date}, ${date})`);
+        if (!Array.isArray(rules)) throw new Error('Missing operational schedule rule result.');
+        hardRuleRows = rules;
+      } catch (error) {
+        hardRuleRows = [{ violation_type: "validator_unavailable", notes: error?.message || "Hard-rule validator failed." }];
+      }
+    } else {
+      // The legacy validator reads daily rows and templates. Apply its dated
+      // gift-shop rule to the actual published segments for this date.
+      const weekday = new Date(serviceDate + 'T00:00:00Z').getUTCDay();
+      for (const row of assignments) {
+        if (!row.invalid_gift_reminder) continue;
+        hardRuleRows.push({ violation_type: 'invalid_gift_shop_daily_assignment', source_table: day.source,
+          service_date: serviceDate, day_of_week: weekday, group_code: row.group_code, group_name: row.group_name,
+          employee_name: row.assigned_employee_name, coverage_start: row.coverage_start, coverage_end: row.coverage_end,
+          coverage_purpose: row.coverage_purpose, notes: row.notes });
+      }
     }
 
     const issues = [];
@@ -2866,7 +2878,7 @@ export function createScheduleRouter({
     const openRows = assignments.filter((row) => {
       const purpose = String(row.coverage_purpose || "").toLowerCase();
       const status = String(row.status || "").toUpperCase();
-      return purpose !== "reminder" && (!row.assigned_employee_id || status === "OPEN");
+      return purpose !== "reminder" && (status === "OPEN" || (!row.assigned_employee_id && row.owner_type !== "COVERALL"));
     });
     for (const row of openRows) {
       issues.push({
@@ -2966,6 +2978,7 @@ export function createScheduleRouter({
     const deterministic = {
       provider: "rule-based",
       service_date: serviceDate,
+      source: day.source, projection_status: day.projection_status, publication_id: day.publication_id, projection_id: day.projection_id,
       summary: summarizeScheduleAuditIssues(issues),
       issue_counts: issues.reduce((acc, issue) => {
         const severity = String(issue.severity || "warning").toLowerCase();
