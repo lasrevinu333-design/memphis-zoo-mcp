@@ -1586,7 +1586,7 @@ if (process.argv.includes('--immutable-bootstrap-metadata-source-only') || proce
       const {createRestoreRowLineBatchDecoder,readVerifiedPrivateImportSource:sourceOf}=await import('./disaster-recovery-archive.mjs');
       assert.equal(typeof createRestoreRowLineBatchDecoder,'function','Sealed batch-decoder product prerequisite required');
       const consumer=readFileSync(new URL('./immutable-private-data-import.mjs',import.meta.url),'utf8');
-      const first=consumer.indexOf('function fail('),last=consumer.indexOf('// Stage and finish ONLY');
+      const first=consumer.indexOf('function fail('),last=consumer.indexOf('export async function stageVerifiedImmutableFreshData(');
       assert.ok(first>=0&&last>first);assert.ok(consumer.slice(first,last).includes('createRestoreRowLineBatchDecoder'));
       // Actual decoder versus the old guarded readline wire, never a copied
       // parser. Frozen batches are DATA, not target/source admission.
@@ -2007,8 +2007,9 @@ if (process.argv.includes('--immutable-bootstrap-metadata-source-only') || proce
       const {readVerifiedPrivateImportSource:sourceOf}=await import('./disaster-recovery-archive.mjs');
       const consumer=readFileSync(new URL('./immutable-private-data-import.mjs',import.meta.url),'utf8');
       const failStart=consumer.indexOf('function fail('),planStart=consumer.indexOf('// The owner context');
-      const sqlStart=consumer.indexOf('  async function sql('),sqlEnd=consumer.indexOf('  const initial=',sqlStart);
-      const loopStart=consumer.indexOf('  let total=0;'),loopEnd=consumer.indexOf('  for(const selected of ordinaryOrder)',loopStart);
+      const ownerStart=consumer.indexOf('export async function stageVerifiedImmutablePrivateData(');
+      const sqlStart=consumer.indexOf('  async function sql(',ownerStart),sqlEnd=consumer.indexOf('  const initial=',sqlStart);
+      const loopStart=consumer.indexOf('  let total=0;',ownerStart),loopEnd=consumer.indexOf('  for(const selected of ordinaryOrder)',loopStart);
       assert.ok(failStart>=0&&planStart>failStart&&sqlStart>planStart&&sqlEnd>sqlStart&&loopStart>sqlEnd&&loopEnd>loopStart);
       // Existing extracted-source protocol facility: execute the ACTUAL private
       // DATA loop AND SQL source-currentness wrapper. query is a recording port,
@@ -2017,7 +2018,7 @@ if (process.argv.includes('--immutable-bootstrap-metadata-source-only') || proce
       const consume=new Function('types','isDeepStrictEqual','privateFailures','readVerifiedPrivateImportSource',
         'openVerifiedRestoreTableData','createRestoreRowUtf8Guard','pipeline','createInterface','decodeRestoreTableRowLine',
         consumer.slice(failStart,planStart)+'\nreturn async function(verifiedArchive,original,query){const db={};\n'+
-        consumer.slice(sqlStart,sqlEnd)+consumer.slice(loopStart,loopEnd)+'\nreturn total;};')(
+        consumer.slice(sqlStart,sqlEnd)+'\nconst mutate=sql;\n'+consumer.slice(loopStart,loopEnd)+'\nreturn total;};')(
         types,isDeepStrictEqual,privateFailureRecords,sourceOf,(...args)=>{const data=open(...args);readers.push(data);return data;},
         createRestoreRowUtf8Guard,pipeline,createInterface,decodeRestoreTableRowLine);
       const columns=[{name:'id',data_type:'bigint',generated:'',identity:''},{name:'value',data_type:'json',generated:'',identity:''}];
@@ -2029,7 +2030,7 @@ if (process.argv.includes('--immutable-bootstrap-metadata-source-only') || proce
         {name:'employee_message_original_outcomes',primaryKey:['id'],columns,data:Buffer.alloc(0)},
         {name,primaryKey:['id'],columns,data:encodeRows(rows)}],
         changeCatalog:catalog=>{catalog.find(table=>table.schema_name===schema&&table.table_name===name).row_count=String(declared);}}));
-      const fixedSql='select custodial_dr.stage_immutable_private_row($1::text,$2::text,$3::text)';
+      const fixedSql='select custodial_dr.stage_immutable_private_row($1::text,$2::text,$3::text,$4::jsonb) as context';
       const sourceFailure=error=>error.code==='PRIVATE_ORIGINAL_DATA_IMPORT_UNSUPPORTED'&&error.outcome==='UNKNOWN'&&error.retry_safe===false;
       const privateTable=original=>original.selection.privateTables.find(table=>table.table_name===name);
       await run('PRIVATE_STAGE_BOUND_NEW declared zero refuses before first fixed staging callback',async()=>{
@@ -2091,21 +2092,25 @@ if (process.argv.includes('--immutable-bootstrap-metadata-source-only') || proce
         actual_SQL:'NOT_RUN',private_import_activation:'UNSUPPORTED_UNQUALIFIED',resources:{SQL_connections:0,JVMs:0}}));
     }else if(mixedConsumerOnly){
       const {types,isDeepStrictEqual}=await import('node:util');
-      const {readVerifiedPrivateImportSource}=await import('./disaster-recovery-archive.mjs');
+      const {readVerifiedPrivateImportSource,createRestoreRowLineBatchDecoder}=await import('./disaster-recovery-archive.mjs');
       const consumer=readFileSync(new URL('./immutable-private-data-import.mjs',import.meta.url),'utf8');
-      const first=consumer.indexOf('function fail('),last=consumer.indexOf('// Stage and finish ONLY');
+      const first=consumer.indexOf('function fail('),last=consumer.indexOf('export async function stageVerifiedImmutableFreshData(');
       assert.ok(first>=0&&last>first);
       // Existing source-loop fixture pattern: compile the ACTUAL internal
       // consumer and its original-source checks, not a copied implementation.
       // Recording SQL/context callbacks below establish NO target capability.
       const privateFailureRecords=new WeakMap();
       const observedOrdinaryEof=new WeakSet(); // Actual private reader promise, observation only.
-      const {consume,scrubFailure,plan}=new Function('types','isDeepStrictEqual','privateFailures','readVerifiedPrivateImportSource',
-        'openVerifiedRestoreTableData','createRestoreRowUtf8Guard','pipeline','createInterface','decodeRestoreTableRowLine',
-        consumer.slice(first,last)+'\nreturn {consume:consumeVerifiedOrdinaryTable,scrubFailure:fail,plan:planVerifiedOrdinaryTables};')(
+      const {consumeOriginal,scrubFailure,plan}=new Function('types','isDeepStrictEqual','privateFailures','readVerifiedPrivateImportSource',
+        'openVerifiedRestoreTableData','createRestoreRowUtf8Guard','createRestoreRowLineBatchDecoder','pipeline','createInterface','decodeRestoreTableRowLine',
+        consumer.slice(first,last)+'\nreturn {consumeOriginal:consumeVerifiedOrdinaryTable,scrubFailure:fail,plan:planVerifiedOrdinaryTables};')(
         types,isDeepStrictEqual,privateFailureRecords,readVerifiedPrivateImportSource,
         (...args)=>{const data=open(...args);readers.push(data);if(selfReferenceOnly)data.verified.then(()=>observedOrdinaryEof.add(data),()=>{});return data;},
-        createRestoreRowUtf8Guard,pipeline,createInterface,decodeRestoreTableRowLine);
+        createRestoreRowUtf8Guard,createRestoreRowLineBatchDecoder,pipeline,createInterface,decodeRestoreTableRowLine);
+      // Model the real caller's per-write context checks at the inert SQL boundary.
+      const consume=(archive,original,table,write,current)=>consumeOriginal(archive,original,table,async(text,args)=>{
+        await current();await write(text,args);await current();
+      },current);
       const columns=[{name:'id',data_type:'bigint',generated:'',identity:''},{name:'value',data_type:'json',generated:'',identity:''}];
       const raw='{"id":4,"value":{"original":"mixed"}}',wire=Buffer.from(JSON.stringify(raw)+'\n');
       const privateRow={name:'group_original_creations',primaryKey:['id'],columns,data:wire};
@@ -2159,7 +2164,9 @@ if (process.argv.includes('--immutable-bootstrap-metadata-source-only') || proce
             relation_oid:String(100+i),relation_kind:'r',persistence:'p',is_partition:false,foreign_keys:[]}));
           const row=rows.find(table=>table.table_name===registry);
           row.foreign_keys.push({constraint_oid:'900',parent_schema_name:'public',parent_table_name:registry,
-            parent_relation_oid:row.relation_oid,validated:true,deferrable:false,initially_deferred:false});
+            parent_relation_oid:row.relation_oid,validated:true,deferrable:false,initially_deferred:false,match_type:'s',
+            columns:[{name:'id',data_type:'bigint',generated:'',identity:'',
+              parent_name:'id',parent_data_type:'bigint',parent_generated:'',parent_identity:''}]});
           let catalogQueries=0;
           const catalog=async(text,args)=>{catalogQueries++;assert.ok(text.includes("k.contype='f'"));
             assert.deepEqual(args,[JSON.stringify(original.selection.databaseTables.map(({schema_name,table_name})=>({schema_name,table_name})))]);
@@ -2186,7 +2193,7 @@ if (process.argv.includes('--immutable-bootstrap-metadata-source-only') || proce
             assert.equal(await consume(archive,original,table,async(text,args)=>calls.push({text,args}),async()=>{}),item.rows.length);
             const eof=await readers.at(-1).verified;assert.equal(eof.sha256,hash(encodeRows(item.rows)));
           }
-          const fixed='select custodial_dr.insert_immutable_ordinary_row($1::text,$2::text,$3::text)';
+          const fixed='select custodial_dr.insert_immutable_ordinary_row($1::text,$2::text,$3::text,$4::jsonb) as context';
           assert.deepEqual(calls,[{text:fixed,args:['public','ordinary_original_business',secondRaw]},
             {text:fixed,args:['auth',registry,originalRaw]},{text:fixed,args:['public',registry+'_copy',secondRaw]}]);
           assert.equal(JSON.stringify(sourceOf(archive)),before);
@@ -2206,17 +2213,17 @@ if (process.argv.includes('--immutable-bootstrap-metadata-source-only') || proce
           assert.deepEqual(calls,[]);assert.ok(readers.at(-1).stream.closed);
         });
         await run('BOOTSTRAP_METADATA_NEW original bytes source and context cannot be adopted across await',async()=>{
-          for(const boundary of ['pre-row','post-row','post-EOF','source-close','same-bytes-catalog']){
+          for(const boundary of ['pre-row','post-EOF','source-close','same-bytes-catalog']){
             const archive=metadata([{name:registry,rows:[originalRaw]}]),original=sourceOf(archive),table=selectedMetadata(original),calls=[];
             const refusal=new Error('SYNTHETIC_BOOTSTRAP_CONTEXT_WITHDRAWN');let checks=0;
             await assert.rejects(()=>consume(archive,original,table,async()=>calls.push('unexpected'),async()=>{
               checks++;await new Promise(resolve=>setImmediate(resolve));
-              if(checks===({ 'pre-row':1,'post-row':2,'post-EOF':3 }[boundary]))throw refusal;
+              if(checks===({ 'pre-row':1,'post-EOF':2 }[boundary]))throw refusal;
               if(checks===1&&boundary==='source-close')archive.cleanup();
               if(checks===1&&boundary==='same-bytes-catalog'){
                 const file=join(archive.directory,'inventory/table-catalog.json');renameSync(file,file+'.original');writeFileSync(file,readFileSync(file+'.original'));
               }
-            }),error=>['pre-row','post-row','post-EOF'].includes(boundary)?error===refusal:sourceFailure(error));
+            }),error=>['pre-row','post-EOF'].includes(boundary)?error===refusal:sourceFailure(error)||sourceFailure(error.cause??{}));
             assert.deepEqual(calls,[]);assert.ok(readers.at(-1).stream.closed);
           }
           const archive=metadata([{name:registry,rows:[originalRaw]}]),original=sourceOf(archive),table=selectedMetadata(original),calls=[];
@@ -2232,9 +2239,9 @@ if (process.argv.includes('--immutable-bootstrap-metadata-source-only') || proce
           resources:{SQL_connections:0,listeners:0,JVMs:0}}));
       }else if(selfReferenceOnly){
         const empty=Buffer.alloc(0),emptyPrivate={...privateRow,data:empty};
-        const name='employee_native_push_generations',stageSql='select custodial_dr.stage_immutable_ordinary_row($1::text,$2::text,$3::text)',
-          finishSql='select custodial_dr.insert_staged_immutable_ordinary_table($1::text,$2::text)',
-          ordinarySql='select custodial_dr.insert_immutable_ordinary_row($1::text,$2::text,$3::text)';
+        const name='employee_native_push_generations',stageSql='select custodial_dr.stage_immutable_ordinary_row($1::text,$2::text,$3::text,$4::jsonb) as context',
+          finishSql='select custodial_dr.insert_staged_immutable_ordinary_table($1::text,$2::text,$3::jsonb) as context',
+          ordinarySql='select custodial_dr.insert_immutable_ordinary_row($1::text,$2::text,$3::text,$4::jsonb) as context';
         // Structural source DATA, not complete provider SQL-valid records or
         // a live restore target. Preserve lexical numeric/JSON/row multiplicity.
         const historyColumns=[['generation_id','uuid'],['prior_generation_id','uuid'],['assignment_epoch','bigint'],['native_app','json']]
@@ -2334,7 +2341,7 @@ if (process.argv.includes('--immutable-bootstrap-metadata-source-only') || proce
         const encodeRows=rows=>Buffer.from(rows.map(row=>JSON.stringify(row)+'\n').join(''));
         const makeCount=(declared,rows)=>make({data:encodeRows(rows),privateTables:[emptyPrivate],declaredRows:declared,
           changeCatalog:catalog=>{catalog.find(table=>table.schema_name==='public'&&table.table_name==='records').row_count=String(declared);}});
-        const fixedSql='select custodial_dr.insert_immutable_ordinary_row($1::text,$2::text,$3::text)';
+        const fixedSql='select custodial_dr.insert_immutable_ordinary_row($1::text,$2::text,$3::text,$4::jsonb) as context';
         await run('ROW_COUNT_BOUND_NEW declared zero stops first excess row before fixed INSERT',async()=>{
           const archive=makeCount(0,[raw]),original=sourceOf(archive),table=selected(original),calls=[];
           assert.equal(table.row_count,'0');
@@ -2349,7 +2356,7 @@ if (process.argv.includes('--immutable-bootstrap-metadata-source-only') || proce
           assert.equal(table.row_count,'1');
           await assert.rejects(()=>consume(archive,original,table,async(text,args)=>calls.push({text,args}),async()=>{checks++;}),sourceFailure);
           assert.deepEqual(calls,[{text:fixedSql,args:['public','records',raw]}]);
-          assert.equal(checks,3);assert.ok(readers.at(-1).stream.closed);
+          assert.equal(checks,2);assert.ok(readers.at(-1).stream.closed);
         });
         await run('ROW_COUNT_BOUND_NEW honest zero and one retain exact EOF counts and calls',async()=>{
           for(const declared of [0,1]){
@@ -2357,7 +2364,7 @@ if (process.argv.includes('--immutable-bootstrap-metadata-source-only') || proce
               table=selected(original),before=JSON.stringify(original.selection),calls=[];let checks=0;
             assert.equal(await consume(archive,original,table,async(text,args)=>calls.push({text,args}),async()=>{checks++;}),declared);
             assert.deepEqual(calls,declared?[{text:fixedSql,args:['public','records',raw]}]:[]);
-            assert.equal(checks,declared?3:1);
+            assert.equal(checks,declared?3:0);
             const data=readers.at(-1),eof=await data.verified;
             assert.equal(eof.data_file,table.data_file);assert.equal(eof.bytes,encodeRows(rows).length);
             assert.equal(eof.sha256,hash(encodeRows(rows)));assert.ok(data.stream.closed);
@@ -2424,7 +2431,7 @@ if (process.argv.includes('--immutable-bootstrap-metadata-source-only') || proce
               if(table.row_count==='0'){assert.equal(eof.bytes,0);assert.equal(eof.sha256,hash(empty));}
             }
             assert.equal(JSON.stringify(original.selection),before);
-            assert.ok(calls.every(call=>call.text==='select custodial_dr.insert_immutable_ordinary_row($1::text,$2::text,$3::text)'));
+            assert.ok(calls.every(call=>call.text==='select custodial_dr.insert_immutable_ordinary_row($1::text,$2::text,$3::text,$4::jsonb) as context'));
             return calls;
           };
           await run('EMPTY_DEPENDENCY_NEW empty self FK retains exact zero-count SOURCE readback',async()=>{
@@ -2545,7 +2552,7 @@ if (process.argv.includes('--immutable-bootstrap-metadata-source-only') || proce
           assert.deepEqual(new Set(ordered),new Set(original.selection.databaseTables.filter(table=>table.schema_name!=='custodial_release_identity')));
           for(const table of ordered)assert.equal(await consume(archive,original,table,async(text,args)=>{calls.push({text,args});},async()=>{}),Number(table.row_count));
           assert.deepEqual(calls.map(call=>call.args),[['public','z_parent',raw],['public','a_child',raw]]);
-          assert.ok(calls.every(call=>call.text==='select custodial_dr.insert_immutable_ordinary_row($1::text,$2::text,$3::text)'));
+          assert.ok(calls.every(call=>call.text==='select custodial_dr.insert_immutable_ordinary_row($1::text,$2::text,$3::text,$4::jsonb) as context'));
           assert.equal(JSON.stringify(original.selection),before);assert.ok(readers.every(data=>data.stream.closed));
         });
         await run('DEPENDENCY_ORDER_NEW closed or replaced original during catalog await refuses before ordinary INSERT',async()=>{
@@ -2603,7 +2610,7 @@ if (process.argv.includes('--immutable-bootstrap-metadata-source-only') || proce
           limits:'Actual signed unit archive/no-follow reader/internal planner and consumer; recording catalog/context ports do not prove PostgreSQL dependencies, locks, owner admission, freshness, INSERT, rollback or activation.',actual_SQL:'NOT_RUN',resources:{SQL_connections:0,listeners:0,JVMs:0}}));
         }
       }else if(fixedRowConsumerOnly){
-        const fixedSql='select custodial_dr.insert_immutable_ordinary_row($1::text,$2::text,$3::text)';
+        const fixedSql='select custodial_dr.insert_immutable_ordinary_row($1::text,$2::text,$3::text,$4::jsonb) as context';
         const exactRaw='{ "id":9223372036854775807, "value":{"n":9007199254740993,"decimal":1.2300,"json":{"kept":1,"kept":2}} }';
         const exactWire=Buffer.from(JSON.stringify(exactRaw)+'\n');
         await run('FIXED_ROW_NEW exact literal and original large-number JSON TEXT with generated identity metadata',async()=>{
@@ -2619,7 +2626,7 @@ if (process.argv.includes('--immutable-bootstrap-metadata-source-only') || proce
         await run('FIXED_ROW_NEW historical bootstrap verifies exact bytes with zero fixed calls',async()=>{
           const archive=make({ordinaryTables:[{schema:'public',name:'release_deployment_manifest',primaryKey:['id'],columns,data:exactWire}]}),original=sourceOf(archive);let calls=0,checks=0;
           assert.equal(await consume(archive,original,selected(original,'public','release_deployment_manifest'),async()=>{calls++;},async()=>{checks++;}),1);
-          assert.equal(calls,0);assert.equal(checks,3);assert.equal((await readers.at(-1).verified).sha256,hash(exactWire));
+          assert.equal(calls,0);assert.equal(checks,2);assert.equal((await readers.at(-1).verified).sha256,hash(exactWire));
         });
         await run('FIXED_ROW_NEW generated-only nonempty metadata still refuses before fixed call',async()=>{
           const archive=make({changeCatalog:catalog=>{for(const column of catalog[0].columns)column.generated='s';}}),original=sourceOf(archive);let calls=0;
@@ -2662,14 +2669,14 @@ if (process.argv.includes('--immutable-bootstrap-metadata-source-only') || proce
           const count=await consume(archive,original,table,async(text,args)=>{recorded.push({text,args});},async()=>{});
           assert.equal(String(count),table.row_count);
         }
-        assert.equal(recorded.length,3);for(const entry of recorded){assert.equal(entry.args[2],raw);assert.equal(entry.text,'select custodial_dr.insert_immutable_ordinary_row($1::text,$2::text,$3::text)');}
+        assert.equal(recorded.length,3);for(const entry of recorded){assert.equal(entry.args[2],raw);assert.equal(entry.text,'select custodial_dr.insert_immutable_ordinary_row($1::text,$2::text,$3::text,$4::jsonb) as context');}
         assert.deepEqual(recorded.map(x=>x.args.slice(0,2)),[['public','records'],['auth','original_data'],['storage','original_data']]);
         assert.deepEqual(await bytes(reader(archive,'custodial_release_identity',privateRow.name)),wire);
       });
       await run('mixed original generated and identity projection matches shipping ordinary INSERT recipe',async()=>{
         const archive=make({changeCatalog:catalog=>{catalog[0].columns[0].identity='a';catalog[0].columns[1].generated='s';}}),original=sourceOf(archive),calls=[];
         await consume(archive,original,selected(original),async(text,args)=>calls.push({text,args}),async()=>{});
-        assert.deepEqual(calls,[{text:'select custodial_dr.insert_immutable_ordinary_row($1::text,$2::text,$3::text)',args:['public','records',raw]}]);
+        assert.deepEqual(calls,[{text:'select custodial_dr.insert_immutable_ordinary_row($1::text,$2::text,$3::text,$4::jsonb) as context',args:['public','records',raw]}]);
       });
       await run('mixed historical release bootstrap consumes authenticated EOF but never replaces target authority',async()=>{
         const archive=make({ordinaryTables:[{schema:'public',name:'release_deployment_manifest',primaryKey:['id'],columns,data:wire}]}),original=sourceOf(archive);let calls=0,checks=0;
