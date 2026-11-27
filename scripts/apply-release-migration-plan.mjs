@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import {assertReleaseWorkflowSource} from './release-migration-workflow-preflight.mjs';
 import {assertProductionDatabaseIdentity} from './production-database-identity.mjs';
+import {readOriginalMigrationCommitStatus} from './original-release-migration-commit.mjs';
 import {openIsolatedPreservationArchive} from './release-migration-isolated-preservation-archive.mjs';
 import {prepareIsolatedReleaseDataPreservation} from './isolated-release-data-preservation.mjs';
 import {runTargetCaptureStep,writeTargetCaptureRefusal} from './release-migration-target-refusal.mjs';
@@ -182,11 +183,14 @@ if (rehearsal) {
   authorizationProvenanceKind = rehearsalProvenanceKind;
 }
 const failAfterOrder = Number(process.env.RELEASE_MIGRATION_TEST_FAIL_AFTER_ORDER || 0);
-const db = new Client({
+const connectionOptions = {
   connectionString: databaseUrl,
+  connectionTimeoutMillis: 10_000,
   application_name: "memphis-zoo-release-migration-plan",
   ...(databaseCaCertPath ? { ssl: { ca: readFileSync(resolve(databaseCaCertPath), "utf8"), rejectUnauthorized: true } } : {}),
-});
+};
+const db = new Client(connectionOptions);
+let originalConnectionEnded = false;
 let isolatedPreservationArchive=null;
 let transactionStarted=false;
 let originalCommitAttempt;
@@ -398,8 +402,14 @@ isolatedPreservationArchive=rehearsal&&([160,163,164,165,166].includes(plan.leng
   const targetLedgerSha256 = ledgerFileSha256(afterLedger.rows);
   requireLiveAuthorization();
   if (!rehearsal) {
-    const admission = await db.query("select clock_timestamp() < $1::timestamptz as authorized", [new Date(authorizationExpiry).toISOString()]);
-    if (admission.rows[0]?.authorized !== true) throw new Error("Original release migration authorization expired at the database.");
+    const admission = await db.query(
+      "select clock_timestamp() < $1::timestamptz as authorized, pg_catalog.pg_current_xact_id()::text as transaction_id",
+      [new Date(authorizationExpiry).toISOString()],
+    );
+    const { authorized, transaction_id: transactionId } = admission.rows[0] ?? {};
+    if (authorized !== true || !/^[1-9][0-9]{0,19}$/.test(transactionId ?? "")) {
+      throw new Error("Original release migration authorization expired or its transaction identity was unavailable.");
+    }
     requireLiveAuthorization();
     originalCommitAttempt = Object.freeze({
       schema: "custodial.build52-original-migration-commit.v1",
@@ -407,7 +417,8 @@ isolatedPreservationArchive=rehearsal&&([160,163,164,165,166].includes(plan.leng
       candidate_tree: candidateTree, plan_sha256: planSha256,
       source_catalog_fingerprint: beforeCatalogIdentity.fingerprint, source_ledger_sha256: sourceLedgerSha256,
       target_catalog_fingerprint: afterCatalogIdentity.fingerprint, target_ledger_sha256: targetLedgerSha256,
-      expires_at: new Date(authorizationExpiry).toISOString(), outcome: "UNKNOWN", retry_safe: false,
+      expires_at: new Date(authorizationExpiry).toISOString(), postgres_transaction_id: transactionId,
+      outcome: "UNKNOWN", retry_safe: false,
     });
   }
   await db.query("commit");
@@ -436,7 +447,26 @@ isolatedPreservationArchive=rehearsal&&([160,163,164,165,166].includes(plan.leng
   }
 } catch (error) {
   if (originalCommitAttempt) {
-    const receipt = JSON.stringify(originalCommitAttempt, null, 2) + "\n";
+    let originalTransactionReadback = "UNRESOLVED";
+    const observer = new Client({
+      ...connectionOptions,
+      application_name: "memphis-zoo-release-migration-original-status",
+      options: "-c default_transaction_read_only=on -c statement_timeout=5000",
+    });
+    try {
+      await db.end();
+      originalConnectionEnded = true;
+      await observer.connect();
+      await assertProductionDatabaseIdentity(observer, { migrationAuthority: true });
+      originalTransactionReadback = await readOriginalMigrationCommitStatus(
+        (text, values) => observer.query(text, values), originalCommitAttempt.postgres_transaction_id,
+      );
+    } catch {
+      // Preserve the original identity and report the unacknowledged decision.
+    } finally {
+      await observer.end().catch(() => {});
+    }
+    const receipt = JSON.stringify({ ...originalCommitAttempt, original_transaction_readback: originalTransactionReadback }, null, 2) + "\n";
     console.error(receipt);
     if (process.env.RUNNER_TEMP) {
       writeFileSync(resolve(process.env.RUNNER_TEMP, "build52-production-migration-commit-unknown.json"),
@@ -496,7 +526,7 @@ isolatedPreservationArchive=rehearsal&&([160,163,164,165,166].includes(plan.leng
   }
   throw error;
 } finally {
-  await db.end().catch(() => {});
+  if (!originalConnectionEnded) await db.end().catch(() => {});
   isolatedPreservationArchive?.close();
   captureContext?.archive.cleanup();
 }
