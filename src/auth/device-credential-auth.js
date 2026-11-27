@@ -1270,7 +1270,7 @@ async function auditDeviceSecurity(store, req, { eventType, success, reason = nu
   });
 }
 
-async function verifyDeviceSecuritySession(req, { store, env = process.env, requireCsrf = false } = {}) {
+async function verifyDeviceSecuritySession(req, { store, env = process.env, requireCsrf = false, refreshExpiry = true } = {}) {
   if(custodialLeadershipSecurity?.applies(req))return custodialLeadershipSecurity.verify(req,{requireCsrf});
   if (!(await hasAuthoritativeSecurityAdminRole(req, store))) {
     return { ok: false, status: 403, error: "Security Admin access is required." };
@@ -1299,7 +1299,7 @@ async function verifyDeviceSecuritySession(req, { store, env = process.env, requ
       return { ok: false, status: 403, error: "Device Security request could not be verified." };
     }
   }
-  await store.touchDeviceSecuritySession?.(row.session_id);
+  if (refreshExpiry) await store.touchDeviceSecuritySession?.(row.session_id);
   return { ok: true, session: row };
 }
 
@@ -1329,7 +1329,7 @@ export async function verifySameOriginalRecoverySecuritySession(req, {store,env=
     ||typeof store?.findDeviceSecuritySession!=='function') {
     return {ok:false,status:503,error:'same_original_recovery_security_unavailable'};
   }
-  const result=await verifyDeviceSecuritySession(req,{store,env,requireCsrf});
+  const result=await verifyDeviceSecuritySession(req,{store,env,requireCsrf,refreshExpiry:false});
   if(result.ok&&result.session?.session_id!==deviceSecuritySessionParts(req)?.sessionId) {
     return {ok:false,status:403,error:'same_original_recovery_security_session_mismatch'};
   }
@@ -1370,7 +1370,7 @@ export function createDeviceCoverageFetch(fetchImpl = globalThis.fetch) {
   };
 }
 
-async function activeDeviceCoverage({ supabase, now = new Date() }) {
+async function activeDeviceCoverage({ supabase, now = new Date(), env = process.env }) {
   const expectedDeviceIds = Array.from({ length: 9 }, (_value, index) => `KIOSK_${String(index + 2).padStart(2, "0")}`);
   // Current active EMP eligibility matches ordinary device authentication;
   // phone-admin's staff-only editing view is not an extra auth role ceiling.
@@ -1454,6 +1454,11 @@ async function activeDeviceCoverage({ supabase, now = new Date() }) {
     if (required && candidates.length > 1) issues.add("active_device_credential_conflict");
     const credential = candidates.length === 1 ? candidates[0] : null;
     const confirmed = Boolean(credential && typeof credential.confirmed_at === "string" && Number.isFinite(Date.parse(credential.confirmed_at)));
+    const recordedKeyId = String(credential?.metadata_json?.credential_secret_key_id || "").trim().toLowerCase();
+    const generationMatches = !recordedKeyId || (
+      /^[0-9a-f]{64}$/.test(recordedKeyId) && safeEqual(recordedKeyId, deviceCredentialSecretKeyId(env))
+    );
+    if (required && !generationMatches) issues.add("credential_secret_generation_mismatch");
     const assignmentValid = Boolean(required && joinValid && assignments.get(employee.id)?.length === 1);
     return {
       device_pk: device?.id || null,
@@ -1470,7 +1475,7 @@ async function activeDeviceCoverage({ supabase, now = new Date() }) {
       credential,
       enrolled: Boolean(credential),
       confirmed,
-      ready: Boolean(device?.active === true && assignmentValid && confirmed),
+      ready: Boolean(device?.active === true && assignmentValid && confirmed && generationMatches),
     };
   });
   const requiredRows = rows.filter(row => row.coverage_required);
@@ -1753,7 +1758,7 @@ export function installDeviceCredentialRoutes(app, {
 
   app.get("/admin-api/device-auth/summary", requireOpsAuth, requireDeviceSecurity, async (_req, res) => {
     try {
-      const [policy, coverage] = await Promise.all([store.getPolicy(), activeDeviceCoverage({ supabase: coverageSupabase })]);
+      const [policy, coverage] = await Promise.all([store.getPolicy(), activeDeviceCoverage({ supabase: coverageSupabase, env })]);
       res.status(200).json({ ok: true, data: { policy, coverage } });
     } catch (error) {
       res.status(500).json({ ok: false, error: error?.message || "Device authentication summary failed." });
@@ -1820,7 +1825,7 @@ export function installDeviceCredentialRoutes(app, {
         return;
       }
       const [coverage, previousPolicy] = await Promise.all([
-        activeDeviceCoverage({ supabase: coverageSupabase }),
+        activeDeviceCoverage({ supabase: coverageSupabase, env }),
         store.getPolicy(),
       ]);
       if (["enforce-ready", "enforce"].includes(requestedMode) && !coverage.ready_to_enforce) {

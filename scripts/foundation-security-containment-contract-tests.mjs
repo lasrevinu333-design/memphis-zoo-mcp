@@ -142,3 +142,22 @@ assert.match(triggerMigration, /p\.prorettype = 'pg_catalog\.trigger'::regtype/)
 assert.match(triggerMigration, /revoke all privileges on function %s from public, anon, authenticated, service_role/);
 
 console.log("Foundation security containment contracts passed.");
+
+// Command-shaped compatibility content must respect the outer dry-run choice.
+// Disagreement is rejected before the adapter needs a repository or a client.
+{
+  const {registerGithubTools}=await import('../src/mcp/github-tools.js');
+  const handlers=new Map();
+  registerGithubTools({registerTool(name,_spec,handler){handlers.set(name,handler);}});
+  const fixtureAuth={authInfo:{scopes:['mcp:read','mcp:write']}};
+  for (const [route,ops] of [['github_write_file',['create_branch','open_pr']],
+    ['github_update_file',['replace_many','replace_text','restore_file_from_ref','restore_from_ref']]]) {
+    for (const op of ops) for (const key of ['dry_run','dryRun']) {
+      await assert.rejects(handlers.get(route)({content:JSON.stringify({op,[key]:false}),dry_run:true},fixtureAuth),
+        /conflicts with the top-level dry_run mode/);
+      await assert.rejects(handlers.get(route)({content:JSON.stringify({op,[key]:true}),dry_run:false},fixtureAuth),
+        /conflicts with the top-level dry_run mode/);
+    }
+  }
+  console.log('Nested command preview-mode conflicts rejected for all six operations');
+}

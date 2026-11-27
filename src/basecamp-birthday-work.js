@@ -75,7 +75,7 @@ function workRows(value, binding) {
   });
 }
 
-export async function readBasecampBirthdayWork({req, day, assignment, runReadOnlySql, env = process.env}) {
+export async function readBasecampBirthdayWork({req, day, assignment, runReadOnlySql, revalidateDeviceAccess, env = process.env}) {
   const owner = nativeOwner(req, day, assignment);
   // Manager/public/browser responses omit the entire field, not a redacted
   // copy which could later accidentally acquire the runtime note.
@@ -90,7 +90,19 @@ export async function readBasecampBirthdayWork({req, day, assignment, runReadOnl
     if (!current()) return undefined;
     if (!Array.isArray(rows) || rows.length !== 1) throw Error('birthday_work_unverified');
     const items = workRows(rows[0]?.work, binding);
-    // Read the private input only after current, exact source/owner admission.
+    // Re-read the enrolled credential and assignment after the schedule query.
+    // The request middleware's earlier result cannot observe a reassignment.
+    if (items.length) {
+      if (typeof revalidateDeviceAccess !== 'function') return unavailable();
+      const fresh = await revalidateDeviceAccess(req);
+      if (!current() || fresh?.ok !== true || fresh.credentialed !== true
+        || fresh.device?.device_active !== true || fresh.device.employee_active !== true
+        || fresh.device.canonical_device_pk !== binding.canonical_device_pk
+        || fresh.device.assigned_employee_id !== binding.employee_id
+        || fresh.device.assignment_epoch !== binding.assignment_epoch
+        || fresh.credential?.credential_id !== binding.credential_id
+        || fresh.credential.device_id !== binding.canonical_device_pk) return undefined;
+    }
     const accessNote = items.length ? String(env.CUSTODIAL_BASECAMP_ACCESS_NOTE || '').trim() : '';
     const usableNote = text(accessNote, 1000);
     if (!current()) return undefined;

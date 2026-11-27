@@ -39,6 +39,26 @@ await test('actual signed manager and actual password/CSRF verifiers compose; pr
   assert.equal(binding.security_session_id,s);assert.ok(!JSON.stringify(binding).includes('synthetic-cookie'));
   assert.throws(()=>a.inspectAuthenticatedIssuer({...issuer}),{code:'same_original_recovery_manager_denied'});
 });
+await test('reading the original password session preserves its sliding expiry', async () => {
+  const f = fixture();
+  const originalExpiry = f.session.expires_at;
+  let touches = 0;
+  f.securityStore.touchDeviceSecuritySession = async () => {
+    touches++;
+    f.session.expires_at = new Date(Date.parse(originalExpiry) + 1000).toISOString();
+  };
+  const auth = f.create();
+  const issuer = await auth.authenticateCurrentManager(f.req, { requireCsrf: true });
+  assert.equal(auth.inspectAuthenticatedIssuer(issuer).security_session_expires_at, originalExpiry);
+  assert.equal(touches, 0);
+
+  let reads = 0;
+  f.securityStore.findDeviceSecuritySession = async () => {
+    if (++reads === 2) f.session.expires_at = new Date(Date.parse(originalExpiry) + 1000).toISOString();
+    return structuredClone(f.session);
+  };
+  await denied(() => auth.authenticateCurrentManager(f.req, { requireCsrf: true }));
+});
 await test('caller auth role and forged unsigned header cannot enter',async()=>{
   const f=fixture();delete f.req.headers.authorization;f.req.memphisAuth={manager_id:m,roles:['SECURITY_ADMIN'],permissions:{owner:true}};
   await denied(()=>f.create().authenticateCurrentManager(f.req,{requireCsrf:true}));

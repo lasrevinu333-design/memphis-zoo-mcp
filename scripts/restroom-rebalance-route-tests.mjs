@@ -39,13 +39,17 @@ const assignments = ASSIGNMENTS.map((assignmentId, index) => ({
   restricted_employee_ids: [],
 }));
 
-function buildApp({ readCalls, writeCalls, rpcCalls }) {
+function buildApp({ readCalls, writeCalls, rpcCalls, lunch = () => ({ ok: true, applied: false }) }) {
   const app = express();
   app.use(express.json());
   app.use("/schedule-api", createScheduleRouter({
     runReadOnlySql: async (sql) => {
       const query = String(sql || "");
       readCalls.push(query);
+      if (query.includes("from public.schedule_automation_runs")) {
+        const receipt = writeCalls.findLast(call => call.namePrefix === "restroom_rebalance_completion")?.payload;
+        return receipt ? [{ ...receipt, result_json: receipt.result }] : [];
+      }
       if (query.includes("static_weekly_v6_schedule_authority_state")) {
         return [{
           governed: true,
@@ -79,7 +83,7 @@ function buildApp({ readCalls, writeCalls, rpcCalls }) {
     },
     runRpc: async (functionName, args) => {
       rpcCalls.push({ functionName, args });
-      if (functionName === "sch_apply_lunch_coverage") return { ok: true, applied: false };
+      if (functionName === "sch_apply_lunch_coverage") return lunch();
       throw new Error(`Unexpected RPC: ${functionName}`);
     },
     runCommand: async (namePrefix, payload) => {
@@ -156,6 +160,36 @@ assert.ok(
   readCalls.some((sql) => sql.includes("public.sch_service_date(now())::text as service_date")),
   "the scheduler must request an ISO text service date instead of relying on driver DATE parsing",
 );
+
+const partialWrites = [];
+const partialRpcs = [];
+let lunchFails = true;
+await withServer(buildApp({ readCalls: [], writeCalls: partialWrites, rpcCalls: partialRpcs, lunch() {
+  if (lunchFails) throw new Error("Synthetic lunch read unavailable");
+  return { ok: true };
+} }), async baseUrl => {
+  for (const expectedStatus of ["failed", "completed"]) {
+    const response = await fetch(baseUrl + "/schedule-api/restroom-rebalance/run", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ service_date: SERVICE_DATE }),
+    });
+    const payload = await response.json();
+    assert.equal(payload.ok, !lunchFails);
+    assert.equal(payload.data.persistent_completion.status, expectedStatus);
+    assert.equal(payload.data.balance.moved_count, 2);
+    if (lunchFails) {
+      assert.equal(payload.partial, true);
+      assert.equal(payload.code, "lunch_coverage_incomplete");
+      assert.equal(payload.data.state.lastCompletedAt, 0);
+    }
+    const stored = await fetch(baseUrl + "/schedule-api/restroom-rebalance/status").then(r => r.json());
+    assert.equal(stored.data.persistent_completion.status, expectedStatus);
+    assert.equal(stored.data.persistent_completion.completed, !lunchFails);
+    lunchFails = false;
+  }
+  assert.equal(partialRpcs.length, 2);
+  assert.equal(partialWrites.filter(call => call.namePrefix === "restroom_rebalance_0945").length, 2);
+});
 
 const staleWriteCalls = [];
 const staleRpcCalls = [];

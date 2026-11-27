@@ -123,15 +123,17 @@ function sqlQuote(value) {
 
 function normalizeRestroomRebalanceCompletionRow(row = {}) {
   if (!row || typeof row !== "object") return null;
-  const status = String(row.status || "").trim().toLowerCase();
-  if (!status) return null;
+  const recordedStatus = String(row.status || "").trim().toLowerCase();
+  if (!recordedStatus) return null;
+  const result = row.result_json || row.result || null;
+  const status = recordedStatus === "completed" && result?.lunch_coverage?.ok === false ? "failed" : recordedStatus;
   return {
     automation_key: String(row.automation_key || RESTROOM_REBALANCE_SOURCE).trim(),
     service_date: String(row.service_date || "").slice(0, 10),
     status,
     completed: status === "completed",
-    result: row.result_json || row.result || null,
-    completed_at: row.completed_at || row.updated_at || null,
+    result,
+    completed_at: status === "completed" ? row.completed_at || row.updated_at || null : null,
   };
 }
 
@@ -145,7 +147,7 @@ function buildRestroomRebalanceCompletionSelectSql(serviceDate) {
     from public.schedule_automation_runs
     where automation_key = '${sqlQuote(RESTROOM_REBALANCE_SOURCE)}'
       and service_date = '${sqlQuote(serviceDate)}'::date
-      and status = 'completed'
+      and status in ('completed', 'failed')
     limit 1
   `;
 }
@@ -564,6 +566,7 @@ export function createScheduleRouter({
   requireAdminApiAuth,
   requireOpsManagerAuth,
   requireDeviceAccess,
+  revalidateDeviceAccess,
   publicTrafficRateLimit,
   appVersion,
   releaseId,
@@ -934,7 +937,7 @@ export function createScheduleRouter({
     if (value === undefined || value === null || value === "") return fallback;
     if (value === true || value === "true" || value === "1" || value === 1) return true;
     if (value === false || value === "false" || value === "0" || value === 0) return false;
-    return Boolean(value);
+    throw Object.assign(new Error('Expected a true or false value.'), {status:400});
   }
 
 
@@ -1349,7 +1352,7 @@ export function createScheduleRouter({
       balanceResult = await rebalanceCoverAllAssignments(serviceDate);
       restroomBalanceResult = await rebalanceRestroomAssignments(serviceDate);
       lunchCoverageResult = await applyLunchCoverageAfterRestroomRebalance(serviceDate);
-      restroomBalanceCompletion = await markRestroomRebalanceCompletion(serviceDate, { reason: "coverall_slots_publish", balance: restroomBalanceResult, lunch_coverage: lunchCoverageResult }, "completed");
+      restroomBalanceCompletion = await markRestroomRebalanceCompletion(serviceDate, { reason: "coverall_slots_publish", balance: restroomBalanceResult, lunch_coverage: lunchCoverageResult });
     }
     const currentSlots = await listCoverAllSlotsForDate(serviceDate);
     return { service_date: serviceDate, slots: currentSlots, generate_result: generateResult, static_restore_result: staticRestoreResult, balance_result: balanceResult, restroom_rebalance_result: restroomBalanceResult, lunch_coverage_result: lunchCoverageResult, restroom_rebalance_completion: restroomBalanceCompletion };
@@ -1879,7 +1882,14 @@ export function createScheduleRouter({
     }
   }
 
-  async function markRestroomRebalanceCompletion(serviceDate, result, status = "completed") {
+  function rebalanceResponse(lunchFailed) {
+    if (!lunchFailed) return { ok: true };
+    return { ok: false, partial: true, code: "lunch_coverage_incomplete",
+      error: "Earlier schedule changes were saved. Lunch coverage could not be confirmed." };
+  }
+
+  async function markRestroomRebalanceCompletion(serviceDate, result) {
+    const status = result.lunch_coverage?.ok === false ? "failed" : "completed";
     if (typeof runCommand !== "function") return null;
     await runCommand("restroom_rebalance_completion", { service_date: serviceDate, result, status, automation_key: RESTROOM_REBALANCE_SOURCE });
     return { automation_key: RESTROOM_REBALANCE_SOURCE, service_date: serviceDate, status, completed: status === "completed", result };
@@ -2330,7 +2340,7 @@ export function createScheduleRouter({
         const coverall_balance_result = await rebalanceCoverAllAssignments(row.service_date);
         const restroom_rebalance_result = await rebalanceRestroomAssignments(row.service_date);
         const lunch_coverage_result = await applyLunchCoverageAfterRestroomRebalance(row.service_date);
-        const restroom_rebalance_completion = await markRestroomRebalanceCompletion(row.service_date, { reason: "generate_range", balance: restroom_rebalance_result, lunch_coverage: lunch_coverage_result }, "completed");
+        const restroom_rebalance_completion = await markRestroomRebalanceCompletion(row.service_date, { reason: "generate_range", balance: restroom_rebalance_result, lunch_coverage: lunch_coverage_result });
         operational_balance = { generate_result, static_restore_result, coverall_balance_result, restroom_rebalance_result, lunch_coverage_result, restroom_rebalance_completion };
       }
       const after = await getDailyGenerationState(row.service_date);
@@ -3435,7 +3445,7 @@ export function createScheduleRouter({
       const zooWideCoverage=await readZooWideCoverage({day:data,runReadOnlySql});
       const ordinaryNotificationPlan=await readRecurringNotificationPlan({runRpc,delivery,serviceDate,assignment,
         credentialId:req.memphisDeviceCredential?.credential_id});
-      const basecampBirthdayWork=await readBasecampBirthdayWork({req,day:data,assignment,runReadOnlySql});
+      const basecampBirthdayWork=await readBasecampBirthdayWork({req,day:data,assignment,runReadOnlySql,revalidateDeviceAccess});
       res.status(200).json({
         ok: true,
         data: {
@@ -3922,7 +3932,7 @@ export function createScheduleRouter({
       const slots = Array.isArray(req.body?.slots) ? req.body.slots : [];
       const data = await publishCoverAllSlotsForDate(serviceDate, slots);
       res.status(200).json({
-        ok: true,
+        ...rebalanceResponse(data.lunch_coverage_result?.ok === false),
         data,
         meta: { version: appVersion, release_id: releaseId, contract_version: contractVersion },
       });
@@ -4233,9 +4243,9 @@ export function createScheduleRouter({
       const coverall_balance_result = await rebalanceCoverAllAssignments(serviceDate);
       const restroom_rebalance_result = await rebalanceRestroomAssignments(serviceDate);
       const lunch_coverage_result = await applyLunchCoverageAfterRestroomRebalance(serviceDate);
-      const restroom_rebalance_completion = await markRestroomRebalanceCompletion(serviceDate, { reason: "generate_daily", balance: restroom_rebalance_result, lunch_coverage: lunch_coverage_result }, "completed");
+      const restroom_rebalance_completion = await markRestroomRebalanceCompletion(serviceDate, { reason: "generate_daily", balance: restroom_rebalance_result, lunch_coverage: lunch_coverage_result });
       const schedule_audit = await auditScheduleForDate(serviceDate, { includeAi: true, userPrompt: "Final check after daily schedule generation, CoverAll balancing, and restroom rebalance: balanced, logical, and physically possible." });
-      res.status(200).json({ ok: true, data: { generate_result: data, static_restore_result, coverall_balance_result, restroom_rebalance_result, lunch_coverage_result, restroom_rebalance_completion, schedule_audit }, meta: { version: appVersion, release_id: releaseId, contract_version: contractVersion } });
+      res.status(200).json({ ...rebalanceResponse(lunch_coverage_result?.ok === false), data: { generate_result: data, static_restore_result, coverall_balance_result, restroom_rebalance_result, lunch_coverage_result, restroom_rebalance_completion, schedule_audit }, meta: { version: appVersion, release_id: releaseId, contract_version: contractVersion } });
     } catch (error) {
       fail(res, error, "Generate daily schedule failed");
     }
@@ -4369,7 +4379,7 @@ export function createScheduleRouter({
       for (const row of generated_days || []) {
         schedule_audits.push(await auditScheduleForDate(row.service_date, { includeAi: false, userPrompt: "Range generation deterministic schedule sanity check." }));
       }
-      res.status(200).json({ ok: true, data: { service_date: serviceDate, days, generated_days, schedule_audits }, meta: { version: appVersion, release_id: releaseId, contract_version: contractVersion } });
+      res.status(200).json({ ...rebalanceResponse(generated_days.some(row => row.operational_balance?.lunch_coverage_result?.ok === false)), data: { service_date: serviceDate, days, generated_days, schedule_audits }, meta: { version: appVersion, release_id: releaseId, contract_version: contractVersion } });
     } catch (error) {
       fail(res, error, "Generate schedule range failed");
     }
@@ -4397,13 +4407,13 @@ export function createScheduleRouter({
         : null;
       const restroomRebalanceResult = await rebalanceRestroomAssignments(serviceDate);
       const lunchCoverageResult = await applyLunchCoverageAfterRestroomRebalance(serviceDate);
-      const restroomRebalanceCompletion = await markRestroomRebalanceCompletion(serviceDate, { reason: "manual_absence_publish", balance: restroomRebalanceResult, lunch_coverage: lunchCoverageResult }, "completed");
+      const restroomRebalanceCompletion = await markRestroomRebalanceCompletion(serviceDate, { reason: "manual_absence_publish", balance: restroomRebalanceResult, lunch_coverage: lunchCoverageResult });
       const activeRows = await listPtoRows({ startDate: serviceDate, endDate: serviceDate });
       const manualRows = activeRows.filter((row) => String(row.pto_type || "").toLowerCase() === "manual_override");
       const scheduleAudit = await auditScheduleForDate(serviceDate, { includeAi: true, userPrompt: "Final check after manual absence publish and CoverAll rebalance: balanced, logical, and physically possible." });
 
       res.status(200).json({
-        ok: true,
+        ...rebalanceResponse(lunchCoverageResult?.ok === false),
         data: {
           service_date: serviceDate,
           selected_absent_count: explicit.length,
@@ -4490,13 +4500,13 @@ export function createScheduleRouter({
       const coverallBalanceResult = await rebalanceCoverAllAssignments(serviceDate);
       const restroomRebalanceResult = await rebalanceRestroomAssignments(serviceDate);
       const lunchCoverageResult = await applyLunchCoverageAfterRestroomRebalance(serviceDate);
-      const restroomRebalanceCompletion = await markRestroomRebalanceCompletion(serviceDate, { reason: "manual_absence_return", balance: restroomRebalanceResult, lunch_coverage: lunchCoverageResult }, "completed");
+      const restroomRebalanceCompletion = await markRestroomRebalanceCompletion(serviceDate, { reason: "manual_absence_return", balance: restroomRebalanceResult, lunch_coverage: lunchCoverageResult });
       const activeRows = await listPtoRows({ startDate: serviceDate, endDate: serviceDate });
       const stillAbsentRows = activeRows.filter((row) => String(row.employee_id || "") === employeeId);
       const scheduleAudit = await auditScheduleForDate(serviceDate, { includeAi: true, userPrompt: "Final check after returning employee to schedule: balanced, logical, and physically possible." });
 
       res.status(200).json({
-        ok: true,
+        ...rebalanceResponse(lunchCoverageResult?.ok === false),
         data: {
           service_date: serviceDate,
           returned_employee_id: employeeId,
@@ -4578,7 +4588,7 @@ export function createScheduleRouter({
         : null;
       const restroomRebalanceResult = await rebalanceRestroomAssignments(serviceDate);
       const lunchCoverageResult = await applyLunchCoverageAfterRestroomRebalance(serviceDate);
-      const restroomRebalanceCompletion = await markRestroomRebalanceCompletion(serviceDate, { reason: "absence_publish", balance: restroomRebalanceResult, lunch_coverage: lunchCoverageResult }, "completed");
+      const restroomRebalanceCompletion = await markRestroomRebalanceCompletion(serviceDate, { reason: "absence_publish", balance: restroomRebalanceResult, lunch_coverage: lunchCoverageResult });
       if (data && typeof data === "object") {
         const diff = summarizeAssignmentDiff({
           removed_assignments: data.removed_assignments || data.generate_result?.removed_assignments,
@@ -4599,7 +4609,7 @@ export function createScheduleRouter({
       }
       const scheduleAudit = await auditScheduleForDate(serviceDate, { includeAi: true, userPrompt: "Final check after absence publish: balanced, logical, and physically possible." });
       if (data && typeof data === "object") data.schedule_audit = scheduleAudit;
-      res.status(200).json({ ok: true, data, meta: { version: appVersion, release_id: releaseId, contract_version: contractVersion } });
+      res.status(200).json({ ...rebalanceResponse(lunchCoverageResult?.ok === false), data, meta: { version: appVersion, release_id: releaseId, contract_version: contractVersion } });
     } catch (error) {
       fail(res, error, "Absence publish failed");
     }
@@ -4612,15 +4622,15 @@ export function createScheduleRouter({
       const balance = await rebalanceRestroomAssignments(serviceDate);
       const lunch_coverage = await applyLunchCoverageAfterRestroomRebalance(serviceDate);
       const result = { service_date: serviceDate, reason: "manual_endpoint", readiness, balance, lunch_coverage };
-      const persistent_completion = await markRestroomRebalanceCompletion(serviceDate, result, "completed");
+      const persistent_completion = await markRestroomRebalanceCompletion(serviceDate, result);
       restroomRebalanceState = {
         running: false,
         lastStartedAt: Date.now(),
-        lastCompletedAt: Date.now(),
+        lastCompletedAt: lunch_coverage?.ok === false ? restroomRebalanceState.lastCompletedAt : Date.now(),
         lastServiceDate: serviceDate,
         lastResult: { ...result, persistent_completion },
       };
-      res.status(200).json({ ok: true, data: { service_date: serviceDate, readiness, balance, lunch_coverage, implementation_mode: RESTROOM_REBALANCE_IMPLEMENTATION_MODE, persistent_completion, state: restroomRebalanceState }, meta: { version: appVersion, release_id: releaseId, contract_version: contractVersion } });
+      res.status(200).json({ ...rebalanceResponse(lunch_coverage?.ok === false), data: { service_date: serviceDate, readiness, balance, lunch_coverage, implementation_mode: RESTROOM_REBALANCE_IMPLEMENTATION_MODE, persistent_completion, state: restroomRebalanceState }, meta: { version: appVersion, release_id: releaseId, contract_version: contractVersion } });
     } catch (error) {
       fail(res, error, "Restroom rebalance failed");
     }

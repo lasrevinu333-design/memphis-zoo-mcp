@@ -42,14 +42,14 @@ async function runReadOnlySql(sql) {
       message_type: "text",
       body: "[deleted]",
       metadata_json: { deleted_by: USER_ID },
-      sent_at: "2026-07-18T12:00:00.000Z",
-      created_at: "2026-07-18T12:00:00.000Z",
-      updated_at: "2026-07-18T12:05:00.000Z",
+      sent_at: "2026-07-18T12:00:00.000207Z",
+      created_at: "2026-07-18T12:00:00.000207Z",
+      updated_at: "2026-07-18T12:05:00.123456Z",
       is_deleted: true,
     }];
   }
   if (/visible_threads/i.test(query)) {
-    return [{ thread_id: THREAD_ID, changed_at: "2026-07-18T12:00:00.000Z" }];
+    return [{ thread_id: THREAD_ID, changed_at: "2026-07-18T12:00:00.000207Z" }];
   }
   return [];
 }
@@ -91,7 +91,7 @@ try {
   assert.equal(payload.meta.transport, "cursor_long_poll");
   assert.equal(payload.meta.request_sequence, 17);
   assert.deepEqual(payload.meta.next_cursor, {
-    after: "2026-07-18T12:05:00.000Z",
+    after: "2026-07-18T12:05:00.123456Z",
     after_id: MESSAGE_ID,
   });
 
@@ -109,7 +109,7 @@ try {
   assert.equal(payload.data[0].thread_id, THREAD_ID);
   assert.equal(payload.meta.transport, "cursor_long_poll");
   assert.deepEqual(payload.meta.next_cursor, {
-    after: "2026-07-18T12:00:00.000Z",
+    after: "2026-07-18T12:00:00.000207Z",
     after_id: THREAD_ID,
   });
 
@@ -130,6 +130,8 @@ try {
   assert.ok(threadSql);
   assert.match(threadSql, /msg_thread_participants/);
   assert.match(threadSql, /msg_receipts/);
+  assert.ok(threadSql.includes("to_char(changed_at at time zone 'UTC','YYYY-MM-DD\"T\"HH24:MI:SS.US\"Z\"')"));
+  assert.ok(messageSql.includes("to_char(m.updated_at at time zone 'UTC','YYYY-MM-DD\"T\"HH24:MI:SS.US\"Z\"')"));
 
   console.log("MESSAGING_INCREMENTAL_SYNC_TESTS_PASS");
 } finally {

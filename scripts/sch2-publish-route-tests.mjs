@@ -85,6 +85,15 @@ async function withServer(app, fn) {
   const writeCalls = [];
   const rpcCalls = [];
   await withServer(buildApp({ readCalls, writeCalls, rpcCalls }), async (baseUrl) => {
+    for (const confirm of ['pending', {}, [], 2]) {
+      const response=await fetch(baseUrl+'/schedule-api/sch2/publish',{method:'POST',
+        headers:{'content-type':'application/json'},body:JSON.stringify({run_id:RUN_ID,confirm})});
+      assert.equal(response.status,400);
+      assert.equal(writeCalls.length,0);
+      assert.equal(rpcCalls.length,0);
+    }
+  });
+  await withServer(buildApp({ readCalls, writeCalls, rpcCalls }), async (baseUrl) => {
     const response = await fetch(`${baseUrl}/schedule-api/sch2/publish`, {
       method: "POST",
       headers: { "content-type": "application/json" },

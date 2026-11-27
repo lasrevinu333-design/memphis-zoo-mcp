@@ -401,6 +401,32 @@ if (process.argv.includes('--current-roster-coverage-new-only') || process.argv.
       assert.match(response.payload.error, /Current eligible employees/);
       assert.doesNotMatch(response.payload.error, /nine/);
     },
+    async modeRefusesIncompatibleCredentialGeneration() {
+      const env = { DEVICE_CREDENTIAL_SECRET: 'synthetic-current-coverage-generation' };
+      const current = deviceCredentialInternals.deviceCredentialSecretKeyId(env);
+      for (const keyId of [current, '0'.repeat(64), 'malformed', '']) {
+        const source = fixture();
+        source.device_auth_credentials[0].metadata_json = { credential_secret_key_id: keyId };
+        const coverage = await deviceCredentialInternals.activeDeviceCoverage({ supabase: client(source), env, now });
+        assert.equal(coverage.devices[0].confirmed, true);
+        const compatible = keyId === current || keyId === '';
+        assert.equal(coverage.ready_to_enforce, compatible);
+        if (compatible) continue;
+        assert.deepEqual(coverage.missing, ['KIOSK_02']);
+        const app = fakeApp();
+        let writes = 0;
+        const store = { async getPolicy() { return { mode: 'enroll' }; }, async setPolicy() { writes++; } };
+        installDeviceCredentialRoutes(app, { supabase: client(source), env, store,
+          requireOpsAuth: (_req, _res, next) => next(), requireOpsWrite: (_req, _res, next) => next() });
+        for (const mode of ['enforce-ready', 'enforce']) {
+          const response = responseCapture();
+          await app.routes.get('POST /admin-api/device-auth/mode').at(-1)({ body: { mode } }, response);
+          assert.equal(response.code, 409);
+          assert.deepEqual(response.payload.missing_devices, ['KIOSK_02']);
+        }
+        assert.equal(writes, 0);
+      }
+    },
     async modeRefusesRevokedCredentialWithoutPolicyWrite() {
       const source = fixture(); source.device_auth_credentials[0].revoked_at = '2026-10-13T17:00:00Z';
       const app = fakeApp(); let writes = 0;

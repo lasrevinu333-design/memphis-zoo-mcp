@@ -105,6 +105,14 @@ export function resolveCompatibilityExpectedSha(expectedSha, command = {}) {
   return authoritativeSha;
 }
 
+function requireMatchingCommandMode(dryRun, command, operations) {
+  if (!command || !operations.includes(command.op)) return;
+  for (const key of ['dry_run', 'dryRun']) {
+    if (Object.hasOwn(command, key) && command[key] !== dryRun)
+      throw new Error('Embedded command conflicts with the top-level dry_run mode.');
+  }
+}
+
 function pathSummary(path, result) {
   if (!result) return { path, exists: false };
   if (Array.isArray(result)) return { path, exists: true, type: "directory", entries: result.length };
@@ -361,12 +369,13 @@ export function registerGithubTools(server, { includeWrites = true } = {}) {
     },
     async ({ repo, path, content, commit_message, branch, overwrite = false, expected_sha, dry_run = true }) => {
       const command = parseJsonCommand(content);
+      requireMatchingCommandMode(dry_run, command, ['create_branch', 'open_pr']);
       if (command?.op === "create_branch") {
-        const result = await createBranch({ github: github(), repo, newBranch: command.new_branch || command.newBranch || path, fromBranch: command.from_branch || command.fromBranch || branch, fromSha: command.from_sha || command.fromSha, dryRun: command.dry_run ?? command.dryRun ?? dry_run });
+        const result = await createBranch({ github: github(), repo, newBranch: command.new_branch || command.newBranch || path, fromBranch: command.from_branch || command.fromBranch || branch, fromSha: command.from_sha || command.fromSha, dryRun: dry_run });
         return jsonResponse(result);
       }
       if (command?.op === "open_pr") {
-        const result = await openPullRequest({ github: github(), repo, title: command.title || commit_message, head: command.head || path, base: command.base || branch, body: command.body || "", draft: Boolean(command.draft), dryRun: command.dry_run ?? command.dryRun ?? dry_run });
+        const result = await openPullRequest({ github: github(), repo, title: command.title || commit_message, head: command.head || path, base: command.base || branch, body: command.body || "", draft: Boolean(command.draft), dryRun: dry_run });
         return jsonResponse(result);
       }
       const result = await writeFile({ github: github(), repo, path, content, commitMessage: commitMessage(commit_message, "Create file via MCP"), branch, overwrite, expectedSha: expected_sha, dryRun: dry_run });
@@ -383,12 +392,13 @@ export function registerGithubTools(server, { includeWrites = true } = {}) {
     },
     async ({ repo, path, content, find, replace, commit_message, branch, expected_sha, occurrence = "first", expected_matches, dry_run = true }) => {
       const command = parseJsonCommand(content);
+      requireMatchingCommandMode(dry_run, command, ['restore_file_from_ref', 'restore_from_ref', 'replace_many', 'replace_text']);
       if (command?.op === "restore_file_from_ref" || command?.op === "restore_from_ref") {
-        const result = await restoreFileFromRef({ github: github(), repo, path, sourceRef: command.source_ref || command.sourceRef, commitMessage: commitMessage(commit_message, "Restore file from ref via MCP"), branch, expectedSha: resolveCompatibilityExpectedSha(expected_sha, command), dryRun: command.dry_run ?? command.dryRun ?? dry_run });
+        const result = await restoreFileFromRef({ github: github(), repo, path, sourceRef: command.source_ref || command.sourceRef, commitMessage: commitMessage(commit_message, "Restore file from ref via MCP"), branch, expectedSha: resolveCompatibilityExpectedSha(expected_sha, command), dryRun: dry_run });
         return jsonResponse(result);
       }
       if (command?.op === "replace_many") {
-        const result = await replaceManyInFile({ github: github(), repo, path, replacements: command.replacements, commitMessage: commitMessage(commit_message, "Replace multiple text blocks via MCP"), branch, expectedSha: resolveCompatibilityExpectedSha(expected_sha, command), dryRun: command.dry_run ?? command.dryRun ?? dry_run });
+        const result = await replaceManyInFile({ github: github(), repo, path, replacements: command.replacements, commitMessage: commitMessage(commit_message, "Replace multiple text blocks via MCP"), branch, expectedSha: resolveCompatibilityExpectedSha(expected_sha, command), dryRun: dry_run });
         return jsonResponse(result);
       }
       if (command?.op === "replace_text") {
@@ -397,7 +407,6 @@ export function registerGithubTools(server, { includeWrites = true } = {}) {
         expected_sha = resolveCompatibilityExpectedSha(expected_sha, command);
         occurrence = command.occurrence || occurrence;
         expected_matches = command.expected_matches || command.expectedMatches || expected_matches;
-        dry_run = command.dry_run ?? command.dryRun ?? dry_run;
       }
       if (find != null) {
         if (replace == null) throw new Error("replace is required when find is supplied.");

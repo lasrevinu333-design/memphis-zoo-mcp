@@ -19,8 +19,9 @@ function fixture() {
       raw_mail:'PRIVATE SOURCE MUST NOT ESCAPE',access_note:'UNTRUSTED SOURCE NOTE MUST NOT ESCAPE'}]};
   const state={calls:[],secretReads:0};
   const env={get CUSTODIAL_BASECAMP_ACCESS_NOTE(){state.secretReads++;return privateMarker;}};
-  const input={req,day,assignment,env,runReadOnlySql:async sql=>{state.calls.push(sql);return [{work}];}};
-  return {input,req,day,assignment,work,state};
+  const persisted={ok:true,credentialed:true,device:{...req.memphisDevice,canonical_device_pk:D,device_active:true,employee_active:true},credential:{...req.memphisDeviceCredential}};
+  const input={req,day,assignment,env,revalidateDeviceAccess:async()=>structuredClone(persisted),runReadOnlySql:async sql=>{state.calls.push(sql);return [{work}];}};
+  return {input,req,day,assignment,work,state,persisted};
 }
 test('exact native owner obtains allowlisted honor work with the private runtime note',async()=>{
   const f=fixture(),value=await readBasecampBirthdayWork(f.input);
@@ -87,4 +88,24 @@ test('withheld timing does not hide an admitted honor assignment or invent an in
 });
 for(const [label,change]of [['off day',f=>f.day.shift=null],['unknown voice state',f=>f.work.items[0].voice_notice_state='sent'],['invented withheld instant',f=>f.work.items[0].voice_notice_state='withheld']])test(label+' does not disclose the note',async()=>{
  const f=fixture();change(f);const value=await readBasecampBirthdayWork(f.input);assert.equal(f.state.secretReads,0);assert.ok(value===undefined||value.state==='unavailable');
+});
+
+for (const [label, change] of [
+  ['reassigned', p=>{p.device.assigned_employee_id=D;}],
+  ['later assignment', p=>{p.device.assignment_epoch++;}],
+  ['revoked credential', p=>{p.ok=false;}],
+  ['different credential', p=>{p.credential.credential_id=V;}],
+  ['inactive employee', p=>{p.device.employee_active=false;}],
+]) test('persisted '+label+' during the lookup suppresses the private attachment',async()=>{
+  const f=fixture();
+  let release;const waiting=new Promise(resolve=>{release=resolve;});
+  f.input.runReadOnlySql=async()=>{await waiting;return [{work:f.work}];};
+  const pending=readBasecampBirthdayWork(f.input);
+  change(f.persisted);release();assert.equal(await pending,undefined);
+  assert.equal(f.state.secretReads,0);
+});
+test('unavailable final authority withholds the private note and preserves ordinary schedule availability',async()=>{
+  const f=fixture();f.input.revalidateDeviceAccess=async()=>{throw Error('fixture outage');};
+  assert.equal((await readBasecampBirthdayWork(f.input)).state,'unavailable');
+  assert.equal(f.state.secretReads,0);
 });

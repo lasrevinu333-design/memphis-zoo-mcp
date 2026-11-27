@@ -1033,7 +1033,7 @@ export function createMessagingRouter({ runReadOnlySql, runRpc, buildHealthPaylo
           )
         )`;
     return `
-      select thread_id, changed_at
+      select thread_id, to_char(changed_at at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as changed_at
       from (
         select
           t.id as thread_id,
@@ -1061,7 +1061,7 @@ export function createMessagingRouter({ runReadOnlySql, runRpc, buildHealthPaylo
           and ${visibilityClause}
       ) visible_threads
       where (changed_at, thread_id) > ('${cursorTime}'::timestamptz, '${cursorId}'::uuid)
-      order by changed_at asc, thread_id asc
+      order by visible_threads.changed_at asc, thread_id asc
       limit ${Math.min(Math.max(Number(limit) || 100, 1), 200)}
     `;
   }
@@ -1139,7 +1139,7 @@ export function createMessagingRouter({ runReadOnlySql, runRpc, buildHealthPaylo
         m.metadata_json,
         m.sent_at,
         m.created_at,
-        m.updated_at,
+        to_char(m.updated_at at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as updated_at,
         m.is_deleted
       from public.msg_messages m
       join public.msg_threads t on t.id = m.thread_id
