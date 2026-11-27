@@ -4,6 +4,7 @@ import { createCiFreshOnlyFixture } from './ci-fresh-only-replay.mjs';
 // deliberately traverses the deployed control-plane read -> compile -> adapter
 // -> SQL path against one fresh worker-owned PostgreSQL instance.
 import assert from "node:assert/strict";
+import {Pool} from "pg";
 import { execFile, spawn } from "node:child_process";
 import { promisify } from "node:util";
 import fs from "node:fs";
@@ -68,46 +69,9 @@ async function eventually(action, attempts = 90) {
 let pool = null;
 let removed = false;
 
-function sqlLiteral(value) {
-  if (value == null) return "null";
-  if (typeof value === "object") return `$$${JSON.stringify(value)}$$::jsonb`;
-  if (typeof value === "boolean") return value ? "true" : "false";
-  return quote(value);
-}
-
-function bind(statement, values) {
-  if (!values.length) return String(statement);
-  return String(statement).replace(/\$(\d+)/g, (_match, index) => sqlLiteral(values[Number(index) - 1]));
-}
-
 function outputJson(output) {
   const text = String(output || "").trim().split("\n").at(-1) || "";
   return JSON.parse(text);
-}
-
-function createDockerPool() {
-  const client = {
-    role: null,
-    async query(statement, values = []) {
-      const trimmed = String(statement).trim();
-      if (/^begin$/i.test(trimmed)) return { rows: [] };
-      const roleMatch = trimmed.match(/^set local role (static_weekly_(?:control_plane|release_operator))$/i);
-      if (roleMatch) { this.role = roleMatch[1]; return { rows: [] }; }
-      if (/^(commit|rollback)$/i.test(trimmed)) { this.role = null; return { rows: [] }; }
-      const rendered = bind(trimmed, values);
-      const prefix = this.role ? `set role ${this.role}; ` : "";
-      const output = (await dockerSql(`${prefix}${rendered}`)).stdout;
-      if (/\bas result\b/i.test(rendered)) return { rows: [{ result: outputJson(output) }] };
-      if (/\bas state\b/i.test(rendered)) return { rows: [{ state: outputJson(output) }] };
-      return { rows: [] };
-    },
-    release() {},
-  };
-  return {
-    async connect() { return client; },
-    async query(statement, values = []) { return client.query(statement, values); },
-    async end() {},
-  };
 }
 
 async function catalogClient() {
@@ -144,9 +108,10 @@ async function expectNoMutation(action, pattern, label) {
 }
 
 try {
-  fixture = await createCiFreshOnlyFixture({ name: fixtureName, hostSocket: false });
+  fixture = await createCiFreshOnlyFixture({ name: fixtureName, hostSocket: true });
   container = fixture.container;
-  pool = createDockerPool();
+  assert.equal(typeof fixture.socketDirectory, "string");
+  pool = new Pool({host:fixture.socketDirectory,user:"supabase_admin",database:"postgres",password:"postgres",max:4,connectionTimeoutMillis:10_000});
   await pool.query("insert into public.ops_manager_managers(manager_id,display_name,roles,active,metadata_json,is_system_principal) values($1,$2,array['OPS_MANAGER']::text[],true,'{}'::jsonb,false)", [manager.manager_id, manager.manager_display_name]);
   await roleCall("static_weekly_release_operator", "static_weekly_v3_configure_initial_authority_key", ["static-weekly-authority-hmac-v1", "closure-initial-authority-secret-012345678901234567890", "closure-suite"]);
 
@@ -156,7 +121,41 @@ try {
   await roleCall("static_weekly_release_operator", "static_weekly_v3_register_authority_source", [sourceId, registered.canonicalAuthority.compilerInput, "closure-source"]);
   await pool.query(`insert into public.weekly_roster_slots(slot_id,slot_code,slot_label,created_by_manager_id,created_by_manager_name_snapshot,content_digest) values(${quote(slotId)},'CLOSURE_SLOT','Closure stable slot',${quote(manager.manager_id)},${quote(manager.manager_display_name)},repeat('a',64)); insert into public.weekly_roster_slot_incumbencies(slot_id,person_id,person_name_snapshot,effective_start,created_by_manager_id,created_by_manager_name_snapshot,content_digest) values(${quote(slotId)},${quote(oldPersonId)},'Closure Old','2020-01-01',${quote(manager.manager_id)},${quote(manager.manager_display_name)},repeat('b',64));`);
 
-  const controlPlane = createStaticWeeklyControlPlane({ database: pool });
+  // Simulate loss immediately after the database has written the draft, before COMMIT.
+  // The observer is a second physical connection in the same disposable database.
+  const beforeFault=await state();
+  let observedWrite=false;
+  const faultingDatabase={
+    end:()=>pool.end(),
+    async connect(){
+      const writer=await pool.connect();
+      return new Proxy(writer,{get(target,key){
+        if(key==="query")return async(statement,...args)=>{
+          const result=await writer.query(statement,...args);
+          if(!observedWrite && typeof statement==="string" && statement.includes("public.static_weekly_v3_create_draft(")){
+            const version=result.rows[0]?.result?.data?.version_id;
+            assert.ok(version,"typed draft must exist before interruption");
+            const observer=await pool.connect();
+            try{
+              assert.notEqual(observer.processID,writer.processID);
+              const query="select count(*)::int as n from public.weekly_schedule_versions where version_id=$1";
+              const visible=await observer.query(query,[version]);
+              assert.equal(visible.rows[0].n,0,"uncommitted original must be invisible to another connection");
+            }finally{observer.release();}
+            observedWrite=true;throw Error("Synthetic interruption after draft write");
+          }
+          return result;
+        };
+        return typeof target[key]==="function"?target[key].bind(target):target[key];
+      }});
+    }
+  };
+  const controlPlane=createStaticWeeklyControlPlane({database:faultingDatabase});
+  await assert.rejects(controlPlane.createInitialDraft({manager,sourceId,effectiveStart:"2026-11-02",expectedRevision:0,
+    idempotencyKey:"closure-interrupted"}),/Synthetic interruption after draft write/);
+  assert.equal(observedWrite,true);
+  assert.deepEqual(await state(),beforeFault,"the failed original must roll back before routine use");
+  console.log("PASS uncommitted draft invisible to a second connection and rolled back on the original writer");
   const draft = await controlPlane.createInitialDraft({ manager, sourceId, effectiveStart: "2026-11-02", expectedRevision: 0, idempotencyKey: "closure-create" });
   const publication = await controlPlane.publishDraft({ manager, draftVersionId: draft.data.version_id, expectedDraftRevision: 1, expectedRevision: 1, idempotencyKey: "closure-publish" });
   const publicationId = publication.data.publication_id;
@@ -234,7 +233,7 @@ try {
     }
   }
   await controlPlane.close();
-  await pool.end(); pool = null;
+  pool=null; // The control plane has closed this pool.
 } finally {
   if (pool) await pool.end().catch(() => {});
   if (fixture) await fixture.cleanup();
