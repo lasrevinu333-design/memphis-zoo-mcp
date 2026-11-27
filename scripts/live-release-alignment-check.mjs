@@ -1,7 +1,6 @@
 #!/usr/bin/env node
 import {resolveActiveReleaseSchemaTarget} from './current429-release-binding.mjs';
-import {verifyExactPagesAssets} from './verify-exact-pages-assets.mjs';
-import {assertSchedulerObservation} from './release-monitor-observations.mjs';
+import {readReleaseObservations,assertSchedulerObservation} from './release-monitor-observations.mjs';
 import {assertRenderActivation} from './verify-render-activation.mjs';
 import {migrationManifestSha256} from '../src/production-release-deployment-recorder.js';
 import assert from "node:assert/strict";
@@ -41,35 +40,11 @@ function readReadonlyExternalAttestation(path) {
   return assertExactReleaseAttestation(JSON.parse(readFileSync(real, "utf8")), { publicKeyPem });
 }
 
-async function fetchJson(url, label, headers = {}) {
-  const response = await fetch(url, { redirect: "error", headers: { accept: "application/json", ...headers }, signal: AbortSignal.timeout(30_000) });
-  if (!response.ok) throw new Error(`${label} returned HTTP ${response.status}`);
-  return response.json();
-}
-
-async function fetchTimedJson(url, label, headers = {}) {
-  const startedAt = performance.now();
-  const json = await fetchJson(url, label, headers);
-  return { json, elapsed_ms: performance.now() - startedAt };
-}
-
 const attestation = readReadonlyExternalAttestation(requiredEnv("LIVE_RELEASE_ATTESTATION_INPUT"));
 const backendUrl = requiredEnv("BACKEND_RELEASE_MANIFEST_URL");
 const frontendReleaseUrl = requiredEnv("FRONTEND_RELEASE_MANIFEST_URL");
 const frontendDeploymentUrl = requiredEnv("FRONTEND_DEPLOYMENT_MANIFEST_URL");
 const schemaToken = requiredEnv("LIVE_RELEASE_SCHEMA_IDENTITY_TOKEN");
-const identityUrl = String(process.env.BACKEND_SCHEMA_IDENTITY_URL || new URL("/admin-api/release-schema-identity", backendUrl).toString());
-const healthUrl = String(process.env.BACKEND_HEALTH_URL || new URL("/admin-api/release-monitor/dependencies", backendUrl).toString());
-const authorityHealthUrl = String(process.env.BACKEND_AUTHORITY_HEALTH_URL || new URL("/admin-api/release-monitor/authority", backendUrl).toString());
-const dashboardCanaryUrl = new URL("/admin-api/release-monitor/dashboard-canary", backendUrl).toString();
-// Existing machine observer token is confined to fixed same-origin GET diagnostics.
-for(const [url,path] of [[identityUrl,'/admin-api/release-schema-identity'],[healthUrl,'/admin-api/release-monitor/dependencies'],[authorityHealthUrl,'/admin-api/release-monitor/authority'],[dashboardCanaryUrl,'/admin-api/release-monitor/dashboard-canary']]) {
-  const target=new URL(url),base=new URL(backendUrl);
-  assert.equal(target.origin,base.origin,'Monitor credentials cannot leave the canonical backend origin');
-  assert.equal(target.pathname,path,'Monitor requires the protected release-observer diagnostic route');
-  assert.equal(target.username+target.password+target.search+target.hash,'','Monitor URL must not contain credentials, query or fragment');
-}
-const monitorHeaders={authorization:`Bearer ${schemaToken}`};
 const schedulerReadyUrl = requiredEnv("STATIC_WEEKLY_CONTROL_PLANE_READY_URL");
 
 const split = schemaTarget.forward ? JSON.parse(requiredEnv('BACKUP_RUNTIME_CONFIGURATION_JSON')) : null;
@@ -80,32 +55,9 @@ const platform = split ? assertRenderActivation({
   appAttestation:attestation,schedulerAttestation,
   publicKeyPem:requiredEnv('MEMPHIS_RELEASE_ATTESTATION_PUBLIC_KEY').replaceAll('\\n','\n'),
 }) : null;
-const schedulerSubject = new URL(schedulerReadyUrl);
-assert.ok(['/ready','/health'].includes(schedulerSubject.pathname), 'Expected the dedicated scheduler readiness route');
-assert.equal(schedulerSubject.protocol, 'https:');
-assert.equal(schedulerSubject.username + schedulerSubject.password + schedulerSubject.search + schedulerSubject.hash, '');
-if (split) {
-  const appOrigin = new URL(split.services.backend.public_url).origin;
-  const schedulerOrigin = new URL(split.services.static_weekly_control_plane.public_url).origin;
-  assert.equal(new URL(backendUrl).origin, appOrigin);
-  assert.equal(schedulerSubject.origin, schedulerOrigin);
-  assert.notEqual(appOrigin, schedulerOrigin);
-}
-const pagesPromise = canonicalInput.frontend_release_manifest_sha256
-  ? verifyExactPagesAssets({releaseUrl:frontendReleaseUrl,deploymentUrl:frontendDeploymentUrl,
-    commit:attestation.frontend_commit_sha,expectedDigest:canonicalInput.frontend_release_manifest_sha256})
-  : Promise.all([fetchJson(frontendReleaseUrl, "frontend release manifest"),
-    fetchJson(frontendDeploymentUrl, "frontend deployment manifest")]).then(([frontend,deployment])=>({frontend,deployment}));
-const [pages,backend,observed,healthProbe,authorityHealth,schedulerReady,dashboardCanary,schedulerRoute] = await Promise.all([
-  pagesPromise,
-  fetchJson(backendUrl, "backend release manifest"),
-  fetchJson(identityUrl, "authenticated production schema identity", monitorHeaders),
-  fetchTimedJson(healthUrl, "backend dependency health", monitorHeaders),
-  fetchJson(authorityHealthUrl, "canonical custodial authority health", monitorHeaders),
-  fetchJson(schedulerReadyUrl, "static weekly scheduler readiness"),
-  fetchJson(dashboardCanaryUrl, "actual application-reader Dashboard execution", monitorHeaders),
-  split ? fetchJson(new URL('/scheduler-runtime-config',backendUrl), 'browser scheduler discovery') : null,
-]);
+const {pages,backend,observed,healthProbe,authorityHealth,schedulerReady,dashboardCanary,schedulerRoute,schedulerSubject} =
+  await readReleaseObservations({backendUrl,frontendReleaseUrl,frontendDeploymentUrl,schemaToken,schedulerReadyUrl,
+    split,frontendCommit:attestation.frontend_commit_sha,pagesDigest:canonicalInput.frontend_release_manifest_sha256});
 const {frontend,deployment}=pages;
 const health = healthProbe.json;
 assertDashboardReleaseCompatibility({ canary: dashboardCanary, health, releaseId: attestation.release_id, appVersion: backend.backend?.app_version, backendCommitSha: attestation.backend_commit_sha });
