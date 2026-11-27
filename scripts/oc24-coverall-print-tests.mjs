@@ -60,6 +60,35 @@ if(process.argv.includes('--civil-date-only')){
  const {createOpsManagerSession}=await import('../src/auth/shared-access-auth.js');
 let checks=0;const check=(name,a,b)=>{assert.deepEqual(a,b,name);checks++;};
 const doc=createCoverAllPrintDocument(fixture()),c=doc.contractors[0];
+const full=fixture();
+full.source.compiler_input.version={lunchCoveragePolicy:{schema:'memphis-zoo.static-weekly-full-hour-lunch-policy.v1'}};
+const donor=row('morning','Room A','worker','07:00','09:45');
+const successor=row('later','Split area','closer','09:45','10:00');
+successor.work_snapshot.includedLocations.push(...donor.work_snapshot.includedLocations);
+const afterGap=row('after-gap','Room A','closer','10:10','11:00');
+full.snapshot.latest_projection.assignments=[donor,successor,afterGap];
+const loan={service_date:day,normal_owner_slot_id:'worker',coverer_slot_id:contractor,loan_id:'morning-loan',
+ segments:[{planWorkId:'morning',serviceMode:'scan_tracked',normalWindow:{start:'09:30',end:'09:45'},
+ window:{start:'09:30',end:'10:30'},includedLocations:donor.work_snapshot.includedLocations}]};
+full.lunch.responsibilities=[loan];
+const fullDoc=createCoverAllPrintDocument(full);
+const working=fullDoc.contractors[0].periods.filter(period=>period.areas.length);
+check('full loan follows successor and excludes gap', working.map(p=>[p.start,p.end]),[
+ ['09:30','09:45'],['09:45','10:00'],['10:10','10:30']]);
+check('only shared physical room moves',working.flatMap(p=>p.areas.flatMap(a=>a.locations.map(l=>l.id))),['Room A','Room A','Room A']);
+check('relief purpose survives every handoff',working.every(p=>p.areas.every(a=>a.purpose==='lunch_coverage')),true);
+const copies=createCoverAllCopyTexts(fullDoc);
+check('both language copies include remaining loan',copies.every(copy=>copy.text.includes('10:10')&&copy.text.includes('10:30')),true);
+const fullPdf=await renderCoverAllPdfPair(fullDoc);
+check('accepted loan renders in both PDFs',fullPdf.files.length,2);
+for(const file of fullPdf.files){
+ const parsed=await PDFDocument.load(Buffer.from(file.base64,'base64'));
+ assert.ok(parsed.getPageCount()>=1);checks++;
+}
+const orphan=structuredClone(full);orphan.lunch.responsibilities[0].segments[0].planWorkId='missing';
+assert.throws(()=>createCoverAllPrintDocument(orphan),/invalid_lunch_anchor/);checks++;
+const wrongWindow=structuredClone(full);wrongWindow.lunch.responsibilities[0].segments[0].normalWindow.end='09:44';
+assert.throws(()=>createCoverAllPrintDocument(wrongWindow),/invalid_lunch_anchor/);checks++;
 check('actual shift retained',c.shift,{start:'07:00',end:'15:00'});
 check('published lunch retained',c.lunch,{start:'12:00',end:'13:00'});
 check('09:45 area change shown',doc.show0945,true);
