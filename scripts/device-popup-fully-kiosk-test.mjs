@@ -134,17 +134,15 @@ function printHelp() {
   console.log(`Memphis Zoo device popup + Fully Kiosk test harness
 
 Purpose:
-  1) Send synthetic event-reminder messages that trigger the existing MemphisDeviceReminders popup on every kiosk device.
+  1) Inspect historical popup target plans and clean up exact original test runs.
   2) Exercise Fully Kiosk Remote Admin commands for overlay/TTS/audio/volume locking without storing secrets in git.
 
 Safe default:
   node scripts/device-popup-fully-kiosk-test.mjs
     Lists target devices and shows what would happen. No database writes, no phone commands.
 
-Backend popup tests:
-  node scripts/device-popup-fully-kiosk-test.mjs --send-popup-test --target active
-  node scripts/device-popup-fully-kiosk-test.mjs --send-popup-test --target KIOSK_02,KIOSK_04
-  node scripts/device-popup-fully-kiosk-test.mjs --send-popup-test --target employees --exclude-managers
+Backend popup history:
+  node scripts/device-popup-fully-kiosk-test.mjs --dry-run --send-popup-test --target KIOSK_02,KIOSK_04
   node scripts/device-popup-fully-kiosk-test.mjs --cleanup-run-id popup-test-YYYY-MM-DDTHH-MM-SS-000Z
 
 Fully Kiosk Remote Admin tests:
@@ -168,7 +166,7 @@ Example config JSON:
   }
 
 Notes:
-  - Memphis popup path uses /messaging-api/device-event-reminders and metadata source=events_app.
+  - Messenger event-reminder sends are retired. The supported manager test uses native employee notifications.
   - Fully REST docs confirm Remote Admin base http://device-ip:2323 plus commands getDeviceInfo, listSettings,
     setOverlayMessage, textToSpeech, setAudioVolume, playSound, setBooleanSetting, setStringSetting.
   - Real volume locking depends on Android/Fully permissions. The script can set audio streams repeatedly, and can
@@ -179,12 +177,6 @@ Notes:
 
 function sqlEscape(value) {
   return String(value ?? '').replace(/'/g, "''");
-}
-
-async function rpcOrThrow(supabase, name, params) {
-  const { data, error } = await supabase.rpc(name, params);
-  if (error) throw new Error(`${name} failed: ${error.message}`);
-  return data;
 }
 
 async function selectOrThrow(query, label) {
@@ -236,103 +228,6 @@ function filterTargets(rows, args) {
     deduped.push(row);
   }
   return deduped;
-}
-
-async function getOpsManagerUserId(supabase) {
-  const rows = await selectOrThrow(
-    supabase.from('msg_users').select('id,display_name,role').eq('is_active', true).eq('role', 'manager').order('display_name', { ascending: true }).limit(1),
-    'Load manager sender'
-  );
-  if (!rows.length) throw new Error('No active manager msg_user found for sender.');
-  return rows[0].id;
-}
-
-function normalizeThreadId(value) {
-  if (!value) return '';
-  if (typeof value === 'string') return value;
-  if (Array.isArray(value)) return normalizeThreadId(value[0]);
-  return value.thread_id || value.id || value.msg_thread_id || '';
-}
-
-async function createOrGetThreadForTarget(supabase, senderUserId, target) {
-  if (target.msg_user_id === senderUserId) {
-    const title = `Device Popup Test ${new Date().toISOString()}`;
-    const data = await rpcOrThrow(supabase, 'msg_create_group_thread', {
-      p_created_by_user_id: senderUserId,
-      p_title: title,
-      p_member_user_ids: [senderUserId],
-    });
-    const threadId = normalizeThreadId(data);
-    if (!threadId) throw new Error(`Could not resolve self-test group thread for ${target.device_id}`);
-    return threadId;
-  }
-  const data = await rpcOrThrow(supabase, 'msg_get_or_create_direct_thread', {
-    p_user_a: senderUserId,
-    p_user_b: target.msg_user_id,
-  });
-  const threadId = normalizeThreadId(data);
-  if (!threadId) throw new Error(`Could not resolve direct thread for ${target.device_id}`);
-  return threadId;
-}
-
-function buildPopupBody(target, args) {
-  if (args.body) return args.body;
-  return `POPUP TEST for ${target.device_id} / ${target.display_name}. If you see this, press Dismiss. Time: ${new Date().toLocaleString('en-US', { timeZone: 'America/Chicago' })}.`;
-}
-
-async function sendPopupTests(supabase, targets, args) {
-  const senderUserId = await getOpsManagerUserId(supabase);
-  const results = [];
-  for (const target of targets) {
-    const threadId = await createOrGetThreadForTarget(supabase, senderUserId, target);
-    const metadata = {
-      source: 'events_app',
-      notification_kind: args.notificationKind,
-      device_popup_test: true,
-      run_id: args.runId,
-      target_device_id: target.device_id,
-      target_display_name: target.display_name,
-      created_by: 'scripts/device-popup-fully-kiosk-test.mjs',
-    };
-    const message = await rpcOrThrow(supabase, 'msg_send_message', {
-      p_thread_id: threadId,
-      p_sender_user_id: senderUserId,
-      p_body: buildPopupBody(target, args),
-      p_message_type: 'bot_response',
-      p_metadata_json: metadata,
-    });
-    results.push({
-      device_id: target.device_id,
-      display_name: target.display_name,
-      thread_id: threadId,
-      message_id: message?.id || message?.message_id || null,
-    });
-  }
-  return results;
-}
-
-async function verifyDeviceReminderApi(targets, args) {
-  const results = [];
-  for (const target of targets) {
-    const url = `${args.apiBase}/device-event-reminders?device_id=${encodeURIComponent(target.device_id)}&limit=20`;
-    try {
-      const response = await fetchWithTimeout(url, { timeoutMs: args.timeoutMs });
-      const payload = await response.json().catch(() => null);
-      const rows = Array.isArray(payload?.data) ? payload.data : [];
-      const matching = rows.find((row) => row?.metadata_json?.run_id === args.runId || row?.metadata_json?.target_device_id === target.device_id);
-      results.push({
-        device_id: target.device_id,
-        ok: response.ok && Boolean(payload?.ok),
-        status: response.status,
-        visible_test_message: Boolean(matching),
-        unread_count: rows.length,
-        error: payload?.error || null,
-      });
-    } catch (error) {
-      results.push({ device_id: target.device_id, ok: false, status: 0, visible_test_message: false, unread_count: 0, error: error.message });
-    }
-  }
-  return results;
 }
 
 async function cleanupRun(supabase, runId) {
@@ -522,16 +417,6 @@ function printHumanReport(report) {
   for (const target of report.targets) {
     console.log(`- ${target.device_id}: ${target.display_name} (${target.role})`);
   }
-  if (report.popup_sent?.length) {
-    console.log('\nPopup test messages sent:');
-    for (const row of report.popup_sent) console.log(`- ${row.device_id}: message=${row.message_id || 'unknown'} thread=${row.thread_id}`);
-  }
-  if (report.api_verify?.length) {
-    console.log('\nDevice reminder API visibility:');
-    for (const row of report.api_verify) {
-      console.log(`- ${row.device_id}: api=${row.ok ? 'ok' : 'FAIL'} visible_test_message=${row.visible_test_message} unread_count=${row.unread_count}${row.error ? ` error=${row.error}` : ''}`);
-    }
-  }
   if (report.fully_config) {
     console.log(`\nFully config: ${report.fully_config.path} exists=${report.fully_config.exists} matched_devices=${report.fully_config.matched_devices}`);
   }
@@ -565,7 +450,10 @@ function printHumanReport(report) {
 
 export async function runDeviceCheck(args, supabase, { readRows = loadDeviceRows, readFullyConfig = loadFullyConfig } = {}) {
   const report = { run_id: args.runId, targets: [], notes: [] };
-  const needsSupabaseWrite = Boolean(args.cleanupRunId || args.sendPopup);
+  if (args.sendPopup && !args.dryRun) {
+    throw new Error('Messenger event-reminder popups are retired. Use the authorized native employee notification test.');
+  }
+  const needsSupabaseWrite = Boolean(args.cleanupRunId);
   if (needsSupabaseWrite && !args.dryRun && !supabase) {
     throw new Error('A connected assignment database is required to send or clean up test messages.');
   }
@@ -574,7 +462,7 @@ export async function runDeviceCheck(args, supabase, { readRows = loadDeviceRows
     report.targets = filterTargets(supabase ? await readRows(supabase) : FALLBACK_DEVICE_ROWS, args);
     if (!report.targets.length) throw new Error('No target devices matched.');
     const actions = [];
-    if (args.sendPopup) actions.push('send popup test');
+    if (args.sendPopup) actions.push('legacy popup request (retired)');
     if (args.fullyCheck) actions.push('read Fully status');
     if (args.fullyPopup) actions.push('show Fully popup');
     if (args.fullyLockVolume) {
@@ -607,11 +495,6 @@ export async function runDeviceCheck(args, supabase, { readRows = loadDeviceRows
   report.targets = targets;
 
   if (!targets.length) throw new Error('No target devices matched.');
-
-  if (args.sendPopup) {
-    report.popup_sent = await sendPopupTests(supabase, targets, args);
-    if (args.verifyApi) report.api_verify = await verifyDeviceReminderApi(targets, args);
-  }
 
   if (args.fullyCheck || args.fullyPopup || args.fullyLockVolume) {
     const fullyConfig = readFullyConfig(args.fullyConfig);
