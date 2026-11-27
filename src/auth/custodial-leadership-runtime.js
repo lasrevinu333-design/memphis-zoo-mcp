@@ -139,7 +139,10 @@ export function createCustodialLeadershipControlPlane({env=process.env,database,
    requireOrigin(b.origin,env);const v=await service.authenticateManagerSessionToken({token:token(req),requireCsrf:true,csrf:b.csrfToken});
    const data=await service.geminiOperation({token:token(req),csrf:b.csrfToken,action:b.action,input:b.input});
    res.set('Cache-Control','no-store').json({ok:true,data});
-  }catch{res.status(403).json({ok:false,error:'custodial_original_gemini_context_denied'});}
+  }catch(e){
+   if(e.status===422||e.code==='22023')return res.status(422).json({ok:false,error:'invalid_gemini_turn_input'});
+   res.status(403).json({ok:false,error:'custodial_original_gemini_context_denied'});
+  }
  });
  appRouter.post(internal+'/security-scope',express.json({limit:'8kb'}),async(req,res)=>{
   try{const b=req.body;if(!b||Object.keys(b).sort().join(',')!=='action,csrfToken,origin,securityCsrf,securityScope'
@@ -246,6 +249,7 @@ export function createCustodialLeadershipGeminiBridge({env=process.env,fetchImpl
   if(!enabled(env)||!isCustodialLeadershipManagementSession(req.memphisAuth))throw error('custodial_original_gemini_context_denied');
   const {response,body}=await fetchFixed(env,fetchImpl,internal+'/gemini',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+req.memphisAuth.token},
    body:JSON.stringify({action,input,origin:text(req.get('Origin')),csrfToken:text(req.get('X-CSRF-Token'))})},null,1048576);
+  if(response.status===422&&body?.error==='invalid_gemini_turn_input')throw error('invalid_gemini_turn_input',422);
   if(!response.ok||body?.ok!==true)throw error('custodial_original_gemini_context_denied');return body.data;
  };
 }

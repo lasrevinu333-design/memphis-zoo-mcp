@@ -53,6 +53,7 @@ export function createPgCustodialLeadershipPinStore({query,ownerQuery=null}){
   const result=await run(sql,[action,JSON.stringify(data)]);
   if(result?.rows?.length!==1||!result.rows[0]?.result)throw problem('leadership_store_unavailable',503);
   const value=result.rows[0].result;
+  if(value.ok!==true&&value.error==='invalid_gemini_turn_input')throw problem('invalid_gemini_turn_input',422);
   if(value.ok!==true)throw problem(['rate_limited','enrollment_unavailable','challenge_unavailable','registration_unavailable','rotation_not_eligible','owner_authorization_required','policy_unavailable','browser_already_enrolled'].includes(value.error)?value.error:'leadership_store_unavailable',value.error==='rate_limited'?429:403);
   return value.data;
  };
