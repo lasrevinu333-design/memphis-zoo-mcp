@@ -1605,13 +1605,17 @@ export function installDeviceCredentialRoutes(app, {
     try {
       if(custodialLeadershipSecurity?.applies(req))return await custodialLeadershipSecurity.lock(req,res);
       const parts = deviceSecuritySessionParts(req);
-      if (parts) await store.revokeDeviceSecuritySession?.(parts.sessionId, "manual_lock");
+      if (parts) {
+        await store.revokeDeviceSecuritySession(parts.sessionId, "manual_lock");
+        const remaining = await store.findDeviceSecuritySession(parts.sessionId);
+        if (remaining && !remaining.revoked_at) throw new Error("Device Security session remains active.");
+      }
       clearDeviceSecurityCookie(res, req, env);
       res.status(200).json({ ok: true, data: { locked: true } });
     } catch (error) {
       if(custodialLeadershipSecurity?.applies(req))return res.status(error?.status||503).json({ok:false,error:"Custodial security scope revocation was not confirmed."});
       clearDeviceSecurityCookie(res, req, env);
-      res.status(200).json({ ok: true, data: { locked: true } });
+      res.status(503).json({ ok: false, code: "device_security_lock_unconfirmed", error: "The local Device Security cookie was cleared. Server-side lock could not be confirmed." });
     }
   });
 

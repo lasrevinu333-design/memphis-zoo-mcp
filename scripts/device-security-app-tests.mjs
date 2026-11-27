@@ -174,4 +174,21 @@ result = await invoke(app.routes.get("POST /admin-api/device-auth/enrollment-cod
 }));
 assert.equal(result.statusCode, 403, "ordinary managers cannot use a Security Admin device-session cookie");
 
+const lockRoute = app.routes.get("POST /admin-api/device-security/lock");
+const revoke = store.revokeDeviceSecuritySession;
+for (const uncertain of [async () => { throw Error("synthetic storage outage"); }, async () => {}]) {
+  store.revokeDeviceSecuritySession = uncertain;
+  result = await invoke(lockRoute, req({ headers: { cookie } }));
+  assert.equal(result.statusCode, 503);
+  assert.equal(result.payload.code, "device_security_lock_unconfirmed");
+  assert.match(result.headers.get("set-cookie"), /Max-Age=0/i);
+}
+store.revokeDeviceSecuritySession = revoke;
+result = await invoke(lockRoute, req({ headers: { cookie } }));
+assert.equal(result.statusCode, 200);
+assert.equal(result.payload.data.locked, true);
+assert.match(result.headers.get("set-cookie"), /Max-Age=0/i);
+assert.ok([...sessions.values()].every(row => row.revoked_at));
+result = await invoke(lockRoute, req({ headers: { cookie } }));
+assert.equal(result.payload.data.locked, true, "locking an already revoked original is idempotent");
 console.log("DEVICE_SECURITY_APP_TESTS_PASS");
