@@ -2653,7 +2653,13 @@ export function installSharedAuthRoutes(app, { setCors, env = process.env, supab
       detail: { reason: "one_time_manager_code_required" },
       env,
     }));
-    res.status(410).json({ ok: false, error: "Ops Manager enrollment uses the shared 48-hour passcode on the normal Hub URL." });
+    let nextStep = "Open the Manager Hub to continue.";
+    if (env.CUSTODIAL_LEADERSHIP_PIN_ENABLED === "true") {
+      nextStep = "Open the Manager Hub, select your name, and enter the manager PIN.";
+    } else if (opsManagerAuthRequired(env) && store) {
+      nextStep = "Open the Manager Hub and use the personal code created for your named leadership account.";
+    }
+    res.status(410).json({ ok: false, error: "This enrollment method is retired. " + nextStep });
   });
 
   app.post("/auth-api/map-session", async (req, res) => {

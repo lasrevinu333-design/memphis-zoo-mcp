@@ -128,6 +128,19 @@ try {
   assert.equal(result.payload.data.shared_enrollment_ttl_seconds, null);
   assert.equal(result.payload.data.trusted_device_codes, true);
 
+  for (const [settings,expected] of [
+    [{},/personal code.*named leadership account/i],
+    [{CUSTODIAL_LEADERSHIP_PIN_ENABLED:"true"},/select your name.*manager PIN/i],
+    [{OPS_MANAGER_AUTH_REQUIRED:"false"},/open the Manager Hub to continue/i],
+  ]) {
+    Object.assign(env,settings);
+    try {
+      const legacy = await json("/auth-api/ops/enroll",{method:"POST",body:{}});
+      assert.equal(legacy.response.status,410);
+      assert.match(legacy.payload.error,expected);
+      assert.doesNotMatch(legacy.payload.error,/48.hour|shared.*passcode/i);
+    } finally { for (const key of Object.keys(settings)) delete env[key]; }
+  }
   for (const retired of [
     ["GET", "/auth-api/ops/shared-enrollment"],
     ["POST", "/auth-api/ops/shared-enrollment"],
