@@ -43,8 +43,8 @@ try{
  current='remaining-write-ACL-registry';
  const table='public.employee_native_schedule_source_reservations';
  eq('no PUBLIC table or column grant',await one("select count(*)::int as v from(select a.grantee from pg_class c cross join lateral aclexplode(c.relacl) a where c.oid="+q(table)+"::regclass union all select a.grantee from pg_attribute col cross join lateral aclexplode(col.attacl) a where col.attrelid="+q(table)+"::regclass and col.attnum>0) grants where grantee=0"),0);
- eq('write probes inserted no source originals',await one('select count(*)::int as v from '+table),0);
- put('WRITE_BOUNDARY_RECEIPT.json',{status:'PASS',checks,migrations:manifest.length,actual_sql:true,automatic_table_sequence_grants_absent:true,scope:'New source-journal direct-write/table-column PUBLIC/inherited privilege proof only; prior74functional checks not rerun',production:false,phone:false});
- console.log(JSON.stringify({status:'PASS',checks,new_direct_write_proof:true}));
+ eq('source reservation table is empty after replay',await one('select count(*)::int as v from '+table),0);
+ put('WRITE_BOUNDARY_RECEIPT.json',{status:'PASS',checks,migrations:manifest.length,actual_sql:true,automatic_table_sequence_grants_absent:true,scope:'PUBLIC table/column ACL census and empty registry count only; per-role write probes not performed',production:false,phone:false});
+ console.log(JSON.stringify({status:'PASS',checks,per_role_direct_write_proof:false}));
 }catch(error){put('SQL_FAILURE.json',{stage:current,code:error.code||null,message:String(error.message).slice(0,700),checks});throw error;}
 finally{await c?.end().catch(()=>{});await shutdownStaticWeeklyCompiler();}

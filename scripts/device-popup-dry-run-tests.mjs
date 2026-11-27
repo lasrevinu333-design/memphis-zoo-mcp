@@ -32,7 +32,7 @@ for (const action of actions) {
 test('standalone preview labels the offline inventory and performs no credential lookup',async()=>{
   const result=await runDeviceCheck(parseArgs(['--target','KIOSK_02','--send-popup','--dry-run']),null);
   assert.equal(result.preview.inventory,'historical_fallback');
-  assert.deepEqual(result.preview.devices,[{device_id:'KIOSK_02',actions:['send popup test']}]);
+  assert.deepEqual(result.preview.devices,[{device_id:'KIOSK_02',actions:['legacy popup request (retired)']}]);
   assert.equal(parseArgs([]).dryRun,true);
   assert.equal(parseArgs(['--fully-check']).dryRun,false);
   for(const bad of [['--target','--dry-run'],['--cleanup-run-id'],['--fully-streams','0,wrong'],['--fully-streams','2.5']])
