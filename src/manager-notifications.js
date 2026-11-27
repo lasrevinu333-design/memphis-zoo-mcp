@@ -570,20 +570,47 @@ export function installManagerNotificationRoutes(app, { env = process.env, supab
     try {
       const identity = currentIdentity(req);
       const push = await db.from("ops_manager_push_devices").select("push_device_id").eq("credential_id", identity.credentialId)
-        .eq("enabled", true).is("revoked_at", null).maybeSingle();
+        .eq("manager_id", identity.managerId).eq("enabled", true).is("revoked_at", null).maybeSingle();
       if (push.error) throw push.error;
       if (!push.data) throw Object.assign(new Error("Enable notifications on this phone first."), { status: 409 });
+      const queueId = crypto.randomUUID();
       const queue = await db.from("ops_manager_notification_queue").insert({
-        job_key: `manager-test:${identity.credentialId}:${crypto.randomUUID()}`,
+        queue_id: queueId,
+        job_key: `manager-test:${identity.credentialId}:${queueId}`,
         credential_id: identity.credentialId,
         manager_id: identity.managerId,
         notification_type: "test",
         title: "Memphis Zoo Ops",
         body: "Manager notifications are working on this phone.",
-        data_json: { kind: "test", route: "index.html" },
+        data_json: { kind: "test", route: "index.html", queue_id: queueId },
       }).select("queue_id,status").single();
       if (queue.error) throw queue.error;
-      const delivery = await runtime.sweep({ limit: 10 });
+      const delivery = { queue_id: queueId, status: "unknown", sent: 0 };
+      if (runtime.configured) {
+        try {
+          await runtime.sweep({ limit: 10 });
+        } catch (error) {
+          console.warn("Manager notification sweep did not complete:", error?.code || "unavailable");
+        }
+        try {
+          const result = await db.from("ops_manager_notification_queue")
+            .select("queue_id,status,provider_message_id").eq("queue_id", queueId)
+            .eq("manager_id", identity.managerId).eq("credential_id", identity.credentialId)
+            .eq("notification_type", "test").maybeSingle();
+          if (result.error) throw result.error;
+          const row = result.data;
+          if (row?.queue_id === queueId) {
+            if (row.status === "sent" && typeof row.provider_message_id === "string" && row.provider_message_id.trim()) {
+              delivery.status = "sent";
+              delivery.sent = 1;
+            } else if (["pending", "leased", "failed", "cancelled"].includes(row.status)) {
+              delivery.status = row.status;
+            }
+          }
+        } catch (error) {
+          console.warn("Manager test receipt could not be read:", error?.code || "unavailable");
+        }
+      }
       res.status(runtime.configured ? 202 : 503).json({ ok: runtime.configured, data: { queue: queue.data, delivery }, error: runtime.configured ? undefined : "Firebase push delivery is not configured on the backend." });
     } catch (error) { fail(res, error, "Test notification could not be queued."); }
   });

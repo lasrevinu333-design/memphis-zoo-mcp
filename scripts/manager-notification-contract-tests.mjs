@@ -428,16 +428,26 @@ const env={NODE_ENV:'test',OPS_MANAGER_AUTH_REQUIRED:'true',OPS_MANAGER_SESSION_
 const prior=Object.fromEntries(Object.keys(env).map(k=>[k,process.env[k]]));Object.assign(process.env,env);
 const manager={manager_id:'10000000-0000-4000-8000-000000000001',display_name:'Synthetic manager',roles:['OPS_MANAGER'],system_key:'eric_custodial_manager',is_system_principal:false,active:true,revoked_at:null};
 const row={credential_id:'20000000-0000-4000-8000-000000000001',device_id:'synthetic-notification-browser',manager_id:manager.manager_id,manager,created_at:new Date().toISOString(),expires_at:new Date(Date.now()+3600000).toISOString(),max_access_level:'full_access',revoked_at:null};
-let preferences=null,push=null,queues=0;const writes=[],queries=[],rpcCalls=[];
+let preferences=null,push=null,queues=0,originalQueue=null,readStatus=null,providerId=null;const writes=[],queries=[],rpcCalls=[];
 const db={from(table){const q={op:'select',value:null,filters:[],select(){return this;},eq(k,v){this.filters.push([k,v]);return this;},neq(){return this;},is(){return this;},order(){return this;},limit(){return this;},insert(v){this.op='insert';this.value=v;return this;},update(v){this.op='update';this.value=v;return this;},upsert(v){this.op='upsert';this.value=v;return this;},async done(){queries.push({table,op:this.op});if(this.op!=='select')writes.push({table,op:this.op});let data=null;
  if(table==='ops_manager_trusted_devices')data=row;
  else if(table==='ops_manager_managers')data=manager;
  else if(table==='ops_manager_notification_preferences'){if(this.op==='insert')preferences={...this.value};if(this.op==='update')preferences={...preferences,...this.value};data=preferences;}
  else if(table==='ops_manager_push_devices'){if(this.op==='upsert')push={push_device_id:'30000000-0000-4000-8000-000000000001',...this.value};if(this.op==='update'&&push)push={...push,...this.value};data=push;}
- else if(table==='ops_manager_notification_queue'){if(this.op==='insert'){queues++;data={queue_id:'40000000-0000-4000-8000-000000000001',status:'pending'};}else data=[];}
+ else if(table==='ops_manager_notification_queue'){
+   if(this.op==='insert'){
+     queues++;
+     originalQueue={...this.value,status:'pending'};
+     data={queue_id:originalQueue.queue_id,status:'pending'};
+   } else if(this.filters.some(([k])=>k==='queue_id')){
+     assert.deepEqual(Object.fromEntries(this.filters),{queue_id:originalQueue.queue_id,manager_id:row.manager_id,credential_id:row.credential_id,notification_type:'test'});
+     if(readStatus==='throw')throw Error('synthetic query interruption');
+     data={queue_id:readStatus==='foreign'?'foreign-job':originalQueue.queue_id,status:readStatus,provider_message_id:providerId};
+   } else data=[];
+ }
  else throw Error('unexpected table '+table);return {data,error:null,count:0};},maybeSingle(){return this.done();},single(){return this.done();},then(a,b){return this.done().then(a,b);}};return q;},async rpc(name){rpcCalls.push(name);throw Error('Unexpected RPC/provider worker in bounded HTTP test');}};
 const token=level=>createOpsManagerSession({credentialId:row.credential_id,deviceId:row.device_id,manager,accessLevel:level,maximumAccessLevel:'full_access',authMode:'trusted_device',env}).token;
-const full=token('full_access'),readOnly=token('read_only'),app=express();app.use(express.json({limit:'32kb'}));installManagerNotificationRoutes(app,{env,supabase:db});
+const full=token('full_access'),readOnly=token('read_only'),app=express();app.use(express.json({limit:'32kb'}));const runtime=installManagerNotificationRoutes(app,{env,supabase:db});
 const server=app.listen(0,'127.0.0.1');await new Promise(r=>server.once('listening',r));const base='http://127.0.0.1:'+server.address().port;
 const checks=[];async function request(method,path,auth,body){const r=await fetch(base+'/manager-notifications-api/'+path,{method,headers:{...(auth?{authorization:'Bearer '+auth}:{}),...(body!==undefined?{'content-type':'application/json'}:{})},body:body===undefined?undefined:JSON.stringify(body)});return {status:r.status,body:await r.json()};}
 try{
@@ -450,6 +460,27 @@ try{
  r=await request('PUT','preferences',full,{messages_enabled:false});assert.equal(r.status,200);assert.equal(preferences.messages_enabled,false);assert.equal(writes.filter(x=>x.table==='ops_manager_notification_preferences'&&x.op==='insert').length,1);checks.push('writable PUT explicitly creates and updates preferences');
  r=await request('POST','register',full,{token:'SYNTHETIC_FCM_TOKEN_ONLY_1234567890',platform:'android'});assert.equal(r.status,200);assert.equal(push.credential_id,row.credential_id);assert.equal(push.enabled,true);checks.push('writable registration stays bound to credential');
  r=await request('POST','test',full,{});assert.equal(r.status,503);assert.equal(queues,1);assert.equal(rpcCalls.length,0);checks.push('writable test queues once but honestly reports absent provider');
+ runtime.configured=true;
+ runtime.sweep=async()=>({sent:5,results:[{queue_id:'unrelated-manager-private-job',error:'unrelated-private-error'}]});
+ for(const [status,id,expected,count] of [
+   ['pending',null,'pending',0],['leased',null,'leased',0],['sent',null,'unknown',0],
+   ['sent','   ','unknown',0],['sent','synthetic-original-provider-id','sent',1],
+   ['failed',null,'failed',0],['cancelled',null,'cancelled',0],['foreign','other-provider-id','unknown',0],['throw',null,'unknown',0],
+ ]){
+   readStatus=status;providerId=id;
+   const queuedBefore=queues;
+   r=await request('POST','test',full,{});
+   assert.equal(r.status,202);
+   assert.equal(queues,queuedBefore+1);
+   assert.equal(originalQueue.data_json.queue_id,originalQueue.queue_id);
+   assert.deepEqual(r.body.data,{queue:{queue_id:originalQueue.queue_id,status:'pending'},delivery:{queue_id:originalQueue.queue_id,status:expected,sent:count}});
+   checks.push('test receipt scoped to original queue for '+status+' '+count);
+ }
+ runtime.sweep=async()=>{throw Error('synthetic sweep interruption');};
+ readStatus='sent';providerId='synthetic-original-provider-id';
+ r=await request('POST','test',full,{});
+ assert.equal(r.body.data.delivery.sent,1);
+ checks.push('durable original receipt survives an unrelated sweep interruption');
  r=await request('DELETE','register',full);assert.equal(r.status,200);assert.equal(push.enabled,false);checks.push('writable unregister works');
  const n=writes.length;r=await request('GET','preferences',readOnly);assert.equal(r.status,200);assert.equal(r.body.data.preferences.messages_enabled,false);assert.equal(writes.length,n);checks.push('ReadOnly existing preferences read pure');
  assert.equal(rpcCalls.length,0);console.log(JSON.stringify({status:'PASS',checks:checks.length,real_database:false,real_provider:false}));
