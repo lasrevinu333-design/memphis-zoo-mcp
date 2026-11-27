@@ -469,39 +469,29 @@ function lunchTextForAssignment(row = {}) {
 }
 
 function mergeAssignmentRows(assignments = []) {
-  const byKey = new Map();
-  for (const row of assignments || []) {
+  const periods = [];
+  const latest = new Map();
+  const ordered = [...assignments].sort((left, right) =>
+    (timeToMinutes(left.coverage_start) ?? Infinity) - (timeToMinutes(right.coverage_start) ?? Infinity));
+  for (const row of ordered) {
     const employee = row.employee_name || row.assigned_employee_name || "Open";
     const group = row.group_name || row.group_code || "Unknown area";
-    const key = `${employee}||${group}`;
-    if (!byKey.has(key)) byKey.set(key, { ...row, employee_name: employee, group_name: group });
-    const current = byKey.get(key);
-    const curStart = timeToMinutes(current.coverage_start);
-    const curEnd = timeToMinutes(current.coverage_end);
-    const rowStart = timeToMinutes(row.coverage_start);
-    const rowEnd = timeToMinutes(row.coverage_end);
-    if (rowStart != null && (curStart == null || rowStart < curStart)) current.coverage_start = row.coverage_start;
-    if (rowEnd != null && (curEnd == null || rowEnd > curEnd)) current.coverage_end = row.coverage_end;
-  }
-  const rows = Array.from(byKey.values()).sort((a, b) =>
-    String(a.group_name || "").localeCompare(String(b.group_name || "")) ||
-    String(a.coverage_start || "").localeCompare(String(b.coverage_start || "")) ||
-    String(a.employee_name || "").localeCompare(String(b.employee_name || ""))
-  );
-
-  for (let i = 0; i < rows.length - 1; i += 1) {
-    const current = rows[i];
-    const next = rows[i + 1];
-    if (String(current.group_name || "") !== String(next.group_name || "")) continue;
-    if (String(current.employee_name || "") === String(next.employee_name || "")) continue;
-    const currentEnd = timeToMinutes(current.coverage_end);
-    const nextStart = timeToMinutes(next.coverage_start);
-    if (currentEnd != null && nextStart != null && nextStart > timeToMinutes(current.coverage_start) && nextStart < currentEnd) {
-      current.coverage_end = next.coverage_start;
+    const key = JSON.stringify([row.assigned_employee_id || row.employee_id || employee,
+      row.location_group_id || row.group_code || group, row.lunch_start, row.lunch_end, row.coverage_purpose]);
+    const start = timeToMinutes(row.coverage_start), end = timeToMinutes(row.coverage_end);
+    const previous = latest.get(key);
+    if (previous && start != null && end != null && start < end && start <= previous.end) {
+      if (end > previous.end) {
+        previous.end = end;
+        previous.period.coverage_end = row.coverage_end;
+      }
+    } else {
+      const period = { ...row, employee_name: employee, group_name: group };
+      periods.push(period);
+      if (start != null && end != null && start < end) latest.set(key, { period, end });
     }
   }
-
-  return rows.sort((a, b) => String(a.coverage_start || "").localeCompare(String(b.coverage_start || "")) || String(a.employee_name || "").localeCompare(String(b.employee_name || "")));
+  return periods;
 }
 
 function summarizeAssignments(assignments = [], emptyText, groupCode = "") {
@@ -889,10 +879,11 @@ async function summarizeOwnerQuestion(runReadOnlySql, runRpc, serviceDate, today
   const exactLocation=location?.id && findLocationCode(text)?.toLowerCase()===String(location.location_code||'').toLowerCase();
   const scoped=exactLocation?rows.filter((row)=>Array.isArray(row.included_location_ids)
     && row.included_location_ids.includes(location.id)):rows;
-  const assignments=futureOffset===0 && exactLocation
-    ? scoped.filter((row)=>row.current_at_query===true):scoped;
+  const asksForDayPlan = /\b(schedule|full day|all day|whole day|throughout the day)\b/i.test(text);
+  const asksForCurrentOwner = futureOffset === 0 && !asksForDayPlan;
+  const assignments = asksForCurrentOwner ? scoped.filter(row => row.current_at_query === true) : scoped;
   if (!assignments.length) {
-    return `I do not see a ${futureOffset===0&&exactLocation?'current ':''}published assignment for ${exactLocation?location.location_name:areaRow.group_name} on ${serviceDate}.`;
+    return `I do not see a ${asksForCurrentOwner?'current ':''}published assignment for ${exactLocation?location.location_name:areaRow.group_name} on ${serviceDate}.`;
   }
   const names = Array.from(new Set(assignments.slice(0, 8).map((row) => row.employee_name || row.assigned_employee_name).filter(Boolean)));
   const label = exactLocation?location.location_name:areaRow.group_name||"that area";

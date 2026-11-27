@@ -16,7 +16,7 @@ let checks = 0;
 try {
   for (const name of keyNames) process.env[name] = '';
   globalThis.fetch = async () => { throw Error('Unexpected network access in Memphis date proof'); };
-  async function ask(prompt, { date = '2026-10-03', current = false, physical = false } = {}) {
+  async function ask(prompt, { date = '2026-10-03', current = false, physical = false, segments } = {}) {
     const queries = [], mutations = [];
     const responder = createMemphisResponder({
       runReadOnlySql: async sql => {
@@ -28,11 +28,11 @@ try {
         if (sql.includes('custodial_memphis_schedule_day')) return [{data:{schema:'memphis.schedule-day.v1',
           status:current?'current':'unavailable',projection_status:current?'current':'missing_projection',
           publication_id:PUBLICATION,projection_id:PROJECTION,
-          rows:current?[{employee_id:EMPLOYEE,employee_name:'Accepted Dated Owner',working:true,
+          rows:current&&segments?Array.from(new Set(segments.map(row=>row.assigned_employee_id)), employee_id=>({employee_id,employee_name:'Scheduled owner',working:true,shift_start:'07:00',shift_end:'15:00'})):current?[{employee_id:EMPLOYEE,employee_name:'Accepted Dated Owner',working:true,
             shift_start:'07:00',shift_end:'15:00'}]:[]}}];
         if (sql.includes('static_weekly_v6_schedule_authority_state')) {
           return [{authority:{governed:true,projection_status:'current',publication_id:PUBLICATION,projection_id:PROJECTION},
-            assignments:[{service_date:date,location_group_id:GROUP,group_code:'AQU',group_name:'Aquarium',
+            assignments:segments || [{service_date:date,location_group_id:GROUP,group_code:'AQU',group_name:'Aquarium',
               assigned_employee_id:EMPLOYEE,assigned_employee_name:'Accepted Dated Owner',current_at_query:true,
               included_location_ids:[LOCATION],
               coverage_start:'07:00',coverage_end:'15:00',segment_number:1}]}];
@@ -66,6 +66,21 @@ try {
   assert.ok(!today.queries.some(sql=>sql.includes('sch_get_current_owner')),'Legacy current-owner shortcut must not run');checks++;
   const exactLocation=await ask('Who has AQU today?',{date:TODAY,physical:true,current:true});
   assert.match(exactLocation.reply.text,/Accepted Dated Owner/);checks++;
+  const period = (name, start, end, current) => ({service_date:TODAY,location_group_id:GROUP,
+    group_name:'Aquarium',group_code:'AQU',assigned_employee_id:name==='First owner'?EMPLOYEE:'10000000-0000-4000-8000-000000000007',assigned_employee_name:name,
+    current_at_query:current,included_location_ids:[LOCATION],coverage_start:start,coverage_end:end});
+  const segments = [period('First owner','11:30','12:00',false),period('Second owner','08:30','10:00',true),
+    period('First owner','11:00','11:30',false),period('First owner','08:00','09:00',false)];
+  for (const subject of ['AQU','Aquarium']) {
+    const currentOwner = await ask('Who has ' + subject + ' right now?', { date: TODAY, physical:true, current:true, segments });
+    assert.match(currentOwner.reply.text,/Second owner/);
+    assert.doesNotMatch(currentOwner.reply.text,/First owner/); checks += 2;
+  }
+  const schedule = await ask('Aquarium schedule today', {date:TODAY, current:true, segments});
+  assert.match(schedule.reply.text,/First owner is assigned to Aquarium 08:00-09:00/);
+  assert.match(schedule.reply.text,/Second owner is assigned to Aquarium 08:30-10:00/);
+  assert.match(schedule.reply.text,/First owner is assigned to Aquarium 11:00-12:00/);
+  assert.doesNotMatch(schedule.reply.text,/08:00-12:00|08:00-08:30/); checks += 4;
   const recipe = await ask('Give me a dinner recipe for pretzels');
   assert.doesNotMatch(recipe.reply.text, /Gemini|API|credentials?|token|setup/i, 'Employee fallback must not direct configuration changes'); checks++;
   assert.match(recipe.reply.text, /could not|couldn't|unavailable|not.*answer/i); checks++;

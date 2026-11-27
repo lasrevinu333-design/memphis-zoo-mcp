@@ -2320,10 +2320,44 @@ export function createScheduleRouter({
   }
 
   function addDaysToIsoDate(serviceDate, daysToAdd = 0) {
-    const base = new Date(`${serviceDate}T12:00:00`);
+    const base = new Date(`${serviceDate}T12:00:00Z`);
     if (Number.isNaN(base.getTime())) return serviceDate;
-    base.setDate(base.getDate() + Number(daysToAdd || 0));
+    base.setUTCDate(base.getUTCDate() + Number(daysToAdd || 0));
     return base.toISOString().slice(0, 10);
+  }
+
+  async function readPublishedScheduleWindow(startDate, days) {
+    const rows = await runReadOnlySql(`
+      with dates as (
+        select '${esc(startDate)}'::date + day_offset as service_date
+        from generate_series(0, ${days - 1}) as offsets(day_offset)
+      )
+      select d.service_date::text, a.governed, a.authority_source as source,
+             a.projection_status, a.publication_id, a.projection_id,
+             case when a.governed and a.projection_status='current' then
+               (select count(*)::int from public.static_weekly_v6_read_roster(d.service_date) r
+                where r.publication_id=a.publication_id and r.projection_id=a.projection_id and r.active)
+             when not a.governed then
+               (select count(*)::int from public.daily_work_roster r where r.service_date=d.service_date and r.active)
+             end as roster_count,
+             case when a.governed and a.projection_status='current' then
+               (select count(*)::int from public.static_weekly_v6_read_schedule_segments(d.service_date) s
+                where s.publication_id=a.publication_id and s.projection_id=a.projection_id)
+             when not a.governed then
+               (select count(*)::int from public.daily_schedule_assignments s where s.service_date=d.service_date)
+             end as assignment_count
+      from dates d left join lateral public.static_weekly_v6_schedule_authority_state(d.service_date) a on true
+      order by d.service_date
+    `);
+    if (!Array.isArray(rows) || rows.length !== days) throw Object.assign(new Error("Incomplete schedule window."), { status: 503 });
+    return rows.map((row, index) => {
+      if (row.service_date !== addDaysToIsoDate(startDate, index) || typeof row.governed !== "boolean"
+          || !row.source || !row.projection_status) throw Object.assign(new Error("Incomplete schedule authority."), { status: 503 });
+      const ready = row.governed
+        ? row.projection_status === "current" && Boolean(row.publication_id && row.projection_id)
+        : row.roster_count > 0 && row.assignment_count > 0;
+      return { ...row, ready };
+    });
   }
 
   async function getScheduleRangeStatus(startDate, days = 7) {
@@ -4362,7 +4396,7 @@ export function createScheduleRouter({
       const serviceDate = requireDate(req.query.service_date || req.query.date || (await getServiceDate()));
       const days = Math.max(1, Math.min(14, Number.parseInt(String(req.query.days || 7), 10) || 7));
       const triggerAutoRequested = String(req.query.trigger_auto || "").trim() === "1";
-      const window = await getScheduleRangeStatus(serviceDate, days);
+      const window = await readPublishedScheduleWindow(serviceDate, days);
       const ready_days = window.filter((row) => row.ready).length;
       const autoGeneration = {
         running: autoGenerateState.running,
