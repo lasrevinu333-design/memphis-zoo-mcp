@@ -21,10 +21,13 @@ if(process.argv.includes('--ordinary-native-text-owner-sql')){
  const execute=promisify(execFile),{stableJsonFile}=await import('./disaster-recovery-crypto.mjs');
  const wire=await import('./production-backup-pg-dump-command.mjs');
  const {captureProductionBackupOriginalMetadata}=await import('./production-backup-original-metadata.mjs');
- const url=new URL(process.env.RESTORE_DRILL_DATABASE_URL||'invalid:');
- assert.ok(['postgres:','postgresql:'].includes(url.protocol)&&['127.0.0.1','localhost'].includes(url.hostname));
- const admin=new pg.Client({connectionString:String(url)});await admin.connect();
- const work=mkdtempSync(join(tmpdir(),'UNIT-native-text-owning-')),key='UNIT-native-text-original-archive-HMAC-20261021',keyId='UNIT-native-text-owner';
+ const {startOwnedRecoveryTestPostgres}=await import('./owned-recovery-test-postgres.mjs');
+ const fixture=await startOwnedRecoveryTestPostgres();
+ const url=new URL(fixture.adminUrl),admin=new pg.Client({connectionString:String(url)});
+ let work;
+ try {
+ await admin.connect();
+ work=mkdtempSync(join(tmpdir(),'UNIT-native-text-owning-'));const key='UNIT-native-text-original-archive-HMAC-20261021',keyId='UNIT-native-text-owner';
  const intentKey='UNIT-native-text-independent-intent-HMAC-20261021',project='abcdefghijklmnopqrst';
  let cases=0;
  await admin.query(readFileSync(new URL('../supabase/canonical/production-source-role-catalog.sql',import.meta.url),'utf8'));
@@ -98,7 +101,7 @@ if(process.argv.includes('--ordinary-native-text-owner-sql')){
    if(profile==='wrong-dr-owner')await client.query('revoke usage,create on schema custodial_dr from postgres');
    if(profile==='wrong-db-owner')await client.query('revoke create on database '+pg.escapeIdentifier(client.database)+' from postgres');
  }
- try{for(const scenario of ['positive','wrong-type','custom-enum-text-cast','external-FK','late-storage-mutation','lost-COMMIT','wrong-db-owner','wrong-dr-owner','wrong-control-owner','wrong-guard-owner']){
+ for(const scenario of ['positive','wrong-type','custom-enum-text-cast','external-FK','late-storage-mutation','lost-COMMIT','wrong-db-owner','wrong-dr-owner','wrong-control-owner','wrong-guard-owner']){
   const name='mz_schema_rebuild_unit_native_'+randomUUID().replaceAll('-',''),target=new URL(String(url));target.pathname='/'+name;
   let db=new pg.Client({connectionString:String(target)}),originalDb,otherName;let proxy,proxyFaults=0;const proxySockets=new Set();const archive=join(work,scenario);mkdirSync(join(archive,'inventory'),{recursive:true});mkdirSync(join(archive,'database'));
   try{
@@ -247,7 +250,14 @@ if(process.argv.includes('--ordinary-native-text-owner-sql')){
    }
    cases++;console.log(JSON.stringify({scenario,status:'PASS_ACTUAL_NATIVE_SQL_AND_OWNING_UNIT_CLI',real_production_backup:false}));
   }finally{for(const socket of proxySockets)socket.destroy();if(proxy)await new Promise(resolve=>proxy.close(resolve));await db.end().catch(()=>{});if(originalDb)await originalDb.end().catch(()=>{});if(otherName)await admin.query('drop database if exists '+pg.escapeIdentifier(otherName)+' with (force)');await admin.query('drop database if exists '+pg.escapeIdentifier(name)+' with (force)');}
- }}finally{await admin.end();rmSync(work,{recursive:true,force:true});}
+ }
+ } finally {
+  try {await admin.end();}
+  finally {
+   try {await fixture.cleanup();}
+   finally {if(work)rmSync(work,{recursive:true,force:true});}
+  }
+ }
  console.log(JSON.stringify({selector:'ordinary-native-text-owner-sql',cases,proof:'ACTUAL_DISPOSABLE_POSTGRES_AND_NORMAL_SIGNED_UNIT_OWNER',production_restore:false}));process.exit(0);
 }
 

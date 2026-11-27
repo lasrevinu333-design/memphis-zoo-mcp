@@ -183,11 +183,11 @@ printf '{"stage":"archive_source_bound","format":"%s","source_commit":"%s","sour
 
 docker pull "$image"
 docker pull "$postgrest_image"
-docker run -d --name "$container" --tmpfs /var/lib/postgresql/data:rw,size=1g \
+fixture_id="$(docker run -d --name "$container" --tmpfs /var/lib/postgresql/data:rw,size=1g \
   -p "127.0.0.1::5432" -e POSTGRES_PASSWORD=postgres -e PGPASSWORD=postgres \
   "$image" postgres -D /etc/postgresql \
   -c listen_addresses='*' -c shared_preload_libraries=pg_cron,pg_net,pg_stat_statements \
-  -c cron.database_name="$database" -c cron.launch_active_jobs=off
+  -c cron.database_name="$database" -c cron.launch_active_jobs=off)"
 postgres_container_owned=true
 ready='false'
 for attempt in $(seq 1 600); do
@@ -307,6 +307,7 @@ if test "$postgrest_ready" != true; then
   docker logs "$postgrest_container" > "$postgrest_log" 2>&1 || true
   exit 1
 fi
+FEEDBACK_PROBE_FIXTURE_ID="$fixture_id" \
 FEEDBACK_PROBE_DATABASE_URL="$local_db_url" \
   FEEDBACK_PROBE_READER_DATABASE_URL="postgresql://custodial_readonly_runtime_20991231:${reader_password}@127.0.0.1:${mapped_port}/${database}" \
   npm run --silent test:feedback-reader-database | tee -a "$receipt"

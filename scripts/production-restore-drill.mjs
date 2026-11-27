@@ -8,6 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import pg from "pg";
+import { startOwnedRecoveryTestPostgres } from "./owned-recovery-test-postgres.mjs";
 import {
   archiveSignatureBinding,
   restoreReconciliationBinding,
@@ -18,8 +19,7 @@ import {
 
 const { Client } = pg;
 const execFileAsync = promisify(execFile);
-const adminUrl = String(process.env.RESTORE_DRILL_DATABASE_URL || "").trim();
-if (!/(localhost|127\.0\.0\.1|test|ci)/i.test(adminUrl)) throw new Error("RESTORE_DRILL_DATABASE_URL must identify a disposable local/test PostgreSQL server.");
+let adminUrl;
 
 const projectRef = "abcdefghijklmnopqrst";
 const archiveKey = "archive-verification-fixture-key-0000000000000001";
@@ -179,7 +179,12 @@ write(join(work, "archive-signature.json"), `${JSON.stringify({
   signature: signBinding(archiveSignatureBinding({ archiveDigest, projectRef, sourceIdentity, archiveFormat: summary.format }), archiveKey),
 }, null, 2)}\n`);
 
-const admin = new Client({ connectionString: adminUrl });
+let fixture;
+let admin;
+try {
+fixture = await startOwnedRecoveryTestPostgres();
+({ adminUrl } = fixture);
+admin = new Client({ connectionString: adminUrl });
 await admin.connect();
 await admin.query("do $$ begin create role anon; exception when duplicate_object then null; end $$");
 await admin.query("do $$ begin create role authenticated; exception when duplicate_object then null; end $$");
@@ -383,7 +388,6 @@ async function exactOpenResolutions(databaseName) {
 }
 
 const databases = [];
-try {
   const divergentDb = `mz_schema_rebuild_restore_${randomUUID().replaceAll("-", "").slice(0, 12)}`;
   databases.push(divergentDb);
   await setupTarget(divergentDb, { divergent: true });
@@ -620,10 +624,9 @@ try {
 
   console.log("DISASTER_RESTORE_GENERATION_DRILL_PASS");
 } finally {
-  for (const databaseName of databases) {
-    await admin.query("select pg_terminate_backend(pid) from pg_stat_activity where datname=$1 and pid<>pg_backend_pid()", [databaseName]).catch(() => {});
-    await admin.query(`drop database if exists ${pg.escapeIdentifier(databaseName)}`).catch(() => {});
+  try { await admin?.end(); }
+  finally {
+    try { await fixture?.cleanup(); }
+    finally { rmSync(work, { recursive: true, force: true }); }
   }
-  await admin.end().catch(() => {});
-  rmSync(work, { recursive: true, force: true });
 }

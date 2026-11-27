@@ -37,7 +37,7 @@ export async function correctWebAuthority({sql,query,read,pool,controller,plan,m
  const digest=async()=> (await query('select static_weekly_digest_jsonb(custodial_dated_dependencies($1::jsonb)) digest',[JSON.stringify(plan)])).rows[0].digest;
  const failures={};
  for(const [kind,table,key,id,column] of [['employee','employees','id',employee.personId,'employee_code'],['slot','weekly_roster_slots','slot_id',slot.slotId,'slot_code']]){
-  const client=await pool.connect();try{
+  const client=await pool.connect();let primary;try{
    await client.query('begin');const before=(await client.query('select static_weekly_digest_jsonb(custodial_dated_dependencies($1::jsonb)) digest',[JSON.stringify(plan)])).rows[0].digest;
    if(kind==='slot'){
     await assert.rejects(()=>client.query(`update public.${table} set ${column}=${column}||'_web_drift' where ${key}=$1`,[id]),e=>e.code==='23514'&&e.message.includes('append-only'));
@@ -50,7 +50,17 @@ export async function correctWebAuthority({sql,query,read,pool,controller,plan,m
    const roster=(await client.query("select * from public.static_weekly_v6_read_roster(date '2026-10-01') where slot_id=$1",[kind==='employee'?employee.slotId:slot.slotId])).rows[0];
    assert.equal(before,after);assert.ok(roster[column].endsWith('_web_drift'));assert.equal(roster.projection_status,'current');
    failures[kind]={digestUnchanged:true,liveOutputChanged:true,projectionStatus:roster.projection_status};
-  }finally{await client.query('rollback');client.release();}
+  }catch(error){primary=error;throw error;}
+  finally{
+   let rollbackFailure;
+   try{await client.query('rollback');}
+   catch(error){rollbackFailure=error;}
+   finally{client.release(rollbackFailure);}
+   if(rollbackFailure){
+    if(primary)throw new AggregateError([primary,rollbackFailure],'Dated authority probe and rollback failed',{cause:primary});
+    throw rollbackFailure;
+   }
+  }
  }
  check('F5 reproduced: live mutable employee code escapes the old dependency digest',()=>{});
  const allowed=()=>query("select p.proname,jsonb_agg(coalesce(r.rolname::text,'PUBLIC') order by coalesce(r.rolname::text,'PUBLIC')) roles from pg_proc p cross join lateral aclexplode(p.proacl) a left join pg_roles r on r.oid=a.grantee where p.oid in('public.static_weekly_v5_read_employee_day(date,uuid,timestamptz)'::regprocedure,'public.static_weekly_v27_read_home_time_facts(date,uuid,uuid,uuid)'::regprocedure) and a.privilege_type='EXECUTE' and a.grantee<>p.proowner group by p.proname order by p.proname");

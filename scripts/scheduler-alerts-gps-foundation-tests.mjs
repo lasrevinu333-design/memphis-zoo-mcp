@@ -99,7 +99,9 @@ assert.doesNotMatch(indexSource, /app\.post\("\/scan-api\/rpc", rateLimit/);
 assert.doesNotMatch(indexSource, /eventMaintenanceController\.kick\("scan_api_rpc"\)/);
 assert.doesNotMatch(indexSource, /eventMaintenanceController\.kick\("messaging_api_request"\)/);
 assert.doesNotMatch(indexSource, /eventMaintenanceController\.kick\("schedule_api_request"\)/);
-assert.match(indexSource, /eventMaintenanceController\.kick\("scheduled_worker"\)/);
+assert.match(indexSource, /if \(EVENT_MAINTENANCE_SWEEP_MS > 0\) \{\s*sweepTimers\.push\(setInterval\(\(\) => \{\s*startOwnedSweep\("event maintenance", \(\) => eventMaintenanceController\.runMaintenance\("scheduled_worker"\)\);/);
+assert.match(indexSource, /ownedSweeps\.add\(work\)/);
+assert.match(indexSource, /Promise\.allSettled\(\[[^\]]*\.\.\.ownedSweeps,/);
 assert.match(indexSource, /where se\.event_type = 'work_position_check'/);
 
 assert.match(eventsSource, /mz_enqueue_employee_event_pushes/);

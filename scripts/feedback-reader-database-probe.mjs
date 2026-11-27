@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import { Pool } from "pg";
 import { runReadOnlySql } from "../src/supabase/read.js";
@@ -10,6 +11,32 @@ const readerUrl = String(process.env.FEEDBACK_PROBE_READER_DATABASE_URL || "").t
 if (!privilegedUrl || !readerUrl) {
   throw new Error("FEEDBACK_PROBE_DATABASE_URL and FEEDBACK_PROBE_READER_DATABASE_URL are required");
 }
+
+// The owning rehearsal supplies the exact ephemeral container identity.
+const fixtureId = process.env.FEEDBACK_PROBE_FIXTURE_ID;
+assert.match(fixtureId ?? "", /^[a-f0-9]{64}$/);
+const writerTarget = new URL(privilegedUrl);
+const readerTarget = new URL(readerUrl);
+for (const target of [writerTarget, readerTarget]) {
+  assert.equal(target.protocol, "postgresql:");
+  assert.equal(target.hostname, "127.0.0.1");
+  assert.equal(target.search + target.hash, "");
+  assert.match(target.port, /^[1-9][0-9]*$/);
+  assert.match(target.pathname, /^\/mz_schema_rebuild_[a-zA-Z0-9_]+$/);
+}
+assert.equal(writerTarget.port, readerTarget.port);
+assert.equal(writerTarget.pathname, readerTarget.pathname);
+const observed = JSON.parse(execFileSync("docker", ["inspect", "--type", "container", fixtureId], {
+  encoding: "utf8", timeout: 10_000,
+}))[0];
+assert.equal(observed.Id, fixtureId);
+assert.equal(observed.Name, writerTarget.pathname);
+assert.equal(observed.State.Running, true);
+assert.match(observed.Config.Image, /^supabase\/postgres@sha256:[a-f0-9]{64}$/);
+assert.match(observed.HostConfig.Tmpfs?.["/var/lib/postgresql/data"] ?? "", /^rw,size=[1-9][0-9]*g$/);
+assert.deepEqual(observed.NetworkSettings.Ports["5432/tcp"], [{ HostIp: "127.0.0.1", HostPort: writerTarget.port }]);
+assert.equal(decodeURIComponent(writerTarget.username), "supabase_admin");
+assert.equal(decodeURIComponent(readerTarget.username), "custodial_readonly_runtime_20991231");
 
 const privilegedPool = new Pool({ connectionString: privilegedUrl, max: 1, connectionTimeoutMillis: 10_000 });
 const readerPool = new Pool({ connectionString: readerUrl, max: 1, connectionTimeoutMillis: 10_000 });

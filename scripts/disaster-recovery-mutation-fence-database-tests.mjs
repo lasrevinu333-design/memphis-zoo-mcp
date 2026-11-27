@@ -6,11 +6,12 @@ import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { promisify } from "node:util";
 import pg from "pg";
+import { startOwnedRecoveryTestPostgres } from "./owned-recovery-test-postgres.mjs";
 
 const { Client } = pg;
 const execFileAsync = promisify(execFile);
-const adminUrl = String(process.env.RESTORE_DRILL_DATABASE_URL || "").trim();
-if (!/(localhost|127\.0\.0\.1|test|ci)/i.test(adminUrl)) throw new Error("RESTORE_DRILL_DATABASE_URL must identify a disposable local/test PostgreSQL server.");
+const fixture = await startOwnedRecoveryTestPostgres();
+const { adminUrl } = fixture;
 const databaseName = `mz_fence_${randomUUID().replaceAll("-", "")}`;
 const databaseUrl = new URL(adminUrl);
 databaseUrl.pathname = `/${databaseName}`;
@@ -23,8 +24,8 @@ const blockedWriter = new Client({ connectionString: String(databaseUrl) });
 const controlSql = readFileSync(new URL("../supabase/migrations/20260820125325_custodial_disaster_restore_generation_authority.sql", import.meta.url), "utf8");
 const fenceSql = readFileSync(new URL("../supabase/migrations/20260827150000_disaster_recovery_global_mutation_fence.sql", import.meta.url), "utf8");
 
-await admin.connect();
 try {
+  await admin.connect();
   await admin.query(`create database ${pg.escapeIdentifier(databaseName)} template template0`);
   await setup.connect();
   await setup.query("create schema auth; create schema storage; create table public.fence_fixture(id integer primary key, body text); create table auth.fence_fixture(id integer primary key); create table storage.fence_fixture(id integer primary key)");
@@ -167,7 +168,5 @@ try {
   await restorer.end().catch(() => {});
   await writer.end().catch(() => {});
   await setup.end().catch(() => {});
-  await admin.query(`select pg_terminate_backend(pid) from pg_stat_activity where datname=$1`, [databaseName]).catch(() => {});
-  await admin.query(`drop database if exists ${pg.escapeIdentifier(databaseName)}`).catch(() => {});
-  await admin.end().catch(() => {});
+  try { await admin.end(); } finally { await fixture.cleanup(); }
 }
