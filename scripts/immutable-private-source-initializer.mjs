@@ -221,13 +221,13 @@ export async function initializeVerifiedImmutableFreshSource({db,verifiedArchive
   from custodial_dr.restore_control where singleton`)).rows;
  assert.deepEqual(cronControl,[{generation:'0',mutations_paused:false,state:'READY',restore_id:null}]);
  const cronPort=Object.freeze({query});
- const restoredCron=await restoreCronJobs(cronPort,cron,{sourceDatabase});
+ const restoredCron=await restoreCronJobs(cronPort,cron,{sourceDatabase,sourceCounter:source.sourceBinding.summary.source_identity?.cron_jobid_counter});
  checkSource();await readContext();
  assert.equal(restoredCron.target_database,originalContext.database);
  const expectedCron=normalizedCronJobs(cron,{sourceDatabase,targetDatabase:originalContext.database});
  assert.ok(isDeepStrictEqual(restoredCron.expected,expectedCron),'Original mapped cron inventory differs');
  assert.equal(restoredCron.differences.length,0,'Original restored cron state differs');
- const verifiedCron=await verifyRestoredCronJobs(cronPort,cron,{sourceDatabase});
+ const verifiedCron=await verifyRestoredCronJobs(cronPort,cron,{sourceDatabase,sourceCounter:source.sourceBinding.summary.source_identity?.cron_jobid_counter});
  checkSource();await readContext();
  assert.equal(verifiedCron.target_database,originalContext.database);
  assert.ok(isDeepStrictEqual(verifiedCron.expected,expectedCron),'Original mapped cron inventory differs');
