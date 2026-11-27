@@ -31,11 +31,16 @@ const runReadOnlySql=async sql=>{
  if(sql.includes('coalesce(m.metadata_json'))return source?[source]:[];
  if(sql.includes('msg_get_memphis_user_id'))return[{memphis_user_id:bot}];
  if(sql.includes('where client_message_id'))return[];
+ if(sql.includes(') thread_updates')){
+  assert.ok(sql.includes("tp.user_id = '"+id(41)+"'::uuid"),'exact authenticated reader');
+  assert.match(sql,/order by m.updated_at desc, m.id desc\s+limit 1/);
+  return [{id:id(701),updated_at:'2026-10-31T12:00:00.123456Z',body:'private synthetic history'}];
+ }
  if(sql.includes('thread_messages')){
   assert.match(sql,/exists \(select 1 from public.msg_thread_participants tp/,'cohort must not enter named overview');
   return sql.includes(`m.thread_id = '${threadB}'`)&&sql.includes(`tp.user_id = '${id(41)}'`)?[]:[{id:id(101),body:'Own inbox'}];
  }
- if(sql.includes('from public.msg_threads t'))return[{id:sql.includes(botThread)?botThread:sql.includes(threadB)?threadB:threadA,thread_type:sql.includes(botThread)?'bot':'direct',is_active:true,has_memphis_bot:sql.includes(botThread)}];
+ if(sql.includes('from public.msg_threads t'))return[{id:sql.includes(botThread)?botThread:sql.includes(threadB)?threadB:threadA,thread_type:sql.includes(botThread)?'bot':'direct',title:'Memphis',is_active:true,has_memphis_bot:sql.includes(botThread)}];
  if(sql.includes('from public.msg_thread_participants'))return sql.includes(threadB)&&sql.includes(id(41))?[]:[{present:1}];
  if(sql.includes('from public.msg_users'))return[];
  throw Error('Unaccounted SQL boundary');
@@ -46,6 +51,11 @@ const server=await new Promise((resolve,reject)=>{const s=app.listen(0,'127.0.0.
 async function request(path,{actor='A',body,csrf=true}={}){const r=await fetch(origin+'/messaging-api'+path,{method:body?'POST':'GET',headers:{'content-type':'application/json',Origin:'https://synthetic.invalid','X-Synthetic-Actor':actor,...(csrf?{'X-CSRF-Token':'synthetic-csrf'}:{})},...(body?{body:JSON.stringify(body)}:{})});return{status:r.status,body:await r.json()};}
 let passed=0;const failures=[];async function check(name,run){try{await run();passed++;}catch(error){failures.push({name,error:error.message});}}
 try{
+ await check('opening a busy inbox gets only a server-issued change cursor',async()=>{
+  const r=await request('/thread/'+threadA+'/updates?bootstrap=1&user_id='+id(41)+'&device_id='+sessions.A.device_id+'&after=1970-01-01T00:00:00.000Z&after_id=00000000-0000-0000-0000-000000000000');
+  assert.equal(r.status,200,JSON.stringify(r.body));assert.deepEqual(r.body.data,[]);assert.equal(r.body.meta.bootstrap,true);
+  assert.deepEqual(r.body.meta.next_cursor,{after:'2026-10-31T12:00:00.123456Z',after_id:id(701)});
+ });
  await check('two selected names obtain distinct self-asserted inboxes',async()=>{for(const actor of ['A','B']){const r=await request('/me/by-device',{actor});assert.equal(r.status,200);assert.equal(r.body.data.msg_user_id,userFor(sessions[actor]));assert.equal(r.body.data.individual_identity_verified,false);assert.equal(r.body.data.ops_manager_id,null);}});
  await check('cohort cannot impersonate another selected inbox or use overview reads',async()=>{assert.equal((await request('/threads?user_id='+id(42))).status,403);const r=await request(`/thread/${threadB}/messages?user_id=${id(41)}`);assert.equal(r.status,200);assert.deepEqual(r.body.data,[]);});
  await check('ordinary cohort send uses original typed companion and stable receipt',async()=>{const body={sender_user_id:id(41),body:'Synthetic own message',client_message_id:'same-original'};const a=await request(`/thread/${threadA}/message`,{body}),b=await request(`/thread/${threadA}/message`,{body});assert.equal(a.status,200);assert.equal(a.body.data.id,b.body.data.id);assert.equal(a.body.data.sender_user_id,id(41));assert.equal(messages.size,1);});

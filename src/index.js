@@ -2920,6 +2920,19 @@ app.get("/guest-api/locations/:locationCode", requireGuestIssuesApproved, async 
     res.status(404).json({ ok: false, error: error?.message || "Location lookup failed" });
   }
 });
+app.post("/guest-api/report-status", requireGuestIssuesApproved, publicSubmissionRateLimit("guest"), async (req, res) => {
+  res.set("Cache-Control", "no-store");
+  const { operation_id: id, location_code: location } = req.body || {};
+  if (!isUuid(id) || typeof location !== "string" || !/^[A-Z0-9_-]{1,48}$/.test(location)) {
+    return res.status(400).json({ ok: false, error: "Invalid report reference." });
+  }
+  try {
+    const rows = await runReadOnlySql(`select exists(select 1 from public.guest_cleanliness_reports
+      where operation_id = ${sqlLiteral(id)}::uuid and location_code = ${sqlLiteral(location)}) as accepted`);
+    if (typeof rows?.[0]?.accepted !== "boolean") throw Error("receipt unavailable");
+    res.json({ ok: true, data: { operation_id: id, accepted: rows[0].accepted } });
+  } catch { res.status(503).json({ ok: false, error: "Report status unavailable." }); }
+});
 app.post("/guest-api/report-cleanliness", requireGuestIssuesApproved, publicSubmissionRateLimit("guest"), async (req, res) => {
   try {
     await ensureGuestReportsSchema();

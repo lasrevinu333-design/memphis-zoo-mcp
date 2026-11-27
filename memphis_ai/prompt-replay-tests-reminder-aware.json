@@ -11,7 +11,7 @@
         "in/around Elephant Trunk Gift Shop",
         "not NFC scan locations",
         "not dashboard tracked public restrooms",
-        "should not be described as overdue scan failures"
+        "excluded from overdue scan counts"
       ],
       "must_not_contain": [
         "public restroom NFC location",

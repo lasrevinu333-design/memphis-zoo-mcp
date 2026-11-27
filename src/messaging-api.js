@@ -463,8 +463,7 @@ export function createMessagingRouter({ runReadOnlySql, runRpc, buildHealthPaylo
 
   function isMemphisThread(thread = {}) {
     return String(thread?.thread_type || "").trim().toLowerCase() === "bot"
-      || thread?.has_memphis_bot === true
-      || String(thread?.title || "").trim().toLowerCase() === "memphis";
+      || thread?.has_memphis_bot === true;
   }
 
   async function getServiceDate() {
@@ -927,6 +926,7 @@ export function createMessagingRouter({ runReadOnlySql, runRpc, buildHealthPaylo
             filter (where tp.left_at is null) as participant_names,
           string_agg(case when tp.user_id <> '${viewer}'::uuid then mu.display_name end, ', ' order by mu.display_name)
             filter (where tp.left_at is null and tp.user_id <> '${viewer}'::uuid) as other_participant_names,
+          bool_or(mu.role = 'bot' and lower(btrim(mu.display_name)) = 'memphis' and tp.left_at is null) as has_memphis_bot,
           bool_or(tp.user_id = '${viewer}'::uuid and tp.left_at is null) as viewer_is_participant
         from public.msg_thread_participants tp
         join public.msg_users mu on mu.id = tp.user_id and mu.is_active = true
@@ -974,6 +974,7 @@ export function createMessagingRouter({ runReadOnlySql, runRpc, buildHealthPaylo
         t.thread_type,
         t.system_key,
         (t.system_key = 'ops_manager_shared_chat_v1') as is_ops_manager_shared,
+        tp.has_memphis_bot,
         false as is_custodial_team,
         case
           when t.thread_type = 'bot' then coalesce(nullif(t.title, ''), 'Memphis')
@@ -1118,7 +1119,7 @@ export function createMessagingRouter({ runReadOnlySql, runRpc, buildHealthPaylo
     `;
   }
 
-  function buildThreadUpdatesSql({ threadId = "", viewerUserId = "", managerOverview = false, after, afterId, limit = 100 }) {
+  function buildThreadUpdatesSql({ threadId = "", viewerUserId = "", managerOverview = false, after, afterId, limit = 100, latest = false }) {
     const viewer = esc(viewerUserId);
     const thread = esc(threadId);
     const cursorTime = esc(after);
@@ -1155,8 +1156,8 @@ export function createMessagingRouter({ runReadOnlySql, runRpc, buildHealthPaylo
             and v.device_identifier is null
         ),'-infinity'::timestamptz)
         and (m.updated_at, m.id) > ('${cursorTime}'::timestamptz, '${cursorId}'::uuid)
-      order by m.updated_at asc, m.id asc
-      limit ${Math.min(Math.max(Number(limit) || 100, 1), 200)}
+      order by m.updated_at ${latest ? "desc" : "asc"}, m.id ${latest ? "desc" : "asc"}
+      limit ${latest ? 1 : Math.min(Math.max(Number(limit) || 100, 1), 200)}
       ) thread_updates
     `;
   }
@@ -1994,6 +1995,7 @@ export function createMessagingRouter({ runReadOnlySql, runRpc, buildHealthPaylo
       if (!isUuid(afterId)) throw Object.assign(new Error("A valid cursor message id is required."), { status: 422 });
       const viewer = await resolveViewerContext({ userId, deviceId, managerSession: req.memphisAuth || null,request:req });
       const owner = longPollOwner(req, viewer);
+      const bootstrap = req.query.bootstrap === "1";
       let rows = [];
       do {
         rows = await runReadOnlySql(buildThreadUpdatesSql({
@@ -2002,9 +2004,9 @@ export function createMessagingRouter({ runReadOnlySql, runRpc, buildHealthPaylo
           managerOverview: viewer.isManagerOverview,
           after,
           afterId,
-          limit,
+          limit, latest: bootstrap,
         }));
-        if ((Array.isArray(rows) && rows.length) || clientGone || Date.now() - startedAt >= waitMs) break;
+        if (bootstrap || (Array.isArray(rows) && rows.length) || clientGone || Date.now() - startedAt >= waitMs) break;
         await waitFor(Math.min(1000, Math.max(100, waitMs - (Date.now() - startedAt))));
       } while (!clientGone);
       if (clientGone || res.headersSent) return;
@@ -2013,12 +2015,13 @@ export function createMessagingRouter({ runReadOnlySql, runRpc, buildHealthPaylo
       const last = data[data.length - 1] || null;
       res.status(200).json({
         ok: true,
-        data,
+        data: bootstrap ? [] : data,
         meta: messagingMeta({
           transport: "cursor_long_poll",
           request_sequence: requestSequence,
           waited_ms: Date.now() - startedAt,
-          has_more: data.length >= limit,
+          ...(bootstrap ? { bootstrap: true } : {}),
+          has_more: !bootstrap && data.length >= limit,
           next_cursor: last ? {
             after: last.updated_at || last.sent_at || last.created_at,
             after_id: last.id,

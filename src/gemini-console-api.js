@@ -293,8 +293,17 @@ export function createGeminiConsoleRouter({
   router.use(async(req,res,next)=>{
     if(!isCustodialLeadershipManagementSession(req.memphisAuth))return next();
     try{const input={};const conversation=/^\/conversations\/([0-9a-f-]{36})(?:\/|$)/i.exec(req.path),attachment=/^\/attachments\/([0-9a-f-]{36})$/i.exec(req.path),message=/^\/messages\/([0-9a-f-]{36})\/cancel$/i.exec(req.path);
-      if(conversation)input.conversation_id=conversation[1];if(attachment)input.attachment_id=attachment[1];if(message)input.message_id=message[1];
-      req.custodialGeminiContext=await cohortCall(req,'gemini_context',input);next();
+      const restoreOnly = req.method === 'PATCH' && conversation
+        && /^\/conversations\/[0-9a-f-]{36}\/?$/i.test(req.path)
+        && req.body?.status === 'active' && Object.keys(req.body).length === 1;
+      if(conversation && !restoreOnly)input.conversation_id=conversation[1];if(attachment)input.attachment_id=attachment[1];if(message)input.message_id=message[1];
+      req.custodialGeminiContext=await cohortCall(req,'gemini_context',input);
+      if (restoreOnly) {
+        const target = conversation[1].toLowerCase();
+        if (!registeredConversationIds(req).includes(target)) throw Object.assign(new Error('Original conversation unavailable.'),{status:403});
+        req.custodialRestoreTarget = target;
+      }
+      next();
     }catch(e){apiError(res,e);}
   });
   router.use((req, res, next) => {
@@ -517,7 +526,9 @@ export function createGeminiConsoleRouter({
         patch.status = String(req.body.status); patch.archived_at = patch.status === "archived" ? new Date().toISOString() : null;
       }
       mutation.beginWrite();
-      const { data, error } = await supabase.from("gemini_console_conversations").update(patch).eq("conversation_id", conversation.conversation_id).eq("owner_manager_id", actor.managerId).select("conversation_id,title,status,created_at,updated_at,last_activity_at,draft_text,draft_updated_at").single();
+      let update = supabase.from("gemini_console_conversations").update(patch).eq("conversation_id", conversation.conversation_id).eq("owner_manager_id", actor.managerId);
+      if (req.custodialRestoreTarget) update = update.eq("status", conversation.status);
+      const { data, error } = await update.select("conversation_id,title,status,created_at,updated_at,last_activity_at,draft_text,draft_updated_at").single();
       if (error) throw error;
       mutation.confirmWrite();
       res.status(200).json({ ok: true, data });
