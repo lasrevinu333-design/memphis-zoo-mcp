@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 
+import { ownedDockerTestContainer } from "./owned-docker-test-container.mjs";
 import assert from "node:assert/strict";
 import { execFile, spawn } from "node:child_process";
 import { readFile, readdir, writeFile } from "node:fs/promises";
@@ -13,8 +14,7 @@ const execFileAsync = promisify(execFile);
 const packetPath = process.argv[2];
 if (!packetPath) throw new Error("Usage: static-weekly-production-database-runtime-probe.mjs <verified-packet.json>");
 
-const container = `mz_static_weekly_production_db_probe_${process.pid}`;
-const dataVolume = `${container}_data`;
+let container;
 const databaseMemoryMb = Number.parseInt(process.env.STATIC_WEEKLY_DATABASE_PROBE_MEMORY_MB || "0", 10);
 if (!Number.isSafeInteger(databaseMemoryMb) || databaseMemoryMb < 0) throw new Error("STATIC_WEEKLY_DATABASE_PROBE_MEMORY_MB must be a non-negative integer");
 const skipLegacyTimeout = process.env.STATIC_WEEKLY_DATABASE_PROBE_SKIP_LEGACY_TIMEOUT === "1";
@@ -62,7 +62,7 @@ compilerInput.serviceDate = packet.effectiveDate;
 compilerInput.exceptions = [];
 
 const runtime = createStaticWeeklyCompilerRuntime();
-let removed = false;
+const fixture = ownedDockerTestContainer(docker, "mz_static_weekly_production_db_probe");
 try {
   let draft;
   let compiled;
@@ -99,9 +99,9 @@ try {
   const postgresImage = process.env.SCHEMA_REBUILD_DOCKER_IMAGE || "supabase/postgres@sha256:fbf77524fc188126c1775fd2d2e54040bde295438a3e6f07936f3c39e6f688ed";
   await docker(["image", "inspect", postgresImage]);
   const databaseStorage = databaseMemoryMb > 0
-    ? ["--mount", `type=volume,source=${dataVolume},target=/var/lib/postgresql/data`]
+    ? ["--mount", "type=volume,target=/var/lib/postgresql/data"]
     : ["--tmpfs", "/var/lib/postgresql/data:rw,size=1g"];
-  await docker(["run", "--rm", "-d", "--name", container, ...databaseStorage, "-e", "POSTGRES_PASSWORD=postgres", postgresImage]);
+  container = await fixture.start(["--network", "none", ...databaseStorage, "-e", "POSTGRES_PASSWORD=postgres", postgresImage]);
   for (let attempt = 0; attempt < 120; attempt += 1) {
     try {
       await sql("select 1");
@@ -248,8 +248,9 @@ rollback;`;
     }, null, 2)}\n`);
   }
 } finally {
-  await runtime.shutdown().catch(() => {});
-  await docker(["rm", "-f", container]).then(() => { removed = true; }).catch(() => {});
-  if (databaseMemoryMb > 0) await docker(["volume", "rm", "-f", dataVolume]).catch(() => {});
-  if (!removed) process.stderr.write(`warning: disposable container ${container} may require cleanup\n`);
+  try {
+    await runtime.shutdown();
+  } finally {
+    await fixture.cleanup();
+  }
 }

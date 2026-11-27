@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Full-backend I2 authority probe. Every persisted authority document below is
 // produced by compileStaticWeeklySchedule and the production adapter.
+import { ownedDockerTestContainer } from "./owned-docker-test-container.mjs";
 import assert from "node:assert/strict";
 import { execFile, spawn } from "node:child_process";
 import { promisify } from "node:util";
@@ -12,7 +13,7 @@ import { adaptCompiledStaticWeeklySchedule, createStaticWeeklyDraftRpcInput, cre
 import { postgresJsonbCanonicalText, postgresJsonbContentDigest } from "../src/static-weekly-schedule-compiler.js";
 
 const execFileAsync = promisify(execFile);
-const container = `mz_static_weekly_i2_${process.pid}`;
+let container;
 const migrationsDir = path.resolve(process.cwd(), "supabase/migrations");
 const backendFinal = "20260810190000_final_integrated_backend_operational_correction.sql";
 const migrationPath = path.resolve(migrationsDir, "20260810200000_static_weekly_scheduler_authority_integrated.sql");
@@ -162,12 +163,12 @@ async function applyI2() { await sql(fs.readFileSync(migrationPath, "utf8")); }
 async function applyCorrection() { await sql(fs.readFileSync(correctionPath, "utf8")); }
 async function serviceRpc(name, argsSql) { return JSON.parse(await scalar(`set role service_role; select public.${name}(${argsSql})::text`)); }
 
-let removed = false;
+const fixture = ownedDockerTestContainer(docker, "mz_static_weekly_i2");
 try {
   assert.equal(backendMigrations.length, 62, "the full backend migration chain through 190000 is required");
   const postgresImage = process.env.SCHEMA_REBUILD_DOCKER_IMAGE || "supabase/postgres@sha256:fbf77524fc188126c1775fd2d2e54040bde295438a3e6f07936f3c39e6f688ed";
   await docker(["image", "inspect", postgresImage]);
-  await docker(["run", "--rm", "-d", "--name", container, "--tmpfs", "/var/lib/postgresql/data:rw,size=1g", "-e", "POSTGRES_PASSWORD=postgres", postgresImage, "-c", "shared_preload_libraries=pg_cron,pg_net,pg_stat_statements"]);
+  container = await fixture.start(["--network", "none", "--tmpfs", "/var/lib/postgresql/data:rw,size=1g", "-e", "POSTGRES_PASSWORD=postgres", postgresImage, "-c", "shared_preload_libraries=pg_cron,pg_net,pg_stat_statements"]);
   let ready = false;
   for (let attempt = 0; attempt < 300; attempt += 1) {
     try {
@@ -440,9 +441,7 @@ try {
   await applyCorrection();
   assert.equal(await scalar("select current_revision::text from public.static_weekly_schedule_control where singleton"), beforeReplay, "migration replay preserves populated immutable authority");
   assert.equal(await scalar("select to_regclass('public.static_weekly_scheduler_cutover_manifest') is null"), "t", "no later-consumer cutover/readiness metadata exists");
-  console.log("static weekly schedule database tests: PASS");
 } finally {
-  await docker(["rm", "-f", container]).catch(() => {});
-  removed = true;
+  await fixture.cleanup();
 }
-assert.equal(removed, true, "owned disposable PostgreSQL container must be removed");
+console.log("static weekly schedule database tests: PASS");

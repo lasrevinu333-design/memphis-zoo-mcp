@@ -8,21 +8,26 @@ import { resolve } from "node:path";
 import pg from "pg";
 
 const { Client } = pg;
-const adminUrl = process.env.SCHEMA_REBUILD_ADMIN_URL || process.env.DATABASE_URL;
+const adminUrl = process.env.SCHEMA_REBUILD_ADMIN_URL;
 let dockerContainer = process.env.SCHEMA_REBUILD_DOCKER_CONTAINER;
 const dockerImage = process.env.SCHEMA_REBUILD_DOCKER_IMAGE;
 const keepDatabase = /^(1|true|yes)$/i.test(String(process.env.SCHEMA_REBUILD_KEEP_DATABASE || ""));
 const useEmptyContainerPostgres = /^(1|true|yes)$/i.test(String(process.env.SCHEMA_REBUILD_USE_EMPTY_CONTAINER_POSTGRES || ""));
 let ownsDockerContainer = false;
+let ownsFixtureDatabase = false;
 
 if (!adminUrl && !dockerContainer && !dockerImage) {
   console.error("Set SCHEMA_REBUILD_ADMIN_URL, SCHEMA_REBUILD_DOCKER_CONTAINER, or SCHEMA_REBUILD_DOCKER_IMAGE for a non-production PostgreSQL target.");
   process.exit(2);
 }
 
-if (adminUrl && !/(localhost|127\.0\.0\.1|memphis-rebuild|schema-rebuild|test|ci)/i.test(adminUrl)) {
-  console.error("Refusing empty-database rebuild check against a URL that does not look local/test/CI.");
-  process.exit(2);
+if (adminUrl) {
+  const url = new URL(adminUrl);
+  if (!["postgres:", "postgresql:"].includes(url.protocol)
+    || !["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)
+    || url.search || url.hash || url.pathname !== "/postgres") {
+    throw new Error("SCHEMA_REBUILD_ADMIN_URL must be a local PostgreSQL /postgres URL without overrides.");
+  }
 }
 
 const root = resolve(new URL("..", import.meta.url).pathname);
@@ -158,7 +163,7 @@ const finalCorrectionBody = finalCorrection
   .replace(/^\s*begin;\s*/i, "")
   .replace(/\s*commit;\s*$/i, "");
 const requestedDatabaseName = String(process.env.SCHEMA_REBUILD_DATABASE_NAME || "").trim();
-if (requestedDatabaseName && !/^mz_schema_rebuild_[a-zA-Z0-9_]+$/.test(requestedDatabaseName)) {
+if (requestedDatabaseName && (requestedDatabaseName.length > 63 || !/^mz_schema_rebuild_[a-zA-Z0-9_]+$/.test(requestedDatabaseName))) {
   throw new Error("SCHEMA_REBUILD_DATABASE_NAME must use the disposable mz_schema_rebuild_* namespace.");
 }
 const databaseName = requestedDatabaseName || `mz_schema_rebuild_${Date.now()}_${randomUUID().replaceAll("-", "").slice(0, 12)}`;
@@ -1497,6 +1502,7 @@ if (dockerContainer) {
       if (publicObjects !== "0") throw new Error("SCHEMA_REBUILD_USE_EMPTY_CONTAINER_POSTGRES requires an empty disposable public schema.");
     } else if (!ownsDockerContainer) {
       dockerPsql("postgres", `create database ${quoteIdentifier(databaseName)};`);
+      ownsFixtureDatabase = true;
     }
     if (freshSelection) {
       if (dockerPsql(targetDatabase, "select count(*) from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public';").trim() !== '0')
@@ -1724,20 +1730,10 @@ if (dockerContainer) {
     } // migrationConstruction: default path retains every original functional check.
   } finally {
     try {
-      if (!ownsDockerContainer && !useEmptyContainerPostgres && !keepDatabase) {
-        dockerPsql(
-          "postgres",
-          `
-          select pg_terminate_backend(pid)
-          from pg_stat_activity
-          where datname = ${quoteIdentifier(databaseName).replaceAll('"', "'")} and pid <> pg_backend_pid();
-          `,
-        );
-        dockerPsql("postgres", `drop database if exists ${quoteIdentifier(databaseName)};`);
+      if (ownsFixtureDatabase && !keepDatabase) {
+        dockerPsql("postgres", `drop database ${quoteIdentifier(databaseName)} with (force);`);
       }
-      if (!ownsDockerContainer && keepDatabase) console.log(JSON.stringify({ retained_test_database: targetDatabase }));
-    } catch {
-      // Best-effort cleanup for local/CI disposable databases.
+      if (ownsFixtureDatabase && keepDatabase) console.log(JSON.stringify({ retained_test_database: databaseName }));
     } finally {
       if (ownsDockerContainer && (!keepDatabase || (freshOnly && !freshChecksPassed && !freshConstructionCompleted))) {
         if (freshOnly) cleanupFreshOwnedContainer();
@@ -1768,7 +1764,6 @@ if (dockerContainer) {
 }
 
 const admin = new Client({ connectionString: adminUrl, connectionTimeoutMillis: 10000 });
-let adminConnected = false;
 
 function databaseUrlFor(dbName) {
   const url = new URL(adminUrl);
@@ -1778,11 +1773,11 @@ function databaseUrlFor(dbName) {
 
 try {
   await admin.connect();
-  adminConnected = true;
   await admin.query(`create database ${pg.escapeIdentifier(databaseName)}`);
+  ownsFixtureDatabase = true;
   const db = new Client({ connectionString: databaseUrlFor(databaseName) });
-  await db.connect();
   try {
+    await db.connect();
     await db.query("set statement_timeout = 0");
     for (const file of migrationFiles) {
       const sql = readFileSync(resolve(migrationsDir, file), "utf8");
@@ -1861,16 +1856,14 @@ try {
     await db.end().catch(() => {});
   }
 } finally {
-  if (adminConnected) {
-    await admin.query(
-      `
-      select pg_terminate_backend(pid)
-      from pg_stat_activity
-      where datname = $1 and pid <> pg_backend_pid()
-      `,
-      [databaseName],
-    ).catch(() => {});
-    await admin.query(`drop database if exists ${pg.escapeIdentifier(databaseName)}`).catch(() => {});
-    await admin.end().catch(() => {});
+  try {
+    if (ownsFixtureDatabase && !keepDatabase) {
+      await admin.query(`drop database ${pg.escapeIdentifier(databaseName)} with (force)`);
+    }
+    if (ownsFixtureDatabase && keepDatabase) {
+      console.log(JSON.stringify({ retained_test_database: databaseName }));
+    }
+  } finally {
+    await admin.end();
   }
 }
