@@ -1,7 +1,6 @@
 import {createCustodialLeadershipControlPlane} from "./auth/custodial-leadership-runtime.js";
 import {isCustodialLeadershipManagementSession} from "./auth/manager-permissions.js";
-import {createHash,randomUUID} from 'node:crypto';
-import {AsyncLocalStorage} from 'node:async_hooks';
+import {createHash} from 'node:crypto';
 import {coverAllLinkStylePolicy,renderCanonicalCoverAllLink} from './static-weekly-coverall-access.js';
 import "dotenv/config";
 import { pathToFileURL } from "node:url";
@@ -80,10 +79,8 @@ export function createStaticWeeklyControlPlaneRuntime({
   });
   const cohortRuntime=leadershipRuntime||createCustodialLeadershipControlPlane({env,database:authorityDatabase});
   const authorityControlPlane = controlPlane || createControlPlane({ database: authorityDatabase,leadershipRequestActorVerifier:cohortRuntime.verifyTransaction });
-  const datedRequestContext=new AsyncLocalStorage();
-  const bindDatedRequest=async client=>{const context=datedRequestContext.getStore();if(isCustodialLeadershipManagementSession(context?.manager)){if(typeof cohortRuntime.verifyTransaction!=='function')throw fail('custodial_transaction_actor_denied');await cohortRuntime.verifyTransaction(client,context);}};
-  const boundedController=datedTransitionController===undefined&&typeof authorityDatabase?.connect==='function'
-    ?createConfiguredOctoberDatedController(authorityDatabase,{bindRequest:bindDatedRequest}):datedTransitionController;
+  const boundedController=datedTransitionController===undefined&&typeof authorityDatabase?.connect==='function'&&typeof authorityControlPlane.runDatedTransaction==='function'
+    ?createConfiguredOctoberDatedController(authorityDatabase,{runTransaction:authorityControlPlane.runDatedTransaction}):datedTransitionController;
   const app = express();
   app.disable("x-powered-by");
   app.set("trust proxy",1);
@@ -185,7 +182,7 @@ export function createStaticWeeklyControlPlaneRuntime({
       render_service_id: env.RENDER_SERVICE_ID || null,
     } : null;
   }
-  function respond(operation) {
+  function respond(operation, reportError = null) {
     return async (req, res) => {
       let data, operationCompleted=false;
       try {
@@ -215,6 +212,7 @@ export function createStaticWeeklyControlPlaneRuntime({
           }
           await req.restoreMutationLease.settleBeforeSuccess();
         }
+        if (res.headersSent || res.writableEnded) return;
         res.status(200).json({ ok: true, data });
       }
       catch (error) {
@@ -228,6 +226,7 @@ export function createStaticWeeklyControlPlaneRuntime({
           try { await req.restoreMutationLease.settleBeforeSuccess(); }
           catch (releaseError) { responseError = releaseError; }
         }
+        if (res.headersSent || res.writableEnded) return;
         const unavailable = new Set([
           "static_weekly_control_plane_database_unavailable",
           "static_weekly_control_plane_closing",
@@ -247,6 +246,7 @@ export function createStaticWeeklyControlPlaneRuntime({
           "static_weekly_operation_reap_unproven",
           "static_weekly_compiler_request_aborted",
         ]).has(responseError?.code);
+        if (reportError) return reportError(req,res,responseError,{unavailable,operationCompleted});
         const invalid = ["static_weekly_control_plane_compiler_rejected", "static_weekly_recurring_confirmation_request_invalid", "static_weekly_recurring_delivery_request_invalid",'static_weekly_manual_activation_request_invalid',APPROVED_INITIAL_REQUEST_ERROR,OPENING_COVERAGE_ERROR].includes(responseError?.code);
         const diagnostic=responseError?.code===OPENING_COVERAGE_ERROR?sanitizeOpeningCoverageDiagnostic(responseError.openingCoverageDiagnostic):null;
         res.status(responseError?.code === "42501" ? 403 : invalid ? 422 : unavailable ? 503 : 409).json({ ok: false, error: diagnostic
@@ -300,8 +300,7 @@ export function createStaticWeeklyControlPlaneRuntime({
   app.get("/healthz", liveness);
   app.get(["/health", "/ready"], readiness);
   app.use("/static-weekly/dated-transition",createDatedTransitionManagerRouter({
-    controller:boundedController,requireManagerWrite,namedManager,manager,
-    runWithManager:(principal,work)=>datedRequestContext.run({manager:principal,leadershipRequestId:randomUUID()},work),
+    controller:boundedController,requireManagerWrite,namedManager,manager,respond,
   }));
   app.get("/static-weekly/approved-choices",requireManagerWrite,namedManager,respond(req=>authorityControlPlane.getApprovedScheduleChoices({manager:manager(req)})));
   app.get('/static-weekly/approved-initial/selection',requireManagerWrite,namedManager,respond(req=>{

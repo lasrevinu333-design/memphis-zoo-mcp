@@ -94,14 +94,26 @@ try{
  assert.deepEqual(await counts(),empty);checks.push('revoked named manager cannot accept');
  await sql(`update public.ops_manager_managers set active=true where manager_id=${quote(managerId)};`);
  const env={NODE_ENV:'test',SUPABASE_URL:'https://local-date-fixture.invalid',SUPABASE_SERVICE_ROLE_KEY:'synthetic-fixture-key',OPS_MANAGER_SESSION_SECRET:'synthetic-fixture-session-secret-0123456789'};
- const principal={manager_id:managerId,display_name:'Synthetic dated manager',roles:['OPS_MANAGER'],active:true};
- const session=createOpsManagerSession({credentialId:'date-fixture',deviceId:'date-fixture',manager:principal,authMode:'trusted_device',accessLevel:'full_access',maximumAccessLevel:'full_access',env});
- const runtime=createStaticWeeklyControlPlaneRuntime({env,database:pool,controlPlane:{},supabase:{async rpc(){return {data:{mutations_paused:false,state:'READY',authority_generation:0,restore_id:null},error:null};}},trustedDeviceStore:{async find(){return {credential_id:'date-fixture',device_id:'date-fixture',manager_id:managerId,manager:principal,max_access_level:'full_access',created_at:new Date(Date.now()-60000).toISOString(),expires_at:new Date(Date.now()+60000).toISOString()};}}});
+ // This dated fixture predates the scheduler credential check. Install the
+ // exact later actor definition and grants in this private DB for the HTTP route.
+ const actorMigration=fs.readFileSync('supabase/migrations/20261006172928_custodial_manager_scheduler_permissions.sql','utf8');
+ const actorSql=actorMigration.match(/CREATE OR REPLACE FUNCTION public\.custodial_action_actor_v1\([\s\S]+?GRANT EXECUTE ON FUNCTION public\.custodial_action_actor_v1[^;]+;/);
+ assert.ok(actorSql);await sql(actorSql[0]);
+ const principal=(await query("select manager_id,display_name,roles,active,system_key,is_system_principal from public.ops_manager_managers where system_key='eric_custodial_manager'")).rows[0];
+ const credentialId='96000000-0000-4000-8000-000000000010';
+ await query("insert into public.ops_manager_trusted_devices(credential_id,manager_id,device_id,device_label,token_hash,max_access_level,expires_at) values($1,$2,'date-fixture','Synthetic dated owner',repeat('f',64),'full_access',clock_timestamp()+interval '1 hour')",[credentialId,principal.manager_id]);
+ const session=createOpsManagerSession({credentialId,deviceId:'date-fixture',manager:principal,authMode:'trusted_device',accessLevel:'full_access',maximumAccessLevel:'full_access',env});
+ const httpPreview=await controller.preview({manager:{managerId:principal.manager_id},expectedRevision:rev});
+ const runtime=createStaticWeeklyControlPlaneRuntime({env,database:pool,supabase:{async rpc(name){
+  if(name==='custodial_begin_application_mutation_lease')return {data:{mutations_paused:false,state:'READY',authority_generation:0,restore_id:null}};
+  assert.ok(['custodial_release_application_mutation_lease','custodial_heartbeat_application_mutation_lease'].includes(name));
+  return {data:true};
+ }},trustedDeviceStore:{async find(){return {credential_id:credentialId,device_id:'date-fixture',manager_id:principal.manager_id,manager:principal,max_access_level:'full_access',created_at:new Date(Date.now()-60000).toISOString(),expires_at:new Date(Date.now()+60000).toISOString()};}}});
  managerServer=await new Promise(resolve=>{const own=runtime.app.listen(0,'127.0.0.1',()=>resolve(own));});
  const managerUrl=`http://127.0.0.1:${managerServer.address().port}/static-weekly/dated-transition/preview`;
  const denied=await fetch(managerUrl,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({expected_revision:rev})});check('default SQL runtime refuses unauthenticated manager',()=>assert.equal(denied.status,401));
  const bound=await fetch(managerUrl,{method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${session.token}`},body:JSON.stringify({expected_revision:rev})});const boundBody=await bound.json();
- check('default runtime composes exact configured SQL adapter',()=>{assert.equal(bound.status,200,JSON.stringify(boundBody));assert.equal(boundBody.data.previewDigest,preview.previewDigest);assert.equal(boundBody.data.phonePdfRevision,plan.phonePdfRevision);});
+ check('default runtime composes exact configured SQL adapter',()=>{assert.equal(bound.status,200,JSON.stringify(boundBody));assert.equal(boundBody.data.previewDigest,httpPreview.previewDigest);assert.equal(boundBody.data.phonePdfRevision,plan.phonePdfRevision);});
  await new Promise(resolve=>managerServer.close(resolve));managerServer=null;
  let accepted=await controller.confirm({manager,expectedRevision:rev,idempotencyKey:'sql-october-baseline',previewDigest:preview.previewDigest});
  check('after: real PostgreSQL accepts exact four-day authority',()=>{assert.equal(accepted.revision,rev+1);assert.equal(accepted.phonePdfRevision,plan.phonePdfRevision);assert.equal(accepted.affectedPhonesUpdated,false);});

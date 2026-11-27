@@ -23,6 +23,7 @@ export function beginBoundedManagerRequest(req, res, {
     ||['/static-weekly/manual-activation/roster','/static-weekly/manual-activation/outcome'].includes(routePath)
     ||/^\/static-weekly\/(?:approved-initial|recurring-adaptation)\/confirmations\/[^/]+$/.test(routePath)
     ||/^\/static-weekly\/projections\/outcomes\/[^/]+$/.test(routePath)
+    ||/^\/static-weekly\/dated-transition\/operations\/[^/]+$/.test(routePath)
     ||/^\/static-weekly\/staffing-commands(?:\/|$)/.test(routePath));
   if (!readOnly&&(req.method !== "POST" || !routePath.startsWith("/static-weekly/"))) return null;
   const controller = new AbortController();

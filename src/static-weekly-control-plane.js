@@ -1727,6 +1727,10 @@ export function createStaticWeeklyControlPlane({
 
   const api = {
     runManagerOperation,
+    runDatedTransaction(work) {
+      if (!managerRequest.getStore()) throw fail("static_weekly_recurring_operation_deadline_invalid");
+      return transaction(work);
+    },
     runExternalRecurringOperation,
     schema: STATIC_WEEKLY_CONTROL_PLANE_SCHEMA,
     health() {
