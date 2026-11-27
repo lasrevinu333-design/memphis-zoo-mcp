@@ -4,6 +4,7 @@ const user='10000000-0000-4000-8000-000000000001',bot='10000000-0000-4000-8000-0
 let handler,mode='employee',prompt='How do I contact the custodial manager?',sent,queries=[],checks=0;
 createMessagingRouter({runReadOnlySql:async sql=>{
  queries.push(sql);
+ if(sql.includes('sch_service_date'))return [{service_date:'2026-11-23'}];
  if(sql.includes('from public.msg_users u')&&sql.includes('join public.ops_manager_managers')){
   return [{msg_user_id:user,user_active:mode!=='inactive',ops_manager_id:mode.includes('manager')||mode==='unapproved-role'?manager:null,
    manager_id:manager,display_name:'Synthetic Manager',roles:mode==='unapproved-role'?['EMPLOYEE']:['OPS_MANAGER'],
@@ -50,6 +51,9 @@ for(prompt of ['Help!','What can you do?','List your commands']){
  queries=[];await handler({source_id:message});assert.match(sent.p_body,/I can help with Memphis Zoo/);
  assert.equal(queries.some(q=>/from public\.(?:ops_manager_weekly_schedules|internal_ops_contacts)/.test(q)),false);checks+=2;
 }
+prompt='Any open tickets for Jennifer today?';queries=[];await handler({source_id:message});
+assert.ok(queries.some(q=>q.includes('from public.v_open_maintenance_tickets')));
+assert.equal(queries.some(q=>/from public\.(?:ops_manager_weekly_schedules|internal_ops_contacts)/.test(q)),false);checks+=2;
 mode='guest';prompt='What days does Brandy work?';queries=[];await handler({source_id:message});
 assert.doesNotMatch(sent.p_body,/Brandy Fixture|07:00/);assert.equal(queries.some(q=>q.includes('from public.ops_manager_weekly_schedules')),false);checks+=2;
 console.log(JSON.stringify({status:'PASS',checks,scope:'actual durable Memphis job through shared current-identity responder with synthetic SQL/RPC; approved employee work contacts, no provider or actual directory access'}));

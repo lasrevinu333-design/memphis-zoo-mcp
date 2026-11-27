@@ -238,6 +238,10 @@ const routeCases = [
   { prompt: "Is Haley working today?", intent: "ops_manager_schedule" },
   { prompt: "Which manager is on today?", intent: "ops_manager_schedule" },
 
+  { prompt: "What events does Brandy have today?", intent: "events" },
+  { prompt: "Any open tickets for Jennifer today?", intent: "tickets" },
+  { prompt: "What is Brandy's phone number today?", intent: "contacts" },
+
   // Contact lookup: explicit contact/role lookup routes to contacts, schedule questions do not.
   { prompt: "What is Haley's number?", intent: "contacts" },
   { prompt: "Give me Jennifer Sheffield's phone number", intent: "contacts" },
@@ -272,6 +276,8 @@ for (const testCase of routeCases) {
 }
 
 const replyCases = [
+  { prompt: "What events does Brandy have today?", intent: "events", mode: "local_events" },
+  { prompt: "Any open tickets for Jennifer today?", intent: "tickets", mode: "local_generic" },
   { prompt: "Anything at Event Center today?", intent: "events", mode: "local_events" },
   { prompt: "Anything open today?", intent: "open_segments", mode: "local_open_segments" },
   { prompt: "Anything open at Aquarium?", intent: "open_segments", mode: "local_open_segments" },

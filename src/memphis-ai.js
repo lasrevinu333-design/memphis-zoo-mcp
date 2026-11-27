@@ -126,7 +126,6 @@ function scoreMemphisIntent(lower, intent, terms) {
     if (lower.includes(term)) score += term.includes(" ") ? 24 + term.length : 12 + term.length;
   }
   if (intent === "daily_staff_schedule" && /\b(who|which)\b/.test(lower) && /\b(work|working|scheduled|staff|custodian|custodians)\b/.test(lower)) score += 38;
-  if (intent === "ops_manager_schedule" && /\b(ops|operations|manager|managers|boss|director|eric|operle|brandy|gull|haley|lejman|jennifer|sheffield)\b/.test(lower) && /\b(work|works|working|schedule|shift|shifts|on duty|on today|on tomorrow|today|tomorrow|sunday|monday|tuesday|wednesday|thursday|friday|saturday)\b/.test(lower)) score += 72;
   if (intent === "area_schedule" && /\b(who|where|what)\b/.test(lower) && /\b(has|covers|cleans|assigned|area|restroom|teton|aquarium|zambezi|primate)\b/.test(lower)) score += 32;
   if (intent === "employee_work_status" && /\b(where is|where s|what does|who does|is [a-z]+ working|does [a-z]+ work)\b/.test(lower)) score += 50;
   if (intent === "contacts" && /\b(phone|number|contact|call|text|reach)\b/.test(lower)) score += 55;
@@ -257,12 +256,18 @@ function isBroadGeneralQuestion(text = "") {
   return isGeneralKnowledgeQuestion(text) || /\b(tell me about|teach me|what causes|how do i|how do you|how to|why does|why do|what is|what are|who invented|history of)\b/i.test(String(text || ""));
 }
 
+function asksAboutTicketsOrEvents(text) {
+  return /\b(tickets?|maintenance|broken|out of order|events?|upcoming|happening)\b/i.test(text);
+}
+
 function isContactLookupPrompt(text = "") {
   const lower = normalizeLoose(text);
   if (!lower) return false;
   if (findLocationCode(text) || hasLocationKeyword(text)) return false;
 
-  if (/\b(phone|number|contact|call|text|reach|boss|director|supervisor)\b/.test(lower)) return true;
+  if (/\b(phone|number|contact|call|text|reach)\b/.test(lower)) return true;
+  if (asksAboutTicketsOrEvents(lower)) return false;
+  if (/\b(boss|director|supervisor)\b/.test(lower)) return true;
   if (/\b(eric|operle|mckenneys?|mckinneys?|brandy|gull|haley|lejman|jennifer|sheffield)\b/.test(lower)) return true;
   if (/\b(who is|who are|who s|whos|who's)\b/.test(lower) && /\b(ops manager|operations manager|manager|managers|custodial manager|horticulture manager|water quality manager|facilities manager)\b/.test(lower)) return true;
 
@@ -291,8 +296,9 @@ function isOpsManagerSchedulePrompt(text = "") {
   if (!lower) return false;
   if (findLocationCode(text) || hasLocationKeyword(text)) return false;
 
+  if (asksAboutTicketsOrEvents(lower) || /\b(phone|number|contact|call|text|reach)\b/.test(lower)) return false;
   const mentionsOps =
-    /\b(ops|operations|manager|boss|director|custodial manager|horticulture manager|water quality manager)\b/.test(lower) ||
+    /\b(ops|operations|managers?|boss|director|custodial manager|horticulture manager|water quality manager)\b/.test(lower) ||
     isNamedOpsPersonPrompt(text);
 
   const asksSchedule =
