@@ -19,6 +19,13 @@ try{
     plan=>{plan.days['6'].segments.find(s=>s.start===840).owners.CAT_COUNTRY='KATHY';},
     plan=>{plan.days['1'].stages.find(s=>s.kind==='regular').owners.TETON='DERRICK';},
     plan=>{plan.days['1'].segments.at(-1).end+=1;},
+    plan=>{plan.days['1'].segments[0].start++;},
+    plan=>{const day=plan.days['1'];const morning=day.stages.shift();day.segments=day.segments.filter(s=>s.start>=morning.end);},
+    plan=>{const day=plan.days['0'];day.stages[0].start--;day.segments[0].start--;},
+    plan=>{const first=plan.days['1'].segments[0];plan.days['1'].segments.unshift({...first,end:first.start});},
+    plan=>{plan.days['1'].stages[1].start--;},
+    plan=>{plan.days['1'].segments[1].start+=0.5;},
+
   ];
   for(const mutate of malformed){
     const plan=structuredClone(original);mutate(plan);

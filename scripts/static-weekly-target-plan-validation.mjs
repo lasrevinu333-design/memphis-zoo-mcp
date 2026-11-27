@@ -35,6 +35,17 @@ export function loadCurrentEightEmployeeTarget(config,root){
     assert.deepEqual([...d.staff].sort(),staff.sort());
     const lunch=k=>(byKey.get(k).lunchByDay[String(day)]||byKey.get(k).lunch).map(minute);
     const shift=k=>byKey.get(k).shift.map(minute);
+    const opening=Math.min(...staff.map(k=>shift(k)[0]));
+    const closing=Math.max(...staff.map(k=>shift(k)[1]));
+    for(const intervals of [d.stages,d.segments]){
+      let end=opening;
+      for(const interval of intervals){
+        assert.equal(interval.start,end,'coverage must start at shift opening and be contiguous');
+        assert.ok(Number.isSafeInteger(interval.end)&&interval.end>interval.start,'coverage interval must have positive whole minutes');
+        end=interval.end;
+      }
+      assert.equal(end,closing,'coverage must end at shift closing');
+    }
     for(const stage of d.stages){
       assert.deepEqual(Object.keys(stage.owners).sort(),[...plan.families].sort());
       for(const [family,who]of Object.entries(stage.owners)){
@@ -52,9 +63,7 @@ export function loadCurrentEightEmployeeTarget(config,root){
         assert.deepEqual(actual,Object.fromEntries(Object.entries(stage.owners).map(([f,k])=>[f,byKey.get(k).sourceSlotKey])));
       }
     }
-    let previous=null;
     for(const segment of d.segments){
-      if(previous!==null)assert.equal(segment.start,previous,'coverage interval gap');previous=segment.end;
       const normal=d.stages.find(s=>s.start<=segment.start&&segment.end<=s.end);assert.ok(normal);
       assert.deepEqual(segment.regularOwners,normal.owners);
       assert.deepEqual(Object.keys(segment.owners).sort(),[...plan.families].sort());
@@ -69,7 +78,6 @@ export function loadCurrentEightEmployeeTarget(config,root){
       }
       segments++;
     }
-    assert.equal(previous,Math.max(...staff.map(k=>shift(k)[1])));
     assert.equal(d.fullHourLunchLoans.length,staff.length);
     for(const k of staff){
       const loans=d.fullHourLunchLoans.filter(l=>l.from===k);assert.equal(loans.length,1);const loan=loans[0];
