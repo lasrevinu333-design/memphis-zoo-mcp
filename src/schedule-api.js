@@ -2000,25 +2000,39 @@ export function createScheduleRouter({
     function resolveEmployeeLoose(employeeId, employeeName) {
       if (employeeId && byId.has(employeeId)) return byId.get(employeeId);
       const exact = byName.get(String(employeeName || "").trim().toLowerCase());
-      if (exact) return exact;
+      if (exact?.length === 1) return exact[0];
+      function ambiguous() {
+        throw new Error(`More than one active employee matches ${employeeName}. Select the intended employee by ID.`);
+      }
+      if (exact?.length > 1) ambiguous();
       let best = null;
       let bestScore = -Infinity;
+      let tied = false;
       for (const row of employeeRows || []) {
         const score = nameScore(employeeName, row.display_name);
         if (score > bestScore) {
           best = row;
           bestScore = score;
+          tied = false;
+        } else if (score === bestScore && best?.employee_id !== row.employee_id) {
+          tied = true;
         }
       }
-      return bestScore >= 12 ? best : null;
+      if (bestScore < 12) return null;
+      if (tied) ambiguous();
+      return best;
     }
     const byId = new Map();
     const byName = new Map();
     for (const row of employeeRows || []) {
       const employeeId = String(row.employee_id || "").trim();
-      const displayName = String(row.display_name || "").trim();
+      const displayName = String(row.display_name || "").trim().toLowerCase();
       if (employeeId) byId.set(employeeId, row);
-      if (displayName) byName.set(displayName.toLowerCase(), row);
+      if (displayName) {
+        const matches = byName.get(displayName) || [];
+        matches.push(row);
+        byName.set(displayName, matches);
+      }
     }
 
     const normalized = [];

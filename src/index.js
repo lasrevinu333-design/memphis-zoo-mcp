@@ -906,7 +906,7 @@ function setGuestApiCors(res, req) {
 function setFeedbackApiCors(res, req) {
   setCorsOrigin(res, req);
   res.setHeader("Access-Control-Allow-Methods", "GET,POST,OPTIONS");
-  res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Memphis-Auth, X-Device-Id, X-Feedback-Reminder-Secret, X-Ops-Access-Key, X-Admin-Key");
+  res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Memphis-Auth, X-Device-Id, X-Feedback-Reminder-Secret, X-Ops-Access-Key, X-Admin-Key, Idempotency-Key, X-CSRF-Token");
 }
 
 function setGeminiApiCors(res, req) {

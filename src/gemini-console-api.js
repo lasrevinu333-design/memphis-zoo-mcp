@@ -454,12 +454,21 @@ export function createGeminiConsoleRouter({
     } catch (error) { apiError(res, error); }
   });
 
+  function registeredConversationIds(req) {
+    if (!isCustodialLeadershipManagementSession(req.memphisAuth)) return null;
+    const ids = req.custodialGeminiContext?.conversationIds;
+    if (!Array.isArray(ids) || ids.length > 100 || ids.some(id => !isUuid(id))) {
+      throw Object.assign(new Error("Current original conversation membership unavailable."), { status: 403 });
+    }
+    return ids;
+  }
+
   router.get("/conversations", async (req, res) => {
     try {
       const actor = actorFrom(req);
       const limit = Math.min(100, Math.max(1, Number(req.query.limit || 30)));
-      if(isCustodialLeadershipManagementSession(req.memphisAuth)){
-        const ids=req.custodialGeminiContext?.conversationIds;if(!Array.isArray(ids)||ids.some(id=>!isUuid(id))||ids.length>100)throw Object.assign(new Error('Current original conversation membership unavailable.'),{status:403});
+      const ids = registeredConversationIds(req);
+      if (ids) {
         if(!ids.length)return res.status(200).json({ok:true,data:[]});
         const {data,error}=await supabase.from("gemini_console_conversations").select("conversation_id,title,status,created_at,updated_at,last_activity_at,draft_text,draft_updated_at")
           .eq("owner_manager_id",actor.managerId).in("conversation_id",ids).neq("status","deleted").order("last_activity_at",{ascending:false}).limit(limit);
@@ -557,9 +566,13 @@ export function createGeminiConsoleRouter({
       const actor = actorFrom(req);
       const queryText = String(req.query.q || "").trim().slice(0, 200);
       if (queryText.length < 2) throw Object.assign(new Error("Search requires at least two characters."), { status: 422 });
-      const { data, error } = await supabase.from("gemini_console_messages")
+      const ids = registeredConversationIds(req);
+      if (ids && !ids.length) return res.status(200).json({ ok: true, data: [] });
+      let search = supabase.from("gemini_console_messages")
         .select("message_id,conversation_id,role,body,created_at")
-        .eq("manager_id", actor.managerId).textSearch("body", queryText, { type: "websearch", config: "english" })
+        .eq("manager_id", actor.managerId);
+      if (ids) search = search.in("conversation_id", ids);
+      const { data, error } = await search.textSearch("body", queryText, { type: "websearch", config: "english" })
         .order("created_at", { ascending: false }).limit(50);
       if (error) throw error;
       res.status(200).json({ ok: true, data: data || [] });

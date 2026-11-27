@@ -1,3 +1,4 @@
+import {setAllowedCorsOrigin} from '../src/security-http-boundaries.js';
 import assert from 'node:assert/strict';
 import express from 'express';
 import {readFileSync} from 'node:fs';
@@ -67,6 +68,13 @@ const token=accessLevel=>createOpsManagerSession({credentialId,deviceId:original
   authMode:'trusted_device',accessLevel,maximumAccessLevel:'full_access',env}).token;
 const fullToken=token('full_access'),readToken=token('read_only');
 const app=express();app.use(express.json());
+const formOrigin='https://synthetic-custodial.invalid';
+const corsOrigin=index.slice(index.indexOf('function setCorsOrigin('),index.indexOf('function setAdminApiCors('));
+const feedbackCors=index.slice(index.indexOf('function setFeedbackApiCors('),index.indexOf('function setGeminiApiCors('));
+const feedbackMount=index.split('\n').find(line=>line.startsWith('app.use("/feedback-api",'));
+assert.ok(feedbackMount);
+vm.runInNewContext([corsOrigin,feedbackCors,feedbackMount].join('\n'),{app,setAllowedCorsOrigin,CORS_ORIGINS_SET:new Set([formOrigin])});
+
 const operations=new Map(),rows=[];
 const context={app,Buffer,makeFeedbackSubmitAuthority,authoritativeFeedbackPayload,employeeFeedbackReceipt:()=>null,
   authenticatePresentedOpsAccessRequest:req=>authenticatePresentedOpsAccessRequest(req,{env}),
@@ -116,6 +124,16 @@ async function send(label,{hub='manager',bearer=fullToken,body={},status=201,per
   return {result,payload:persistence?structuredClone(lastPayload):null,operationId};
 }
 try{
+  for(const origin of [formOrigin,'https://other.invalid']){
+    const response=await fetch('http://127.0.0.1:'+server.address().port+'/feedback-api/submit',{
+      method:'OPTIONS',headers:{Origin:origin,'Access-Control-Request-Method':'POST','Access-Control-Request-Headers':'authorization,content-type,idempotency-key,x-csrf-token'}});
+    assert.equal(response.status,200);
+    assert.equal(response.headers.get('access-control-allow-origin'),origin===formOrigin?formOrigin:null);
+    assert.equal(response.headers.get('access-control-allow-credentials'),origin===formOrigin?'true':null);
+    const allowed=response.headers.get('access-control-allow-headers').toLowerCase().split(/,\s*/);
+    for(const name of ['authorization','content-type','idempotency-key','x-csrf-token'])assert.ok(allowed.includes(name));
+  }
+
   const first=await send('current full-access manager');
   assert.equal(first.payload.identity_verification.kind,'named_manager_session');
   assert.equal(first.payload.identity_verification.manager_id,managerId);

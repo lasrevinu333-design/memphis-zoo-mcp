@@ -45,6 +45,23 @@ if (!process.argv.includes('--timezone-child')) {
         checks.push(c.name);
       }catch(error){failures.push({name:c.name,status:response.statusCode,body,message:error.message});}
     }
+  const roster=[{employee_id:'a',display_name:'Amy Smith'},{employee_id:'b',display_name:'Amy Smith'}];
+  const writes=[];
+  const importer=createScheduleRouter({
+    runReadOnlySql: async()=>roster, runRpc:unexpected,
+    runCommand: async(name,payload)=>{assert.equal(name,'pto_import');writes.push(payload);},
+    buildHealthPayload:()=>({ok:true}),requireAdminApiAuth:(_req,_res,next)=>next(),
+  });
+  const importHandler=importer.stack.find(layer=>layer.route?.path==='/pto/import').route.stack.at(-1).handle;
+  for(const [name,employeeId,accepted] of [['Amy Smith','',false],['A Smith','',false],['Amy Smith','b',true]]){
+    const res={status(n){this.code=n;return this;},json(value){this.value=value;}};
+    const before=writes.length;
+    await importHandler({body:{rows:[{employee_name:name,employee_id:employeeId,service_date:'2026-07-30'}]}},res);
+    assert.equal(res.code,accepted?200:400);
+    assert.equal(writes.length,before+(accepted?1:0));
+    if(accepted)assert.equal(writes.at(-1).rows[0].employee_id,'b');
+    else assert.match(res.value.error,/More than one active employee/);
+  }
   writeSync(1,JSON.stringify({timezone:process.env.TZ,checks,failures,sqlExecuted:false,providerCalled:false})+'\n');
   assert.equal(failures.length,0);
 }
