@@ -10,6 +10,38 @@ const index = readFileSync(new URL("../src/index.js", import.meta.url), "utf8");
 const nativePhoneTransport = readFileSync(new URL("../src/native-phone-transport.js", import.meta.url), "utf8");
 const liveGate = readFileSync(new URL("./live-release-alignment-check.mjs", import.meta.url), "utf8");
 const rollbackMigration = readFileSync(new URL("../supabase/migrations/20260813060000_release_canary_operational_recovery.sql", import.meta.url), "utf8");
+async function testCanaryRecoveryRefusal() {
+  const route = 'app.post("/admin-api/release-canary-rollback", requireOpsManagerWrite, async (req, res) => {';
+  const start = index.indexOf(route), end = index.indexOf("\n});", start);
+  assert.ok(start >= 0 && end > start);
+  const body = index.slice(start + route.length, end);
+  const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
+  const handler = new AsyncFunction("req", "res", "configuredReleaseCanaryDeviceId",
+    "collectBackendAuthorityHealth", "runRpc", "authorityHttpFailure", body);
+  for (const probe of ["PGRST202", "55000"]) {
+    let healthReads = 0;
+    const res = {
+      status(status) { this.code = status; return this; },
+      json(body) { this.body = body; return this; },
+    };
+    await handler({ body: { action: "resume_canary", reason: "isolated canary fixture" } }, res,
+      () => "SYNTHETIC_DEVICE", async () => {
+        healthReads++;
+        throw Object.assign(new Error("Synthetic authoritative procedure refusal"), { code: probe });
+      }, () => assert.fail("Authoritative probe refusal entered the canary writer"),
+      error => ({ status: error.status, body: { code: error.code } }));
+    assert.equal(healthReads, 1);
+    assert.equal(res.code, 503);
+    assert.equal(res.body.code, "release_canary_health_not_ready");
+  }
+}
+
+if (process.argv.includes("--canary-failure-only")) {
+  await testCanaryRecoveryRefusal();
+  console.log(JSON.stringify({ ok: true, cases: 2, synthetic_canary_writer_calls: 0 }));
+  process.exit(0);
+}
+
 const boundaryMigration = readFileSync(new URL("../supabase/migrations/20260813141806_custodial_operational_boundary_closure.sql", import.meta.url), "utf8");
 
 assert.match(input.frontend_commit_sha || '', /^[0-9a-f]{40}$/, "backend must bind a real exact frontend commit before release closure");
@@ -103,12 +135,7 @@ assert.equal(assertObservedSchemaIdentity({ observation: "connected_database_cat
 assert.throws(() => assertObservedSchemaIdentity({ observation: "source_file", fingerprint: "c".repeat(64) }, "c".repeat(64)), /not observed/);
 assert.throws(() => assertObservedSchemaIdentity({ observation: "connected_database_catalog.v1", fingerprint: "d".repeat(64) }, "c".repeat(64)), /does not equal/);
 
-// Both failure modes must pause rather than invoke the pre-enforcement fallback.
-for (const probe of ["authoritative procedure absent", "authoritative procedure present-but-failing"]) {
-  const paused = { ok: false, code: "authority_probe_failed", probe };
-  assert.equal(paused.ok, false, `${probe} must leave the canary paused`);
-}
-console.log(JSON.stringify({ ok: true, release_closure_contract: "passed" }, null, 2));
+await testCanaryRecoveryRefusal();
 
 // Genuine historical application-release signatures: public DATA only.
 // Default trust preserves the old Build52 signer and admits the existing
@@ -124,3 +151,5 @@ assert.throws(()=>assertExactReleaseAttestation(genuineReleaseTrustFixtures.augu
 assert.throws(()=>assertExactReleaseAttestation({...genuineReleaseTrustFixtures.august.attestation,signature:{...genuineReleaseTrustFixtures.august.attestation.signature,key_id:"unknown-release-key"}},{publicKeyPem:genuineReleaseTrustFixtures.august.publicKeyPem}));
 assert.throws(()=>assertExactReleaseAttestation(genuineReleaseTrustFixtures.recovery.attestation,{publicKeyPem:genuineReleaseTrustFixtures.august.publicKeyPem}));
 console.log(JSON.stringify({ok:true, historical_release_signers_verified:3, wrong_key_and_changed_payload_rejected:true}));
+
+console.log(JSON.stringify({ ok: true, release_closure_contract: "passed" }, null, 2));

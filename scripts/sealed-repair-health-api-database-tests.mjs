@@ -20,7 +20,22 @@ save('INTENT.json',{owner,name,restName,head,pid:process.pid,scope:'F08_FRESH304
 let fixture,pool,restId,api,proxy,apiExited=false,seed=null,closedPool=false,restRemoved=false,apiClosed=false,proxyClosed=false,verdict;
 const freePort=()=>new Promise((accept,reject)=>{const s=createServer();s.once('error',reject);s.listen(0,'127.0.0.1',()=>{const port=s.address().port;s.close(error=>error?reject(error):accept(port));});});
 const apiPort=await freePort(),proxyPort=await freePort();
-async function settled(child){if(child.exitCode!==null||child.signalCode!==null)return;await new Promise((accept,reject)=>{const t=setTimeout(()=>{child.kill('SIGKILL');reject(Error('Owned API did not settle after SIGTERM'));},5000);child.once('exit',()=>{clearTimeout(t);accept();});});}
+async function settled(child, deadlineMs) {
+ if(child.exitCode!==null||child.signalCode!==null)return true;
+ return new Promise(resolveWait=>{
+  const finish=exited=>{clearTimeout(timer);child.removeListener('exit',exiting);resolveWait(exited);};
+  const exiting=()=>finish(true);
+  const timer=setTimeout(()=>finish(false),deadlineMs);
+  child.once('exit',exiting);
+ });
+}
+async function stopChild(child) {
+ child.kill('SIGTERM');
+ if(await settled(child,5000))return;
+ child.kill('SIGKILL');
+ if(!await settled(child,5000))throw Error('Owned child exit was not observed after SIGKILL');
+ throw Error('Owned child required SIGKILL');
+}
 async function waitHttp(url,predicate){for(let i=0;i<80;i++){if(api&&apiExited)throw Error('Owned API exited before readiness');try{const response=await fetch(url,{redirect:'error',signal:AbortSignal.timeout(2000)});const body=await response.json();if(predicate(response,body))return body;}catch{}await new Promise(r=>setTimeout(r,200));}throw Error('Owned loopback HTTP readiness did not settle');}
 let failure;
 try{
@@ -69,13 +84,30 @@ try{
  verdict={status:'PASS',head,actualFresh304:true,actualPostgrest:true,actualApi:true,ordinaryOpsManagerSession:true,maximumAccessLevel:'read_only',selfAssertedLeadershipNotSubstituted:true,protectedExpected503:true,missingAndMalformed401:true,publicExactMinimal503:true,production:false,fullCandidateAdmission:false,physicalProof:false};
 }catch(error){failure=error;save('FAILURE.json',{message:error.message,code:error.code??null,head,production:false});}
 finally{
- if(api){api.kill('SIGTERM');await settled(api);apiClosed=true;}
- if(proxy){proxy.kill('SIGTERM');await settled(proxy);proxyClosed=true;}
- if(restId){const r=JSON.parse(docker(['inspect','--format','{{json .}}',restId]));assert.equal(r.Config.Labels['custodial.f08.owner'],owner);docker(['stop','-t','3',restId]);docker(['rm',restId]);restRemoved=true;}
- if(pool){await pool.end();closedPool=true;}
- if(fixture)await fixture.cleanup();
- const auth=join(out,'auth');if(fs.existsSync(auth)){for(const file of fs.readdirSync(auth)){assert.ok(['dependency-manager-seed.sql','dependency-manager-authorization.header'].includes(file));fs.unlinkSync(join(auth,file));}fs.rmdirSync(auth);}
- save('CLEANUP.json',{apiClosed,proxyClosed,postgrestRemoved:restRemoved,poolClosed:closedPool,ownedFixtureCleanupReturned:!!fixture,privateFixtureSessionFilesRemoved:!fs.existsSync(auth)});
+ const cleanupErrors=[];
+ const clean=async(stage,task)=>{
+  try{await task();}
+  catch(error){cleanupErrors.push({stage,message:String(error.message).slice(0,500)});}
+ };
+ await clean('api',async()=>{if(api){try{await stopChild(api);}finally{apiClosed=api.exitCode!==null||api.signalCode!==null;}}});
+ await clean('proxy',async()=>{if(proxy){try{await stopChild(proxy);}finally{proxyClosed=proxy.exitCode!==null||proxy.signalCode!==null;}}});
+ await clean('postgrest',()=>{if(restId){const r=JSON.parse(docker(['inspect','--format','{{json .}}',restId]));
+  assert.equal(r.Config.Labels['custodial.f08.owner'],owner);docker(['rm','-f',restId]);restRemoved=true;}});
+ await clean('pool',async()=>{if(pool){await pool.end();closedPool=true;}});
+ let ownedFixtureCleanupReturned=false;
+ await clean('postgres',async()=>{if(fixture){await fixture.cleanup();ownedFixtureCleanupReturned=true;}});
+ const auth=join(out,'auth');
+ await clean('private_files',()=>{
+  if(fs.existsSync(auth)){for(const file of fs.readdirSync(auth)){
+   assert.ok(['dependency-manager-seed.sql','dependency-manager-authorization.header'].includes(file));fs.unlinkSync(join(auth,file));
+  }fs.rmdirSync(auth);}
+ });
+ await clean('receipt',()=>save('CLEANUP.json',{apiClosed,proxyClosed,postgrestRemoved:restRemoved,poolClosed:closedPool,
+  ownedFixtureCleanupReturned,privateFixtureSessionFilesRemoved:!fs.existsSync(auth),cleanupErrors}));
+ if(cleanupErrors.length){
+  const failedCleanup=cleanupErrors.map(row=>new Error(row.stage+' cleanup failed. '+row.message));
+  failure=new AggregateError(failure?[failure,...failedCleanup]:failedCleanup,'Owned fixture shutdown failed',{cause:failure});
+ }
 }
 if(failure)throw failure;
 assert.ok(apiClosed&&proxyClosed&&restRemoved&&closedPool);save('RESULT.json',{...verdict,cleanupReturned:true});
