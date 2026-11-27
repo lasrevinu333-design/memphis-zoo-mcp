@@ -87,7 +87,7 @@ function inspectFile(repoName, root, file) {
     return { repository: repoName, path: file, bytes, sha256, line_count: null, ...kind, reviewer_status: "inventoried_not_line_reviewed_binary_or_external", findings: [] };
   }
   const text = buffer.toString("utf8");
-  const lines = text.split(/\r?\n/);
+  const lines = text === "" ? [] : text.replace(/\r?\n$/, "").split(/\r?\n/);
   const findings = [];
   const production = kind.authority === "production_source";
   for (let index = 0; index < lines.length; index += 1) {
@@ -131,7 +131,7 @@ const summary = {
     findings_by_rule: Object.fromEntries(rules.map((rule) => [rule.id, files.flatMap((item) => item.findings).filter((item) => item.rule === rule.id).length])),
   },
   exclusions: ["node_modules", "binary media", "generated third-party bundles"],
-  review_method: "Every included UTF-8 source line was read by this deterministic scanner. Risk candidates require and receive targeted human disposition before release; matching is not itself a defect.",
+  review_method: "The deterministic scanner counted each physical UTF-8 line and reported regex candidates for targeted human disposition before release; matching is not itself a defect.",
 };
 
 const architecture = {

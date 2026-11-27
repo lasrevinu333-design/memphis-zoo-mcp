@@ -50,8 +50,9 @@ select
   nfc.last_scan_start_at,
   nfc.last_scan_at,
   proximity.last_proximity_at,
-  (select max(n.created_at) from public.device_notification_acknowledgements n
-   where n.device_identifier=e.device_id) as last_notification_ack_at
+  (select max(n.acknowledged_at) from public.device_notification_acknowledgements n
+   where n.device_identifier=e.device_id and n.employee_id=d.assigned_employee_id
+     and n.assignment_epoch=d.assignment_epoch) as last_notification_ack_at
 from expected e
 left join public.devices d on d.device_id=e.device_id
 left join public.device_sync_status s on s.device_id=d.id
@@ -77,7 +78,8 @@ left join lateral (
    and finish_event.session_id=reconciliation.session_id
   join public.sessions completed_session
     on completed_session.id=reconciliation.session_id and completed_session.status='closed'
-  where context.device_id=d.id and context.status='committed'
+  where context.device_id=d.id and context.employee_id=d.assigned_employee_id
+    and context.assignment_epoch=d.assignment_epoch and context.status='committed'
     and context.native_scan_entry_id is not null
     and context.native_start_attestation_version='custodial-native-start.v1'
     and context.native_start_attestation_sha256 ~ '^[0-9a-f]{64}$'
@@ -110,10 +112,10 @@ left join lateral (
 order by e.device_id
 `;
 
-function recent(value, cutoffMs) {
+function recent(value, cutoffMs, nowMs) {
   if (!value) return false;
   const timestamp = new Date(value).getTime();
-  return Number.isFinite(timestamp) && timestamp >= cutoffMs;
+  return Number.isFinite(timestamp) && timestamp >= cutoffMs && timestamp <= nowMs;
 }
 
 export function evaluatePhoneReadiness(rows, {
@@ -130,18 +132,18 @@ export function evaluatePhoneReadiness(rows, {
     if (!row.device_pk) gaps.push("device record is missing");
     if (row.active !== true) gaps.push("device is not active");
     if (!row.assigned_employee_id) gaps.push("employee assignment is missing");
-    if (!recent(row.last_seen_at, freshnessCutoff)) gaps.push(`device heartbeat is older than ${maxStaleMinutes} minutes`);
-    if (!recent(row.sync_updated_at, freshnessCutoff)) gaps.push(`sync status is older than ${maxStaleMinutes} minutes`);
+    if (!recent(row.last_seen_at, freshnessCutoff, nowMs)) gaps.push(`device heartbeat is older than ${maxStaleMinutes} minutes`);
+    if (!recent(row.sync_updated_at, freshnessCutoff, nowMs)) gaps.push(`sync status is older than ${maxStaleMinutes} minutes`);
     if (row.frontend_version !== expectedRelease) gaps.push(`frontend is ${row.frontend_version || "missing"}; expected ${expectedRelease}`);
     if (Number(row.queue_count ?? -1) !== 0) gaps.push(`offline queue contains ${row.queue_count ?? "unknown"} item(s)`);
     if (row.last_error) gaps.push(`sync reports an error: ${row.last_error}`);
     if (Number(row.active_credentials || 0) < 1) gaps.push("active confirmed device credential is missing");
     if (Number(row.active_push_registrations || 0) < 1) gaps.push("employee-bound active push registration is missing");
-    if (!recent(row.last_successful_auth_at, activityCutoff)) gaps.push(`successful device authentication is missing within ${activityWindowHours} hours`);
-    if (!recent(row.last_scan_at, activityCutoff)) gaps.push(`accepted native NFC scan is missing within ${activityWindowHours} hours (start/finish required)`);
-    if (!recent(row.last_proximity_at, activityCutoff)) gaps.push(`GPS proximity result is missing within ${activityWindowHours} hours`);
-    if (!recent(row.last_notification_ack_at, activityCutoff)) gaps.push(`notification acknowledgement is missing within ${activityWindowHours} hours`);
-    if (!recent(row.last_push_delivery_at, activityCutoff)) gaps.push(`successful native push delivery is missing within ${activityWindowHours} hours`);
+    if (!recent(row.last_successful_auth_at, activityCutoff, nowMs)) gaps.push(`successful device authentication is missing within ${activityWindowHours} hours`);
+    if (!recent(row.last_scan_at, activityCutoff, nowMs)) gaps.push(`accepted native NFC scan is missing within ${activityWindowHours} hours (start/finish required)`);
+    if (!recent(row.last_proximity_at, activityCutoff, nowMs)) gaps.push(`GPS proximity result is missing within ${activityWindowHours} hours`);
+    if (!recent(row.last_notification_ack_at, activityCutoff, nowMs)) gaps.push(`notification acknowledgement is missing within ${activityWindowHours} hours`);
+    if (!recent(row.last_push_delivery_at, activityCutoff, nowMs)) gaps.push(`successful native push delivery is missing within ${activityWindowHours} hours`);
     return {
       device_id: row.device_id,
       automated_ready: gaps.length === 0,

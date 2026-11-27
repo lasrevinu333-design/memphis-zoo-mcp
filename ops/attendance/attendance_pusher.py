@@ -71,34 +71,33 @@ def extract_labeled_metric(text: str, label: str):
 
 def extract_attendance_from_page(page):
     headers = page.locator("h5.card-header")
-    count = headers.count()
+    matches = [
+        header for header in (headers.nth(i) for i in range(headers.count()))
+        if " ".join((header.text_content() or "").casefold().split()) == "attendance"
+    ]
+    if len(matches) != 1:
+        raise RuntimeError("Expected exactly one Attendance card")
+    card = matches[0].locator(
+        "xpath=ancestor::div[contains(concat(' ', normalize-space(@class), ' '), ' card ')][1]"
+    )
+    body = card.locator(".card-body")
+    values = body.locator("h1")
+    if body.count() != 1 or values.count() != 1:
+        raise RuntimeError("Expected exactly one current count in the Attendance card")
+    attendance = parse_int_from_text(values.text_content())
+    if attendance is None:
+        raise RuntimeError("Invalid current attendance count")
+    body_text = (body.text_content() or "").replace("\xa0", " ").strip()
+    return {
+        "attendance": attendance,
+        "last_year": extract_labeled_metric(body_text, "Last Year"),
+        "planned": extract_labeled_metric(body_text, "Planned"),
+        "yesterday": extract_labeled_metric(body_text, "Yesterday"),
+        "yesterday_plan": extract_labeled_metric(body_text, "Yesterday Plan"),
+        "source": "home-browser-auto-push",
+        "fetched_at": datetime.now(timezone.utc).isoformat(),
+    }
 
-    for i in range(count):
-        header = headers.nth(i)
-        header_text = (header.text_content() or "").strip().lower()
-        if "attendance" not in header_text:
-            continue
-
-        card = header.locator("xpath=ancestor::div[contains(@class,'card')][1]")
-        body = card.locator(".card-body")
-        value_text = (body.locator("h1").first.text_content() or "").strip()
-        body_text = (body.text_content() or "").replace("\xa0", " ").strip()
-
-        attendance = parse_int_from_text(value_text)
-        if attendance is None:
-            raise RuntimeError(f"Attendance text found but could not parse integer: {value_text!r}")
-
-        return {
-            "attendance": attendance,
-            "last_year": extract_labeled_metric(body_text, "Last Year"),
-            "planned": extract_labeled_metric(body_text, "Planned"),
-            "yesterday": extract_labeled_metric(body_text, "Yesterday"),
-            "yesterday_plan": extract_labeled_metric(body_text, "Yesterday Plan"),
-            "source": "home-browser-auto-push",
-            "fetched_at": datetime.now(timezone.utc).isoformat()
-        }
-
-    raise RuntimeError("Attendance card/header not found on page")
 
 def push_attendance(payload: dict):
     headers = {

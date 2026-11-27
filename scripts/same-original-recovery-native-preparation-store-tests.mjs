@@ -179,5 +179,6 @@ await test('PREPARATION_NEW every effect remains false no response private autho
   const f=fixture(),result=await f.create().readCurrentManagerPreparationOnce(f.capture);assert.equal(result.transaction_authority,false);assert.deepEqual(result.limits,wire.recoveryDeniedEffects);
   for(const key of ['rpc_parameters','capture','token','original_request_utf8'])assert.ok(!Object.hasOwn(result,key));
 });
+if (cases.length === 0) throw new Error("No preparation-store tests matched the requested selector.");
 console.log(JSON.stringify({scope:'RECORDING_OPAQUE_INSPECTOR_AND_RPC_SOURCE_ONLY_NOT_NATIVE_AUTH_SQL',cases,
   actual_preparation_capture:false,SQL:false,HTTP:false,JVM:false,current_manager_auth:false,effect_rights:false,resources:{listeners:0,child_processes:0}}));

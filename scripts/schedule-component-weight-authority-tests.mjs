@@ -114,7 +114,11 @@ check('phase report computes component sums, not inherited budgets',()=>{
 check('source/config/all historical IDs and budget bytes unchanged',()=>{assert.equal(JSON.stringify(source),originalSource);assert.equal(JSON.stringify(ownerConfig),originalConfig);assert.equal(postgresJsonbContentDigest(source),fixture.sourceDigest);});
 const generator=fs.readFileSync(new URL('./generate-owner-corrected-static-weekly-schedule.mjs',import.meta.url),'utf8');
 check('generator exact-handout validation precedes compile',()=>{assert.ok(generator.includes('const componentWeightInputReceipt = exactSixPersonHandout'));const validation=generator.indexOf('validateScheduleComponentWeightSource({source:input,ownerConfig:config})'),compile=generator.indexOf('await compileStaticWeeklyScheduleIsolated(compileInput)');assert.ok(validation>=0&&compile>validation);assert.equal(generator.split('await compileStaticWeeklyScheduleIsolated(compileInput)').length,2);assert.ok(generator.includes('finally { await shutdownStaticWeeklyCompiler(); }'));});
-check('canonical packet validation precedes registration',()=>assert.ok(generator.indexOf('validateScheduleComponentWeightPacket({packet,ownerConfig:config})')<generator.indexOf('await prepareStaticWeeklyRegistrationArtifact(packet)')));
+check('canonical packet validation precedes registration',()=>{
+ const validation=generator.indexOf('validateScheduleComponentWeightPacket({packet,ownerConfig:config})');
+ const registration=generator.indexOf('await prepareStaticWeeklyRegistrationArtifact(packet)');
+ assert.ok(validation>=0&&registration>validation);
+});
 check('new receipt is separate sidecar with exact file hashes',()=>{assert.ok(generator.includes('`${OUTPUT}.component-weights.json`'));assert.ok(generator.includes('ownerConfigFileSha256:fileHash(CONFIG_PATH),packetFileSha256:fileHash(OUTPUT)'));});
 let retainedPacketReceipt=null;
 if(process.env.STATIC_WEEKLY_COMPONENT_RETAINED_PACKET){

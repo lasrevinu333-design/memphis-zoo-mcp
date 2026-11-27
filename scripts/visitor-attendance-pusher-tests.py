@@ -43,12 +43,12 @@ for invalid in ['Planned: 1.5','Planned: -1','Planned: N/A (updated 09:30)','Pla
 extract=next(n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name=='extract_attendance_from_page')
 ns.update(datetime=datetime,timezone=timezone)
 exec(compile(ast.Module(body=[extract],type_ignores=[]),'<actual page extraction with synthetic DOM>','exec'),ns)
-def page(body_text):
- value=SimpleNamespace(text_content=lambda:'17')
- body=SimpleNamespace(text_content=lambda:body_text,locator=lambda _:SimpleNamespace(first=value))
+def page(body_text, headings=('Attendance',), value_count=1):
+ value=SimpleNamespace(count=lambda:value_count,text_content=lambda:'17')
+ body=SimpleNamespace(count=lambda:1,text_content=lambda:body_text,locator=lambda _:value)
  card=SimpleNamespace(locator=lambda _:body)
- header=SimpleNamespace(text_content=lambda:'Attendance',locator=lambda _:card)
- return SimpleNamespace(locator=lambda _:SimpleNamespace(count=lambda:1,nth=lambda _:header))
+ headers=[SimpleNamespace(text_content=lambda title=title:title,locator=lambda _:card) for title in headings]
+ return SimpleNamespace(locator=lambda _:SimpleNamespace(count=lambda:len(headers),nth=lambda i:headers[i]))
 failures=[]
 for label in ['Last Year','Planned','Yesterday','Yesterday Plan']:
  for duplicate in ['1.5','2147483648','NaN','','200','0']:
@@ -60,6 +60,15 @@ for label in ['Last Year','Planned','Yesterday','Yesterday Plan']:
    passed+=1
 result=ns['extract_attendance_from_page'](page('17 Planned: 0'))
 assert result['planned']==0 and result['last_year'] is None
+passed+=1
+for headings,value_count in [(('Yesterday Attendance',),1),(('Attendance','Attendance'),1),(('Attendance',),2)]:
+ try:
+  ns['extract_attendance_from_page'](page('17',headings,value_count))
+ except RuntimeError:
+  passed+=1
+ else:
+  failures.append(f'ambiguous count: {headings} / {value_count}')
+assert ns['extract_attendance_from_page'](page('17',('Yesterday Attendance','Attendance')))['attendance']==17
 passed+=1
 print(json.dumps({'passed':passed,'failed':len(failures),'failures':failures,'networkCalls':0,'browserLaunched':False,'hostCollectorChanged':False}))
 assert not failures,'duplicate labeled metrics accepted through actual collector page extraction'

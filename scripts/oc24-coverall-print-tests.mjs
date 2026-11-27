@@ -181,7 +181,9 @@ try{
   const res=await fetch(base,{headers:token?{Authorization:'Bearer '+token}:{}});check('auth '+access,res.status,access==='full_access'?200:access===null?401:403);
   if(access==='full_access'){pair=(await res.json()).data;check('HTTP exact revision',pair.document.authorityRevision,7);check('HTTP same projection',pair.document.projectionId,projectionId);check('HTTP issuer from authenticated session',pair.document.managerContact.managerId,manager.manager_id);check('HTTP text/PDF same canonical digest',pair.texts.every(t=>t.documentDigest===pair.document.documentDigest),true);}
  }
- assert.ok(queries.findIndex(q=>q.includes('pg_advisory_xact_lock'))<queries.findIndex(q=>q.includes('read_manager_snapshot')));checks++;
+ const lockIndex=queries.findIndex(q=>q.includes('pg_advisory_xact_lock'));
+ const snapshotIndex=queries.findIndex(q=>q.includes('read_manager_snapshot'));
+ assert.ok(lockIndex>=0&&snapshotIndex>lockIndex,'Snapshot must run after the transaction lock');checks++;
  check('PDF performs no schedule mutation',queries.some(q=>/static_weekly_v\d+_(?:apply|materialize|publish|create)/.test(q)),false);
  const out=process.env.OC24_PDF_EVIDENCE_DIR;
  if(out){mkdirSync(out,{recursive:true});for(const file of [...pair.files,pair.bilingualFile])writeFileSync(join(out,file.filename),Buffer.from(file.base64,'base64'),{flag:'wx',mode:0o600});}

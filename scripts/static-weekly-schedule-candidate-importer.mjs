@@ -43,15 +43,16 @@ export function validateStaticWeeklyPacket(packet) {
     if (packet.classification !== "CANDIDATE_WORKBOOK_EVIDENCE_NOT_PRODUCTION_OR_PUBLICATION_AUTHORITY") errors.push("candidate_classification_required");
     if (packet.publicationAuthority !== "REVIEW_REQUIRED" || packet.admission?.canaryReady !== false || packet.admission?.requiresVerifiedSchedulePacket !== true) errors.push("candidate_must_fail_closed");
     if (packet.source?.sha256 !== WORKBOOK_SHA256) errors.push("candidate_workbook_hash_mismatch");
-    if (!Array.isArray(packet.candidateRoster) || !packet.candidateRoster.length || packet.candidateRoster.some((row) => !UUID.test(row.slotId || "") || !UUID.test(row.personId || "") || !String(row.displayName || "").trim())) errors.push("candidate_roster_requires_uuid_source_facts");
-    const unavailableRosterSlots = packet.candidateRoster.filter((row) => !CANDIDATE_SCHEDULE_RETAINED_STATES.has(row.staffingState)).map((row) => row.slotId).sort();
+    const roster = Array.isArray(packet.candidateRoster) ? packet.candidateRoster : [];
+    if (!roster.length || roster.some((row) => !UUID.test(row?.slotId || "") || !UUID.test(row?.personId || "") || !String(row?.displayName || "").trim())) errors.push("candidate_roster_requires_uuid_source_facts");
+    const unavailableRosterSlots = roster.filter((row) => !CANDIDATE_SCHEDULE_RETAINED_STATES.has(row?.staffingState)).map((row) => row?.slotId).sort();
     const unresolvedSlots = Array.isArray(packet.unresolved?.absentUntilReplacedStableSlots) ? [...new Set(packet.unresolved.absentUntilReplacedStableSlots)].sort() : [];
     if (!unavailableRosterSlots.length || JSON.stringify(unavailableRosterSlots) !== JSON.stringify(unresolvedSlots)) errors.push("unavailable_roster_slots_must_remain_unresolved");
     const statusUnconfirmedSlots = Array.isArray(packet.unresolved?.statusUnconfirmedRetainOriginalScheduleSlots) ? [...new Set(packet.unresolved.statusUnconfirmedRetainOriginalScheduleSlots)].sort() : [];
-    const retainedUnconfirmedSlots = packet.candidateRoster.filter((row) => row.staffingState === "ORIGINAL_SCHEDULE_RETAINED_STATUS_UNCONFIRMED").map((row) => row.slotId).sort();
+    const retainedUnconfirmedSlots = roster.filter((row) => row?.staffingState === "ORIGINAL_SCHEDULE_RETAINED_STATUS_UNCONFIRMED").map((row) => row.slotId).sort();
     if (JSON.stringify(statusUnconfirmedSlots) !== JSON.stringify(retainedUnconfirmedSlots)) errors.push("unconfirmed_status_slots_must_retain_original_schedule");
     const dutyWindow = /^([01]\d|2[0-3]):[0-5]\d-(([01]\d|2[0-3]):[0-5]\d|24:00)$/;
-    if (packet.candidateRoster.some((row) => !dutyWindow.test(row.shift || "") || !dutyWindow.test(row.lunch || ""))) errors.push("candidate_roster_shift_and_lunch_required");
+    if (roster.some((row) => !dutyWindow.test(row?.shift || "") || !dutyWindow.test(row?.lunch || ""))) errors.push("candidate_roster_shift_and_lunch_required");
     const slotPolicy = packet.operationalCorrections?.scheduleSlotPolicy;
     if (slotPolicy?.currentSchedule !== "PRESERVE_ALL_ORIGINAL_NAMES_LOCATIONS_DAYS_SHIFTS_AND_LUNCHES"
       || slotPolicy?.uncertainStaffing !== "RETAIN_ORIGINAL_SCHEDULE_UNTIL_A_CONFIRMED_CHANGE"

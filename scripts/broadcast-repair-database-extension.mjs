@@ -3,16 +3,21 @@ export async function run({fixture,pool,save,assertFrozen}){
  const sender='bc180000-0000-4000-8000-000000000101',key='root-concurrent-original';
  await fixture.assertOwned();assertFrozen();
  await pool.query("insert into public.msg_users(id,display_name,role,is_active) values($1,'F18 owned concurrent synthetic manager','manager',true)",[sender]);
- const clients=await Promise.all([pool.connect(),pool.connect()]);
+ const clients=[];
  const calls=[];let results;
  try{
-  await Promise.all(clients.map(async(c,i)=>{await c.query('begin');await c.query('set local role service_role');await c.query("set local statement_timeout='15000ms'");calls.push({client:i,pid:(await c.query('select pg_backend_pid() pid')).rows[0].pid});}));
+  clients.push(await pool.connect());
+  clients.push(await pool.connect());
+  const setup=await Promise.allSettled(clients.map(async(c,i)=>{await c.query('begin');await c.query('set local role service_role');await c.query("set local statement_timeout='15000ms'");calls.push({client:i,pid:(await c.query('select pg_backend_pid() pid')).rows[0].pid});}));
+  for(const entry of setup)if(entry.status==="rejected")throw entry.reason;
   assert.notEqual(calls[0].pid,calls[1].pid,'Two actual database backends required');
   // Both original calls begin before either result is awaited. The owning
   // function must serialize the key; the second sees the committed receipt.
-  results=await Promise.all(clients.map(async(c)=>{const r=await c.query('select * from public.msg_broadcast_operation_v1($1::uuid,$2::text,$3::text,$4::text,false)',[sender,key,'Synthetic concurrency','One original broadcast']);await c.query('commit');return r.rows;}));
- }catch(e){await Promise.all(clients.map(c=>c.query('rollback').catch(()=>{})));throw e;}
- finally{clients.forEach(c=>c.release());}
+  const operations=await Promise.allSettled(clients.map(async(c)=>{const r=await c.query('select * from public.msg_broadcast_operation_v1($1::uuid,$2::text,$3::text,$4::text,false)',[sender,key,'Synthetic concurrency','One original broadcast']);await c.query('commit');return r.rows;}));
+  for(const entry of operations)if(entry.status==="rejected")throw entry.reason;
+  results=operations.map(entry=>entry.value);
+ }catch(e){await Promise.all(clients.map(c=>c.query('rollback').catch(error=>{c.release(error);clients[clients.indexOf(c)]=null;})));throw e;}
+ finally{clients.forEach(c=>c?.release());}
  assert.deepEqual(results[0],results[1]);assert.equal(results[0].length,1);
  const counts=(await pool.query(`select
   (select count(*)::int from public.msg_threads where created_by_user_id=$1) threads,

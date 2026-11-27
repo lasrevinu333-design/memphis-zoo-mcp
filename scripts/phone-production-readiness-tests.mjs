@@ -67,6 +67,19 @@ assert.deepEqual(DEFAULT_EXPECTED_DEVICE_IDS, [
   "KIOSK_07", "KIOSK_08", "KIOSK_09", "KIOSK_10",
 ]);
 assert.equal(MANUAL_PHYSICAL_REQUIREMENTS.length, 6);
+const futureTimestamp = new Date(Date.parse(readyRow.last_scan_at) + 24 * 60 * 60 * 1000).toISOString();
+const future = evaluatePhoneReadiness([{ ...readyRow, last_scan_at: futureTimestamp,
+  last_proximity_at: futureTimestamp, last_notification_ack_at: futureTimestamp }], {
+  expectedRelease: readyRow.frontend_version,
+  nowMs: Date.parse(readyRow.last_scan_at),
+});
+assert.equal(future.ok, false);
+assert.ok(future.devices[0].gaps.some(gap => gap.includes("accepted native NFC scan")));
+assert.ok(future.devices[0].gaps.some(gap => gap.includes("GPS proximity")));
+assert.ok(future.devices[0].gaps.some(gap => gap.includes("notification acknowledgement")));
+assert.match(PHONE_READINESS_QUERY, /context\.employee_id=d\.assigned_employee_id\s+and context\.assignment_epoch=d\.assignment_epoch/);
+assert.match(PHONE_READINESS_QUERY, /n\.employee_id=d\.assigned_employee_id\s+and n\.assignment_epoch=d\.assignment_epoch/);
+
 assert.match(PHONE_READINESS_QUERY, /begin|select/i);
 assert.match(PHONE_READINESS_QUERY, /device_auth_credentials/);
 assert.match(PHONE_READINESS_QUERY, /employee_push_registrations/);

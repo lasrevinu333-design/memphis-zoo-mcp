@@ -58,5 +58,7 @@ await makeRestoreMutationGate({required:true,supabase:{async rpc(){return {data:
  {method:'POST',path:'/collector-api/visitor-attendance'},restoreResponse,()=>assert.fail('collector bypassed paused restore'));
 check(restoreResponse.code,503,'collector POST observes restore pause');
 check(restoreResponse.body.code,'disaster_restore_in_progress','restore pause is explicit');
-assert.ok(index.indexOf('app.use(makeRestoreMutationGate(')<index.indexOf('app.post("/collector-api/visitor-attendance"'),'production middleware ordering covers collector');passed++;
+const gateIndex=index.indexOf('app.use(makeRestoreMutationGate(');
+const collectorIndex=index.indexOf('app.post("/collector-api/visitor-attendance"');
+assert.ok(gateIndex>=0&&collectorIndex>gateIndex,'production middleware ordering covers collector');passed++;
 console.log(JSON.stringify({passed,failed:0,productionWritten:false,scope:"visitor-count collector only"},null,2));
