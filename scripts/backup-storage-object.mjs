@@ -1,5 +1,5 @@
 import { createWriteStream } from 'node:fs';
-import { chmod, link, mkdtemp, rm } from 'node:fs/promises';
+import { chmod, link, mkdtemp, rm, stat } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
@@ -60,12 +60,14 @@ export async function captureBackupStorageObject({ projectRef, object, secret, o
       }
       if (count !== expected) throw Error('Downloaded Storage bytes differ from the original object size.');
     }, createWriteStream(staged, { flags: 'wx', mode: 0o600 }), { signal });
+    const captured = await stat(staged);
+    if (captured.size !== expected) throw Error('Downloaded Storage bytes differ from the original object size.');
     await chmod(staged, 0o600);
     signal.throwIfAborted();
     // The archive path appears only after complete validation. A competing
     // capture's destination is never overwritten or removed during cleanup.
     await link(staged, outputPath);
-    return expected;
+    return captured.size;
   } finally {
     if (response.body && !response.body.locked) void response.body.cancel().catch(() => {});
     if (stagingDirectory) await rm(stagingDirectory, { recursive: true, force: false });
