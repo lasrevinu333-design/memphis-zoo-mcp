@@ -3,6 +3,7 @@ import { createHmac } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import express from 'express';
+import vm from 'node:vm';
 import '../src/leadership-bootstrap.js';
 import {createGeneralJsonMiddleware} from '../src/request-json-parser.js';
 import {createMemphisResponder} from '../src/memphis-ai.js';
@@ -40,6 +41,54 @@ if(process.argv.includes('--feedback-json-verbatim-only')) {
   process.exit(0);
 }
 const api = readFileSync(resolve(root, "src/index.js"), "utf8");
+if (process.argv.includes('--guest-original-status-only')) {
+  const app = express();
+  app.use(express.json());
+  const first = api.indexOf('app.post("/guest-api/report-status"');
+  const last = api.indexOf('app.post("/guest-api/report-cleanliness"', first);
+  assert.ok(first >= 0 && last > first);
+  const original = '094f062b-66bb-4cd1-8873-e62c118d5a5c';
+  const other = 'ed8ef221-1b8c-4eb1-82bb-48033ae06f95';
+  let reads = 0;
+  let approvals = 0;
+  let limits = 0;
+  vm.runInNewContext(api.slice(first,last), {
+    app, requireGuestIssuesApproved(_req,_res,next) { approvals++; next(); },
+    publicSubmissionRateLimit(scope) {
+      assert.equal(scope,'guest');
+      return (_req,_res,next) => { limits++; next(); };
+    },
+    isUuid: id => [original,other].includes(id),
+    sqlLiteral: value => "'" + value + "'",
+    async runReadOnlySql(sql) {
+      reads++;
+      assert.match(sql,/select exists\(select 1 from public\.guest_cleanliness_reports/i);
+      assert.ok(sql.includes('operation_id = ') && sql.includes('and location_code = '));
+      if (sql.includes("'OFFLINE'")) throw Error('unavailable');
+      return [{accepted:sql.includes(original) && sql.includes("'FIRST'")}];
+    }
+  });
+  const server = app.listen(0,'127.0.0.1');
+  await new Promise(resolve => server.once('listening',resolve));
+  try {
+    for (const [id,location,status,accepted] of [
+      [original,'FIRST',200,true], [original,'OTHER',200,false], [other,'FIRST',200,false],
+      [original,'OFFLINE',503,null], ['invalid','FIRST',400,null], [original,'bad room',400,null],
+    ]) {
+      const response = await fetch('http://127.0.0.1:'+server.address().port+'/guest-api/report-status',{
+        method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({operation_id:id,location_code:location}),
+      });
+      assert.equal(response.status,status);
+      assert.equal(response.headers.get('cache-control'),'no-store');
+      const result=await response.json();
+      if (status===200) assert.deepEqual(result,{ok:true,data:{operation_id:id,accepted}});
+      else assert.equal(result.ok,false);
+    }
+    assert.equal(approvals,6);assert.equal(limits,6);assert.equal(reads,4);
+    console.log('PASS 6 local HTTP outcomes, exact original and location, 0 writes, feature/rate controls on all requests.');
+  } finally {server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}
+  process.exit(0);
+}
 const migration = readFileSync(resolve(root, "supabase/migrations/20260729225858_audit5_feedback_guest_approval_lifecycle.sql"), "utf8");
 const recoveryFenceMigration = readFileSync(resolve(root, "supabase/migrations/20260827150000_disaster_recovery_global_mutation_fence.sql"), "utf8");
 

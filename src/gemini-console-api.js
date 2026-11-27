@@ -300,7 +300,14 @@ export function createGeminiConsoleRouter({
       req.custodialGeminiContext=await cohortCall(req,'gemini_context',input);
       if (restoreOnly) {
         const target = conversation[1].toLowerCase();
-        if (!registeredConversationIds(req).includes(target)) throw Object.assign(new Error('Original conversation unavailable.'),{status:403});
+        const ids = registeredConversationIds(req);
+        if (!ids.includes(target)) {
+          if (ids.length < 100) throw Object.assign(new Error('Original conversation unavailable.'),{status:403});
+          // The listing is capped. Existing active conversations can still be
+          // authorized individually by the original registration and actor.
+          await cohortCall(req,'gemini_context',{conversation_id:target});
+          req.custodialRestoreActiveOnly = true;
+        }
         req.custodialRestoreTarget = target;
       }
       next();
@@ -527,7 +534,7 @@ export function createGeminiConsoleRouter({
       }
       mutation.beginWrite();
       let update = supabase.from("gemini_console_conversations").update(patch).eq("conversation_id", conversation.conversation_id).eq("owner_manager_id", actor.managerId);
-      if (req.custodialRestoreTarget) update = update.eq("status", conversation.status);
+      if (req.custodialRestoreTarget) update = update.eq("status", req.custodialRestoreActiveOnly ? "active" : conversation.status);
       const { data, error } = await update.select("conversation_id,title,status,created_at,updated_at,last_activity_at,draft_text,draft_updated_at").single();
       if (error) throw error;
       mutation.confirmWrite();
