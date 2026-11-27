@@ -478,6 +478,10 @@ export function installCustodialEmployeeAdminRoutes(app, { env = process.env, su
       });
       if (expired.error) throw expired.error;
 
+      const quarantineId = req.body?.scan_quarantine_id;
+      if (quarantineId !== undefined && (expectedFlow !== "recovery" || typeof quarantineId !== "string" || !validUuid(quarantineId) || quarantineId !== quarantineId.trim())) {
+        return res.status(400).json({ ok: false, code: "invalid_scan_quarantine", error: "Invalid scan quarantine identity." });
+      }
       const credentialId = crypto.randomUUID();
       const refreshSecret = crypto.randomBytes(32).toString("base64url");
       const expiresAt = new Date(Date.now() + 3650 * 86400000).toISOString();
@@ -485,6 +489,9 @@ export function installCustodialEmployeeAdminRoutes(app, { env = process.env, su
       const candidateResult = {
         device_credential: `${credentialId}.${refreshSecret}`,
         credential_id: credentialId,
+        // Only the winning encrypted result can identify the quarantine that
+        // existed before this recovery. A replay returns those original fields.
+        ...(quarantineId ? { scan_quarantine_id: quarantineId, recovery_issued_at: new Date().toISOString() } : {}),
         credential_expires_at: expiresAt,
         device_id: device.device_id,
         device_name: device.device_name,

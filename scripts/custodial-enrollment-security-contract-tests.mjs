@@ -224,12 +224,24 @@ try {
   assert.equal(operations.get(operationId).confirmed, true);
 
   const recoveryId = "20000000-0000-4000-8000-000000000002";
+  const quarantineId = "24000000-0000-4000-8000-000000000042";
   const recovery = await request("/custodial-device-auth/recover", {
-    body: { operation_id: recoveryId, flow: "recovery", device_id: "KIOSK_02", enrollment_code: "23456789" },
+    body: { operation_id: recoveryId, flow: "recovery", device_id: "KIOSK_02", enrollment_code: "23456789", scan_quarantine_id: quarantineId },
     headers: { "idempotency-key": recoveryId },
   });
   assert.equal(recovery.status, 200);
   assert.equal(recovery.body.data.flow, "recovery");
+  assert.equal(recovery.body.data.scan_quarantine_id, quarantineId);
+  assert.ok(Number.isFinite(Date.parse(recovery.body.data.recovery_issued_at)));
+  const resumedRecovery = await request("/custodial-device-auth/recover", {
+    body: { operation_id: recoveryId, flow: "recovery", device_id: "KIOSK_02", enrollment_code: "23456789", scan_quarantine_id: "24000000-0000-4000-8000-000000000043" },
+    headers: { "idempotency-key": recoveryId },
+  });
+  assert.equal(resumedRecovery.status, 200);
+  assert.equal(resumedRecovery.body.data.replayed, true);
+  assert.equal(resumedRecovery.body.data.scan_quarantine_id, quarantineId);
+  assert.equal(resumedRecovery.body.data.recovery_issued_at, recovery.body.data.recovery_issued_at);
+  assert.equal(first.body.data.recovery_issued_at, undefined);
 
   const mismatchedKey = await request("/custodial-device-auth/enroll", {
     body: { ...enrollmentBody, operation_id: "20000000-0000-4000-8000-000000000003" },
