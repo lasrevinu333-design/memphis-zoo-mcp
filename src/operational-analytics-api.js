@@ -210,7 +210,7 @@ export function installOperationalAnalyticsRoutes(app, { env = process.env, supa
 
   app.get("/analytics-api/cleaning-performance", configured, requireCustodialRead, async (req, res) => {
     try {
-      let query = db.from("v_cleaning_performance_comparison").select("*");
+      let query = db.from("v_insights_cleaning_performance_comparison").select("*");
       if (validUuid(req.query?.employee_id)) query = query.eq("employee_id", String(req.query.employee_id));
       if (validUuid(req.query?.location_id)) query = query.eq("location_id", String(req.query.location_id));
       if (req.query?.location_code) query = query.eq("location_code", clip(req.query.location_code, 80).toUpperCase());
@@ -240,7 +240,7 @@ export function installOperationalAnalyticsRoutes(app, { env = process.env, supa
 
   app.get("/analytics-api/session-facts", configured, requireCustodialRead, async (req, res) => {
     try {
-      let query = db.from("v_cleaning_session_facts").select("*");
+      let query = db.from("v_insights_cleaning_session_facts").select("*");
       if (validUuid(req.query?.employee_id)) query = query.eq("employee_id", String(req.query.employee_id));
       if (validUuid(req.query?.location_id)) query = query.eq("location_id", String(req.query.location_id));
       if (req.query?.location_code) query = query.eq("location_code", clip(req.query.location_code, 80).toUpperCase());

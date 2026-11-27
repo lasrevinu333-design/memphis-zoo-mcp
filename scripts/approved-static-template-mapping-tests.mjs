@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
+import {readHistoricalOwnerConfig} from './fixtures/historical-owner-config-source.mjs';
 import {createHash} from 'node:crypto';
 import {isDeepStrictEqual} from 'node:util';
 import {contentDigest,snapshotDatedRosterSlot,installStaticWeeklySha256HexAccelerator} from '../src/static-weekly-schedule-model.js';
@@ -12,7 +12,7 @@ import {loadFullNineV6Source} from './fixtures/full-nine-v6-source.mjs';
 const started=performance.now(),deadline=createStaticWeeklyDeadline(60_000);
 const sha=x=>createHash('sha256').update(x).digest('hex');
 installStaticWeeklySha256HexAccelerator(sha);
-const configBytes=fs.readFileSync(new URL('../config/custodial-six-person-static-20261005.json',import.meta.url));
+const configBytes=readHistoricalOwnerConfig();
 assert.equal(sha(configBytes),'40da4e1d4cce52b2361b5403b7e5e4477ca00def0fd3649a1d76dacb48422f30');
 const config=JSON.parse(configBytes),clone=structuredClone;
 let checks=0;
@@ -251,8 +251,8 @@ check('all physical members/windows/IDs and field order retained except ownerSlo
 });
 const dated=clone(changed);dated.selection.kind='DATED_ABSENCE';const datedResult=map(dated);
 check('dated mapping preserves all unrelated days and original exceptions',()=>{assert.deepEqual(datedResult.candidateSource.version.assignments.filter(r=>r.dayOfWeek!==1),source.version.assignments.filter(r=>r.dayOfWeek!==1));assert.deepEqual(datedResult.candidateSource.exceptions,source.exceptions);});
-for(const field of ['lunch','shift','acceptedRouteAnchorLocationId','qualifications','restrictions'])check(`${field} incompatibility fails without solver fallback`,()=>{
- const a=clone(base);for(const r of a.currentSource.version.slotAvailability.filter(r=>r.slotId===kaili)){
+for(const field of ['lunch','shift','acceptedRouteAnchorLocationId','qualifications','restrictions'])check(`dated ${field} incompatibility fails without solver fallback`,()=>{
+ const a=clone(base);a.selection.kind='DATED_ABSENCE';for(const r of a.currentSource.version.slotAvailability.filter(r=>r.slotId===kaili)){
   if(field==='lunch')r.lunch={start:'11:00',end:'12:00'};else if(field==='shift')r.shift={start:'10:00',end:'17:00'};
   else if(field==='acceptedRouteAnchorLocationId')r[field]='unknown-anchor';else if(field==='qualifications')r[field]=[];else r[field]=[source.version.assignments.find(w=>w.ownerSlotId===kaili).locationId];
  }

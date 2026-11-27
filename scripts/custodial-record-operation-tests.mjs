@@ -20,6 +20,7 @@ const receipt={session_id:sessionId,operation_id:operationId,correction_id:corre
 let revoked=false,failAt='',actorChange={},connections=[],legacy=[],fetches=[],recorded=false,resultOverride=undefined;
 const database={connect:async()=>{const calls=[];connections.push(calls);return{query:async(sql,args)=>{calls.push({sql,args});if(failAt&&sql.includes(failAt))throw Object.assign(Error('Synthetic failure; never expose this detail'),{code:'42501'});
  if(sql.includes('bind_verified_request'))return{rows:[{actor:{...expected,policy_version:1,claimed_account_id:raw.claimedAccount.accountId,request_id:args[3],custodialManagementAdmin:true,...actorChange}}]};
+ if(sql.includes('custodial_leadership_insights_archive_v1'))return{rows:[{result:resultOverride}]};
  if(sql.includes('record_operation_v1')){const selected=JSON.parse(args[4]);let result;
   if(resultOverride!==undefined)result=resultOverride;
   else if(args[3]==='correct'){recorded=true;result={...receipt,operation_id:selected.operation_id,session_id:selected.session_id};}
@@ -111,6 +112,42 @@ await test('unfinished work uses the signed companion with CSRF only for the exp
  assert.deepEqual(JSON.parse(connections.at(-1)[5].args[4]),{notice_id:noticeId,operation_id:op,reason:options.value.reason});
  resultOverride={found:true,notice_id:noticeId,operation_id:op};r=await route(request({method:'GET',path:'/admin-api/custodial/unfinished-work/:noticeId/operations/:operationId',params:{noticeId,operationId:op},csrfValue:''}));assert.equal(r.statusCode,200);assert.equal(connections.at(-1)[5].args[3],'unfinished_work_outcome');
  for(const value of [{notice_id:noticeId,operation_id:op,reason:''},{notice_id:noticeId,operation_id:op,reason:'ok',manager_id:id()}])assert.throws(()=>validateRecordOperation('clear_unfinished_work',value));
+ resultOverride=undefined;
+});
+await test('selected Insights archives use exact manager, bounded original selection and CSRF on each action',async()=>{
+ const original=id(),digest='c'.repeat(64),selection={session_id:sessionId,session_uuid:opaque};
+ const reference={preview_id:original,preview_digest:digest};
+ const prepared={preview_id:original,selections:[selection],reason:'Selected test session'};
+ for(const [action,value] of [['preview',prepared],['confirm',reference],['status',reference]]){
+  const options={method:'POST',path:'/admin-api/custodial/insights/archive/'+action,value,op:original};
+  const before=connections.length;
+  assert.equal((await route(request({...options,csrfValue:''}))).statusCode,403);
+  assert.equal(connections.length,before);
+  resultOverride={state:action==='preview'?'PREVIEW':'ARCHIVED',...reference};
+  const result=await route(request(options));
+  assert.equal(result.statusCode,200,JSON.stringify(result.body));
+  assert.equal(result.body.contract_version,'insights.archive.v1');
+  assert.deepEqual(result.body.data,resultOverride);
+  const effect=connections.at(-1).find(q=>q.sql.includes('custodial_leadership_insights_archive_v1'));
+  assert.deepEqual(effect.args.slice(0,4),[raw.cohort.principalId,raw.registrationId,raw.browserId,action]);
+  assert.deepEqual(JSON.parse(effect.args[4]),value);
+  const invalid=await route(request({...options,value:{...value,manager_id:id()}}));
+  assert.equal(invalid.statusCode,422);
+ }
+ for(const selections of [[],[selection,selection],Array.from({length:21},()=>({...selection,session_id:id()}))]){
+  assert.throws(()=>validateRecordOperation('insights_archive_preview',{...prepared,selections}));
+ }
+ const routes=[],calls=[];
+ installCustodialRecordRoutes({get(){},post:(path,...stack)=>routes.push({path,stack})},{
+  requireOpsManagerAuth(){},requireOpsManagerWrite(){},managerId:req=>req.memphisAuth.manager_id,
+  backendSecret:()=>'offline-fixture',runRpc:async(...args)=>{calls.push(args);return reference;}
+ });
+ const named=request({value:reference});named.memphisAuth={auth_mode:'trusted_device',manager_id:id()};
+ const responseForNamed=response();
+ await routes.find(r=>r.path.endsWith('/insights/archive/confirm')).stack.at(-1)(named,responseForNamed);
+ assert.equal(responseForNamed.statusCode,200);
+ assert.deepEqual(calls,[['custodial_named_insights_archive_v1',{p_manager_id:named.memphisAuth.manager_id,
+  p_backend_execution_secret:'offline-fixture',p_action:'confirm',p_input:reference}]]);
  resultOverride=undefined;
 });
 console.log(JSON.stringify({status:'PASS',passed,cases,scope:'Real signed/current authentication, exact installed routes/private companion, fixed bridge and same-client transaction orchestration; SQL modeled, no socket/database/provider/build; development checks only, not independent acceptance.'}));
