@@ -2470,7 +2470,7 @@ installLeadershipHttpRoutes(app, { supabase: supabaseAdmin });
 installCustodialEmployeeAdminRoutes(app, { supabase: supabaseAdmin, requireEmployeeDeviceCredential });
 const managerNotificationRuntime = installManagerNotificationRoutes(app, { supabase: supabaseAdmin });
 app.get('/manager-notifications-api/history', requireOpsManagerAuth, makeManagerNotificationHistoryHandler({ db: supabaseAdmin }));
-installEmployeeNotificationRoutes(app, {
+const employeeNotificationRuntime = installEmployeeNotificationRoutes(app, {
   supabase: supabaseAdmin,
   pushRuntime: managerNotificationRuntime,
   runReadOnlySql: async (sql) => runSupabaseReadOnlySql({ sql }).then((result) => result.rows),
@@ -3495,7 +3495,7 @@ async function gracefulShutdown(signal) {
   sseTransports.clear();
 
   const results = await Promise.allSettled([
-    httpDrain, eventMaintenanceController.stop(), geminiControlledRepairWorker.stop(), ...ownedSweeps,
+    httpDrain, eventMaintenanceController.stop(), employeeNotificationRuntime.stop(), geminiControlledRepairWorker.stop(), ...ownedSweeps,
   ]);
   clearTimeout(forcedExit);
   const failed = results.some(result => result.status === "rejected");

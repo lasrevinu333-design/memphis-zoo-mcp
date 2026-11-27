@@ -253,7 +253,8 @@ export function installEmployeeNotificationRoutes(app, {
     ? requireManager
     : (_req, res) => res.status(503).json({ ok: false, error: 'Manager authorization is not configured.' });
   const workerId = `employee-native-push-${process.pid}-${crypto.randomUUID()}`;
-  let inFlight = false;
+  let activeSweep = null;
+  let stopping = false;
 
   async function resolveAuthorizedDelivery(credential, assignmentEpoch) {
     const result = await db.rpc('mz_resolve_employee_push_delivery', {
@@ -875,19 +876,27 @@ export function installEmployeeNotificationRoutes(app, {
   }
 
   async function sweep({ limit = 25 } = {}) {
-    if (!db || !pushRuntime?.configured || inFlight) return { ok: false, skipped: inFlight ? 'in_flight' : 'not_configured' };
-    inFlight = true;
+    if (stopping) return { ok: false, skipped: 'stopping' };
+    if (!db || !pushRuntime?.configured || activeSweep) return { ok: false, skipped: activeSweep ? 'in_flight' : 'not_configured' };
+    activeSweep = runSweep(limit);
+    try { return await activeSweep; } finally { activeSweep = null; }
+  }
+
+  async function runSweep(limit) {
     // One bounded preparation pass in the existing sweep, not another timer.
     // It never delays current human-message delivery or authorizes native send.
     const schedulePreparation = prepareNativeScheduleSourceJobs({ db });
     const departurePreparation = prepareNativeScheduleSourceJobs({ db, departure: true });
     try {
       const now = new Date().toISOString();
-      const [eventsEnqueued, locationsEnqueued, lunchEnqueued] = await Promise.all([
+      const enqueueResults = await Promise.allSettled([
         db.rpc('mz_enqueue_employee_event_pushes', { p_now: now }),
         db.rpc('mz_enqueue_employee_location_pushes', { p_now: now }),
         db.rpc('mz_enqueue_employee_lunch_coverage_pushes', { p_now: now }),
       ]);
+      const failedEnqueue = enqueueResults.find(result => result.status === 'rejected');
+      if (failedEnqueue) throw failedEnqueue.reason;
+      const [eventsEnqueued, locationsEnqueued, lunchEnqueued] = enqueueResults.map(result => result.value);
       if (eventsEnqueued.error) throw eventsEnqueued.error;
       if (locationsEnqueued.error) throw locationsEnqueued.error;
       if (lunchEnqueued.error) throw lunchEnqueued.error;
@@ -897,6 +906,7 @@ export function installEmployeeNotificationRoutes(app, {
       if (ready.error) throw ready.error;
       const jobs = [];
       for (const candidate of ready.data || []) {
+        if (stopping) break;
         const claimed = await db.rpc('claim_operational_notification_job_by_key', {
           p_job_key: candidate.job_key, p_worker_id: workerId, p_lease_seconds: 120,
         });
@@ -938,7 +948,7 @@ export function installEmployeeNotificationRoutes(app, {
     } finally {
       // Keep the existing single-flight lifecycle until its bounded source
       // work settles, including an unrelated ordinary-lane failure.
-      try { await Promise.all([schedulePreparation, departurePreparation]); } finally { inFlight = false; }
+      await Promise.all([schedulePreparation, departurePreparation]);
     }
   }
 
@@ -949,7 +959,12 @@ export function installEmployeeNotificationRoutes(app, {
 
   const timer = setInterval(() => { void sweep().catch((error) => console.error('employee native push sweep failed:', error)); }, SWEEP_MS);
   timer.unref?.();
-  const runtime = { sweep, deliverClaimedJob, configured: Boolean(db && pushRuntime?.configured) };
+  function stop() {
+    stopping = true;
+    clearInterval(timer);
+    return activeSweep ?? Promise.resolve();
+  }
+  const runtime = { sweep, stop, deliverClaimedJob, configured: Boolean(db && pushRuntime?.configured) };
   runtimeByApp.set(app, runtime);
   return runtime;
 }

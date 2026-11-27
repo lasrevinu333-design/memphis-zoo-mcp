@@ -123,7 +123,7 @@
     "manager-inspection:readiness": "node scripts/manager-inspection-readiness.mjs",
     "device-security:password": "node scripts/device-security-password-admin.mjs",
     "test:manager-notifications": "node scripts/manager-notification-contract-tests.mjs && node scripts/lunch-delivery-failure-contract-tests.mjs",
-    "test:employee-notifications": "node scripts/employee-notification-contract-tests.mjs && node scripts/completed-cleaning-reminder-dispatch-tests.mjs",
+    "test:employee-notifications": "node scripts/employee-notification-contract-tests.mjs && node scripts/employee-notification-shutdown-tests.mjs && node scripts/completed-cleaning-reminder-dispatch-tests.mjs",
     "test:batch2": "node scripts/batch-2-event-messenger-cutover-tests.mjs",
     "test:batch2-db": "node scripts/batch-2-event-messenger-cutover-database-tests.mjs",
     "release:live:check": "node scripts/live-release-alignment-check.mjs",
