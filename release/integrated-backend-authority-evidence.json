@@ -215,7 +215,7 @@
       {
         "path": ".github/workflows/production-disaster-recovery-backup.yml",
         "mode": "100644",
-        "object_id": "b202af9de9eb7be3927e9300f3a5ae21260736c2"
+        "object_id": "af5e0393313e866354a9ae4dd37d53ceef60a12a"
       },
       {
         "path": ".github/workflows/production-release-deployment-record.yml",
@@ -960,7 +960,7 @@
       {
         "path": "release/schema-alignment-input.json",
         "mode": "100644",
-        "object_id": "96add6786c1ffd855202dbfe58555e671687c287"
+        "object_id": "be2989a82d4a718b550c9d07e4b44be6056470e5"
       },
       {
         "path": "release/target-capture-source/20261021111917_dashboard_application_reader_operational_day_repair.sql",
@@ -1068,6 +1068,16 @@
         "object_id": "421c0c9756c9b3ec10dd0918ce510f39615495a8"
       },
       {
+        "path": "scripts/backup-storage-object-tests.mjs",
+        "mode": "100644",
+        "object_id": "db0b1bf87e9b3d36d11253b0eb58b4fb6826aeef"
+      },
+      {
+        "path": "scripts/backup-storage-object.mjs",
+        "mode": "100644",
+        "object_id": "b03d88a449cf5547315f04a4e334a20c7b75daea"
+      },
+      {
         "path": "scripts/batch-2-event-messenger-cutover-database-tests.mjs",
         "mode": "100644",
         "object_id": "41c7abfe7f887e9ba984d65b9ceacc410a342a55"
@@ -1171,6 +1181,11 @@
         "path": "scripts/current291-production-plan-source-tests.mjs",
         "mode": "100644",
         "object_id": "75fad6b385e72a72df1208525a6eaafb50e7703f"
+      },
+      {
+        "path": "scripts/current429-release-binding.mjs",
+        "mode": "100644",
+        "object_id": "d5aa2c14d385347778c2b20fa4f6e250d2d59aa7"
       },
       {
         "path": "scripts/custodial-atomic-commit-database-tests.mjs",
@@ -1346,6 +1361,11 @@
         "path": "scripts/empty-database-rebuild-check.mjs",
         "mode": "100644",
         "object_id": "65fb3a675ed618fa924cc2d52a51931c811791e5"
+      },
+      {
+        "path": "scripts/equal-content-storage-provider-tests.mjs",
+        "mode": "100644",
+        "object_id": "3e631abfae32e00400f60c408ed23a7d4e64a6fb"
       },
       {
         "path": "scripts/event-notification-retention-contract-tests.mjs",
@@ -1875,7 +1895,7 @@
       {
         "path": "scripts/observe-production-release-availability.mjs",
         "mode": "100644",
-        "object_id": "5943a575e9a990ab98fa18d91a0d9bb1d2416eb7"
+        "object_id": "5d5012567805160f57b69fb7c763630471a54fae"
       },
       {
         "path": "scripts/oc24-candidate-diagnostics-proof.mjs",
@@ -2005,7 +2025,7 @@
       {
         "path": "scripts/production-backup.mjs",
         "mode": "100644",
-        "object_id": "3012a07d046b5a2d28fec2d46e1df0118d56178b"
+        "object_id": "be1c5cbf39374b440c39e163f4c9870abbbfdfe8"
       },
       {
         "path": "scripts/production-database-credential-bridge.mjs",
@@ -2285,7 +2305,7 @@
       {
         "path": "scripts/run-official-local-storage-rehearsal.mjs",
         "mode": "100644",
-        "object_id": "4b3e01e664984a71494e6805c8e8adc8c02427cf"
+        "object_id": "465d1585f1d96ce05d7c8bd453058b1acd4f4542"
       },
       {
         "path": "scripts/run-production-backup-migration-rehearsal.sh",
@@ -2660,7 +2680,7 @@
       {
         "path": "scripts/static-weekly-schedule-authority-closure-tests.mjs",
         "mode": "100644",
-        "object_id": "095cb54892a4112be97866989a9de46d8c197438"
+        "object_id": "592255bb2c29080abc6dd624e95fe714f38f9276"
       },
       {
         "path": "scripts/static-weekly-schedule-authority-v3-tests.mjs",
@@ -2766,6 +2786,11 @@
         "path": "scripts/verified-visit-reminder-database-tests.mjs",
         "mode": "100644",
         "object_id": "c8f15fb1cb73e5a6696e0cc210fe445e44c2a728"
+      },
+      {
+        "path": "scripts/verify-exact-pages-assets.mjs",
+        "mode": "100644",
+        "object_id": "42e6105fbcb634989c8898acb34fe7f74580773d"
       },
       {
         "path": "scripts/verify-isolated-rehearsal-backend-dependencies.sh",
@@ -5743,7 +5768,7 @@
         "object_id": "017e9f51b1e7e62fbf534830224101a49cfde99b"
       }
     ],
-    "authority_path_count": 1123,
+    "authority_path_count": 1128,
     "migration_path_count": 294,
     "generated_evidence_excluded_path": "release/integrated-backend-authority-evidence.json",
     "binding": "The executable cutover gate verifies one external Ed25519-signed release attestation, deterministically enumerates every tracked entry in its exact backend tree, rejects non-regular or symlink authority entries and forbidden index flags, compares every worktree byte sequence and mode with its exact tree blob and mode, and separately verifies this generated evidence file against the signed digest and exact tree blob."
