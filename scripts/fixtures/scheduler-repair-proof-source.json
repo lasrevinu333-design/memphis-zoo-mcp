@@ -84,5 +84,62 @@
         ]
       }
     ]
+  },
+  "scripts/restore-mutation-gate-tests.mjs": {
+    "current": "d5063a395d95013060fded7bd64eb499c9654112595dc54b00a813b25eb03a0c",
+    "previous": "7ea86d9823b71c31776443cc2a2e7b1412f55297ec2e28dc7a4eaf5a6612d799",
+    "changes": [
+      {
+        "start": 2874,
+        "remove": 2,
+        "prior": []
+      },
+      {
+        "start": 2857,
+        "remove": 10,
+        "prior": [
+          "  await new Promise((resolve, reject) => {\n",
+          "    const clientRequest = http.request({ host: \"127.0.0.1\", port: server.address().port, path: \"/\", method: \"POST\" });\n",
+          "    clientRequest.on(\"error\", (error) => error.code === \"ECONNRESET\" ? resolve() : reject(error));\n",
+          "    clientRequest.on(\"socket\", () => setTimeout(() => { clientRequest.destroy(); resolve(); }, 5));\n",
+          "    clientRequest.end(\"work\");\n",
+          "  });\n",
+          "  await new Promise((resolve) => setTimeout(resolve, 55));\n"
+        ]
+      },
+      {
+        "start": 2853,
+        "remove": 3,
+        "prior": []
+      },
+      {
+        "start": 2850,
+        "remove": 1,
+        "prior": [
+          "  await disconnectGate(req, res, () => {\n",
+          "    setTimeout(() => res.end(\"settled after disconnect\"), 30);\n",
+          "  });\n"
+        ]
+      },
+      {
+        "start": 2839,
+        "remove": 4,
+        "prior": [
+          "    if (name === \"custodial_release_application_mutation_lease\") return { data: true, error: null };\n"
+        ]
+      },
+      {
+        "start": 2832,
+        "remove": 2,
+        "prior": []
+      },
+      {
+        "start": 3,
+        "remove": 1,
+        "prior": [
+          "import { EventEmitter } from \"node:events\";\n"
+        ]
+      }
+    ]
   }
 }

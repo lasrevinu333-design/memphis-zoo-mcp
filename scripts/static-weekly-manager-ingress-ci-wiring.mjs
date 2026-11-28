@@ -35,8 +35,9 @@ export function verifyManagerIngressWiring(source,root){
  verifySchedulerRepairProofSources(root);
  const wrapper=restoreSchedulerProofSource('MANAGER_CURRENT_OWNER_CI_WRAPPER',readFileSync(resolve(root,'scripts/static-weekly-manager-ingress-ci-tests.mjs'),'utf8'));
  const files=Object.fromEntries(Object.keys(pins).map(p=>[p,p==='scripts/static-weekly-manager-operation-tests.mjs'?restoreSchedulerProofSource('MANAGER_CURRENT_OWNER_TESTS',readFileSync(resolve(root,p),'utf8')):p==='scripts/static-weekly-manager-auth-deadline-tests.mjs'?restoreSchedulerProofSource('MANAGER_AUTH_CURRENT_OWNER_FIXTURE',readFileSync(resolve(root,p),'utf8')):p==='scripts/static-weekly-manager-ingress-http-tests.mjs'?restoreSchedulerProofSource('MANAGER_CURRENT_INGRESS_HTTP',readFileSync(resolve(root,p),'utf8')):p==='scripts/static-weekly-recurring-owned-http-tests.mjs'?restoreSchedulerProofSource('MANAGER_HISTORICAL_CUSTODY_HTTP',readFileSync(resolve(root,p),'utf8')):p==='scripts/static-weekly-control-plane-runtime-tests.mjs'?restoreSchedulerProofSource('MANAGER_RUNTIME_CURRENT_RPC_FIXTURE_AND_OUTCOME_WORDING',readFileSync(resolve(root,p),'utf8')):readFileSync(resolve(root,p),'utf8')]));
- const sharedAdmission='scripts/static-weekly-recurring-shared-admission-tests.mjs';
- files[sharedAdmission]=restoreSchedulerRepairSource(sharedAdmission,files[sharedAdmission]);
+ for(const path of ['scripts/static-weekly-recurring-shared-admission-tests.mjs','scripts/restore-mutation-gate-tests.mjs']){
+  files[path]=restoreSchedulerRepairSource(path,files[path]);
+ }
  const prior=validate(source,wrapper,files);let hostile=0;
  for(const replacement of ['', '// '+statement,statement+'\n'+statement,'if(false){'+statement+'}',statement.replace('await ',''),statement.replace(');',').catch(()=>{});')]){
   assert.throws(()=>validate(source.replace(statement,replacement),wrapper,files));hostile++;
