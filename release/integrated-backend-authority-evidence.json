@@ -1,7 +1,7 @@
 {
   "artifact": "integrated-backend-authority-release-evidence.v2",
   "release_id": "release-2026.07.19.custodial-v3.12",
-  "frontend_commit_sha": "9b12ddc4a2c4e672168f0004c0f8a849e629cf22",
+  "frontend_commit_sha": "3ad57489ddee0fb41ff15a5106d205fe1c5fa187",
   "frontend_commit_state": "final_pair_bound",
   "schema_fingerprint": "fea262d4eb49204e7c920662cef476c36015c28330435cafd238a358defd79dc",
   "frontend_source_fingerprint": "fea262d4eb49204e7c920662cef476c36015c28330435cafd238a358defd79dc",
@@ -1514,7 +1514,7 @@
       {
         "path": "release/frontend-release-manifest.json",
         "mode": "100644",
-        "object_id": "cb071ce098c52dab6869cb2c3a16c9a151b12457"
+        "object_id": "11afb17f9270f6869c3b50403c9b7fa24c037eaf"
       },
       {
         "path": "release/installed-source/20261006031304_custodial_owner_delegated_actions.sql",
@@ -1924,7 +1924,7 @@
       {
         "path": "release/schema-alignment-input.json",
         "mode": "100644",
-        "object_id": "be2989a82d4a718b550c9d07e4b44be6056470e5"
+        "object_id": "5051ab44ed9d4d48cdb39f33439313b8a26948a4"
       },
       {
         "path": "release/schema-evidence/EIGHT_ACTIVE302_EXACT_CAPTURE_SOURCE_F85E.mjs",
@@ -2647,6 +2647,11 @@
         "object_id": "325a2d087a3a9cf42604ab314374ef30e84e13c9"
       },
       {
+        "path": "scripts/approved-manual-projection-outcome-http-tests.mjs",
+        "mode": "100644",
+        "object_id": "431e13cad074f004a1da57632eb417a7b97f1562"
+      },
+      {
         "path": "scripts/approved-manual-recurring-delivery-tests.mjs",
         "mode": "100644",
         "object_id": "5020342be580748073083522e7834a18f315eaad"
@@ -2689,7 +2694,7 @@
       {
         "path": "scripts/approved-static-template-control-plane-tests.mjs",
         "mode": "100644",
-        "object_id": "5bc7f52b942da909f2c7032e443c71809e7ddd54"
+        "object_id": "48784619d8f9b09d4aab752083def1e218144ed7"
       },
       {
         "path": "scripts/approved-static-template-mapping-tests.mjs",
@@ -2770,6 +2775,16 @@
         "path": "scripts/backup-release-schema-binding.mjs",
         "mode": "100644",
         "object_id": "421c0c9756c9b3ec10dd0918ce510f39615495a8"
+      },
+      {
+        "path": "scripts/backup-storage-object-tests.mjs",
+        "mode": "100644",
+        "object_id": "db0b1bf87e9b3d36d11253b0eb58b4fb6826aeef"
+      },
+      {
+        "path": "scripts/backup-storage-object.mjs",
+        "mode": "100644",
+        "object_id": "b03d88a449cf5547315f04a4e334a20c7b75daea"
       },
       {
         "path": "scripts/batch-2-event-messenger-cutover-database-tests.mjs",
@@ -3244,7 +3259,7 @@
       {
         "path": "scripts/custodial-record-operation-tests.mjs",
         "mode": "100644",
-        "object_id": "b4fbb1dab5901926a5d25431285ccd9af264b6ed"
+        "object_id": "07cb0d121a632d18282b25080a16ff81587e7320"
       },
       {
         "path": "scripts/custodial-repair-contract-tests.mjs",
@@ -3382,6 +3397,11 @@
         "object_id": "73e5c032ec64de82e02d49438ff9f2196169acf8"
       },
       {
+        "path": "scripts/employee-events-bigint-auth-tests.mjs",
+        "mode": "100644",
+        "object_id": "a905610c38b2b96b5af9a8e1f4e6cc3db3c8aea5"
+      },
+      {
         "path": "scripts/employee-home-reader-rls-tests.mjs",
         "mode": "100644",
         "object_id": "e23ef05cd67c367a21f85fdc3937938f3a6b15b5"
@@ -3440,6 +3460,11 @@
         "path": "scripts/empty-database-rebuild-check.mjs",
         "mode": "100644",
         "object_id": "bd7f28b67af15c490fa6fc946c14a28b8adec15d"
+      },
+      {
+        "path": "scripts/equal-content-storage-provider-tests.mjs",
+        "mode": "100644",
+        "object_id": "3e631abfae32e00400f60c408ed23a7d4e64a6fb"
       },
       {
         "path": "scripts/event-count-cross-surface-contract-tests.mjs",
@@ -3739,7 +3764,7 @@
       {
         "path": "scripts/fixtures/current-foundation-source-successor.mjs",
         "mode": "100644",
-        "object_id": "05b228f32b22363a38a72787e28d94fbbb283ae1"
+        "object_id": "91e4613b10f554c2e04ee82fb19cef71a124951a"
       },
       {
         "path": "scripts/fixtures/current-manager-219-source.mjs",
@@ -4367,6 +4392,11 @@
         "object_id": "d642c3eb4d4af9504682298b66b2290bbf36aa88"
       },
       {
+        "path": "scripts/fixtures/mcp-oauth-legacy-pre-ledger.js.txt",
+        "mode": "100644",
+        "object_id": "44cd52c88fb45eb5f51dc72353f1347b9c938666"
+      },
+      {
         "path": "scripts/fixtures/native-alert-wire-fixture.mjs",
         "mode": "100644",
         "object_id": "a4e973da9eb15590bac09f6439f79cbd7f7669f1"
@@ -4564,7 +4594,7 @@
       {
         "path": "scripts/fixtures/reminder-timing-source-successor.mjs",
         "mode": "100644",
-        "object_id": "4ca59d4713efee9d322ab584046742810b4484a7"
+        "object_id": "2806610c85dc4c75c997c80645ddc3020108bf1c"
       },
       {
         "path": "scripts/fixtures/runtime-predecessor/MANIFEST.json",
@@ -4600,6 +4630,16 @@
         "path": "scripts/fixtures/runtime-predecessor/static-weekly-shift-end-derivation.js",
         "mode": "100644",
         "object_id": "3b230feac74ebe8b27d11946b1b2c5d2b15eaa5c"
+      },
+      {
+        "path": "scripts/fixtures/scheduler-repair-proof-source.json",
+        "mode": "100644",
+        "object_id": "ba7f2d6ae4793214c43e25f856bace41664600bf"
+      },
+      {
+        "path": "scripts/fixtures/scheduler-repair-proof-source.mjs",
+        "mode": "100644",
+        "object_id": "4f4fd5a779393c9ac583cc2d99f94bbcd72e273f"
       },
       {
         "path": "scripts/fixtures/scheduler-runtime-source-successor.json",
@@ -4769,12 +4809,12 @@
       {
         "path": "scripts/fixtures/static-weekly-compiler-runtime-test-worker.mjs",
         "mode": "100644",
-        "object_id": "ede0fc76cb2cb39e8e54bbf8974686bbaf19049b"
+        "object_id": "aefcf9a9a6e80c8e33281675ea7fd0aeac6aea31"
       },
       {
         "path": "scripts/fixtures/static-weekly-control-plane-runtime-before-pattern-retirement.mjs",
         "mode": "100644",
-        "object_id": "b362566e364024e5d25aeb89795c39f9360de511"
+        "object_id": "c3a3303ae44c9f9c675c559e8348a0ba58a2db88"
       },
       {
         "path": "scripts/fixtures/static-weekly-manager-operation-before-general-owner.mjs",
@@ -5269,7 +5309,7 @@
       {
         "path": "scripts/mcp-oauth-durable-family-tests.mjs",
         "mode": "100644",
-        "object_id": "6c5990cbc50c0183531f05567bcd48926e9c783b"
+        "object_id": "7facfbe9ffba315f5e518887868f4b88098df5db"
       },
       {
         "path": "scripts/mcp-retained-outlook-registration-contract-tests.mjs",
@@ -6059,7 +6099,7 @@
       {
         "path": "scripts/oc24-coverall-print-tests.mjs",
         "mode": "100644",
-        "object_id": "7f7ce168b65b9b3b242ea07bc8f39dec73d01b02"
+        "object_id": "4aaae5b937308888dd14fd96b447715917f79fff"
       },
       {
         "path": "scripts/oc24-gregory-lunch-analysis.mjs",
@@ -6289,7 +6329,7 @@
       {
         "path": "scripts/production-backup.mjs",
         "mode": "100644",
-        "object_id": "8d524268dadb805539c10fd48c26f6ed503f94bc"
+        "object_id": "d182e61fe69d50402e01482fa6ddc4fac8bd1ed8"
       },
       {
         "path": "scripts/production-database-credential-bridge.mjs",
@@ -6829,7 +6869,7 @@
       {
         "path": "scripts/run-official-local-storage-rehearsal.mjs",
         "mode": "100644",
-        "object_id": "9109461e33b2162823ad9b85da11bedf9654b8e6"
+        "object_id": "beed4a1b0b7668b04abec6a025b6d82807702500"
       },
       {
         "path": "scripts/run-production-backup-migration-rehearsal.sh",
@@ -7269,7 +7309,7 @@
       {
         "path": "scripts/staffing-command-control-plane-tests.mjs",
         "mode": "100644",
-        "object_id": "689d4d46e600447c1fc5e872faf6f3516fc7b7dc"
+        "object_id": "dbf4e534fdd9e4066fcc552b8ce54d9512c4bc1c"
       },
       {
         "path": "scripts/staffing-command-ledger-database-tests.mjs",
@@ -7309,7 +7349,7 @@
       {
         "path": "scripts/static-weekly-approved-initial-http-tests.mjs",
         "mode": "100644",
-        "object_id": "0c84863f8ddcf601bdbc8acc4c25781a9d556a92"
+        "object_id": "c09ce0ef7f905f3b317759abc8d49d077e66a2ad"
       },
       {
         "path": "scripts/static-weekly-atomic-roster-database-tests.mjs",
@@ -7324,12 +7364,12 @@
       {
         "path": "scripts/static-weekly-compiler-abort-tests.mjs",
         "mode": "100644",
-        "object_id": "2854cfa335d873554fbf830c2d56545be95683d1"
+        "object_id": "090c2e8ef158a05636cab256eda3f86a1d02793a"
       },
       {
         "path": "scripts/static-weekly-compiler-runtime-tests.mjs",
         "mode": "100644",
-        "object_id": "d3d7bb9bbd69249c9fb36b965ef78710c0616ba3"
+        "object_id": "9c9b29113f3af677de4a7aa5db6fefffa3f46186"
       },
       {
         "path": "scripts/static-weekly-control-plane-deployment-contract-tests.mjs",
@@ -7414,12 +7454,12 @@
       {
         "path": "scripts/static-weekly-dated-transition-postgres-tests.mjs",
         "mode": "100644",
-        "object_id": "04455212883dd4f5a9e57650b2ee6c8335673514"
+        "object_id": "ab55800a57433d58efa5089afeab59e91ba3a583"
       },
       {
         "path": "scripts/static-weekly-dated-transition-runtime-tests.mjs",
         "mode": "100644",
-        "object_id": "dba8e4030750c39d37d66be7c3b0f4d3a4dbfdb5"
+        "object_id": "52f01e6d0168992e1bb081e0fa1237483af8718a"
       },
       {
         "path": "scripts/static-weekly-dated-web-authority-tests.mjs",
@@ -7584,12 +7624,12 @@
       {
         "path": "scripts/static-weekly-manager-ingress-ci-tests.mjs",
         "mode": "100644",
-        "object_id": "718b46b34729a77126cb0bd2abf5e60e40686a8f"
+        "object_id": "a6fe5bae764865a8621490fe6b2c1de378e1a32c"
       },
       {
         "path": "scripts/static-weekly-manager-ingress-ci-wiring.mjs",
         "mode": "100644",
-        "object_id": "8df85628cbb790bf6671a0b34479a83a67c182da"
+        "object_id": "62d24584c5463320f0ffe8e7e803c53981b65c22"
       },
       {
         "path": "scripts/static-weekly-manager-ingress-http-tests.mjs",
@@ -7599,7 +7639,7 @@
       {
         "path": "scripts/static-weekly-manager-operation-tests.mjs",
         "mode": "100644",
-        "object_id": "550727ae05872496a9fa06d42bd62e1f82f0b55e"
+        "object_id": "a06ea2a33ccd52c501816130b354d7f93d029cd3"
       },
       {
         "path": "scripts/static-weekly-manager-read-tests.mjs",
@@ -7984,7 +8024,7 @@
       {
         "path": "scripts/static-weekly-recurring-shared-admission-tests.mjs",
         "mode": "100644",
-        "object_id": "bf62c5c4216b312218f0699ce058ed74fce72f3f"
+        "object_id": "d9ec6525cdd9a99dfcb39137649ad4479408f290"
       },
       {
         "path": "scripts/static-weekly-recurring-source-database-tests.mjs",
@@ -8654,12 +8694,12 @@
       {
         "path": "src/auth/custodial-leadership-record-operation.mjs",
         "mode": "100644",
-        "object_id": "5510e24754416d96e939cccc2921fa517dff56c2"
+        "object_id": "3a12c2c5e7292a9c25e1d227cfbfc5a6d7564e57"
       },
       {
         "path": "src/auth/custodial-leadership-runtime.js",
         "mode": "100644",
-        "object_id": "c1d090e5dac5f623be9aea06d249491564dc65e7"
+        "object_id": "b11f1ab449a61b58a1091e94591002e319c25c52"
       },
       {
         "path": "src/auth/custodial-leadership-ticket-operation.mjs",
@@ -8669,7 +8709,7 @@
       {
         "path": "src/auth/device-credential-auth.js",
         "mode": "100644",
-        "object_id": "9532dd71e8bf3e5afcdaa63b99fea87e6e57b9b6"
+        "object_id": "4b21481dc90ff1a4e8f41863a4d08e354e1218d0"
       },
       {
         "path": "src/auth/manager-permissions.js",
@@ -8784,12 +8824,12 @@
       {
         "path": "src/custodial-leadership-pin.js",
         "mode": "100644",
-        "object_id": "bbfbdb28e40da71ad8958c62e1b59a81802ec701"
+        "object_id": "72a1f1a0dd257b1df6bed6ccdbc3ce874ec11b3b"
       },
       {
         "path": "src/custodial-record-operations.mjs",
         "mode": "100644",
-        "object_id": "5fe2d88685869657dac47a629cfccedf6f9058ac"
+        "object_id": "09caedc1713f385bb623e31c3ff12fdedccea1d4"
       },
       {
         "path": "src/dashboard-release-compatibility.js",
@@ -9624,12 +9664,12 @@
       {
         "path": "src/static-weekly-control-plane-runtime.js",
         "mode": "100644",
-        "object_id": "364f8d159a492a1c4c909caee029b0497a878179"
+        "object_id": "8e590000c77d64d7dd5c2eee214b8b7b26d5be3e"
       },
       {
         "path": "src/static-weekly-control-plane.js",
         "mode": "100644",
-        "object_id": "9058a03237fa120ec9855d868283bea92c71a3eb"
+        "object_id": "27d601d90316031a44169873ad85b16b1999ec47"
       },
       {
         "path": "src/static-weekly-coverall-access.js",
@@ -9639,12 +9679,12 @@
       {
         "path": "src/static-weekly-coverall-print.js",
         "mode": "100644",
-        "object_id": "75968c0a1b9b0755f7478589ddc28f7a193bbdb5"
+        "object_id": "c3b1feb4edfa093db8b25019d5f1278645679f71"
       },
       {
         "path": "src/static-weekly-dated-transition-manager-router.js",
         "mode": "100644",
-        "object_id": "755777ccd739fb0d08c2ad1301f1d01c33a42d36"
+        "object_id": "4c4600e20eb89c965b897bf4476fe3ba6bf7c133"
       },
       {
         "path": "src/static-weekly-dated-transition-materialization.js",
@@ -9654,7 +9694,7 @@
       {
         "path": "src/static-weekly-dated-transition-postgres.js",
         "mode": "100644",
-        "object_id": "2b7026ae813fb6a34f1f23b119183d2f8a0e83f5"
+        "object_id": "d971e6b49c0bb4e5b4400a3f8d5516325ff1a2a4"
       },
       {
         "path": "src/static-weekly-fixed-ownership.js",
@@ -9689,7 +9729,7 @@
       {
         "path": "src/static-weekly-manager-operation.js",
         "mode": "100644",
-        "object_id": "5cca9ec77d17df4e8a6479b8cad8e84e3847a42d"
+        "object_id": "bb2022a355a1aedc136b956397dcc3bc1483912d"
       },
       {
         "path": "src/static-weekly-morning-planning-authority.js",
@@ -9789,7 +9829,7 @@
       {
         "path": "src/static-weekly-schedule-compiler-runtime.js",
         "mode": "100644",
-        "object_id": "31b42a9ba3dd151d91a9cb34a87b675dbe0315fc"
+        "object_id": "a863d71d1cd45f6f6d2634ce859f4dfa6e90b388"
       },
       {
         "path": "src/static-weekly-schedule-compiler-worker.js",
@@ -12177,7 +12217,7 @@
         "object_id": "017e9f51b1e7e62fbf534830224101a49cfde99b"
       }
     ],
-    "authority_path_count": 2411,
+    "authority_path_count": 2419,
     "migration_path_count": 317,
     "generated_evidence_excluded_path": "release/integrated-backend-authority-evidence.json",
     "binding": "The executable cutover gate verifies one external Ed25519-signed release attestation, deterministically enumerates every tracked entry in its exact backend tree, rejects non-regular or symlink authority entries and forbidden index flags, compares every worktree byte sequence and mode with its exact tree blob and mode, and separately verifies this generated evidence file against the signed digest and exact tree blob."
