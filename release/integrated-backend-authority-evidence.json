@@ -4634,12 +4634,12 @@
       {
         "path": "scripts/fixtures/scheduler-repair-proof-source.json",
         "mode": "100644",
-        "object_id": "ba7f2d6ae4793214c43e25f856bace41664600bf"
+        "object_id": "35d8415d539a9503fbaabcb5c84a7dfa757c2718"
       },
       {
         "path": "scripts/fixtures/scheduler-repair-proof-source.mjs",
         "mode": "100644",
-        "object_id": "4f4fd5a779393c9ac583cc2d99f94bbcd72e273f"
+        "object_id": "093b743f3b08b5abdefad106e2c57ceeb41b74e7"
       },
       {
         "path": "scripts/fixtures/scheduler-runtime-source-successor.json",
@@ -6829,7 +6829,7 @@
       {
         "path": "scripts/restore-mutation-gate-tests.mjs",
         "mode": "100644",
-        "object_id": "9f8d0ef3053d04ffbb9d25398a86fd9ca569907e"
+        "object_id": "58fa8865edfa1325cb6e0491122f425a458e56ff"
       },
       {
         "path": "scripts/restore-unvalidated-checks.mjs",
@@ -7629,7 +7629,7 @@
       {
         "path": "scripts/static-weekly-manager-ingress-ci-wiring.mjs",
         "mode": "100644",
-        "object_id": "62d24584c5463320f0ffe8e7e803c53981b65c22"
+        "object_id": "efcef8ba8e8801a98843b86889b9d1eabdaeac20"
       },
       {
         "path": "scripts/static-weekly-manager-ingress-http-tests.mjs",
