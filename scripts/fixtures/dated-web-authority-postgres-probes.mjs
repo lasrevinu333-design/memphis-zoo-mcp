@@ -32,6 +32,16 @@ export async function withRestoreFence({pool,query,operation,check,label}){
   if(actor)await actor.catch(()=>{});
  }
 }
+async function releaseProbeClient(client,primary){
+ let rollbackFailure;
+ try{await client.query('rollback');}
+ catch(error){rollbackFailure=error;}
+ finally{client.release(rollbackFailure);}
+ if(rollbackFailure){
+  if(primary)throw new AggregateError([primary,rollbackFailure],'Dated authority probe and rollback failed',{cause:primary});
+  throw rollbackFailure;
+ }
+}
 export async function correctWebAuthority({sql,query,read,pool,controller,plan,manager,rev,preview,accepted,check}){
  const employee=plan.rosterSlots.find(r=>r.personId),slot=plan.rosterSlots.find(r=>!r.personId)||employee;
  const digest=async()=> (await query('select static_weekly_digest_jsonb(custodial_dated_dependencies($1::jsonb)) digest',[JSON.stringify(plan)])).rows[0].digest;
@@ -51,16 +61,7 @@ export async function correctWebAuthority({sql,query,read,pool,controller,plan,m
    assert.equal(before,after);assert.ok(roster[column].endsWith('_web_drift'));assert.equal(roster.projection_status,'current');
    failures[kind]={digestUnchanged:true,liveOutputChanged:true,projectionStatus:roster.projection_status};
   }catch(error){primary=error;throw error;}
-  finally{
-   let rollbackFailure;
-   try{await client.query('rollback');}
-   catch(error){rollbackFailure=error;}
-   finally{client.release(rollbackFailure);}
-   if(rollbackFailure){
-    if(primary)throw new AggregateError([primary,rollbackFailure],'Dated authority probe and rollback failed',{cause:primary});
-    throw rollbackFailure;
-   }
-  }
+  finally{await releaseProbeClient(client,primary);}
  }
  check('F5 reproduced: live mutable employee code escapes the old dependency digest',()=>{});
  const allowed=()=>query("select p.proname,jsonb_agg(coalesce(r.rolname::text,'PUBLIC') order by coalesce(r.rolname::text,'PUBLIC')) roles from pg_proc p cross join lateral aclexplode(p.proacl) a left join pg_roles r on r.oid=a.grantee where p.oid in('public.static_weekly_v5_read_employee_day(date,uuid,timestamptz)'::regprocedure,'public.static_weekly_v27_read_home_time_facts(date,uuid,uuid,uuid)'::regprocedure) and a.privilege_type='EXECUTE' and a.grantee<>p.proowner group by p.proname order by p.proname");
@@ -96,7 +97,7 @@ export async function correctWebAuthority({sql,query,read,pool,controller,plan,m
  for(const row of oldRows){const actual=(await query('select to_jsonb(p) value from public.custodial_dated_publications p where publication_id=$1',[row.value.publication_id])).rows[0].value;assert.deepEqual(actual,row.value);}
  const originalDigest=await digest();
  for(const [kind,table,key,id,column] of [['employee','employees','id',employee.personId,'employee_code'],['slot','weekly_roster_slots','slot_id',slot.slotId,'slot_code']]){
-  const client=await pool.connect();try{
+  const client=await pool.connect();let primary;try{
    await client.query('begin');
    if(kind==='slot'){
     await assert.rejects(()=>client.query(`update public.${table} set ${column}=${column}||'_web_drift' where ${key}=$1`,[id]),e=>e.code==='23514'&&e.message.includes('append-only'));
@@ -109,7 +110,8 @@ export async function correctWebAuthority({sql,query,read,pool,controller,plan,m
    const state=(await client.query("select * from public.static_weekly_v6_schedule_authority_state(date '2026-10-01')")).rows[0];
    const roster=(await client.query("select * from public.static_weekly_v6_read_roster(date '2026-10-01')")).rows;
    check('actual emitted-code drift marks stale and refuses roster '+kind,()=>{assert.equal(state.projection_status,'stale_dated_dependency');assert.equal(roster.length,0);});
-  }finally{await client.query('rollback');client.release();}
+  }catch(error){primary=error;throw error;}
+  finally{await releaseProbeClient(client,primary);}
   assert.equal(await digest(),originalDigest);
  }
  const immutable=async()=> (await query("select jsonb_build_object('publications',(select jsonb_agg(p order by publication_id) from public.custodial_dated_publications p),'activations',(select jsonb_agg(a order by authority_revision) from public.custodial_dated_activations a),'receipts',(select jsonb_agg(r order by operation_key) from public.custodial_dated_receipts r)) value")).rows[0].value;

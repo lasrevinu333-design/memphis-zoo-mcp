@@ -1,0 +1,84 @@
+// Current service inputs and their exact pre-CoverAll predecessors. Historical
+// projections have no runtime effect and are admitted only for known bytes.
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
+const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
+const packagePin='96c15bb157f90f9985c5b2e2a1152c5689d670cfc3a4464216822d29396001cd',previousPackage='fda67843739193dded328d2ff03a01559b15e6f1a835dd0a7ffd137ac58ace4d',lockPin='0abad3f9217f49630e2fa709f9b5a46e11f4847c944cb3d9b4cdcc30d20e4915',previousLock='3b9f30421adbcd7261d37756b533df03372403e633ed7073a9e7703c03ab4204';
+const workflows={
+  "foundation-security-gate.yml": [
+    "7ee7eae188fba685987c9ad6da2c7b2366221ee4cd61f99f9e249449ccbb9913",
+    "27874ab563fda9f14c686e4c7a097fc2a88eb24993529f144e2f7e5501f05779"
+  ],
+  "custodial-production-repair.yml": [
+    "1f8675cfdc828f2034c252b98c51c0932fd30ba63fa026d050b68e085c4943dd",
+    "a08a53a6f914808e409acfe9d91fccc255d4ba849ce4b56d59e79fe9348d2fad"
+  ]
+};
+
+export function applicationWorkflow(source,name){
+ const pair=workflows[name];
+ if(!pair || sha(source)!==pair[0])return source;
+ const prior=source.replace(packagePin+'  package.json',previousPackage+'  package.json')
+   .replace(lockPin+'  package-lock.json',previousLock+'  package-lock.json');
+ assert.equal(sha(prior),pair[1]);
+ return prior;
+}
+
+export function applicationPackage(bytes){
+ if(sha(bytes)!==packagePin)return bytes;
+ const pkg=JSON.parse(bytes);
+ assert.equal(pkg.dependencies['@pdf-lib/fontkit'],'1.1.1');
+ delete pkg.dependencies['@pdf-lib/fontkit'];
+ pkg.scripts['test:gemini-console']=pkg.scripts['test:gemini-console'].replace(' && node scripts/gemini-turn-cancellation-tests.mjs','');
+ pkg.scripts['test:employee-notifications']=pkg.scripts['test:employee-notifications'].replace(' && node scripts/employee-notification-shutdown-tests.mjs','');
+ const prior=Buffer.from(JSON.stringify(pkg,null,2)+'\n');
+ assert.equal(sha(prior),previousPackage);
+ return prior;
+}
+
+export function currentApplicationRegressionView(projected,original){
+ if(sha(original)!==workflows['foundation-security-gate.yml'][0])return projected;
+ const current=projected.replace(previousPackage+'  package.json',packagePin+'  package.json')
+   .replace(previousLock+'  package-lock.json',lockPin+'  package-lock.json');
+ for(const pin of [packagePin+'  package.json',lockPin+'  package-lock.json'])assert.equal(current.split(pin).length,2);
+ return current;
+}
+
+// The dated-schedule regression added ten assertions and pinned its new owner source.
+export function beforeDatedScheduleTests(path, source) {
+  if (path === 'scripts/static-weekly-manager-operation-tests.mjs' &&
+      sha(source) === '299d3786a79fb58a0164c92cfb263d333871af9628dbad4ae7b2ef36ed890a52') {
+    const prior = source.replace('ffe6cd222b4858ff96751567bcf2325ade237aa1ac88a1c1b2e903335a90e483',
+                                 '5ceffc972ea3c23ae27b47db5974e4d707923e1431ec8200a55117514ca242f6')
+      .replace(",'/static-weekly/projections/outcomes/owned-original','/static-weekly/DATED-transition/operations/exact-key/'", '')
+      .replace(",['/static-weekly/dated-transition/operations/','GET'],['/static-weekly/dated-transition/operations/a/b','GET']", '');
+    assert.equal(sha(prior), '063c06a02969f9f73e7a4752cd1c7ae338c5e66e1a0ab86ac93bbf7c26de925e');
+    return prior;
+  }
+  if (path !== 'scripts/static-weekly-manager-ingress-ci-tests.mjs' ||
+      sha(source) !== '92d4fed33cb090f5459b2d55eaef15a874bd8c98a9a39d080af495cd69ed7859') return source;
+  const prior = source.replace('proof.currentChecks,88', 'proof.currentChecks,78')
+    .replace('ffe6cd222b4858ff96751567bcf2325ade237aa1ac88a1c1b2e903335a90e483',
+             '5ceffc972ea3c23ae27b47db5974e4d707923e1431ec8200a55117514ca242f6');
+  assert.equal(sha(prior), '590bd245ca21812c9d32b0132061af8a974234793c0253266d9a5dcfa912d6b9');
+  return prior;
+}
+
+const revisions = readFileSync(new URL('./qualified-ingress-wiring-inputs.json',import.meta.url));
+assert.equal(sha(revisions),'cfc76c74233d1fa374888fe8ef19e38bd18273d44b6af79daf278fc1e31359e2');
+const historicalInputs = JSON.parse(revisions);
+
+// Recover a prior wiring input only after identifying the complete reviewed
+// successor. Current checks execute their original, unmodified files.
+export function ingressInputPredecessor(path, source) {
+ const revision = historicalInputs[path];
+ if (!revision || sha(source) !== revision.current_sha256) return source;
+ const lines = source.match(/[^\n]*\n|[^\n]+$/g);
+ for (const edit of [...revision.changes].reverse()) {
+  lines.splice(edit.start, edit.remove, ...edit.prior);
+ }
+ const prior = lines.join('');
+ assert.equal(sha(prior),revision.prior_sha256);
+ return prior;
+}

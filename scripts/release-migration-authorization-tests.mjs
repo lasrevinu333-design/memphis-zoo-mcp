@@ -276,10 +276,11 @@ try {
     "authorization rejects a validly signed mixed-provenance attestation");
   await assert.rejects(createAuthorization({ RELEASE_MIGRATION_ARCHIVE_VERIFY_KEY: key }), /must be independent/i,
     "the archive signer and production migration authorizer must remain separate authorities");
-  writeReceipt({ expiredLeases: 1 });
-  await writeAttestation();
-  await assert.rejects(createAuthorization(), /zero-lease recovery result/,
-    "authorization cannot bless a rehearsal that retained an expired fail-closed lease");
+  for (const invalid of [1, null, false, "", [], "0"]) {
+    writeReceipt({ expiredLeases: invalid });
+    await assert.rejects(writeAttestation(), /successful result for the attested candidate/,
+      "attestation requires the original numeric zero for expired mutation leases");
+  }
   writeReceipt();
   await writeAttestation();
   writeFileSync(receiptPath, `${readFileSync(receiptPath, "utf8")}\n`, { mode: 0o600 });

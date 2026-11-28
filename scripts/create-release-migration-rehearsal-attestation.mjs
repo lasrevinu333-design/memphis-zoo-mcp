@@ -53,7 +53,8 @@ const receiptBytes = readFileSync(receiptPath);
 const rows = parseJsonValueStream(receiptBytes.toString("utf8"), "Release migration rehearsal receipt");
 const result = [...rows].reverse().find((row) => row?.ok === true);
 const expectedCommit = provenanceKind === TASK_LOCAL_PROVENANCE_KIND ? candidateCommit : workflowSha;
-if (!result || result.source_commit !== expectedCommit || !/^[0-9a-f]{40}$/.test(String(result.source_tree || ""))
+if (!result || result.active_mutation_leases !== 0 || result.expired_mutation_leases !== 0
+    || result.live_production_reads !== 0 || result.source_commit !== expectedCommit || !/^[0-9a-f]{40}$/.test(String(result.source_tree || ""))
     || !String(result.backup_run_id || "").trim()) {
   throw new Error("The rehearsal receipt does not contain an exact successful result for the attested candidate.");
 }

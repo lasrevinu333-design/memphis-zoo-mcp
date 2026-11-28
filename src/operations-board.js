@@ -12,8 +12,11 @@ const instant = v => v instanceof Date ? (Number.isFinite(v.getTime()) ? v.toISO
 const CODES = Object.freeze({trash_boxes:'Trash boxes requested', extra_cans:'Extra trash cans requested',
   restroom_checks:'Restroom checks requested'});
 export function projectOperationsEvents(rows) {
-  if (!Array.isArray(rows) || rows.length > 500) throw new Error('operations_events_invalid');
-  return rows.filter(row => row && typeof row.id === 'string').map(row => ({
+  if (!Array.isArray(rows) || rows.length > 500 ||
+    rows.some(row => typeof row?.id !== 'string' || !row.id.trim())) {
+    throw new Error('operations_events_invalid');
+  }
+  return rows.map(row => ({
     id: row.id, revision: count(row.revision), name: text(row.event_name, 180),
     location: text(row.display_location || row.venue_name, 240), date: text(row.event_date, 10),
     end_date: text(row.end_date, 10), start_time: text(row.start_time, 8), end_time: text(row.end_time, 8),
@@ -29,23 +32,74 @@ export function projectOperationsEvents(rows) {
   }));
 }
 
-export function makeOperationsBoardHandler({readEvents, readMail = null, readCity = null, requireOpsManagerAuth, now = () => new Date()} = {}) {
+export async function readOperationsSource(reader, timeoutMs = 7000, parentSignal) {
+  if (typeof reader !== 'function' || parentSignal?.aborted) return null;
+  const controller = new AbortController();
+  const cancel = () => controller.abort();
+  const aborted = new Promise(resolve => controller.signal.addEventListener('abort', () => resolve(null), {once:true}));
+  const timer = setTimeout(cancel, timeoutMs);
+  parentSignal?.addEventListener('abort', cancel, {once:true});
+  try {
+    return await Promise.race([aborted, reader(controller.signal)]);
+  } catch { return null; }
+  finally {
+    clearTimeout(timer);
+    parentSignal?.removeEventListener('abort', cancel);
+  }
+}
+
+export function shareOperationsEventsRead(readEvents, timeoutMs) {
+  let pending = null;
+  return async signal => {
+    if (signal?.aborted) return null;
+    if (!pending) {
+      const flight = {controller:new AbortController(), subscribers:0};
+      pending = flight;
+      flight.result = readOperationsSource(readEvents, timeoutMs, flight.controller.signal)
+        .finally(() => { if (pending === flight) pending = null; });
+    }
+    const flight = pending;
+    flight.subscribers++;
+    let leave;
+    try {
+      if (!signal) return await flight.result;
+      const disconnected = new Promise(resolve => {
+        leave = () => resolve(null);
+        signal.addEventListener('abort', leave, {once:true});
+        if (signal.aborted) leave();
+      });
+      return await Promise.race([flight.result, disconnected]);
+    } finally {
+      if (leave) signal.removeEventListener('abort', leave);
+      if (--flight.subscribers === 0 && pending === flight) {
+        pending = null;
+        flight.controller.abort();
+      }
+    }
+  };
+}
+
+export function makeOperationsBoardHandler({readEvents, readMail = null, readCity = null, requireOpsManagerAuth, now = () => new Date(), sourceTimeoutMs} = {}) {
   if (typeof readEvents !== 'function') throw new Error('operations_event_reader_required');
   if (typeof requireOpsManagerAuth !== 'function') throw new Error('operations_manager_middleware_required');
+  // Concurrent polls share one bounded physical read per audience.
+  const pendingEvents = shareOperationsEventsRead(async signal=>projectOperationsEvents(await readEvents(signal)),sourceTimeoutMs);
   return async function operationsBoard(req, res) {
     res.setHeader('Cache-Control', 'private, no-store');
     res.setHeader('Vary', 'Authorization, Cookie, X-Device-Id');
     const currentManager = bindCurrentNamedManagerRead(req, res, requireOpsManagerAuth);
     if (!await currentManager()) return;
     try {
-      const events = projectOperationsEvents(await readEvents());
-      if (!await currentManager()) return;
-      const safe=async reader=>{try{return typeof reader==='function'?await reader():null;}catch{return null;}};
-      const [mail,city]=await Promise.all([safe(readMail),safe(readCity)]);
+      const [events,mail,city]=await Promise.all([
+        pendingEvents(),
+        readOperationsSource(readMail,sourceTimeoutMs),
+        readOperationsSource(readCity,sourceTimeoutMs),
+      ]);
       if (!await currentManager()) return;
       const generatedAt=now();
       return res.status(200).json({ok:true,data:{schema:'custodial.operations-board.v1',
         generated_at:generatedAt.toISOString(),timezone:'America/Chicago',events,
+        events_state:events===null?'unavailable':'available',
         manager_on_duty:managerOnDuty(chicagoServiceDate(generatedAt)),
         // Server-owned projection only. Imported snapshots do not assert
         // unattended mailbox completeness or freshness.
@@ -58,7 +112,7 @@ export function makeOperationsBoardHandler({readEvents, readMail = null, readCit
         school_departure_policy:null,
       }});
     } catch {
-      if (!res.headersSent && !res.writableEnded) return res.status(503).json({ok:false,error:'Operations event source unavailable.'});
+      if (!res.headersSent && !res.writableEnded) return res.status(503).json({ok:false,error:'Operational source unavailable.'});
     }
   };
 }

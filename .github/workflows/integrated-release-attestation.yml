@@ -34,8 +34,10 @@ jobs:
         run: |
           set -euo pipefail
           container="$(sed -n 's/.*"retained_test_container":"\([^"]*\)".*/\1/p' /tmp/integrated-release-rebuild.log | tail -n 1)"
+          container_id="$(sed -n 's/.*"retained_test_container_id":"\([a-f0-9]\{64\}\)".*/\1/p' /tmp/integrated-release-rebuild.log | tail -n 1)"
+          [[ "$container_id" =~ ^[a-f0-9]{64}$ ]]
           test -n "$container"
-          trap 'docker rm -f "$container" >/dev/null 2>&1 || true' EXIT
+          trap 'docker rm -f "$container_id" >/dev/null 2>&1 || true' EXIT
           proof_secret='empty-rebuild-offline-authority-secret-0123456789'
           proof_digest="$(printf '%s' "$proof_secret" | sha256sum | awk '{print $1}')"
           native_proof_secret='empty-rebuild-native-route-secret-012345678901'

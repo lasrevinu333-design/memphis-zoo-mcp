@@ -52,13 +52,15 @@ function frame(type, data) {
   return Buffer.concat([Buffer.from(type), int32(data.length + 4), data]);
 }
 
-for (const phase of ['idle', 'checked out']) {
+for (const phase of ['idle', 'checked out', 'unresponsive']) {
   test(`pg socket loss while ${phase} discards the connection without crashing`, { timeout: 5000 }, async () => {
-    let socket;
+    let socket, wireQuery;
+    const submitted = new Promise(resolve => { wireQuery = resolve; });
     const server = net.createServer(connection => {
       socket = connection;
       connection.once('data', () => {
         connection.write(Buffer.concat([frame('R', int32(0)), frame('Z', Buffer.from('I'))]));
+        if (phase === 'unresponsive') connection.once('data', wireQuery);
         if (phase === 'checked out') connection.once('data', () => connection.end());
       });
     });
@@ -77,7 +79,14 @@ for (const phase of ['idle', 'checked out']) {
         client.release();
         socket.end();
       } else {
-        await assert.rejects(runReadOnlySql({ pool, sql: 'select 1' }), /Connection terminated/);
+        const controller = new AbortController();
+        const read = runReadOnlySql({ pool, sql: 'select 1', signal:controller.signal });
+        if (phase === 'unresponsive') {
+          // Wait until the real client has submitted BEGIN before cancelling.
+          await submitted;
+          controller.abort();
+        }
+        await assert.rejects(read, /Connection terminated/);
       }
       await removed;
       assert.equal(pool.totalCount, 0);

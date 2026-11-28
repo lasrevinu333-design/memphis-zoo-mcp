@@ -1285,11 +1285,12 @@ if(process.argv.includes('--staffing-readers-only')){
  const actor={manager_id:MID,manager_display_name:'Synthetic current owner',auth_mode:'trusted_device',read_only:false};
  const raw={slots:[{id:SOURCE,incumbencies:[]}],version:{vacancyCapableSlotIds:[SOURCE]}};
  const current={...raw,serviceDate:'2026-10-05'},queries=[];
- let revision=42,roster=[],outcome={schema:'custodial.original-staffing-outcome.v1',state:'OUTCOME_UNCONFIRMED',retry_safe:false};
+ let revision=42,roster=[{slot_id:SOURCE}],initialFill=[SOURCE],outcome={schema:'custodial.original-staffing-outcome.v1',state:'OUTCOME_UNCONFIRMED',retry_safe:false};
  class ReadClient extends EventEmitter{
   async query(sql,args=[]){queries.push({sql,args});let result=null;
    if(sql.includes('static_weekly_v3_read_manager_snapshot'))result={authority_revision:revision,roster};
    else if(sql.includes('static_weekly_v3_read_authority_source'))result={source_id:SOURCE,compiler_input:args.length===1?raw:current};
+   else if(sql.includes('static_weekly_initial_fill_slots')){assert.deepEqual(args,[[SOURCE]]);result=initialFill;}
    else if(sql.includes('static_weekly_read_original_staffing_outcome_v1'))result=outcome;
    return{rows:[{result}]};}
   release(){}
@@ -1301,6 +1302,9 @@ if(process.argv.includes('--staffing-readers-only')){
   assert.equal(r.manager_id,MID);assert.equal(r.week_start,'2026-10-05');assert.equal(r.phone_released,false);
   assert.deepEqual(r.registered_compiler_input,raw);assert.deepEqual(r.compiler_input,current);
   assert.notEqual(r.registered_source_digest,r.current_source_digest);
+  assert.deepEqual(r.initial_fill_slot_ids,[SOURCE]);
+  initialFill=null;await assert.rejects(cp.getRosterSourceDetails(input),{code:'static_weekly_staffing_fill_eligibility_unavailable'});
+  initialFill=[];assert.deepEqual((await cp.getRosterSourceDetails(input)).initial_fill_slot_ids,[]);
   revision=43;await assert.rejects(cp.getRosterSourceDetails(input),{code:'static_weekly_staffing_source_revision_changed'});
   revision=42;roster=null;await assert.rejects(cp.getRosterSourceDetails(input),{code:'static_weekly_staffing_roster_unavailable'});
   await assert.rejects(cp.getRosterSourceDetails({...input,manager:{...actor,read_only:true}}),{code:'static_weekly_named_manager_required'});

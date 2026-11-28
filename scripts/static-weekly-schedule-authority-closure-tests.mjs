@@ -244,17 +244,35 @@ try {
     assert.ok(baseline.normalized.owned_scheduler_role_memberships.some((row) => row.granted_role === "static_weekly_control_plane" && row.member_role === "static_weekly_runtime_20260823"));
     assert.ok(baseline.normalized.owned_scheduler_role_memberships.some((row) => row.granted_role === "static_weekly_control_plane"));
     assert.ok(baseline.normalized.routine_grants.some((row) => row.grantee === "static_weekly_control_plane" && row.function_name === "static_weekly_v3_materialize_projection"));
-    let beforeMutation = baseline.fingerprint;
-    for (const statement of [
-      "alter role static_weekly_control_plane inherit",
-      "grant static_weekly_control_plane to service_role",
-      "grant execute on function public.static_weekly_v3_recover_authority_key(text,text,text,text) to static_weekly_control_plane",
-    ]) {
-      await pool.query(statement);
-      const mutated = fingerprintSchemaCatalog(await captureSchemaCatalog(catalog));
-      assert.notEqual(mutated.fingerprint, beforeMutation, `schema fingerprint must change for covered authority mutation: ${statement}`);
-      beforeMutation = mutated.fingerprint;
-    }
+    const mutations = [
+      ["alter role static_weekly_control_plane inherit", ["owned_scheduler_roles", "privilege_bearing_roles"]],
+      ["grant static_weekly_control_plane to service_role", ["owned_scheduler_role_memberships", "role_memberships"]],
+      ["grant execute on function public.static_weekly_v3_recover_authority_key(text,text,text,text) to static_weekly_control_plane", ["routine_grants"]],
+    ];
+    const client = await pool.connect();
+    let rollbackError;
+    try {
+      for (const [statement, expectedSections] of mutations) {
+        await client.query("begin");
+        try {
+          await client.query(statement);
+          // Use the canonical JSON row representation on the same uncommitted connection.
+          const transactionCatalog = { async query(query) {
+            const read = await client.query(`select coalesce(json_agg(row_to_json(q)),'[]'::json) as rows from (${query}) q`);
+            return { rows: read.rows[0].rows };
+          }};
+          const mutated = fingerprintSchemaCatalog(await captureSchemaCatalog(transactionCatalog));
+          assert.notEqual(mutated.fingerprint, baseline.fingerprint, statement);
+          const changed = Object.keys(baseline.normalized).filter(name =>
+            JSON.stringify(mutated.normalized[name]) !== JSON.stringify(baseline.normalized[name]));
+          assert.deepEqual(changed.sort(), [...expectedSections].sort(), statement);
+        } finally {
+          try { await client.query("rollback"); } catch (error) { rollbackError = error; throw error; }
+        }
+        assert.equal(fingerprintSchemaCatalog(await captureSchemaCatalog(catalog)).fingerprint, baseline.fingerprint,
+          "each authority mutation must restore the pristine catalog");
+      }
+    } finally { client.release(rollbackError); }
   }
   await controlPlane.close();
   pool = null; // controlPlane.close owns and settles this exact pool.

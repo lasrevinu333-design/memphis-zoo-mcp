@@ -13,8 +13,8 @@ import {
   writeFileSync,
 } from "node:fs";
 import { basename, join, relative, resolve } from "node:path";
-import { Readable } from "node:stream";
-import { finished, pipeline } from "node:stream/promises";
+import { captureBackupStorageObject } from "./backup-storage-object.mjs";
+import { finished } from "node:stream/promises";
 import { promisify, types } from "node:util";
 import pg from "pg";
 import { captureCronSequenceCounter } from "./disaster-recovery-cron.mjs";
@@ -519,13 +519,7 @@ for (const original of storageObjects) {
   const object = original.row;
   const file = storageObjectArchivePath(object.bucket_id, object.name);
   const outputPath = join(backupDir, file);
-  const encodedName = String(object.name).split("/").map(encodeURIComponent).join("/");
-  const response = await fetch(`https://${projectRef}.supabase.co/storage/v1/object/authenticated/${encodeURIComponent(object.bucket_id)}/${encodedName}`, {
-    headers: { apikey: secret, Authorization: `Bearer ${secret}` },
-  });
-  if (!response.ok || !response.body) throw new Error(`Storage backup failed for object ${object.id} with HTTP ${response.status}.`);
-  await pipeline(Readable.fromWeb(response.body), createWriteStream(outputPath, { flags: "wx", mode: 0o600 }));
-  chmodSync(outputPath, 0o600);
+  const capturedBytes = await captureBackupStorageObject({ projectRef, object, secret, outputPath });
   // Re-enter the original native text profile after the capture COMMIT.
   // SET LOCAL was intentionally transaction-only; session defaults may differ.
   // Mark the BEGIN attempt before its await so the existing outer finally
@@ -545,7 +539,7 @@ for (const original of storageObjects) {
   backupTransactionMayBeOpen = false;
   const archived = finishRawStorageObjectArchiveRow(original.archive_row, {
     file,
-    size_bytes: statSync(outputPath).size,
+    size_bytes: capturedBytes,
     sha256: await sha256File(outputPath),
   });
   originalObjectManifestText.push(archived);

@@ -1,3 +1,4 @@
+import {ingressInputPredecessor} from './fixtures/current-application-ci-inputs.mjs';
 import {restoreBoundedFailureOutputSource} from './bounded-node-proof-diagnostics-source.mjs';
 import assert from 'node:assert/strict';
 import {restoreSchedulerProofSource} from './fixtures/current-scheduler-source-profiles.mjs';
@@ -27,7 +28,7 @@ function validate(source,wrapper,files){
  assert.equal(sha(prior),'6ba0bd6bccd20352870bd0a59446ef5c6d0ce1c549d2b91a6fea62fd4629bd73','all prior53 owning entries preserved');
  assert.equal(sha(wrapper),wrapperPin,'exact five called children, receipts and shared60s origin');
  assert.deepEqual(Object.keys(files).sort(),Object.keys(pins).sort());
- for(const[p,pin]of Object.entries(pins))assert.equal(sha(p==='scripts/bounded-node-proof.mjs'?restoreBoundedFailureOutputSource(files[p],'bounded-node-proof.mjs'):files[p]),pin,p);
+ for(const[p,pin]of Object.entries(pins))assert.equal(sha(p==='scripts/bounded-node-proof.mjs'?restoreBoundedFailureOutputSource(files[p],'bounded-node-proof.mjs'):ingressInputPredecessor(p,files[p])),pin,p);
  return prior;
 }
 export function verifyManagerIngressWiring(source,root){

@@ -226,8 +226,8 @@ finally{
    save('POSTGRES_STATE.json',{id:inspect.Id,state:inspect.State,memoryLimit:inspect.HostConfig.Memory});
    const logs=spawnSync('docker',['logs','--tail','1800',fixture.container],{encoding:'utf8',maxBuffer:16*1024*1024});
    fs.writeFileSync(resolve(out,'POSTGRES.log'),String(logs.stdout??'')+String(logs.stderr??''),{flag:'wx',mode:0o600});
-  }catch(error){result.diagnosticError=String(error.message).slice(0,400);}
-  try{await fixture.cleanup();result.cleanup='SUPPORTED_OWNED_FIXTURE_CLEANUP_RETURNED';}
+  }catch(error){result.diagnosticError=String(error.message).slice(0,400);cleanupFailure('postgres_diagnostics',error);}
+  try{await fixture.assertOwned();await fixture.cleanup();result.cleanup='SUPPORTED_OWNED_FIXTURE_CLEANUP_RETURNED';}
   catch(error){result.status='FAIL';result.cleanup='UNRESOLVED';result.cleanupError=String(error.message).slice(0,1000);process.exitCode=1;}}
  else result.cleanup='NO_RETURNED_FIXTURE_CONSTRUCTION_OWNS_CLEANUP';
  result.finishedAt=new Date().toISOString();

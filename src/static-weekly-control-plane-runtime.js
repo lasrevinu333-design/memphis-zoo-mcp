@@ -564,14 +564,15 @@ app.post("/static-weekly/contractor-capacity", requireManagerCoverAll, namedSche
   app.post("/static-weekly/roster/vacant-slots", requireManagerWrite, namedManager, respond((req) => authorityControlPlane.createVacantRosterSlot({ manager: manager(req), slotId: req.body?.slot_id, slotLabel: req.body?.slot_label, expectedRevision: req.body?.expected_revision, idempotencyKey: req.body?.idempotency_key })));
   app.post("/static-weekly/roster/vacant-slots/:slotId/fill", requireManagerWrite, namedManager, respond((req) => authorityControlPlane.fillVacantRosterSlot({ manager: manager(req), sourceId: req.body?.source_id, slotId: req.params.slotId, newEmployeeName: req.body?.new_employee_name, effectiveStart: req.body?.effective_start, reason: req.body?.reason, expectedRevision: req.body?.expected_revision, idempotencyKey: req.body?.idempotency_key })));
   app.get("/static-weekly/projections/outcomes/:idempotencyKey", requireManagerRegenerate, namedSchedulerManager, respond(async req => {
-    if (Object.keys(req.query || {}).length || Object.keys(req.body || {}).length) {
+    const {operation='either', original:dotKey}=req.query || {};
+    const dotPath=req.params.idempotencyKey==='key' && (dotKey==='.' || dotKey==='..');
+    if (!['materialize','rebuild','either'].includes(operation)
+        || Object.keys(req.query||{}).some(k=>k!=='operation' && !(k==='original' && dotPath))
+        || Object.keys(req.body||{}).length || Array.isArray(req.body)) {
       throw fail("static_weekly_original_outcome_request_invalid", "Use the saved request key from the original operation.");
     }
-    const idempotencyKey = req.params.idempotencyKey;
-    const original = await authorityControlPlane.getApprovedManualRecurringMaterializationStatus({ manager: manager(req), idempotencyKey });
-    if (original !== null && (!original?.request || !original?.receipt || original.currentReadbackRepeated !== false)) {
-      throw fail("static_weekly_control_plane_busy", "The original projection receipt could not be verified.");
-    }
+    const idempotencyKey=dotPath?dotKey:req.params.idempotencyKey;
+    const original=await authorityControlPlane.getApprovedManualRecurringMaterializationStatus({manager:manager(req),idempotencyKey,operation});
     return { state: original === null ? "NOT_FOUND" : "ACCEPTED", idempotencyKey, original, doesNotAuthorizeRetry: true };
   }));
   app.post("/static-weekly/projections", requireManagerRegenerate, namedSchedulerManager, respond((req) => authorityControlPlane.materializeProjection({ manager: manager(req), signal:req.restoreMutationLease.signal, deadlineAt:req.staticWeeklyManagerOperation.deadlineAt, publicationId: req.body?.publication_id, serviceDate: req.body?.service_date, expectedRevision: req.body?.expected_revision, idempotencyKey: req.body?.idempotency_key })));

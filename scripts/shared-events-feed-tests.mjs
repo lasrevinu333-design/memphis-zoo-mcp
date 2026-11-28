@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import express from 'express';
+import { EventEmitter } from 'node:events';
 import pg from 'pg';
 import { readFileSync, existsSync } from 'node:fs';
 import { employeeVisibleEvents, sharedEventFeed, makeSharedManagerEventsHandler, retiredEventIntake } from '../src/shared-events-feed.js';
@@ -38,7 +39,7 @@ test('missing revision fails',()=>assert.throws(()=>sharedEventFeed([row({revisi
 test('oversized feed fails',()=>assert.throws(()=>sharedEventFeed(Array.from({length:501},()=>row()),{now})));
 test('canonical reader retains source and audience checks',async()=>{let sql='';await listSharedEvents(async value=>{sql=value;return[];});assert.match(sql,/events_app_events/);assert.match(sql,/audience_scope/);assert.match(sql,/place_admissible/);assert.match(sql,/limit 501/);});
 test('shared validators and event reminder producer are retained',()=>{assert.equal(typeof normalizeEventPayload,'function');assert.equal(typeof createEventMaintenanceController,'function');});
-test('console parser and router are absent from runtime',()=>{assert.equal(existsSync(new URL('../src/events-ai-parser.js',import.meta.url)),false);const api=readFileSync(new URL('../src/events-api.js',import.meta.url),'utf8');assert.doesNotMatch(api,/createEventsAdminRouter|parse-ai|aiParseEventTexts|Event Input Console/);const index=readFileSync(new URL('../src/index.js',import.meta.url),'utf8');assert.match(index,/app\.use\("\/admin-api\/events", retiredEventIntake\)/);assert.match(index,/readEvents: \(\) => listSharedEvents\(runReadOnlySql\)/);});
+test('console parser and router are absent from runtime',()=>{assert.equal(existsSync(new URL('../src/events-ai-parser.js',import.meta.url)),false);const api=readFileSync(new URL('../src/events-api.js',import.meta.url),'utf8');assert.doesNotMatch(api,/createEventsAdminRouter|parse-ai|aiParseEventTexts|Event Input Console/);const index=readFileSync(new URL('../src/index.js',import.meta.url),'utf8');assert.match(index,/app\.use\("\/admin-api\/events", retiredEventIntake\)/);assert.match(index,/makeSharedManagerEventsHandler\(\{readEvents: signal => listSharedEvents\(runReadOnlySql,\{signal\}\)/);});
 
 await test('actual loopback HTTP boundaries and compatibility',async t=>{
  const app=express();app.use(express.json());let reads=0;
@@ -56,6 +57,33 @@ await test('actual loopback HTTP boundaries and compatibility',async t=>{
   await t.test('anonymous denied without reads',async()=>{const before=reads;assert.equal((await fetch(url+'/dashboard-api/events-feed')).status,403);assert.equal((await fetch(url+'/employee-events-api')).status,401);assert.equal(reads,before);});
   await t.test('manager and device feed parity',async()=>{const manager=await fetch(url+'/dashboard-api/events-feed',{headers:{'x-test-manager':'valid'}});const employee=await fetch(url+'/employee-events-api',{headers:{'x-test-device':'valid'}});assert.equal(manager.status,200);assert.equal(employee.status,200);assert.equal(employee.headers.get('cache-control'),'private, no-store');const a=await manager.json(),b=await employee.json();assert.deepEqual(a.feed.rows,b.feed.rows);assert.equal(b.data[0].notes,'Place two trash boxes.');assert.equal(b.data[0].revision,3);assert.equal(b.meta.employee_id,E);assert.equal(b.meta.credential_id,C);assert.equal(a.meta.manager_id,M);});
  }finally{server.closeAllConnections?.();await new Promise((resolve,reject)=>server.close(error=>error?reject(error):resolve()));}
+});
+
+test('closing one Manager Events request preserves the other manager and shared read', async () => {
+  const responses = [M,E].map(() => Object.assign(new EventEmitter(),{
+    setHeader(){}, status(code){this.code=code;return this;}, json(body){this.body=body;},
+  }));
+  const requests = [M,E].map(manager_id => Object.assign(new EventEmitter(),{memphisAuth:{
+    role:'ops_manager',manager_id,credential_id:C,device_id:'fixture',token:'fixture',expires_at:'2099-01-01T00:00:00Z',
+  }}));
+  const ready=Promise.withResolvers(), result=Promise.withResolvers();
+  let readers=0, activeSignal;
+  const handler=makeSharedManagerEventsHandler({
+    requireOpsManagerAuth:(_req,_res,next)=>next(), now:()=>now,
+    readEvents:signal=>{readers++;activeSignal=signal;ready.resolve();return result.promise;},
+  });
+  const pending=requests.map((req,i)=>handler(req,responses[i]));
+  await ready.promise;
+  responses[0].emit('close');
+  await pending[0];
+  assert.equal(activeSignal.aborted,false);
+  result.resolve([row()]);
+  await pending[1];
+  assert.equal(readers,1);
+  assert.equal(responses[0].body,undefined);
+  assert.equal(responses[1].code,200);
+  assert.equal(responses[1].body.meta.manager_id,E);
+  assert.equal(responses[1].body.feed.rows.length,1);
 });
 
 test("reader rejects partial or malformed source",async()=>{await assert.rejects(()=>listSharedEvents(async()=>null));await assert.rejects(()=>listSharedEvents(async()=>Array(501).fill(row())));});

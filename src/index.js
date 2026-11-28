@@ -1268,8 +1268,12 @@ async function fetchCurrentAttendance(options = {}) {
   }
 }
 
-async function runReadOnlySql(sql) {
-  const result = await runSupabaseReadOnlySql({ sql });
+async function runReadOnlySql(sql, { requireComplete = false, signal } = {}) {
+  const result = await runSupabaseReadOnlySql({ sql, signal });
+  if (requireComplete && (result.response_truncated || result.row_limit_truncated ||
+      result.omitted_oversized_rows !== 0 || result.rowCount !== result.originalRowCount)) {
+    throw new Error("Complete bounded event source unavailable.");
+  }
   return result.rows;
 }
 
@@ -3123,22 +3127,23 @@ app.post("/admin-api/bundle", requireOpsManagerWrite, async (req, res) => {
 });
 installOwnerAccessRoutes(app, { store: opsTrustedDeviceStore, runRpc, backendSecret: offlineAuthoritySecret,
   leadershipTicketBridge:createCustodialLeadershipTicketBridge({env:process.env}) });
-async function readSharedSchoolSnapshot() {
-  const mail = await readOperationsMailLedger({client:supabaseAdmin});
+async function readSharedSchoolSnapshot(signal) {
+  const mail = await readOperationsMailLedger({client:supabaseAdmin,signal});
   return mail.schools;
 }
-async function readOutlookEventSyncStatus() {
-  const result = await supabaseAdmin.rpc("custodial_outlook_event_sync_v1", {p_action:"status",p_observation:{}});
+async function readOutlookEventSyncStatus(signal) {
+  const request = supabaseAdmin.rpc("custodial_outlook_event_sync_v1", {p_action:"status",p_observation:{}});
+  const result = await (signal ? request.abortSignal(signal) : request);
   if (result.error) return null;
   return result.data;
 }
-app.get("/dashboard-api/events-feed", requireOpsManagerAuth, makeSharedManagerEventsHandler({readEvents: () => listSharedEvents(runReadOnlySql),readSyncStatus:readOutlookEventSyncStatus,readSchools:readSharedSchoolSnapshot,requireOpsManagerAuth}));
+app.get("/dashboard-api/events-feed", requireOpsManagerAuth, makeSharedManagerEventsHandler({readEvents: signal => listSharedEvents(runReadOnlySql,{signal}),readSyncStatus:readOutlookEventSyncStatus,readSchools:readSharedSchoolSnapshot,requireOpsManagerAuth}));
 installBoundManagerHeldReviewRoute(app, { client: supabaseAdmin, requireOpsManagerAuth });
 installManagerHeldEventCorrectionRoutes(app, { client: supabaseAdmin, requireOpsManagerWrite });
 const readCityWorkOrders=makeCityWorkOrderReader();
-app.get("/dashboard-api/operations", requireOpsManagerAuth, makeOperationsBoardHandler({readEvents: () => listSharedEvents(runReadOnlySql), readMail: () => readOperationsMailLedger({client:supabaseAdmin}),readCity:readCityWorkOrders,requireOpsManagerAuth}));
+app.get("/dashboard-api/operations", requireOpsManagerAuth, makeOperationsBoardHandler({readEvents: signal => listSharedEvents(runReadOnlySql,{signal}), readMail: signal => readOperationsMailLedger({client:supabaseAdmin,signal}),readCity:readCityWorkOrders,requireOpsManagerAuth}));
 installPublicDashboardDetails(app, {readSummary:runPublicDashboardSummary,
-  readEvents:()=>listSharedEvents(runReadOnlySql,{audience:'public'}),readMail:()=>readOperationsMailLedger({client:supabaseAdmin}),readCity:readCityWorkOrders,runReadOnlySql});
+  readEvents:signal=>listSharedEvents(runReadOnlySql,{audience:'public',signal}),readMail:signal=>readOperationsMailLedger({client:supabaseAdmin,signal}),readCity:readCityWorkOrders,runReadOnlySql});
 installGpsMapContextRoute(app, {
   requireOpsManagerAuth,
   runReadOnlyQuery: async sql => runSupabaseReadOnlySql({ sql }),

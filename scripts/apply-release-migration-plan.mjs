@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import {assertReleaseWorkflowSource} from './release-migration-workflow-preflight.mjs';
 import {assertProductionDatabaseIdentity} from './production-database-identity.mjs';
-import {readOriginalMigrationCommitStatus} from './original-release-migration-commit.mjs';
+import {watchMigrationTransport, prepareOriginalMigrationReceipt, submitOriginalMigrationCommit, observeUnacknowledgedMigration} from './original-release-migration-commit.mjs';
 import {openIsolatedPreservationArchive} from './release-migration-isolated-preservation-archive.mjs';
 import {prepareIsolatedReleaseDataPreservation} from './isolated-release-data-preservation.mjs';
 import {runTargetCaptureStep,writeTargetCaptureRefusal} from './release-migration-target-refusal.mjs';
@@ -194,6 +194,7 @@ let originalConnectionEnded = false;
 let isolatedPreservationArchive=null;
 let transactionStarted=false;
 let originalCommitAttempt;
+let originalReceiptDirectory;
 try {
 // BEGIN ISOLATED PRESERVATION ARCHIVE
 // New301/302 plans require the SAME complete source-derived closure before
@@ -204,6 +205,7 @@ isolatedPreservationArchive=rehearsal&&([160,163,164,165,166].includes(plan.leng
  ?openIsolatedPreservationArchive({backendRoot:root,databaseUrl,rehearsal,apply,targetCapture,candidateCommit,candidateTree,
    sourceLedgerSha256,captureContext,env:process.env}):null;
 // END ISOLATED PRESERVATION ARCHIVE
+  if (!rehearsal) watchMigrationTransport(db);
   await db.connect();
   // Production migrations use the existing migration-owning identity. A backup
   // reader must be refused before transaction locks; never broaden its grants.
@@ -411,7 +413,7 @@ isolatedPreservationArchive=rehearsal&&([160,163,164,165,166].includes(plan.leng
       throw new Error("Original release migration authorization expired or its transaction identity was unavailable.");
     }
     requireLiveAuthorization();
-    originalCommitAttempt = Object.freeze({
+    const attempt = Object.freeze({
       schema: "custodial.build52-original-migration-commit.v1",
       authorization_id: authorizationId, project_ref: projectRef, candidate_commit: candidateCommit,
       candidate_tree: candidateTree, plan_sha256: planSha256,
@@ -420,11 +422,20 @@ isolatedPreservationArchive=rehearsal&&([160,163,164,165,166].includes(plan.leng
       expires_at: new Date(authorizationExpiry).toISOString(), postgres_transaction_id: transactionId,
       outcome: "UNKNOWN", retry_safe: false,
     });
+    originalReceiptDirectory = prepareOriginalMigrationReceipt(attempt, process.env.RUNNER_TEMP);
+    console.error(JSON.stringify({ original_commit_receipt_directory: originalReceiptDirectory,
+      authorization_id: authorizationId, postgres_transaction_id: transactionId, phase: "PREPARED_FOR_COMMIT" }));
+    requireLiveAuthorization();
+    originalCommitAttempt = attempt;
   }
-  await db.query("commit");
+  if (originalCommitAttempt) await submitOriginalMigrationCommit(db);
+  else await db.query("commit");
+  const confirmedTransactionId = originalCommitAttempt?.postgres_transaction_id;
   originalCommitAttempt = null;
+  transactionStarted = false;
   console.log(JSON.stringify({
     ok: true,
+    ...(confirmedTransactionId ? { postgres_transaction_id: confirmedTransactionId } : {}),
     project_ref: projectRef,
     actor,
     authorization_id: authorizationId,
@@ -447,30 +458,17 @@ isolatedPreservationArchive=rehearsal&&([160,163,164,165,166].includes(plan.leng
   }
 } catch (error) {
   if (originalCommitAttempt) {
-    let originalTransactionReadback = "UNRESOLVED";
-    const observer = new Client({
-      ...connectionOptions,
-      application_name: "memphis-zoo-release-migration-original-status",
-      options: "-c default_transaction_read_only=on -c statement_timeout=5000",
+    originalConnectionEnded = true; // The bounded recovery path owns both connections from here.
+    const readback = await observeUnacknowledgedMigration({
+      attempt: originalCommitAttempt, directory: originalReceiptDirectory, original: db,
+      observer: new Client({ ...connectionOptions,
+        application_name: "memphis-zoo-release-migration-original-status",
+        options: "-c default_transaction_read_only=on -c statement_timeout=5000",
+      }),
+      assertIdentity: assertProductionDatabaseIdentity,
     });
-    try {
-      await db.end();
-      originalConnectionEnded = true;
-      await observer.connect();
-      await assertProductionDatabaseIdentity(observer, { migrationAuthority: true });
-      originalTransactionReadback = await readOriginalMigrationCommitStatus(
-        (text, values) => observer.query(text, values), originalCommitAttempt.postgres_transaction_id,
-      );
-    } catch {
-      // Preserve the original identity and report the unacknowledged decision.
-    } finally {
-      await observer.end().catch(() => {});
-    }
-    const receipt = JSON.stringify({ ...originalCommitAttempt, original_transaction_readback: originalTransactionReadback }, null, 2) + "\n";
-    console.error(receipt);
-    if (process.env.RUNNER_TEMP) {
-      writeFileSync(resolve(process.env.RUNNER_TEMP, "build52-production-migration-commit-unknown.json"),
-        receipt, { mode: 0o600, flag: "wx" });
+    if (readback === "COMMITTED" || readback === "ROLLED_BACK") {
+      throw new Error(`Original production migration acknowledgement was lost. Read-only transaction status: ${readback}. Reconcile the saved receipt before further release actions.`);
     }
     throw new Error("Original production migration COMMIT is unresolved. Use read-only original source/target reconciliation.");
   }

@@ -1,0 +1,473 @@
+{
+  "scripts/restore-mutation-gate-tests.mjs": {
+    "prior_commit": "4085cff63308489e95895c2aebdb4ae6f604d17d",
+    "current_sha256": "ee13999541ead4829621bda7ac689d6084ecaa13bd2516f7d36daa4a7971ad4c",
+    "prior_sha256": "7ea86d9823b71c31776443cc2a2e7b1412f55297ec2e28dc7a4eaf5a6612d799",
+    "changes": [
+      {
+        "start": 3,
+        "remove": 1,
+        "prior": [
+          "import { EventEmitter } from \"node:events\";\n"
+        ]
+      },
+      {
+        "start": 2667,
+        "remove": 5,
+        "prior": [
+          "    const start=text.indexOf('try {\\n  await db.query(\"begin ',helperEnd);\n"
+        ]
+      },
+      {
+        "start": 2674,
+        "remove": 1,
+        "prior": [
+          "      \"projectRef,intent,intentDigest,approvedAt,MAX_TERMINATION_EVIDENCE_AGE_MS\";\n"
+        ]
+      },
+      {
+        "start": 2676,
+        "remove": 2,
+        "prior": [
+          "      \"randomUUID\",\"signBinding\",\"console\",\"process\",\n",
+          "      \"const {\"+names+\"}=fixture;\\n\"+text.slice(helperStart,helperEnd)+\"\\n\"+text.slice(start));\n"
+        ]
+      },
+      {
+        "start": 2694,
+        "remove": 1,
+        "prior": [
+          "      MAX_TERMINATION_EVIDENCE_AGE_MS:3600000,intent,intentDigest:\"d\".repeat(64),approvedAt:now-1000};\n"
+        ]
+      },
+      {
+        "start": 2696,
+        "remove": 2,
+        "prior": []
+      },
+      {
+        "start": 2699,
+        "remove": 3,
+        "prior": []
+      },
+      {
+        "start": 2723,
+        "remove": 1,
+        "prior": [
+          "      {log:value=>trace.outputs.push(JSON.parse(value))},{exit(){trace.exits++;throw Error(\"Recording replay exit\");}});\n"
+        ]
+      },
+      {
+        "start": 2774,
+        "remove": 7,
+        "prior": []
+      },
+      {
+        "start": 2848,
+        "remove": 2,
+        "prior": []
+      },
+      {
+        "start": 2855,
+        "remove": 4,
+        "prior": [
+          "    if (name === \"custodial_release_application_mutation_lease\") return { data: true, error: null };\n"
+        ]
+      },
+      {
+        "start": 2866,
+        "remove": 1,
+        "prior": [
+          "  await disconnectGate(req, res, () => {\n",
+          "    setTimeout(() => res.end(\"settled after disconnect\"), 30);\n",
+          "  });\n"
+        ]
+      },
+      {
+        "start": 2869,
+        "remove": 3,
+        "prior": []
+      },
+      {
+        "start": 2873,
+        "remove": 10,
+        "prior": [
+          "  await new Promise((resolve, reject) => {\n",
+          "    const clientRequest = http.request({ host: \"127.0.0.1\", port: server.address().port, path: \"/\", method: \"POST\" });\n",
+          "    clientRequest.on(\"error\", (error) => error.code === \"ECONNRESET\" ? resolve() : reject(error));\n",
+          "    clientRequest.on(\"socket\", () => setTimeout(() => { clientRequest.destroy(); resolve(); }, 5));\n",
+          "    clientRequest.end(\"work\");\n",
+          "  });\n",
+          "  await new Promise((resolve) => setTimeout(resolve, 55));\n"
+        ]
+      },
+      {
+        "start": 2890,
+        "remove": 2,
+        "prior": []
+      }
+    ]
+  },
+  "scripts/static-weekly-recurring-shared-admission-tests.mjs": {
+    "reviewed_commit": "94c5d6d27376b5ea5662a79ead347f5bfd0c52d2",
+    "current_sha256": "81835c2a94e38c8844bd6f182eea346945972dc9bcd3f7bff371cb0cf35c7eec",
+    "prior_sha256": "01c4cccc502c1bf82d12c1088d89c89787ac2f8374eee49a2758efb104101d0e",
+    "changes": [
+      {
+        "start": 9,
+        "remove": 4,
+        "prior": [
+          "    async query() { return { rows: [{ result: { state: \"NOT_FOUND\", ready: true } }] }; } };\n"
+        ]
+      }
+    ]
+  },
+  "src/auth/device-credential-auth.js": {
+    "reviewed_commit": "3dee8c1473f496c2ebe9658770e69ab887794c1a",
+    "current_sha256": "cb70dc41c95705b82be172bd5699da7233784f62d72b5a0d956f740c974b8a13",
+    "prior_sha256": "65c7604bb58e775e74eddf5aeb8ac1506c61048f3843e9de9fe45e81a52ed335",
+    "changes": [
+      {
+        "start": 15,
+        "remove": 0,
+        "prior": [
+          "const DEVICE_SECURITY_LOCKOUT_MS = 15 * 60 * 1000;\n",
+          "const DEVICE_SECURITY_FAILURE_LIMIT = 5;\n"
+        ]
+      },
+      {
+        "start": 690,
+        "remove": 5,
+        "prior": [
+          "      const now = new Date();\n",
+          "      const current = await this.getDeviceSecurityRateLimit(keyHash);\n",
+          "      const firstFailedAt = current?.first_failed_at && Date.parse(current.first_failed_at) > now.getTime() - DEVICE_SECURITY_LOCKOUT_MS\n",
+          "        ? current.first_failed_at\n",
+          "        : now.toISOString();\n",
+          "      const failureCount = current?.first_failed_at && Date.parse(current.first_failed_at) > now.getTime() - DEVICE_SECURITY_LOCKOUT_MS\n",
+          "        ? Number(current.failure_count || 0) + 1\n",
+          "        : 1;\n",
+          "      const lockedUntil = failureCount >= DEVICE_SECURITY_FAILURE_LIMIT\n",
+          "        ? new Date(now.getTime() + DEVICE_SECURITY_LOCKOUT_MS).toISOString()\n",
+          "        : null;\n",
+          "      const { data, error } = await supabase\n",
+          "        .from(\"ops_manager_device_security_rate_limits\")\n",
+          "        .upsert({\n",
+          "          key_hash: keyHash,\n",
+          "          failure_count: failureCount,\n",
+          "          first_failed_at: firstFailedAt,\n",
+          "          last_failed_at: now.toISOString(),\n",
+          "          locked_until: lockedUntil,\n",
+          "          metadata_json: metadata,\n",
+          "        })\n",
+          "        .select(\"key_hash,failure_count,first_failed_at,last_failed_at,locked_until\")\n",
+          "        .single();\n"
+        ]
+      },
+      {
+        "start": 1252,
+        "remove": 1,
+        "prior": [
+          "async function verifyDeviceSecuritySession(req, { store, env = process.env, requireCsrf = false } = {}) {\n"
+        ]
+      },
+      {
+        "start": 1281,
+        "remove": 1,
+        "prior": [
+          "  await store.touchDeviceSecuritySession?.(row.session_id);\n"
+        ]
+      },
+      {
+        "start": 1311,
+        "remove": 1,
+        "prior": [
+          "  const result=await verifyDeviceSecuritySession(req,{store,env,requireCsrf});\n"
+        ]
+      },
+      {
+        "start": 1352,
+        "remove": 1,
+        "prior": [
+          "async function activeDeviceCoverage({ supabase, now = new Date() }) {\n"
+        ]
+      },
+      {
+        "start": 1436,
+        "remove": 5,
+        "prior": []
+      },
+      {
+        "start": 1457,
+        "remove": 1,
+        "prior": [
+          "      ready: Boolean(device?.active === true && assignmentValid && confirmed),\n"
+        ]
+      },
+      {
+        "start": 1587,
+        "remove": 5,
+        "prior": [
+          "      if (parts) await store.revokeDeviceSecuritySession?.(parts.sessionId, \"manual_lock\");\n"
+        ]
+      },
+      {
+        "start": 1597,
+        "remove": 1,
+        "prior": [
+          "      res.status(200).json({ ok: true, data: { locked: true } });\n"
+        ]
+      },
+      {
+        "start": 1744,
+        "remove": 1,
+        "prior": [
+          "      const [policy, coverage] = await Promise.all([store.getPolicy(), activeDeviceCoverage({ supabase: coverageSupabase })]);\n"
+        ]
+      },
+      {
+        "start": 1811,
+        "remove": 1,
+        "prior": [
+          "        activeDeviceCoverage({ supabase: coverageSupabase }),\n"
+        ]
+      }
+    ]
+  },
+  "scripts/fixtures/current-foundation-source-successor.mjs": {
+    "prior_commit": "37abb9300eea1228dc03b2bc2884a6f48c014d6c",
+    "current_sha256": "203554f809626c281d4d1fd1bdce99467f01e6bf2cee45dcdd93e03aadc3db4c",
+    "prior_sha256": "479a66108e16da5e0162e5437d29c1a3d67d65d0d1a7bc89b12fe58ed99ff520",
+    "changes": [
+      {
+        "start": 36,
+        "remove": 12,
+        "prior": []
+      },
+      {
+        "start": 62,
+        "remove": 1,
+        "prior": [
+          "  'scripts/basecamp-birthday-work-tests.mjs':'cca99c59bc8c64b933d5d4f30b5688947ed3c96d4513d5ba6a55c27da4b36a19',\n"
+        ]
+      }
+    ]
+  },
+  "scripts/fixtures/historical-native289-source-fixture.mjs": {
+    "prior_commit": "df043e33a170809e36cce75fee9fee5d36aced04",
+    "current_sha256": "50bfc5e3df449956b8e843d2ee24a173fe6e1d621049c6a57442d9b7eca05540",
+    "prior_sha256": "37aaba235cc48d9402546fcd16022d98faf1b98fa7d85bbe52701032c005ce05",
+    "changes": [
+      {
+        "start": 17,
+        "remove": 35,
+        "prior": []
+      },
+      {
+        "start": 55,
+        "remove": 4,
+        "prior": [
+          " const st=lstatSync(file);assert.ok(st.isFile());const value=Buffer.from(restoreReminderHistoricalSource(path,readFileSync(file,'utf8')));\n",
+          " assert.equal(value.length,size);assert.equal(sha(value),digest,path);return value;\n"
+        ]
+      },
+      {
+        "start": 67,
+        "remove": 1,
+        "prior": [
+          "   read(root,row.path,row.current_bytes,row.current_sha256);\n"
+        ]
+      },
+      {
+        "start": 73,
+        "remove": 4,
+        "prior": [
+          "  for(const row of document.entries){read(root,row.path,row.current_bytes,row.current_sha256);read(root,row.selected_path,row.selected_bytes,row.selected_sha256);}\n"
+        ]
+      }
+    ]
+  },
+  "scripts/schedule-component-weight-authority-tests.mjs": {
+    "prior_commit": "df043e33a170809e36cce75fee9fee5d36aced04",
+    "current_sha256": "e40173616be3428dd23513166d53d2951ce316b1d5b1f21dc39da6832349f96c",
+    "prior_sha256": "781d8d0adad1ff92fc97a3fa6279e436e5868693b80813e04b89561abfe2711f",
+    "changes": [
+      {
+        "start": 116,
+        "remove": 5,
+        "prior": [
+          "check('canonical packet validation precedes registration',()=>assert.ok(generator.indexOf('validateScheduleComponentWeightPacket({packet,ownerConfig:config})')<generator.indexOf('await prepareStaticWeeklyRegistrationArtifact(packet)')));\n"
+        ]
+      }
+    ]
+  },
+  "src/static-weekly-manager-operation.js": {
+    "prior_commit": "732fe5540a32296c7a409d8f7f65d9614940476f",
+    "current_sha256": "ffe6cd222b4858ff96751567bcf2325ade237aa1ac88a1c1b2e903335a90e483",
+    "prior_sha256": "5ceffc972ea3c23ae27b47db5974e4d707923e1431ec8200a55117514ca242f6",
+    "changes": [
+      {
+        "start": 24,
+        "remove": 2,
+        "prior": []
+      }
+    ]
+  },
+  "src/employee-notifications.js": {
+    "prior_commit": "94c5d6d27376b5ea5662a79ead347f5bfd0c52d2",
+    "current_sha256": "3351bcd0745752cb24cc3e011f9dc0f5fe7be6727e5ab161604e701c32cee07c",
+    "prior_sha256": "96a9116f7c56ba4edfea48e4fc3dd31b2e9573bd83a9e34d9b5b4c790efe1dc7",
+    "changes": [
+      {
+        "start": 255,
+        "remove": 2,
+        "prior": [
+          "  let inFlight = false;\n"
+        ]
+      },
+      {
+        "start": 878,
+        "remove": 7,
+        "prior": [
+          "    if (!db || !pushRuntime?.configured || inFlight) return { ok: false, skipped: inFlight ? 'in_flight' : 'not_configured' };\n",
+          "    inFlight = true;\n"
+        ]
+      },
+      {
+        "start": 891,
+        "remove": 1,
+        "prior": [
+          "      const [eventsEnqueued, locationsEnqueued, lunchEnqueued] = await Promise.all([\n"
+        ]
+      },
+      {
+        "start": 896,
+        "remove": 3,
+        "prior": []
+      },
+      {
+        "start": 908,
+        "remove": 1,
+        "prior": []
+      },
+      {
+        "start": 950,
+        "remove": 1,
+        "prior": [
+          "      try { await Promise.all([schedulePreparation, departurePreparation]); } finally { inFlight = false; }\n"
+        ]
+      },
+      {
+        "start": 961,
+        "remove": 6,
+        "prior": [
+          "  const runtime = { sweep, deliverClaimedJob, configured: Boolean(db && pushRuntime?.configured) };\n"
+        ]
+      }
+    ]
+  },
+  "src/manager-notifications.js": {
+    "prior_commit": "59b3f02242db351cf09558bfd3c6ca8f8264389c",
+    "current_sha256": "1cf64ba82ad9d780c534437df5f5ed80b4daad2d05340733a5cd92770ef6975d",
+    "prior_sha256": "23babba7dae1d0cda59b46e49d474d11912684e20da8727268b02df30d0e0a73",
+    "changes": [
+      {
+        "start": 532,
+        "remove": 9,
+        "prior": [
+          "      await loadPreferences(identity, { create: true });\n",
+          "      await db.from(\"ops_manager_push_devices\").update({ enabled: false, revoked_at: new Date().toISOString(), last_error: \"token_reassigned\" })\n",
+          "        .eq(\"fcm_token\", token).neq(\"credential_id\", identity.credentialId);\n",
+          "      const now = new Date().toISOString();\n",
+          "      const result = await db.from(\"ops_manager_push_devices\").upsert({\n",
+          "        credential_id: identity.credentialId,\n",
+          "        manager_id: identity.managerId,\n",
+          "        device_id: identity.deviceId || `manager-app-${identity.credentialId}`,\n",
+          "        provider: \"fcm\",\n",
+          "        platform,\n",
+          "        fcm_token: token,\n",
+          "        enabled: true,\n",
+          "        app_version: clip(req.body?.app_version, 80) || null,\n",
+          "        app_build: clip(req.body?.app_build, 80) || null,\n",
+          "        last_registered_at: now,\n",
+          "        last_seen_at: now,\n",
+          "        revoked_at: null,\n",
+          "        last_error: null,\n",
+          "        metadata_json: { registered_by: \"manager_app\", notification_defaults: \"messages_on_events_locations_off\" },\n",
+          "      }, { onConflict: \"credential_id\" }).select(\"push_device_id,credential_id,manager_id,device_id,platform,enabled,last_registered_at,last_seen_at\").single();\n"
+        ]
+      },
+      {
+        "start": 561,
+        "remove": 1,
+        "prior": [
+          "        .eq(\"enabled\", true).is(\"revoked_at\", null).maybeSingle();\n"
+        ]
+      },
+      {
+        "start": 564,
+        "remove": 1,
+        "prior": []
+      },
+      {
+        "start": 566,
+        "remove": 2,
+        "prior": [
+          "        job_key: `manager-test:${identity.credentialId}:${crypto.randomUUID()}`,\n"
+        ]
+      },
+      {
+        "start": 573,
+        "remove": 1,
+        "prior": [
+          "        data_json: { kind: \"test\", route: \"index.html\" },\n"
+        ]
+      },
+      {
+        "start": 576,
+        "remove": 26,
+        "prior": [
+          "      const delivery = await runtime.sweep({ limit: 10 });\n"
+        ]
+      }
+    ]
+  },
+  ".github/workflows/production-backup-migration-rehearsal.yml": {
+    "prior_commit": "80e5d0aaf63e50b3f7a6bbe4f9aca0822c3fb9e4",
+    "current_sha256": "e593afe601c677e9bbe7f77d75b5ba9f67cf668691cf194bff667f32e3c0e365",
+    "prior_sha256": "fb21dbdd66438f74d8eb2fc7d53bf6c30a5da7feec0f99b3841f8ef8c892aba5",
+    "changes": [
+      {
+        "start": 75,
+        "remove": 1,
+        "prior": []
+      },
+      {
+        "start": 136,
+        "remove": 1,
+        "prior": [
+          "          docker run -d --name \"$container\" --tmpfs \"/var/lib/postgresql/data:rw,size=$pg_tmpfs\" \\\n"
+        ]
+      },
+      {
+        "start": 141,
+        "remove": 1,
+        "prior": [
+          "            -c cron.database_name=\"$database\" -c cron.launch_active_jobs=off\n"
+        ]
+      },
+      {
+        "start": 169,
+        "remove": 0,
+        "prior": [
+          "          # Restore the already authenticated inventory/application-schema.sql unchanged.\n"
+        ]
+      },
+      {
+        "start": 289,
+        "remove": 1,
+        "prior": []
+      }
+    ]
+  }
+}

@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { projectOperationsEvents } from './operations-board.js';
+import { projectOperationsEvents, shareOperationsEventsRead } from './operations-board.js';
 
 export const SHARED_EVENTS_CONTRACT = 'custodial.events-feed.v1';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -103,20 +103,21 @@ function managerBinding(session) {
     session.token, session.expires_at, session.auth_mode, session.read_only]);
 }
 
-export function bindCurrentNamedManagerRead(req, res, requireOpsManagerAuth) {
+export function bindCurrentNamedManagerRead(req, res, requireOpsManagerAuth, signal) {
   let binding = null;
   return async () => {
+    if (signal?.aborted) return false;
     let accepted = false, code = 503;
     const response = {
       get headersSent() { return res.headersSent; },
       get writableEnded() { return res.writableEnded; },
-      setHeader(name, value) { res.setHeader(name, value); },
+      setHeader(name, value) { if (!signal?.aborted) res.setHeader(name, value); },
       status(value) { code = [401, 403, 503].includes(value) ? value : 503; return this; },
-      json() { return res.status(code).json({ ok: false, error: 'Current named-manager access required.' }); },
+      json() { if (!signal?.aborted) return res.status(code).json({ ok: false, error: 'Current named-manager access required.' }); },
     };
     try { await requireOpsManagerAuth(req, response, () => { accepted = true; }); }
     catch { if (!res.headersSent && !res.writableEnded) response.status(503).json(); }
-    if (!accepted || res.headersSent || res.writableEnded) return false;
+    if (signal?.aborted || !accepted || res.headersSent || res.writableEnded) return false;
     const next = managerBinding(req?.memphisAuth);
     if (!next || (binding !== null && next !== binding)) {
       res.status(403).json({ ok: false, error: 'Current named-manager access required.' });
@@ -127,33 +128,42 @@ export function bindCurrentNamedManagerRead(req, res, requireOpsManagerAuth) {
   };
 }
 
-export function makeSharedManagerEventsHandler({ readEvents, readSyncStatus = null, readSchools = null, requireOpsManagerAuth, now = () => new Date() }) {
+export function makeSharedManagerEventsHandler({ readEvents, readSyncStatus = null, readSchools = null, requireOpsManagerAuth, sourceTimeoutMs, now = () => new Date() }) {
   if (typeof readEvents !== 'function') throw new Error('shared_event_reader_required');
   if (typeof requireOpsManagerAuth !== 'function') throw new Error('shared_event_manager_middleware_required');
+  const eventsRead = shareOperationsEventsRead(readEvents, sourceTimeoutMs);
+  const syncRead = readSyncStatus && shareOperationsEventsRead(readSyncStatus, sourceTimeoutMs);
+  const schoolsRead = readSchools && shareOperationsEventsRead(readSchools, sourceTimeoutMs);
   return async (req, res) => {
     res.setHeader('Cache-Control', 'private, no-store');
     res.setHeader('Vary', 'Authorization, Cookie, X-Device-Id');
-    const currentManager = bindCurrentNamedManagerRead(req, res, requireOpsManagerAuth);
-    if (!await currentManager()) return;
-    const manager = Object.freeze({ manager_id: req.memphisAuth.manager_id, credential_id: req.memphisAuth.credential_id });
+    const caller = new AbortController();
+    const disconnect = () => caller.abort();
+    req.once?.('aborted', disconnect);
+    res.once?.('close', disconnect);
+    if (req.aborted || res.destroyed) disconnect();
+    const currentManager = bindCurrentNamedManagerRead(req, res, requireOpsManagerAuth, caller.signal);
     try {
-      let syncStatus = null;
-      if (typeof readSyncStatus === 'function') {
-        try { syncStatus = await readSyncStatus(); } catch { /* Published records remain a snapshot. */ }
+      if (!await currentManager()) return;
+      const manager = { manager_id:req.memphisAuth.manager_id, credential_id:req.memphisAuth.credential_id };
+      let syncStatus = null, schools = null;
+      if (syncRead) {
+        syncStatus = await syncRead(caller.signal);
         if (!await currentManager()) return;
       }
-      let rows, unavailable = false;
-      try { rows = await readEvents(); } catch { unavailable = true; }
+      const rows = await eventsRead(caller.signal);
       if (!await currentManager()) return;
-      if (unavailable) throw new Error('shared_event_source_unavailable');
-      let schools = null;
-      if (typeof readSchools === 'function') {
-        try { schools = await readSchools(); } catch { /* School source stays unavailable, not empty/current. */ }
+      if (!Array.isArray(rows)) throw new Error('shared_event_source_unavailable');
+      if (schoolsRead) {
+        schools = await schoolsRead(caller.signal);
         if (!await currentManager()) return;
       }
       return res.status(200).json({ ok: true, feed: sharedEventFeed(rows, { now: now(), syncStatus, schools }), meta: manager });
     } catch {
-      return res.status(503).json({ ok: false, error: 'Events could not update.' });
+      if (!caller.signal.aborted) return res.status(503).json({ ok: false, error: 'Events could not update.' });
+    } finally {
+      req.off?.('aborted', disconnect);
+      res.off?.('close', disconnect);
     }
   };
 }

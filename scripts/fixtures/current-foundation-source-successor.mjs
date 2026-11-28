@@ -34,6 +34,18 @@ export function restoreCurrentRepairWorkflowProof(source){
  assert.equal(sha(source),'6f70812189d0bd11a45f7888cd8fdc673aaf493a0c40d2725b77d721096d03e3');return source;
 }
 export function restoreCurrentBuild52WorkflowProof(source){
+ // Admit only the two exact receipt-upload successors, before applying the
+ // original whole-workflow contract to their unchanged predecessor.
+ for (const [digest, artifact, prior] of [
+   ['241c745941e9f553cde5fdfebb2e173d3736585f4f7572050bccb5676b0bda71','commit-attempt','dcc7e135b97ed5a47b8fd8c6613564dbdfef33b13854ae976dfbd1b66671cf08'],
+   ['dcc7e135b97ed5a47b8fd8c6613564dbdfef33b13854ae976dfbd1b66671cf08','commit-unknown','aa9c40e0300f759539e2950a53f9cad1b2fc7f973dc284c34c6b2e2d43998a46'],
+ ]) {
+   if (sha(source) !== digest) continue;
+   const member='            ${{ runner.temp }}/build52-production-migration-'+artifact+'.json\n';
+   assert.equal(source.split(member).length,2);
+   source=source.replace(member,'');assert.equal(sha(source),prior);
+ }
+
  assert.equal(sha(source),'aa9c40e0300f759539e2950a53f9cad1b2fc7f973dc284c34c6b2e2d43998a46');
  const addition='            ${{ runner.temp }}/build52-production-migration-refusal.json\n';
  assert.equal(source.split(addition).length,2);source=source.replace(addition,'');
@@ -48,7 +60,7 @@ export function verifyCurrentFoundationSource(root){
  const bound=[...block.matchAll(/^          ([a-f0-9]{64})  ([a-zA-Z0-9_./-]+)$/gm)];assert.equal(bound.length,7);
  for(const[,digest,path]of bound)assert.equal(sha(readFileSync(resolve(root,path))),digest,'current Foundation reviewed input '+path);
  const tests={
-  'scripts/basecamp-birthday-work-tests.mjs':'cca99c59bc8c64b933d5d4f30b5688947ed3c96d4513d5ba6a55c27da4b36a19',
+  'scripts/basecamp-birthday-work-tests.mjs':'253afd60cf161fc11ed5dd0fe6dc074445995b54bddb7660fba6a0d7d384b8c8',
   'scripts/source252-production-role-order-tests.mjs':'c9e2b2dd4d61afefe08a2bfa7f1cf91ab9c4dda0f33ce1922fd5e479c325b40e',
   'scripts/current310-production-role-order-tests.mjs':'bf6d7f081a366b20ebdbaa314ceb514ac3335fe896d6888c877139ebbc117b06',
   'scripts/production-forward-current310-311-tests.mjs':'85d04cf8742dd5f0e9c17a30ec8a3b23326ac4718d2e26c88f5196429b3068df',

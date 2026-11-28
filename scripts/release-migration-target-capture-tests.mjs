@@ -6,6 +6,7 @@ import {readTargetCaptureSourceClosure,assertTargetCaptureBoundary,assertOwnedTa
 import {materializeVerifiedArchive,readVerifiedMigrationTargetCaptureSource} from './disaster-recovery-archive.mjs';
 import {archiveSignatureBinding,signBinding,stableJsonFile,stableJsonFileSha256} from './disaster-recovery-crypto.mjs';
 import {bindBackupSchemaExtension} from './backup-release-schema-binding.mjs';
+import {historical304ForwardBytes,withCurrentMigrationSourceFixture} from './fixtures/current-migration-source-fixtures.mjs';
 import {readMigrationReplayPlan} from './migration-replay-order.mjs';
 import {bindExistingPostgresForwardSources} from './production-forward-source.mjs';
 import {fingerprintSchemaCatalog} from './schema-fingerprint-catalog.mjs';
@@ -21,17 +22,18 @@ for(const [name,ports]of [['blank port',{'5432/tcp':[{HostIp:'127.0.0.1',HostPor
 
 for(const [name,change]of [['wrong run',x=>x.runId='124'],['stopped',x=>x.metadata.running=false],['wrong image',x=>x.metadata.image='sha256:'+'b'.repeat(64)],['mutable tag',x=>x.metadata.image_reference='supabase/postgres:latest'],['missing repository pin',x=>x.image.digests=[]],['public port',x=>x.metadata.ports['5432/tcp'][0].HostIp='0.0.0.0'],['wrong port',x=>x.metadata.ports['5432/tcp'][0].HostPort='8888'],['old volume',x=>x.metadata.mounts.push({Type:'volume'})],['privileged',x=>x.metadata.privileged=true]])run('owned target refuses '+name,()=>{const x=target();change(x);assert.throws(()=>assertOwnedTargetMetadata(x));});
 const declaredState=JSON.parse(fs.readFileSync(join(root,'release/production-migration-state.json')));
-const actualPlan=bindExistingPostgresForwardSources(root,readMigrationReplayPlan(root).files.slice(134).map((file,i)=>({order:i+1,file,phase:file.slice(15,-4),source_migration_version:file.slice(0,14),sha256:sha(fs.readFileSync(join(root,'supabase/migrations',file)))})));
-const closure=readTargetCaptureSourceClosure(root);
+await withCurrentMigrationSourceFixture(root,311,async fixtureRoot=>{
+const actualPlan=bindExistingPostgresForwardSources(fixtureRoot,readMigrationReplayPlan(fixtureRoot).files.slice(134).map((file,i)=>({order:i+1,file,phase:file.slice(15,-4),source_migration_version:file.slice(0,14),sha256:sha(fs.readFileSync(join(fixtureRoot,'supabase/migrations',file)))})));
+const closure=readTargetCaptureSourceClosure(fixtureRoot);
 run('exact current311 plan accepts the preserved actual declaration',()=>{assert.equal(closure.canonical_source_count,311);assert.equal(closure.pending.length,177);assert.equal(closure.runtime_admission,false);assert.deepEqual(assertTargetCapturePendingPlan(actualPlan,declaredState.pending_migrations,closure),actualPlan);});
 run('a cloned closure cannot authorize the plan',()=>assert.throws(()=>assertTargetCapturePendingPlan(actualPlan,declaredState.pending_migrations,structuredClone(closure))));
 run('current311 refuses a changed unqualified manifest and keeps source files untouched',()=>{
  const temp=fs.mkdtempSync(join(tmpdir(),'custodial-current311-source-test-'));
  try{
   fs.mkdirSync(join(temp,'supabase/canonical'),{recursive:true});
-  fs.symlinkSync(join(root,'supabase/migrations'),join(temp,'supabase/migrations'),'dir');
-  fs.symlinkSync(join(root,'release'),join(temp,'release'),'dir');
-  const manifest=JSON.parse(fs.readFileSync(join(root,'supabase/canonical/migration-replay-order.json')));
+  fs.symlinkSync(join(fixtureRoot,'supabase/migrations'),join(temp,'supabase/migrations'),'dir');
+  fs.symlinkSync(join(fixtureRoot,'release'),join(temp,'release'),'dir');
+  const manifest=JSON.parse(fs.readFileSync(join(fixtureRoot,'supabase/canonical/migration-replay-order.json')));
   manifest.reason+=' UNQUALIFIED_CHANGED_SOURCE';
   fs.writeFileSync(join(temp,'supabase/canonical/migration-replay-order.json'),JSON.stringify(manifest,null,2)+'\n');
   assert.throws(()=>readTargetCaptureSourceClosure(temp));
@@ -61,7 +63,13 @@ for(const mutate of [p=>p.at(-1).sha256='f'.repeat(64),p=>p.at(-1).order=167,
  p=>p[0].sha256='f'.repeat(64),p=>p.push({...p.at(-1),order:165})])
  run('full-hour successor rejects changed tail, history or extra member',()=>{const p=structuredClone(actualPlan);mutate(p);assert.throws(()=>assertTargetCapturePendingPlan(p,p,closure));});
 run('current163 reordering refuses',()=>{const d=structuredClone(actualPlan);[d[0],d[1]]=[d[1],d[0]];assert.throws(()=>assertTargetCapturePendingPlan(actualPlan,d,closure));});
-run('captured release state preserves original160 metadata and protected policy',()=>{const h=declaredState.historical_294_160_target_preparation;assert.deepEqual(declaredState.pending_migrations.slice(0,160),h.pending_migrations);assert.equal(declaredState.target.pending_migration_count,declaredState.pending_migrations.length);assert.equal(declaredState.target.production_ledger_count,235+declaredState.pending_migrations.length);assert.equal(declaredState.target.normal_source_capture.rollback_evidence.rollback_verified,true);assert.equal(declaredState.target.normal_source_capture.candidate_migration_admission,false);assert.equal(declaredState.target.normal_source_capture.runtime_admission,false);assert.equal(declaredState.historical_Source05_current_prose.state,'HISTORY_ONLY_SOURCE05_TEXT_NOT_CURRENT_AUTHORIZATION');});
+run('captured release state preserves original160 metadata and protected policy',()=>{const h=declaredState.historical_294_160_target_preparation;const prefix=structuredClone(declaredState.pending_migrations.slice(0,160));
+ const item=prefix[118];
+ assert.equal(item.order,119);
+ const original=historical304ForwardBytes(item.forward_source.file,fs.readFileSync(join(fixtureRoot,item.forward_source.file)));
+ item.sha256=item.forward_source.sha256=sha(original);
+ assert.deepEqual(prefix,h.pending_migrations);assert.equal(declaredState.target.pending_migration_count,declaredState.pending_migrations.length);assert.equal(declaredState.target.production_ledger_count,235+declaredState.pending_migrations.length);assert.equal(declaredState.target.normal_source_capture.rollback_evidence.rollback_verified,true);assert.equal(declaredState.target.normal_source_capture.candidate_migration_admission,false);assert.equal(declaredState.target.normal_source_capture.runtime_admission,false);assert.equal(declaredState.historical_Source05_current_prose.state,'HISTORY_ONLY_SOURCE05_TEXT_NOT_CURRENT_AUTHORIZATION');});
+});
 const work=fs.mkdtempSync(join(tmpdir(),'UNIT-target-source-capture-')),key='UNIT-target-capture-archive-signing-key-20261021',keyId='UNIT-target-capture';let serial=0;const snapshots=[];
 const runnerTemp=join(work,'runner');fs.mkdirSync(join(runnerTemp,'production-backup'),{recursive:true});
 const hint={project_ref:'rqquvtjdmugpigbndmne',source_identity:{migration_ledger_sha256:'e'.repeat(64),backup_tool_commit:'a'.repeat(40),backup_tool_tree:'b'.repeat(40)}};
@@ -99,7 +107,7 @@ try{
  run('capture receipt refuses admission-shaped data',()=>assert.throws(()=>writeTargetCapture(join(work,'bad.json'),{scope:'full_candidate',committed:true,rollback_verified:true})));
  run('private capture output is exclusive and rollback-only',()=>{const p=join(work,'capture.json'),value={scope:'target_preparation',committed:false,rollback_verified:true};writeTargetCapture(p,value);assert.deepEqual(JSON.parse(fs.readFileSync(p)),value);assert.equal(fs.statSync(p).mode&0o777,0o600);assert.throws(()=>writeTargetCapture(p,value));});
  const apply=fs.readFileSync(join(root,'scripts/apply-release-migration-plan.mjs'),'utf8'),workflow=fs.readFileSync(join(root,'.github/workflows/production-backup-migration-rehearsal.yml'),'utf8');
- run('capture branch rolls back and reads back before writing evidence',()=>{const start=apply.indexOf('if (targetCapture) {\n    // Target DATA'),end=apply.indexOf('  } else {\n  await db.query("commit");',start),branch=apply.slice(start,end);assert.ok(start>0&&end>start);assert.ok(!branch.includes('query("commit")'));assert.ok(branch.indexOf("await db.query('rollback')")<branch.indexOf('writeTargetCapture('));assert.ok(branch.includes('stableJson(rolledLedger.rows)===stableJson(beforeLedger.rows)'));assert.ok(branch.includes('candidate_migration_admission:false'));});
+ run('capture branch rolls back and reads back before writing evidence',()=>{const start=apply.indexOf('if (targetCapture) {\n    // Target DATA'),end=apply.indexOf('  } else {\n  const targetLedgerSha256 =',start),branch=apply.slice(start,end);assert.ok(start>0&&end>start);assert.ok(!branch.includes('query("commit")') && !branch.includes('submitOriginalMigrationCommit('));assert.ok(branch.indexOf("await db.query('rollback')")<branch.indexOf('writeTargetCapture('));assert.ok(branch.includes('stableJson(rolledLedger.rows)===stableJson(beforeLedger.rows)'));assert.ok(branch.includes('candidate_migration_admission:false'));});
  run('shipping inspect reads allocated NetworkSettings mapping, not HostConfig request',()=>{const source=fs.readFileSync(join(root,'scripts/release-migration-target-capture.mjs'),'utf8');assert.ok(source.includes('"ports":{{json .NetworkSettings.Ports}}'));assert.ok(!source.includes('"ports":{{json .HostConfig.PortBindings}}'));});
  run('captured raw private owners and ACLs come from actual target metadata',()=>{assert.ok(apply.includes("p.proowner::regrole::text owner_name,md5(p.prosrc) body_md5"));assert.ok(apply.includes("actual_private_routine_metadata:readerOwners"));assert.ok(apply.includes("actual_recovery_inventory_guard:recoveryGuard"));assert.ok(apply.includes("actual_private_schema_owners:privateSchemaOwners"));assert.ok(apply.includes("actor_profile:captureContext.actor_profile"));assert.ok(apply.indexOf('const readerOwners=')<apply.indexOf("await db.query('rollback')",apply.indexOf('const readerOwners=')));});
  run('source and actual owner cron scope admit before applying any migration',()=>{assert.ok(apply.indexOf("profile.cron_active!=='off'")<apply.indexOf('await db.query(migration.body)'));assert.ok(apply.indexOf('Locked source migration ledger digest')<apply.indexOf('await db.query(migration.body)'));});

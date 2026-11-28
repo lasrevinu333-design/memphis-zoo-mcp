@@ -42,6 +42,13 @@ if (process.argv.includes('--audit-absence-permission-only') || process.argv.inc
     await plane.listPendingStaffingCommands({...cursor,manager:owner});
     assert.deepEqual(queries.filter(q=>q.statement.startsWith('select public.static_weekly_v10_list_pending_staffing_commands')).at(-1).values,
       [manager.manager_id,1,cursor.afterCreatedAt,cursor.afterOperationId]);checks++;
+    for(const at of ['2026-11-23 08:00:00.123456+00','2026-11-23T02:00:00.123456-0600','2026-11-23T08:00:00.123456Z']){
+      await run(()=>plane.listPendingStaffingCommands({...cursor,afterCreatedAt:at}));
+      assert.equal(queries.filter(q=>q.statement.includes('with recursive batches')).at(-1).values[2],at);checks++;
+    }
+    for(const at of ['2026-11-23 08:00:00.123456','2026-11-23T08:00:00.1234567Z','2026-02-30T08:00:00Z','no time']){
+      await assert.rejects(run(()=>plane.listPendingStaffingCommands({...cursor,afterCreatedAt:at})),{code:'staffing_page_cursor_invalid'});checks++;
+    }
     crossPrincipal=true;
     await assert.rejects(run(()=>plane.listPendingStaffingCommands({manager})),e=>e.code==='staffing_original_preparer_required');checks++;
     crossPrincipal=false;

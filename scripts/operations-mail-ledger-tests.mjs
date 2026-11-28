@@ -171,7 +171,9 @@ test('named manager only: unauthorized requests never read mail; projection fail
  }
 });
 test('bootstrap uses the existing service client and manager gate; no new ingestion route or grant',()=>{
- const index=readFileSync(new URL('../src/index.js',import.meta.url),'utf8');assert.match(index,/app\.get\("\/dashboard-api\/operations", requireOpsManagerAuth,[\s\S]{0,220}readMail: \(\) => readOperationsMailLedger\(\{client:supabaseAdmin\}\)/);
+ const index=readFileSync(new URL('../src/index.js',import.meta.url),'utf8');
+ assert.match(index,/app\.get\("\/dashboard-api\/operations", requireOpsManagerAuth,[\s\S]{0,220}readMail: signal => readOperationsMailLedger\(\{client:supabaseAdmin,signal\}\)/);
+ assert.match(index,/installPublicDashboardDetails\(app,[\s\S]{0,260}readMail:signal=>readOperationsMailLedger\(\{client:supabaseAdmin,signal\}\)/);
  assert.doesNotMatch(index,/app\.post\([^\n]*(?:operations|outlook)/);assert.doesNotMatch(index,/recordOperationsMail/);
 });
 

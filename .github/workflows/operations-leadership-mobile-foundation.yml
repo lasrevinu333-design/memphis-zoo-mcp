@@ -52,8 +52,10 @@ jobs:
           export SCHEMA_REBUILD_KEEP_DATABASE=1
           npm run --silent test:empty-db-rebuild 2>&1 | tee /tmp/operations-leadership-schema-rebuild.log
           container="$(sed -n 's/.*"retained_test_container":"\([^"]*\)".*/\1/p' /tmp/operations-leadership-schema-rebuild.log | tail -n 1)"
+          container_id="$(sed -n 's/.*"retained_test_container_id":"\([a-f0-9]\{64\}\)".*/\1/p' /tmp/operations-leadership-schema-rebuild.log | tail -n 1)"
+          [[ "$container_id" =~ ^[a-f0-9]{64}$ ]]
           test -n "$container"
-          trap 'docker rm -f "$container" >/dev/null 2>&1 || true' EXIT
+          trap 'docker rm -f "$container_id" >/dev/null 2>&1 || true' EXIT
           OPERATIONS_LEADERSHIP_TEST_DOCKER_CONTAINER="$container" \
             OPERATIONS_LEADERSHIP_TEST_DATABASE=postgres \
             npm run --silent test:operations-leadership-mobile-db 2>&1 | tee -a /tmp/operations-leadership-schema-rebuild.log

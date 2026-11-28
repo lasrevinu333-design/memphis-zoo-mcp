@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 import assert from "node:assert/strict";
-import { EventEmitter } from "node:events";
+import { EventEmitter, once } from "node:events";
 import http from "node:http";
 import { makeRestoreMutationGate, withApplicationMutationLease } from "../src/restore-mutation-gate.js";
 import pg from "pg";
@@ -2846,12 +2846,17 @@ assert.deepEqual(rpcCalls.map((call) => call.name), [
 assert.equal(rpcCalls[0].args.p_service_name, "fixture-service");
 
 const disconnectCalls = [];
+const disconnectEvents = new EventEmitter();
+const disconnectDeadline = AbortSignal.timeout(5_000);
 const disconnectGate = makeRestoreMutationGate({
   supabase: { async rpc(name) {
     disconnectCalls.push(name);
     if (name === "custodial_begin_application_mutation_lease") return { data: { mutations_paused: false, authority_generation: 6 }, error: null };
     if (name === "custodial_heartbeat_application_mutation_lease") return { data: true, error: null };
-    if (name === "custodial_release_application_mutation_lease") return { data: true, error: null };
+    if (name === "custodial_release_application_mutation_lease") {
+      disconnectEvents.emit("released");
+      return { data: true, error: null };
+    }
     throw new Error(`Unexpected RPC ${name}`);
   } },
   serviceName: "fixture-disconnect-server",
@@ -2859,19 +2864,23 @@ const disconnectGate = makeRestoreMutationGate({
   heartbeatMilliseconds: 5,
 });
 const server = http.createServer(async (req, res) => {
-  await disconnectGate(req, res, () => {
-    setTimeout(() => res.end("settled after disconnect"), 30);
-  });
+  await disconnectGate(req, res, () => disconnectEvents.emit("admitted", res));
 });
 await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+const admitted = once(disconnectEvents, "admitted", { signal: disconnectDeadline });
+const clientRequest = http.request({ host: "127.0.0.1", port: server.address().port, path: "/", method: "POST" });
+clientRequest.on("error", error => assert.equal(error.code, "ECONNRESET"));
 try {
-  await new Promise((resolve, reject) => {
-    const clientRequest = http.request({ host: "127.0.0.1", port: server.address().port, path: "/", method: "POST" });
-    clientRequest.on("error", (error) => error.code === "ECONNRESET" ? resolve() : reject(error));
-    clientRequest.on("socket", () => setTimeout(() => { clientRequest.destroy(); resolve(); }, 5));
-    clientRequest.end("work");
-  });
-  await new Promise((resolve) => setTimeout(resolve, 55));
+  clientRequest.end("work");
+  const [res] = await admitted;
+  const closed = once(res, "close", { signal: disconnectDeadline });
+  clientRequest.destroy();
+  await closed;
+  assert.equal(disconnectCalls.includes("custodial_release_application_mutation_lease"), false,
+    "disconnect alone keeps the admitted lease until its handler settles");
+  const released = once(disconnectEvents, "released", { signal: disconnectDeadline });
+  res.end("settled after disconnect");
+  await released;
   assert.equal(disconnectCalls.filter((name) => name === "custodial_release_application_mutation_lease").length, 1,
     "a real Node response releases exactly once when its handler settles after the client disconnects");
   const heartbeatsAtSettlement = disconnectCalls.filter((name) => name === "custodial_heartbeat_application_mutation_lease").length;
@@ -2879,6 +2888,8 @@ try {
   assert.equal(disconnectCalls.filter((name) => name === "custodial_heartbeat_application_mutation_lease").length, heartbeatsAtSettlement,
     "heartbeats stop after disconnected handler settlement");
 } finally {
+  clientRequest.destroy();
+  server.closeAllConnections();
   await new Promise((resolve) => server.close(resolve));
 }
 

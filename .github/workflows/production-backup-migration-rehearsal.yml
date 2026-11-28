@@ -73,6 +73,7 @@ jobs:
           REHEARSAL_DEVICE_CREDENTIAL_SECRET: ${{ secrets.DEVICE_CREDENTIAL_SECRET }}
           REHEARSAL_OPS_MANAGER_SESSION_SECRET: ${{ secrets.OPS_MANAGER_SESSION_SECRET }}
           REHEARSAL_GITHUB_TOKEN: ${{ github.token }}
+        # Restore the already authenticated inventory/application-schema.sql unchanged.
         run: |
           set -euo pipefail
           test -n "$BACKUP_ENCRYPTION_PASSPHRASE"
@@ -166,7 +167,6 @@ jobs:
           port="$(docker port "$container" 5432/tcp | sed -E 's/.*:([0-9]+)$/\1/')"
           test -n "$port"
           local_db_url="postgresql://supabase_admin:postgres@127.0.0.1:${port}/${database}"
-          # Restore the already authenticated inventory/application-schema.sql unchanged.
           RESTORE_SOURCE_DIR="$backup_dir" SUPABASE_DB_URL="$local_db_url" \
             node scripts/restore-isolated-event-owner-schema.mjs | tee -a "$receipt"
           RESTORE_SOURCE_DIR="$backup_dir" SUPABASE_DB_URL="$local_db_url" \

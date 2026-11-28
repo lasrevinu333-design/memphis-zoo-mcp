@@ -6,6 +6,8 @@ export function ownedDockerTestContainer(docker, prefix) {
   const name = prefix + "_" + randomUUID().replaceAll("-", "");
   let id;
   return {
+    name,
+    get id() { return id; },
     async start(options) {
       const created = await docker(["create", "--name", name, ...options]);
       const candidate = (typeof created === "string" ? created : created.stdout).trim();

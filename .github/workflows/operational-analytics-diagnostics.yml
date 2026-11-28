@@ -48,8 +48,10 @@ jobs:
           export SCHEMA_REBUILD_KEEP_DATABASE=1
           npm run --silent test:empty-db-rebuild 2>&1 | tee /tmp/operational-analytics-rebuild.log
           container="$(sed -n 's/.*"retained_test_container":"\([^"]*\)".*/\1/p' /tmp/operational-analytics-rebuild.log | tail -n 1)"
+          container_id="$(sed -n 's/.*"retained_test_container_id":"\([a-f0-9]\{64\}\)".*/\1/p' /tmp/operational-analytics-rebuild.log | tail -n 1)"
+          [[ "$container_id" =~ ^[a-f0-9]{64}$ ]]
           test -n "$container"
-          trap 'docker rm -f "$container" >/dev/null 2>&1 || true' EXIT
+          trap 'docker rm -f "$container_id" >/dev/null 2>&1 || true' EXIT
           OPERATIONAL_ANALYTICS_TEST_DOCKER_CONTAINER="$container" \
             OPERATIONAL_ANALYTICS_TEST_DATABASE=postgres \
             npm run --silent test:operational-analytics-db 2>&1 | tee /tmp/operational-analytics-database.log

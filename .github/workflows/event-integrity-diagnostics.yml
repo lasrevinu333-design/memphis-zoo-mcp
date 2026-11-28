@@ -54,7 +54,8 @@ jobs:
           printf '%s\n' "$rebuild_status" > event-integrity-evidence/rebuild-status.txt
           if [[ "$rebuild_status" = "0" ]]; then
             container="$(sed -n 's/.*"retained_test_container":"\([^"]*\)".*/\1/p' event-integrity-evidence/schema-rebuild.log | tail -n 1)"
-            if [[ -n "$container" ]]; then
+            container_id="$(sed -n 's/.*"retained_test_container_id":"\([a-f0-9]\{64\}\)".*/\1/p' event-integrity-evidence/schema-rebuild.log | tail -n 1)"
+            if [[ -n "$container" && "$container_id" =~ ^[a-f0-9]{64}$ ]]; then
               {
                 database_status=0
                 EVENT_INTEGRITY_TEST_DOCKER_CONTAINER="$container" \
@@ -69,7 +70,7 @@ jobs:
               database_status=${database_pipe_status[0]}
               if [[ "$database_status" = "0" ]]; then database_status=${database_pipe_status[1]}; fi
               printf '%s\n' "$database_status" > event-integrity-evidence/database-status.txt
-              docker rm -f "$container" >/dev/null 2>&1 || true
+              docker rm -f "$container_id" >/dev/null 2>&1 || true
             else
               printf 'retained container not found\n' | tee event-integrity-evidence/database.log
               printf '1\n' > event-integrity-evidence/database-status.txt

@@ -259,13 +259,24 @@ async function rollbackQuietly(client) {
   }
 }
 
-async function executeInReadOnlyTransaction(pool, read) {
+async function executeInReadOnlyTransaction(pool, read, signal) {
+  signal?.throwIfAborted();
   const client = await resolveReadOnlyPool(pool).connect();
   let reusable = true;
   let connectionError = null;
   const onConnectionError = error => { connectionError ??= error; };
   client.on?.("error", onConnectionError);
+  let discarded = false;
+  const discard = () => {
+    if (discarded) return;
+    discarded = true;
+    client.release(signal.reason || new Error("Dashboard read cancelled"));
+    // Also close an idle socket whose peer never acknowledges termination.
+    client.connection?.stream?.destroy();
+  };
+  signal?.addEventListener("abort", discard, {once:true});
   try {
+    if (signal?.aborted) { discard(); signal.throwIfAborted(); }
     await client.query("begin isolation level repeatable read read only");
     await client.query(`set local statement_timeout = '${DEFAULT_SQL_READ_STATEMENT_TIMEOUT_MS}ms'`);
     await client.query(`set local lock_timeout = '${DEFAULT_SQL_READ_LOCK_TIMEOUT_MS}ms'`);
@@ -277,11 +288,12 @@ async function executeInReadOnlyTransaction(pool, read) {
     return result;
   } catch (error) {
     reusable = false;
-    await rollbackQuietly(client);
+    if (!discarded) await rollbackQuietly(client);
     throw error;
   } finally {
     try {
-      client.release(connectionError || (reusable ? undefined : new Error("read-only database transaction failed")));
+      signal?.removeEventListener("abort", discard);
+      if (!discarded) client.release(connectionError || (reusable ? undefined : new Error("read-only database transaction failed")));
     } finally {
       client.removeListener?.("error", onConnectionError);
     }
@@ -348,9 +360,9 @@ function readResult(data, { limits, wrapped }) {
   };
 }
 
-export async function runReadOnlySql({ pool, sql, maxRows, max_rows, maxResponseBytes, max_response_bytes } = {}) {
+export async function runReadOnlySql({ pool, sql, maxRows, max_rows, maxResponseBytes, max_response_bytes, signal } = {}) {
   const plan = planRead(sql, { maxRows: maxRows ?? max_rows, maxResponseBytes: maxResponseBytes ?? max_response_bytes });
-  const data = await executeInReadOnlyTransaction(pool, async client => (await client.query(plan.sql)).rows);
+  const data = await executeInReadOnlyTransaction(pool, async client => (await client.query(plan.sql)).rows, signal);
   return readResult(data, plan);
 }
 

@@ -74,13 +74,13 @@ function validateTaskLocal(value, { candidateCommit, candidateTree, archiveDiges
       || value?.runner_path !== TASK_LOCAL_RUNNER_PATH
       || !validSha256(value?.runner_sha256)
       || (runnerSha256 && value.runner_sha256 !== runnerSha256)
-      || Number(value?.active_mutation_leases) !== 0
-      || Number(value?.expired_mutation_leases) !== 0
+      || value?.active_mutation_leases !== 0
+      || value?.expired_mutation_leases !== 0
       || value?.authority_health !== true
       || value?.direct_dml_denied !== true
-      || Number(value?.live_production_reads) !== 0
+      || value?.live_production_reads !== 0
       || value?.archive_local_only !== true
-      || Number(value?.external_uploads) !== 0) {
+      || value?.external_uploads !== 0) {
     throw new Error(`${label} does not contain exact task-local rehearsal provenance.`);
   }
   return TASK_LOCAL_PROVENANCE_KIND;

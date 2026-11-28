@@ -1,5 +1,5 @@
 import {managerOnDuty,chicagoServiceDate} from './manager-on-duty.js';
-import {projectOperationsEvents} from './operations-board.js';
+import {projectOperationsEvents,readOperationsSource,shareOperationsEventsRead} from './operations-board.js';
 
 // Owner-authorized link access to operational display facts. This is a separate
 // read surface, not an anonymous manager session or a grant on manager routes.
@@ -42,16 +42,24 @@ export function publicDashboardDetails(data) {
   };
 }
 function mailFeed(feed, fields) {
-  if (!['current','snapshot'].includes(feed?.state)) return {state:'unavailable',reason:'source_unavailable',rows:[]};
-  return {...pick(feed,['state','generated_at','source_latest_at','coverage','mailbox_completeness_verified']),rows:rows(feed.rows,fields)};
+  try {
+    if (['current','snapshot'].includes(feed?.state))
+      return {...pick(feed,['state','generated_at','source_latest_at','coverage','mailbox_completeness_verified']),rows:rows(feed.rows,fields)};
+  } catch { /* An invalid projection is unavailable. */ }
+  return {state:'unavailable',reason:'source_unavailable',rows:[]};
 }
 export function publicOperationsDetails(events, mail, now = new Date(), city = null) {
   // Addressed employee messages and unresolved audiences are not a public event feed.
-  const visible = events.filter(row => ['assigned_location','all_working_employees'].includes(row?.audience_scope)
-    && ['SCHEDULED','CANCELLED','SUPERSEDED'].includes(row.status)
-    && row.needs_review !== true);
+  let visible=null;
+  if (Array.isArray(events) && events.length<=500) {
+    try {
+      visible=projectOperationsEvents(events.filter(row => ['assigned_location','all_working_employees'].includes(row?.audience_scope)
+        && ['SCHEDULED','CANCELLED','SUPERSEDED'].includes(row.status)
+        && row.needs_review !== true));
+    } catch { /* An invalid Events projection cannot suppress other feeds. */ }
+  }
   return {schema:'custodial.operations-board.v1',generated_at:now.toISOString(),timezone:'America/Chicago',
-    events:projectOperationsEvents(visible),
+    events:visible,events_state:visible===null?'unavailable':'available',
     manager_on_duty:managerOnDuty(chicagoServiceDate(now)),
     schools:mailFeed(mail?.schools,['id','order_id','name','date','arrival_at','departure_at','departure_source',
       'status','issue','students','chaperones','teachers','unclassified','buses','adults','total']),
@@ -81,11 +89,12 @@ export async function readPublicSchedule(runReadOnlySql, serviceDate) {
     roster:rows(data.roster,['employee_name','shift_start','shift_end','lunch_start','lunch_end','active','slot_label','staffing_state']),
     assignments:rows(data.assignments,['group_name','assigned_employee_name','coverage_start','coverage_end','status','coverage_purpose','service_mode'],['included_locations'])};
 }
-export function installPublicDashboardDetails(app, {readSummary, readEvents, readMail, readCity=async()=>null, runReadOnlySql, now=()=>new Date()}) {
+export function installPublicDashboardDetails(app, {readSummary, readEvents, readMail, readCity=async()=>null, runReadOnlySql, now=()=>new Date(), sourceTimeoutMs}) {
+  const pendingEvents = shareOperationsEventsRead(readEvents,sourceTimeoutMs);
   const readers = {
     summary:async()=>publicDashboardDetails(await readSummary()),
     operations:async()=>{
-      const [events,mail,city] = await Promise.all([readEvents(),readMail().catch(()=>null),readCity().catch(()=>null)]);
+      const [events,mail,city] = await Promise.all([pendingEvents(),readOperationsSource(readMail,sourceTimeoutMs),readOperationsSource(readCity,sourceTimeoutMs)]);
       return publicOperationsDetails(events,mail,now(),city);
     },
     schedule:req=>readPublicSchedule(runReadOnlySql,req.query.service_date || now().toLocaleDateString('en-CA',{timeZone:'America/Chicago'})),

@@ -3,6 +3,8 @@ import {runTargetCaptureStep,AUTHORITY_IDENTITY158_SOURCE_FILE,AUTHORITY_IDENTIT
 import {readFileSync} from 'node:fs';
 import {resolve,basename} from 'node:path';
 import {createHash} from 'node:crypto';
+import {withCurrentMigrationSourceFixture} from './fixtures/current-migration-source-fixtures.mjs';
+import {assertTargetCapturePreservationPlan} from './release-migration-target-capture.mjs';
 import {readMigrationReplayPlan} from './migration-replay-order.mjs';
 
 // Execute the complete maintained caller with recording dependencies. No SQL,
@@ -15,7 +17,8 @@ const stableJson=JSON.stringify;
 const sha=v=>createHash('sha256').update(v).digest('hex');
 const digest=v=>sha(stableJson(v));
 let checks=0;
-async function fixture({target=true,fail=null,length=160,rehearsal=true}={}){
+const repo=resolve(new URL('..',import.meta.url).pathname);
+async function runFixture(fixtureRoot,{target=true,fail=null,length=160,rehearsal=true}={}){
  const events=[],logs=[],failError=Error('UNIT_'+fail),before={cron_jobs:[],tables:[{original:true}]},after={cron_jobs:[],tables:[{candidate:true}]};
  const ledger=[{version:'20250101000000',name:'original',statements:['ORIGINAL']}];
  const pending=Array.from({length},(_,i)=>{const version=String(20260101000000+i);return{order:i+1,file:version+'_unit.sql',source_migration_version:version,phase:'unit',sha256:'b'.repeat(64)};});
@@ -50,7 +53,8 @@ async function fixture({target=true,fail=null,length=160,rehearsal=true}={}){
   }
  }
  const dependencies={assertReleaseWorkflowSource:()=>{events.push('targetSourcePreflight');},createHash,resolve,basename,pg:{Client},process:{env},console:{log:x=>{events.push('stdout');logs.push(JSON.parse(x));}},
-  readFileSync:()=>JSON.stringify(state),stableJson,stableJsonFileSha256:digest,readMigrationReplayPlan,
+  readFileSync:()=>JSON.stringify(state),stableJson,stableJsonFileSha256:digest,readMigrationReplayPlan:()=>readMigrationReplayPlan(fixtureRoot),
+  assertTargetCapturePreservationPlan:(_root,plan)=>assertTargetCapturePreservationPlan(fixtureRoot,plan),
   resolveReleaseMigrationSource:(_r,item)=>({sql:'begin;\nUNIT_'+item.order+'\ncommit;\n'}),releaseMigrationPlanIdentity:p=>p.map(x=>x.order),
   prepareTargetCapture:()=>capture,writeTargetCapture:(_p,value)=>{events.push('successReceipt');logs.push(value);},writeTargetCaptureRefusal:(_p,value)=>{events.push('refusalReceipt');logs.push(value);},
   runTargetCaptureStep:async({run,onRefusal})=>{try{return await run();}catch(e){onRefusal({unit:true});throw e;}},
@@ -65,6 +69,8 @@ async function fixture({target=true,fail=null,length=160,rehearsal=true}={}){
 const before=(r,a,b)=>assert.ok(r.events.indexOf(a)>=0&&r.events.indexOf(a)<r.events.indexOf(b),a+' before '+b);
 const absent=(r,...names)=>names.forEach(n=>assert.equal(r.events.includes(n),false,n+' absent'));
 async function check(name,fn){await fn();checks++;}
+await withCurrentMigrationSourceFixture(repo,311,async fixtureRoot=>{
+const fixture=options=>runFixture(fixtureRoot,options);
 await check('160 target capture snapshots and verifies within locks before postcatalog, rolls back and reads source before publication',async()=>{
  const r=await fixture();assert.ifError(r.error);assert.equal(r.migrations,160);before(r,'openArchive','connect');before(r,'ledgerRead','snapshot');before(r,'snapshot','migration:1');before(r,'migration:160','verify');before(r,'verify','rollback');before(r,'rollback','successReceipt');
  const publish=r.events.indexOf('successReceipt');assert.ok(r.events.lastIndexOf('ledgerRead',publish)>r.events.indexOf('rollback'));assert.ok(r.events.lastIndexOf('catalogRead',publish)>r.events.indexOf('rollback'));assert.equal(r.logs.find(x=>x.scope==='target_preparation').source_data_preservation.unitPreserved,true);absent(r,'COMMITTED','refusalReceipt');before(r,'end','preservationArchiveClose');before(r,'preservationArchiveClose','captureArchiveCleanup');
@@ -95,7 +101,13 @@ for(const target of [true,false])for(const fail of ['archive','connect','sourceC
  if(fail!=='migration')absent(r,'refusalReceipt');else if(target){before(r,'rollback','refusalReceipt');assert.ok(r.events.lastIndexOf('ledgerRead')<r.events.indexOf('refusalReceipt'));}
 });
 for(const fail of ['rollbackLedger','rollbackCatalog'])await check('target source readback '+fail+' refuses metadata publication',async()=>{const r=await fixture({fail});assert.ok(r.error);absent(r,'successReceipt','refusalReceipt','COMMITTED','stdout');});
-await check('older isolated non160 path does not borrow new archive or checker authority',async()=>{const r=await fixture({target:false,length:2});assert.ifError(r.error);absent(r,'openArchive','snapshot','verify');assert.ok(r.events.includes('COMMITTED'));assert.equal(Object.hasOwn(r.logs[0],'source_data_preservation'),false);});
+await check('unrecognized isolated plan refuses before opening any archive or database',async()=>{
+ const r=await fixture({target:false,length:2});
+ assert.match(r.error?.message,/Exact complete current canonical/);
+ absent(r,'connect','openArchive','snapshot','verify','COMMITTED','stdout');
+});
+
+});
 
 // Exercise the actual fixed refusal dispatcher with recording metadata only.
 // The original migration failure is always rethrown; no database is opened.

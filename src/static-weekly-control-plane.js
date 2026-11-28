@@ -2427,13 +2427,18 @@ export function createStaticWeeklyControlPlane({
       const actor = requireManager(manager, manager?.read_only === true ? "manage_absences" : undefined);
       const pageLimit = Number(limit);
       if (!Number.isSafeInteger(pageLimit) || pageLimit < 1 || pageLimit > 100) throw fail("staffing_page_limit_invalid");
-      const hasCreatedAt = text(afterCreatedAt).length > 0;
+      const timestamp = text(afterCreatedAt) || null;
       const hasOperationId = text(afterOperationId).length > 0;
-      if (hasCreatedAt !== hasOperationId || (hasCreatedAt && Number.isNaN(Date.parse(afterCreatedAt)))) {
-        throw fail("staffing_page_cursor_invalid");
+      // Bind the original microseconds to PostgreSQL. A JavaScript Date can
+      // only represent milliseconds and cannot serve as a paging cursor.
+      const explicitInstant = /^(\d{4}-\d{2}-\d{2})[T ](?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d{1,6})?(?:Z|[+-](?:0\d|1[0-5])(?::?[0-5]\d)?)$/i;
+      if (Boolean(timestamp) !== hasOperationId) throw fail("staffing_page_cursor_invalid");
+      if (timestamp) {
+        const day = explicitInstant.exec(timestamp)?.[1];
+        const midnight = day && new Date(day + "T00:00:00Z");
+        if (!midnight || day.startsWith("0000") || !Number.isFinite(midnight.getTime())
+            || midnight.toISOString().slice(0, 10) !== day) throw fail("staffing_page_cursor_invalid");
       }
-      const timestamp = !hasCreatedAt ? null : /(?:Z|[+-]\d{2}:?\d{2})$/i.test(afterCreatedAt)
-        ? text(afterCreatedAt) : new Date(afterCreatedAt).toISOString();
       const operationId = hasOperationId ? requireUuid(afterOperationId, "staffing_page_cursor_invalid") : null;
       return transaction(async client => {
         const args = [actor.managerId, pageLimit, timestamp, operationId];
@@ -2928,10 +2933,26 @@ export function createStaticWeeklyControlPlane({
         ]),
       }), { reconcileManagerId: actor.managerId });
     },
-    async getApprovedManualRecurringMaterializationStatus({manager,idempotencyKey}) {
+    async getApprovedManualRecurringMaterializationStatus({manager,idempotencyKey,operation='materialize'}) {
       const actor=requireManager(manager,'regenerate_routes'),key=requireIdempotencyKey(idempotencyKey);
-      return transaction(client=>call(client,'static_weekly_read_manual_recurring_outcome',[actor.managerId,key,
-        requireUuid(manager.credential_id,'approved_manual_recurring_current_credential_required'),manager.device_id,manager.access_level]));
+      if (!['materialize','rebuild','either'].includes(operation)) throw fail('static_weekly_original_outcome_request_invalid');
+      const credential=requireUuid(manager.credential_id,'approved_manual_recurring_current_credential_required');
+      return transaction(async client=>{
+        await lockStaticWeeklyAuthority(client);
+        const read=async storedKey=>{
+          const original=await call(client,'static_weekly_read_manual_recurring_outcome',
+            [actor.managerId,storedKey,credential,manager.device_id,manager.access_level]);
+          if(original!==null && (original?.request?.idempotencyKey!==storedKey || original.request.managerId!==actor.managerId
+            || !original.receipt || original.receipt.operationId!==original.request.operationId || !original.request.operationId
+            || original.currentReadbackRepeated!==false))throw fail('static_weekly_control_plane_busy','The original projection receipt could not be verified.');
+          return original;
+        };
+        // The rebuild writer has always derived its internal key. Keep both ledger histories intact.
+        const direct=operation==='rebuild'?null:await read(key);
+        const rebuilt=operation==='materialize'?null:await read(projectionIdempotencyKey(key));
+        if(direct && rebuilt)throw fail('static_weekly_original_outcome_ambiguous','Choose the original operation with operation=materialize or operation=rebuild.');
+        return direct || rebuilt;
+      });
     },
     async materializeProjection({ manager, publicationId, serviceDate, expectedRevision, idempotencyKey, signal=null, deadlineAt=null }) {
       const actor = requireManager(manager,"regenerate_routes"); const requestedDate = requireDate(serviceDate, "projection start"); const effectivePublicationId = requirePublicationId(publicationId); const revision = requireRevision(expectedRevision); const key = requireIdempotencyKey(idempotencyKey);

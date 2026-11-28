@@ -339,6 +339,7 @@ jobs:
             ${{ runner.temp }}/build52-production-post-apply-verification.json
             ${{ runner.temp }}/build52-production-migration-receipt.jsonl
             ${{ runner.temp }}/build52-production-migration-refusal.json
+            ${{ runner.temp }}/build52-production-migration-commit-attempt.json
             ${{ runner.temp }}/build52-production-migration-commit-unknown.json
           if-no-files-found: warn
           retention-days: 30

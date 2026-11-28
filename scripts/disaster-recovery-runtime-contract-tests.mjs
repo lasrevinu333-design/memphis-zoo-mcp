@@ -2618,7 +2618,7 @@ if(process.argv.includes('--immutable-unknown-commit-source-only')||process.argv
     assert.ok(start>0&&end>start,'Exact original DATA outcome classifier required');
     const AsyncFunction=Object.getPrototypeOf(async function(){}).constructor;
     const settle=new AsyncFunction('originalError','prepared','restoreId','generation','archiveDigest','projectRef','restorePhase','restoreTable','mutationFenceHeld','setControl','recordEvent','db','console',
-      'let freshFailureOutput; const freshPrivateDatabase=false; try {throw originalError;\n'+applyText.slice(start,end));
+      'let freshFailureOutput; const freshPrivateDatabase=false,ordinaryDataCommitAcknowledged=false; try {throw originalError;\n'+applyText.slice(start,end));
     const original={restoreId:'11111111-2222-4333-8444-555555555555',generation:7,archiveDigest:'a'.repeat(64)};
     const invoke=async(error,prepared=true)=>{
       const writes=[],cleanup=[],logs=[];
@@ -2719,7 +2719,7 @@ if(process.argv.includes('--immutable-unknown-commit-source-only')||process.argv
     assert.equal(typeof guard,'function','Actual sealed retry guard required');
     const issuerText=readFileSync(new URL('./create-production-restore-intent.mjs',import.meta.url),'utf8');
     const allowedRow=()=>({control_count:1,matching_control_count:1,manifest_count:1,matching_manifest_count:1,event_count:1,
-      failure_recorded:true,conflicting_events:false,unresolved_events:false,private_data_verified:false,contradictory_evidence:false});
+      failure_recorded:true,conflicting_events:false,unresolved_events:false,data_verified:false,contradictory_evidence:false});
     const denied=error=>error.code==='RESTORE_RETRY_RECONCILIATION_REQUIRED'&&error.outcome==='UNKNOWN'&&error.retry_safe===false;
     const port=(reply=()=>({rowCount:1,rows:[allowedRow()]}))=>{const calls=[];return {calls,db:{query:async(sql,args)=>{
       calls.push({sql,args});return reply(sql,args);
@@ -2729,21 +2729,21 @@ if(process.argv.includes('--immutable-unknown-commit-source-only')||process.argv
     const readOnly=({calls})=>{assert.equal(calls.length,1);const {sql,args}=calls[0];
       assert.ok(/^\s*with original_control as/.test(sql),'One fixed history query only');
       assert.deepEqual(args,[original.restoreId,'7']);assert.ok(!/\b(insert|update|delete|truncate|grant|revoke|set\s+role)\b/i.test(sql));};
-    await run('UNKNOWN_COMMIT_NEW unknown and committed-private history flags refuse without any write',async()=>{
-      for(const flag of ['unresolved_events','private_data_verified']){
+    await run('UNKNOWN_COMMIT_NEW unknown and committed DATA history flags refuse without any write',async()=>{
+      for(const flag of ['unresolved_events','data_verified']){
         const x=port(()=>({rowCount:1,rows:[{...allowedRow(),[flag]:true}]}));
         await assert.rejects(()=>guard(x.db,{restoreId:original.restoreId,generation:'7'}),denied);readOnly(x);
         const sql=x.calls[0].sql;
         assert.ok(sql.includes("outcome='UNKNOWN' or evidence_json->>'outcome'='UNKNOWN'"));
         assert.ok(sql.includes("evidence_json->'retry_safe'='false'::jsonb"));
-        assert.ok(sql.includes("database_verified=true and database_evidence ? 'original_data_import'"));
+        assert.ok(sql.includes("where database_verified=true) data_verified"));
         assert.ok(!/\blimit\b/i.test(sql),'Later/last events cannot hide the earlier history in this fixed query');
       }
     });
     await run('UNKNOWN_COMMIT_NEW missing foreign contradictory malformed and unavailable history all refuse',async()=>{
       for(const change of [{control_count:0},{control_count:2},{matching_control_count:0},{manifest_count:0},{matching_manifest_count:0},
         {event_count:0},{failure_recorded:false},{conflicting_events:true},{contradictory_evidence:true},
-        {control_count:'1'},{unresolved_events:'false'},{private_data_verified:null},{extra:false}]){
+        {control_count:'1'},{unresolved_events:'false'},{data_verified:null},{extra:false}]){
         const x=port(()=>({rowCount:1,rows:[{...allowedRow(),...change}]}));
         await assert.rejects(()=>guard(x.db,{restoreId:original.restoreId,generation:7}),denied);readOnly(x);
       }

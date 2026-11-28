@@ -16,10 +16,15 @@ const event={event_name:'Synthetic Zoo Event',event_scope:'SINGLE_VENUE',primary
 const observation=(n=1,delta={})=>({source:source(n),source_event_key:'synthetic-event-1',event,...delta});
 const call=(action,o,role='service_role')=>JSON.parse(sql(`set role ${role};select public.custodial_outlook_event_sync_v1('${action}',${q(o)});`));
 const results=[];const check=(label,fn)=>{fn();results.push({label,pass:true});};
-const deny=(label,code,message,action,o,role)=>check(label,()=>assert.throws(
- ()=>call(action,o,role),
- error=>error.status===3 && error.stderr?.includes(`ERROR:  ${code}: ${message}`),
-));
+const eventAndHistoryState=()=>sql(`select jsonb_build_object(
+ 'events',(select coalesce(jsonb_agg(e order by id),'[]'::jsonb) from events_app_events e),
+ 'history',(select coalesce(jsonb_agg(h order by id),'[]'::jsonb) from events_app_event_history h))::text`);
+const deny=(label,code,message,action,o,role)=>check(label,()=>{
+ const before=eventAndHistoryState();
+ assert.throws(()=>call(action,o,role),
+  error=>error.status===3 && error.stderr?.includes(`ERROR:  ${code}: ${message}`));
+ assert.equal(eventAndHistoryState(),before,'refused Outlook operation must preserve original event and history rows');
+});
 const fixture=ownedDockerTestContainer(docker,'mz_outlook_events');
 let receipt;
 try{

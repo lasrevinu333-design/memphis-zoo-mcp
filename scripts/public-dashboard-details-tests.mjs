@@ -81,3 +81,96 @@ test('public and manager MOD use the same Central-date rota without exposing cre
   assert.deepEqual(Object.keys(publicFeed.manager_on_duty).sort(),['schema','service_date','state','manager_id','name'].sort());
  }
 });
+
+test('Events failure or deadline does not suppress the other Operations feeds for either audience',async()=>{
+ const {makeOperationsBoardHandler}=await import('../src/operations-board.js');
+ const manager={role:'ops_manager',manager_id:'ed850029-f278-420c-9ad0-ffd0a1df7825',credential_id:'fixture',
+   device_id:'device',token:'fixture',expires_at:'2099-12-31T00:00:00Z'};
+ const city={state:'current',rows:[{id:'synthetic-city',facility:'15Z Synthetic',private_source:secret}]};
+ for(const audience of ['public','manager']){
+  for(const mode of ['available','empty','rejected','invalid','missingId','mixedRows','blankId','deadline']){
+   const calls=[];
+   const options={now:()=>now,sourceTimeoutMs:100,
+    readEvents:()=>{calls.push('events');
+     if(mode==='deadline')return new Promise(()=>{});
+     if(mode==='rejected')throw Error(secret);
+     const missingId={...events[0],id:undefined};
+     return {available:events,empty:[],invalid:{},missingId:[missingId],
+       mixedRows:[events[0],missingId],blankId:[{...events[0],id:' '}]}[mode];},
+    readMail:()=>{calls.push('mail');return mail;},
+    readCity:()=>{calls.push('city');return city;},
+   };
+   let handler,body,code=200;
+   const res={setHeader(){},status(status){code=status;return this;},json(value){body=value;}};
+   if(audience==='public'){
+    installPublicDashboardDetails({get(path,fn){if(path==='/viewer-api/operations')handler=fn;},all(){}},options);
+   }else{
+    handler=makeOperationsBoardHandler({...options,requireOpsManagerAuth:(_req,_res,next)=>next()});
+   }
+   await handler({memphisAuth:manager},res);
+   assert.deepEqual(calls.sort(),['city','events','mail']);
+   assert.equal(code,200);
+   assert.equal(body.data.events_state,['available','empty'].includes(mode)?'available':'unavailable');
+   if(mode==='available')assert.equal(body.data.events.length, audience==='public'?1:events.length);
+   else assert.deepEqual(body.data.events,mode==='empty'?[]:null);
+   assert.equal(body.data.schools.rows.length,1);
+   assert.equal(body.data.spiceworks.rows.length,1);
+   assert.equal(body.data.city.rows[0].id,'synthetic-city');
+   if(audience==='public')assert.doesNotMatch(JSON.stringify(body),new RegExp(secret));
+  }
+ }
+});
+
+test('an ineligible private row cannot change public Events availability or disclose its presence',()=>{
+ const privateRow={...events[0],id:null,audience_scope:'individual_employees',event_name:secret};
+ for(const visible of [[],[events[0]]]){
+  const result=publicOperationsDetails([...visible,privateRow],mail,now);
+  assert.equal(result.events_state,'available');
+  assert.deepEqual(result.events.map(row=>row.id),visible.map(row=>row.id));
+  assert.doesNotMatch(JSON.stringify(result),new RegExp(secret));
+ }
+});
+
+test('concurrent Dashboard polls share one Events read and a later poll recovers after its deadline',async()=>{
+ const {makeOperationsBoardHandler}=await import('../src/operations-board.js');
+ const manager={role:'ops_manager',manager_id:'ed850029-f278-420c-9ad0-ffd0a1df7825',credential_id:'fixture',
+   device_id:'device',token:'fixture',expires_at:'2099-12-31T00:00:00Z'};
+ for(const audience of ['public','manager']){
+  let handler,eventsReads=0,mailAborts=0,settle;
+  const slow=new Promise(resolve=>{settle=resolve;});
+  const options={now:()=>now,sourceTimeoutMs:20,
+   readEvents:()=>++eventsReads===1?slow:events,
+   readMail:signal=>new Promise(resolve=>signal.addEventListener('abort',()=>{mailAborts++;resolve(mail);},{once:true})),
+   readCity:()=>({state:'current',rows:[{id:'synthetic-city'}]}),
+  };
+  if(audience==='public'){
+   installPublicDashboardDetails({get(path,fn){if(path==='/viewer-api/operations')handler=fn;},all(){}},options);
+  }else handler=makeOperationsBoardHandler({...options,requireOpsManagerAuth:(_req,_res,next)=>next()});
+  const poll=async()=>{
+   let body;
+   await handler({memphisAuth:manager},{setHeader(){},status(code){assert.equal(code,200);return this;},json(value){body=value;}});
+   return body.data;
+  };
+  for(const result of await Promise.all([poll(),poll()])){
+   assert.equal(result.events_state,'unavailable');
+   assert.equal(result.schools.state,'unavailable');
+   assert.equal(result.city.rows[0].id,'synthetic-city');
+  }
+  assert.equal(eventsReads,1);assert.equal(mailAborts,2);
+  assert.equal((await poll()).events_state,'available');assert.equal(eventsReads,2);
+  settle(events);
+ }
+});
+
+test('in-flight manager authority replacement cannot publish a partial Operations response',async()=>{
+ const {makeOperationsBoardHandler}=await import('../src/operations-board.js');
+ const session={role:'ops_manager',manager_id:'ed850029-f278-420c-9ad0-ffd0a1df7825',credential_id:'fixture',
+   device_id:'device',token:'original',expires_at:'2099-12-31T00:00:00Z'};
+ let checks=0,body,code;
+ const handler=makeOperationsBoardHandler({readEvents:async()=>{throw Error(secret);},readMail:async()=>mail,
+  requireOpsManagerAuth(req,_res,next){req.memphisAuth={...session,token:++checks===1?'original':'replaced'};next();}});
+ const res={setHeader(){},status(status){code=status;return this;},json(value){body=value;}};
+ await handler({},res);
+ assert.equal(checks,2);assert.equal(code,403);
+ assert.equal(body.ok,false);assert.equal(body.data,undefined);
+});

@@ -43,8 +43,23 @@ if (!Array.isArray(cronJobs) || !Array.isArray(extensions)) throw new Error("Sig
 
 const db = new Client({ connectionString: databaseUrl, application_name: "memphis-zoo-isolated-restore-preparation" });
 await db.connect();
+let phase = "before_commit";
+let primaryFailure;
+const originalTarget = { host: target.hostname, port: target.port || "5432", database: decodeURIComponent(target.pathname.slice(1)), migration_head: summary.source_identity.migration_head,
+  expected_control_sha256: createHash("sha256").update(JSON.stringify([ledger, cronJobs, extensions, summary.source_identity.release])).digest("hex") };
+function reconciliationError(error) {
+  const outcome = phase === "commit_acknowledged" ? "COMMITTED" : "UNKNOWN";
+  return Object.assign(new Error(`Isolated preparation ${outcome}. Reconcile the original target before another hydration: ${JSON.stringify(originalTarget)}`, { cause: error }), {
+    outcome, retry_safe: false, target: originalTarget,
+  });
+}
 try {
   await db.query("begin");
+  const identity = await db.query("select datname,oid::text database_oid from pg_catalog.pg_database where datname=current_database()");
+  if (identity.rowCount !== 1 || identity.rows[0].datname !== originalTarget.database || !/^[1-9][0-9]*$/.test(identity.rows[0].database_oid)) {
+    throw new Error("Cannot bind the original isolated preparation target.");
+  }
+  originalTarget.database_oid = identity.rows[0].database_oid;
   const leaseShim = await ensureIsolatedRestoreLeaseShim(db, {
     sourceMigrationPresent: ledgerHasGlobalMutationFence(ledger),
   });
@@ -90,7 +105,9 @@ try {
       || actualExtensionDigest !== expectedExtensionDigest) {
     throw new Error(`Isolated recovery-control hydration mismatch: ${JSON.stringify({ ...row, actualExtensionDigest, expectedExtensionDigest })}`);
   }
+  phase = "commit_submitted";
   await db.query("commit");
+  phase = "commit_acknowledged";
   console.log(JSON.stringify({
     ok: true,
     stage: "signed_recovery_control_hydrated",
@@ -102,8 +119,12 @@ try {
     isolated_lease_shim_created: leaseShim.created,
   }));
 } catch (error) {
-  await db.query("rollback").catch(() => {});
-  throw error;
+  if (phase === "before_commit") await db.query("rollback").catch(() => {});
+  primaryFailure = phase === "before_commit" ? error : reconciliationError(error);
+  throw primaryFailure;
 } finally {
-  await db.end();
+  try { await db.end(); }
+  catch (error) {
+    if (!primaryFailure) throw phase === "before_commit" ? error : reconciliationError(error);
+  }
 }

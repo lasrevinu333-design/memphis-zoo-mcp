@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import {ingressInputPredecessor} from './fixtures/current-application-ci-inputs.mjs';
 import {restoreCurrentDepartureProofSource} from './fixtures/current-departure-source-successor.mjs';
 import {verifyCurrentFoundationSource,currentFoundationReviewedRegressionView,restoreCurrentRepairWorkflowProof,restoreCurrentBuild52WorkflowProof} from './fixtures/current-foundation-source-successor.mjs';
 import {verifyFreshCurrentOwningWiring} from './current-system-fresh-owning-wiring.mjs';
@@ -1077,7 +1078,11 @@ const productionBackupRehearsal = readFileSync(resolve(workflowDirectory, "produ
 // This length reader is admitted only for these exact reviewed input bodies,
 // not as a parser for arbitrary future YAML. Any workflow edit fails before
 // an actual workflow reaches scalar measurement and requires a reviewed pin.
-assert.equal(createHash("sha256").update(productionBackupRehearsal, "utf8").digest("hex"),
+assert.equal(createHash("sha256").update(productionBackupRehearsal).digest("hex"),
+  "e593afe601c677e9bbe7f77d75b5ba9f67cf668691cf194bff667f32e3c0e365",
+  "measure the current workflow with the bound fixture container ID");
+const originalRehearsalWorkflow = ingressInputPredecessor(".github/workflows/production-backup-migration-rehearsal.yml", productionBackupRehearsal);
+assert.equal(createHash("sha256").update(originalRehearsalWorkflow).digest("hex"),
   "fb21dbdd66438f74d8eb2fc7d53bf6c30a5da7feec0f99b3841f8ef8c892aba5",
   "rehearsal length measurement requires the exact Main F08 caller candidate workflow");
 const blankGapPlainRunMutant = productionBackupRehearsal.replace(

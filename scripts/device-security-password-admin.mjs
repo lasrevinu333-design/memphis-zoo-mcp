@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { randomBytes } from "node:crypto";
-import { mkdir, open, chmod, readFile, rename } from "node:fs/promises";
+import { mkdir, mkdtemp, open, chmod, readFile, rename, link, unlink, rm } from "node:fs/promises";
 import { dirname } from "node:path";
 import argon2 from "argon2";
 import { createClient } from "@supabase/supabase-js";
@@ -24,26 +24,45 @@ async function hashPassword(password) {
   });
 }
 
-async function stagePrivatePasswordFile(password) {
+async function stagePrivatePasswordFile(password, version) {
   await mkdir(dirname(OUT), { recursive: true, mode: 0o700 });
   await chmod(dirname(OUT), 0o700);
   const content = [
     "# Memphis Zoo Device Security application password",
     "# Keep this file private. Do not commit, paste, screenshot, or upload it.",
     `DEVICE_SECURITY_APP_PASSWORD=${password}`,
+    `DEVICE_SECURITY_APP_PASSWORD_VERSION=${version}`,
     `DEVICE_SECURITY_APP_CREATED_AT=${new Date().toISOString()}`,
     "",
   ].join("\n");
   const pending = OUT + ".pending";
-  const file = await open(pending, "wx", 0o600);
+  // Publish a completely written candidate without replacing a competing or
+  // unresolved rotation. A crashed or failed first write cannot claim .pending.
+  const staging = await mkdtemp(OUT + ".stage-");
+  const draft = staging + "/candidate";
+  let linked = false;
   try {
-    await file.writeFile(content);
-    await file.sync();
-  } finally {
-    await file.close();
+    try {
+      const file = await open(draft, "wx", 0o600);
+      try {
+        await file.writeFile(content);
+        await file.sync();
+      } finally {
+        await file.close();
+      }
+      await link(draft, pending);
+      linked = true;
+    } finally {
+      await rm(staging, { recursive: true, force: true });
+    }
+    const directory = await open(dirname(OUT), "r");
+    try { await directory.sync(); } finally { await directory.close(); }
+  } catch (error) {
+    // No provider call has been made and no competing caller can acquire
+    // this link until it is removed. Never remove a pre-existing candidate.
+    if (linked) await unlink(pending);
+    throw error;
   }
-  const directory = await open(dirname(OUT), "r");
-  try { await directory.sync(); } finally { await directory.close(); }
   return pending;
 }
 
@@ -54,7 +73,7 @@ function supabase() {
   return createClient(url, key, { auth: { persistSession: false } });
 }
 
-async function applyHash(client, hash, action) {
+async function currentPasswordVersion(client) {
   const { data: current, error: readError } = await client
     .from("ops_manager_device_security_config")
     .select("password_version")
@@ -63,6 +82,12 @@ async function applyHash(client, hash, action) {
   if (readError) throw readError;
   const before = current?.password_version ?? 0;
   if (!Number.isSafeInteger(before) || before < 0) throw new Error("Invalid current password version.");
+  if (!Number.isSafeInteger(before + 1)) throw new Error("Password version exhausted.");
+  return current;
+}
+
+async function applyHash(client, hash, action, current) {
+  const before = current?.password_version ?? 0;
   const nextVersion = before + 1;
   const at = new Date().toISOString();
   const next = {
@@ -108,10 +133,11 @@ async function main() {
   if (ACTION === "init" || ACTION === "rotate") {
     const client = supabase();
     if (!client) throw new Error("SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are required to change the password.");
+    const current = await currentPasswordVersion(client);
     const password = strongPassword();
     const hash = await hashPassword(password);
-    const pending = await stagePrivatePasswordFile(password);
-    const version = await applyHash(client, hash, ACTION);
+    const pending = await stagePrivatePasswordFile(password, (current?.password_version ?? 0) + 1);
+    const version = await applyHash(client, hash, ACTION, current);
     await rename(pending, OUT);
     const { error } = await client.from("ops_manager_device_security_sessions")
       .update({ revoked_at: new Date().toISOString(), revoked_reason: "password_rotation" })

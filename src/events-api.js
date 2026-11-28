@@ -395,7 +395,7 @@ async function listUpcomingEvents(runReadOnlySql) {
      and coalesce((place.authority->>'admissible')::boolean,false)
      and coalesce(e.end_date, e.event_date) >= (now() at time zone '${EVENTS_TIME_ZONE}')::date`,
     `order by e.event_date asc, e.start_time asc, e.event_name asc`
-  ));
+  ), {requireComplete:true});
   // Public compatibility has no employee identity. Never expose an addressed
   // or unresolved audience, even if a reader returns an overbroad row set.
   return Array.isArray(rows) ? rows.filter(row => row
@@ -408,7 +408,7 @@ function boundedWholeNumber(value, fallback, minimum, maximum) {
   return Math.min(maximum, Math.max(minimum, Number(raw)));
 }
 
-export async function listSharedEvents(runReadOnlySql, { audience = 'manager', employeeId } = {}) {
+export async function listSharedEvents(runReadOnlySql, { audience = 'manager', employeeId, signal } = {}) {
   if (!['manager', 'public', 'employee'].includes(audience) || (audience === 'employee' && !isUuid(employeeId)))
     throw new Error('Current event audience required.');
   const published = `e.status in ('SCHEDULED','CANCELLED','SUPERSEDED')
@@ -427,7 +427,7 @@ export async function listSharedEvents(runReadOnlySql, { audience = 'manager', e
   const rows = await runReadOnlySql(buildEventResponseSelectSql(
     `coalesce(e.end_date, e.event_date) >= (now() at time zone '${EVENTS_TIME_ZONE}')::date and ${scope}`,
     `order by e.event_date asc, e.start_time asc, e.event_name asc, e.id asc limit 501`
-  ));
+  ), {requireComplete:true,...(signal ? {signal} : {})});
   if (!Array.isArray(rows) || rows.length > 500) throw new Error("Complete bounded event source unavailable.");
   return rows;
 }
