@@ -10,21 +10,10 @@ function connectionFailure(error){
   ||['connection terminated','connection error','not queryable','timeout exceeded when trying to connect'].some(s=>message.includes(s));
 }
 
-export function createOctoberDatedPostgresStore({database,plan,bindRequest=null}){
+export function createOctoberDatedPostgresStore({database,plan,bindRequest=null,runTransaction=null}){
  if(typeof database?.connect!=='function')throw Error('dated_transition_database_required');
- return {contract:DATED_TRANSITION_STORE_CONTRACT,async transaction(work){
-  let client;
-  try{client=await database.connect();}catch(error){if(connectionFailure(error))throw unavailable(error);throw error;}
-  let begun=false,managerId=null,asynchronousConnectionError=null,discardClientError=null;
-  const onConnectionError=error=>{asynchronousConnectionError ||= error instanceof Error?error:new Error('Database connection unavailable.');};
-  client.on?.('error',onConnectionError);
-  try{
-   await client.query('begin');begun=true;
-   await client.query('set local role static_weekly_control_plane');
-   await client.query("set local statement_timeout = '120000ms'");
-   // Drain the COMPLETE transaction before disaster restore, including source
-   // reads and authority locking. Do not wait for stage/rollback to fence it.
-   await client.query('select public.custodial_begin_application_mutation()');
+ async function datedWork(client,work){
+   let managerId=null;
    // Same top-level lock as existing weekly authority. Snapshot after waiting.
    await client.query('select pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended($1,0))',['memphis-static-weekly-authority']);
    async function call(operation,args={}){
@@ -42,7 +31,29 @@ export function createOctoberDatedPostgresStore({database,plan,bindRequest=null}
     appendRollback:(request,record)=>call('rollback',{request,record}),
     readCurrentDay:date=>call('day',{date}),
    };
-   const result=await work(tx);
+   return work(tx);
+ }
+ return {contract:DATED_TRANSITION_STORE_CONTRACT,async transaction(work){
+  if(runTransaction){
+   try{return await runTransaction(client=>datedWork(client,work));}
+   catch(error){
+    if(error?.code==='42883'||error?.code==='3F000')throw unavailable(error);
+    throw error;
+   }
+  }
+  let client;
+  try{client=await database.connect();}catch(error){if(connectionFailure(error))throw unavailable(error);throw error;}
+  let begun=false,asynchronousConnectionError=null,discardClientError=null;
+  const onConnectionError=error=>{asynchronousConnectionError ||= error instanceof Error?error:new Error('Database connection unavailable.');};
+  client.on?.('error',onConnectionError);
+  try{
+   await client.query('begin');begun=true;
+   await client.query('set local role static_weekly_control_plane');
+   await client.query("set local statement_timeout = '120000ms'");
+   // Drain the COMPLETE transaction before disaster restore, including source
+   // reads and authority locking. Do not wait for stage/rollback to fence it.
+   await client.query('select public.custodial_begin_application_mutation()');
+   const result=await datedWork(client,work);
    if(asynchronousConnectionError)throw asynchronousConnectionError;
    if(bindRequest)await bindRequest(client);
    await client.query('commit');begun=false;
@@ -58,7 +69,7 @@ export function createOctoberDatedPostgresStore({database,plan,bindRequest=null}
   }finally{client.removeListener?.('error',onConnectionError);client.release(discardClientError||asynchronousConnectionError||undefined);}
  }};
 }
-export function createConfiguredOctoberDatedController(database,{bindRequest=null}={}){
+export function createConfiguredOctoberDatedController(database,{bindRequest=null,runTransaction=null}={}){
  const plan=loadPreparedOctoberDatedPlan(JSON.parse(readFileSync(new URL('../config/custodial-october-dated-plan-20261001.json',import.meta.url),'utf8')));
- return createOctoberDatedMaterializationController({plan,store:createOctoberDatedPostgresStore({database,plan,bindRequest})});
+ return createOctoberDatedMaterializationController({plan,store:createOctoberDatedPostgresStore({database,plan,bindRequest,runTransaction})});
 }

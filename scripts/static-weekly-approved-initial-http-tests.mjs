@@ -11,6 +11,7 @@ let revoked=false,storeBroken=false,mode='normal',releasedBeforeResult=false,aut
 const store={async find(){authEntered=true;if(authPending)await authPending;if(storeBroken)throw Error('fixture store unavailable');return {credential_id:credentialId,device_id:deviceId,max_access_level:'full_access',created_at:new Date(Date.now()-60000).toISOString(),expires_at:new Date(Date.now()+60000).toISOString(),revoked_at:revoked?new Date().toISOString():null,manager_id:manager.manager_id,manager:{...manager}};}};
 const clock={now:()=>performance.now(),setTimer:(fn,ms)=>{assert.ok(ms===55000||ms===115000);const timer=setTimeout(fn,ms);timers.add(timer);timerCallbacks.set(timer,fn);return timer;},clearTimer:t=>{clearTimeout(t);timers.delete(t);timerCallbacks.delete(t);}};
 const controlPlane={
+ async getApprovedInitialConfirmationStatus(request){calls.push({kind:'initial-original',request});return {state:'ACCEPTED',confirmationKey:request.confirmationKey};},
  async getApprovedManualActivationRoster(request){calls.push({kind:'manual-roster',request});return{schema:'custodial.manual-live-roster-readback.v1',serviceDate:'2026-10-30',authorityRevision:42};},
  async previewApprovedManualActivation(request){calls.push({kind:'manual-preview',request});return{schema:'custodial.approved-manual-activation-preview.v1',status:'PREVIEW_ONLY',serviceDate:'2026-10-30',windowEnd:'2026-11-05',published:false};},
  async activateApprovedManualSchedule(request){calls.push({kind:'manual-confirm',request});return{schema:'custodial.approved-manual-activation-confirmation.v1',status:'PERSISTED_CURRENT',atomicRosterAndPublication:true};},
@@ -32,6 +33,16 @@ async function request(path,value=body,{token=session.token,method='POST'}={}){r
 async function test(name,fn){try{await fn();results.push({name,pass:true});}catch(error){results.push({name,pass:false,error:error.message});}}
 const previewPath='/static-weekly/approved-initial/preview',confirmPath='/static-weekly/approved-initial/confirm';
 try{
+ await test('approved initial status round-trips original text, slash and dot-only keys with no mutation lease',async()=>{
+  for(const [key,path] of [['original text / 1','original%20text%20%2F%201'],['.','key?original=.'],['..','key?original=..'],['key','key']]){
+   const r=await request('/static-weekly/approved-initial/confirmations/'+path,null,{method:'GET'});
+   assert.equal(r.status,200);assert.equal(r.payload.data.confirmationKey,key);assert.equal(calls.at(-1).request.confirmationKey,key);
+   assert.equal(r.releasedBeforeResult,false);assert.equal(leases.size,0);
+  }
+  const before=calls.length;
+  const invalid=await request('/static-weekly/approved-initial/confirmations/key?original=.&manager_id=other',null,{method:'GET'});
+  assert.equal(invalid.status,422);assert.equal(calls.length,before);
+ });
  const selectionPath='/static-weekly/approved-initial/selection?week_start=2026-10-05';
  await test('bounded authenticated selection GET is read-only metadata',async()=>{const r=await request(selectionPath,null,{method:'GET'});assert.equal(r.status,200);assert.equal(r.payload.data.authority_revision,42);assert.equal(r.payload.data.published,false);assert.equal(r.releasedBeforeResult,false);const call=calls.at(-1);assert.equal(call.kind,'selection');assert.equal(call.request.manager.manager_id,manager.manager_id);assert.equal(call.request.weekStart,'2026-10-05');assert.ok(call.request.signal instanceof AbortSignal);assert.ok(call.request.deadlineAt<=performance.now()+60000);assert.equal(leases.size,0);});
  for(const [label,token,status]of[['anonymous',null,401],['read-only',readonly.token,403]])await test('selection GET '+label+' denied',async()=>{const before=calls.length,r=await request(selectionPath,null,{method:'GET',token});assert.equal(r.status,status);assert.equal(calls.length,before);});

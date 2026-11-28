@@ -7,7 +7,10 @@ const manager = { manager_id: ID, manager_display_name: "Named manager" };
 let connects = 0;
 const database = { async connect() { connects++;
   return { on() {}, removeListener() {}, release() {},
-    async query() { return { rows: [{ result: { state: "NOT_FOUND", ready: true } }] }; } };
+    async query(sql) {
+      const result = sql.includes("static_weekly_initial_fill_slots(") ? [] : { state: "NOT_FOUND", ready: true };
+      return { rows: [{ result }] };
+    } };
 }, async end() {} };
 function plane(transactionConcurrency = 3) {
   return createStaticWeeklyControlPlane({ database,

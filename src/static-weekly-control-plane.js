@@ -1117,7 +1117,8 @@ export function createStaticWeeklyControlPlane({
   // and does not borrow an optimized certificate. Source/catalog/roster are
   // server reads; only the distinct initial SQL boundary may publish it.
   async function approvedConfirmationStatus(kind,{manager,confirmationKey}) {
-    const actor=requireManager(manager),key=requireUuid(confirmationKey,'recurring_confirmation_key_required');
+    const actor=requireManager(manager);
+    const key=kind==='initial'?requireIdempotencyKey(confirmationKey):requireUuid(confirmationKey,'recurring_confirmation_key_required');
     const refuse=()=>{throw fail('static_template_original_confirmation_unavailable',
       'The exact approved schedule receipt is unavailable. Keep the saved original; do not resend it.');};
     const data=(value,keys)=>{
@@ -1713,6 +1714,10 @@ export function createStaticWeeklyControlPlane({
 
   const api = {
     runManagerOperation,
+    runDatedTransaction(work) {
+      if (!managerRequest.getStore()) throw fail("static_weekly_recurring_operation_deadline_invalid");
+      return transaction(work);
+    },
     runExternalRecurringOperation,
     schema: STATIC_WEEKLY_CONTROL_PLANE_SCHEMA,
     health() {
@@ -2409,23 +2414,49 @@ export function createStaticWeeklyControlPlane({
       const actor = requireManager(manager, manager?.read_only === true ? "manage_absences" : undefined);
       const pageLimit = Number(limit);
       if (!Number.isSafeInteger(pageLimit) || pageLimit < 1 || pageLimit > 100) throw fail("staffing_page_limit_invalid");
-      const hasCreatedAt = text(afterCreatedAt).length > 0;
+      const timestamp = text(afterCreatedAt) || null;
       const hasOperationId = text(afterOperationId).length > 0;
-      if (hasCreatedAt !== hasOperationId || (hasCreatedAt && Number.isNaN(Date.parse(afterCreatedAt)))) {
-        throw fail("staffing_page_cursor_invalid");
+      // Bind the original microseconds to PostgreSQL. A JavaScript Date can
+      // only represent milliseconds and cannot serve as a paging cursor.
+      const explicitInstant = /^(\d{4}-\d{2}-\d{2})[T ](?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d{1,6})?(?:Z|[+-](?:0\d|1[0-5])(?::?[0-5]\d)?)$/i;
+      if (Boolean(timestamp) !== hasOperationId) throw fail("staffing_page_cursor_invalid");
+      if (timestamp) {
+        const day = explicitInstant.exec(timestamp)?.[1];
+        const midnight = day && new Date(day + "T00:00:00Z");
+        if (!midnight || day.startsWith("0000") || !Number.isFinite(midnight.getTime())
+            || midnight.toISOString().slice(0, 10) !== day) throw fail("staffing_page_cursor_invalid");
       }
+      const operationId = hasOperationId ? requireUuid(afterOperationId, "staffing_page_cursor_invalid") : null;
       return transaction(async client => {
-        const page = await call(client, "static_weekly_v10_list_pending_staffing_commands", [
-        actor.managerId,
-        pageLimit,
-        hasCreatedAt ? new Date(afterCreatedAt).toISOString() : null,
-        hasOperationId ? requireUuid(afterOperationId, "staffing_page_cursor_invalid") : null,
-        ]);
-        if (manager?.read_only === true) {
-          if (!Array.isArray(page?.commands)) throw fail("staffing_operation_unavailable");
-          page.commands = page.commands.filter(command => command.prepared_by_manager_id === actor.managerId);
-          for (const command of page.commands) requireOriginalStaffingManager(manager, command);
-        }
+        const args = [actor.managerId, pageLimit, timestamp, operationId];
+        if (manager?.read_only !== true) return call(client, "static_weekly_v10_list_pending_staffing_commands", args);
+
+        // The ledger reader pages across preparers. Scan successive batches in one
+        // database snapshot until the caller's own page fills or the ledger ends.
+        const { rows } = await client.query(`
+          with recursive batches(commands,visible_before) as (
+            select public.static_weekly_v10_list_pending_staffing_commands($1::uuid,100,$3::timestamptz,$4::uuid)->'commands',0
+            union all
+            select public.static_weekly_v10_list_pending_staffing_commands($1::uuid,100,
+                     (b.commands->-1->>'created_at')::timestamptz,(b.commands->-1->>'operation_id')::uuid)->'commands',
+                   b.visible_before + v.matches
+            from batches b cross join lateral (
+              select count(*)::int as matches from jsonb_array_elements(b.commands) cmd
+              where cmd->>'prepared_by_manager_id'=$1::uuid::text
+                and cmd#>>'{semantic_body,commandKind}' in ('absence','cancel_absence')
+            ) v where jsonb_array_length(b.commands)=100 and b.visible_before + v.matches < $2::int
+          ), visible as (
+            select cmd, (cmd->>'created_at')::timestamptz as created_at,(cmd->>'operation_id')::uuid as operation_id
+            from batches cross join lateral jsonb_array_elements(commands) cmd
+            where cmd->>'prepared_by_manager_id'=$1::uuid::text
+              and cmd#>>'{semantic_body,commandKind}' in ('absence','cancel_absence')
+            order by created_at,operation_id limit $2::int
+          )
+          select jsonb_build_object('commands',coalesce(jsonb_agg(cmd order by created_at,operation_id),'[]'::jsonb),'limit',$2::int) as result from visible
+        `, args);
+        const page=rows[0]?.result;
+        if (!Array.isArray(page?.commands)) throw fail("staffing_operation_unavailable");
+        for (const command of page.commands) requireOriginalStaffingManager(manager, command);
         return page;
       });
     },
@@ -2889,10 +2920,26 @@ export function createStaticWeeklyControlPlane({
         ]),
       }), { reconcileManagerId: actor.managerId });
     },
-    async getApprovedManualRecurringMaterializationStatus({manager,idempotencyKey}) {
+    async getApprovedManualRecurringMaterializationStatus({manager,idempotencyKey,operation='materialize'}) {
       const actor=requireManager(manager,'regenerate_routes'),key=requireIdempotencyKey(idempotencyKey);
-      return transaction(client=>call(client,'static_weekly_read_manual_recurring_outcome',[actor.managerId,key,
-        requireUuid(manager.credential_id,'approved_manual_recurring_current_credential_required'),manager.device_id,manager.access_level]));
+      if (!['materialize','rebuild','either'].includes(operation)) throw fail('static_weekly_original_outcome_request_invalid');
+      const credential=requireUuid(manager.credential_id,'approved_manual_recurring_current_credential_required');
+      return transaction(async client=>{
+        await lockStaticWeeklyAuthority(client);
+        const read=async storedKey=>{
+          const original=await call(client,'static_weekly_read_manual_recurring_outcome',
+            [actor.managerId,storedKey,credential,manager.device_id,manager.access_level]);
+          if(original!==null && (original?.request?.idempotencyKey!==storedKey || original.request.managerId!==actor.managerId
+            || !original.receipt || original.receipt.operationId!==original.request.operationId || !original.request.operationId
+            || original.currentReadbackRepeated!==false))throw fail('static_weekly_control_plane_busy','The original projection receipt could not be verified.');
+          return original;
+        };
+        // The rebuild writer has always derived its internal key. Keep both ledger histories intact.
+        const direct=operation==='rebuild'?null:await read(key);
+        const rebuilt=operation==='materialize'?null:await read(projectionIdempotencyKey(key));
+        if(direct && rebuilt)throw fail('static_weekly_original_outcome_ambiguous','Choose the original operation with operation=materialize or operation=rebuild.');
+        return direct || rebuilt;
+      });
     },
     async materializeProjection({ manager, publicationId, serviceDate, expectedRevision, idempotencyKey, signal=null, deadlineAt=null }) {
       const actor = requireManager(manager,"regenerate_routes"); const requestedDate = requireDate(serviceDate, "projection start"); const effectivePublicationId = requirePublicationId(publicationId); const revision = requireRevision(expectedRevision); const key = requireIdempotencyKey(idempotencyKey);

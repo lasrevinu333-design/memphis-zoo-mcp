@@ -14,5 +14,5 @@ process.on("message", (message) => {
   const delay = Number(message.input?.delay || 0);
   const started = performance.now();
   while (performance.now() - started < delay) {}
-  process.send({ type: "result", id: message.id, result: { ok: true, value: message.input?.value ?? null } });
+  process.send({ type: "result", id: message.id, result: { ok: true, value: message.input?.behavior === "dispatch-id" ? message.id : message.input?.value ?? null } });
 });

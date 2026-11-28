@@ -228,7 +228,7 @@ export function createStaticWeeklyControlPlaneRuntime({
   app.get("/healthz", liveness);
   app.get(["/health", "/ready"], readiness);
   app.use("/static-weekly/dated-transition",createDatedTransitionManagerRouter({
-    controller:boundedController,requireManagerWrite,namedManager,manager,
+    controller:boundedController,requireManagerWrite,namedManager,manager,respond,
   }));
   app.get("/static-weekly/manager-snapshot", requireManagerWrite, namedManager, respond((req) => authorityControlPlane.getManagerSnapshot({ manager: manager(req), weekStart: req.query?.week_start })));
   app.post("/static-weekly/recurring-adaptation/preview", requireManagerWrite, namedManager, respond((req) => {

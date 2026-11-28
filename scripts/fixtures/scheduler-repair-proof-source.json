@@ -1,0 +1,88 @@
+{
+  "scripts/fixtures/current-foundation-source-successor.mjs": {
+    "current": "baef36fa15489b61018012b8b8450e436d3bb72c9ea6375fcbdc237545b7d328",
+    "previous": "5bae72c4ba761556ff06b177e64bd293affd5fbebe51d8d464e15453c59fdd66",
+    "changes": [
+      {
+        "start": 42,
+        "remove": 1,
+        "prior": []
+      },
+      {
+        "start": 26,
+        "remove": 1,
+        "prior": []
+      },
+      {
+        "start": 9,
+        "remove": 16,
+        "prior": []
+      }
+    ]
+  },
+  "scripts/static-weekly-manager-ingress-ci-tests.mjs": {
+    "current": "92d4fed33cb090f5459b2d55eaef15a874bd8c98a9a39d080af495cd69ed7859",
+    "previous": "590bd245ca21812c9d32b0132061af8a974234793c0253266d9a5dcfa912d6b9",
+    "changes": [
+      {
+        "start": 27,
+        "remove": 2,
+        "prior": [
+          "   assert.equal(proof.currentChecks,78);\n",
+          "   assert.equal(proof.currentOwnerSourceSha256,'5ceffc972ea3c23ae27b47db5974e4d707923e1431ec8200a55117514ca242f6');\n"
+        ]
+      }
+    ]
+  },
+  "scripts/static-weekly-manager-operation-tests.mjs": {
+    "current": "299d3786a79fb58a0164c92cfb263d333871af9628dbad4ae7b2ef36ed890a52",
+    "previous": "063c06a02969f9f73e7a4752cd1c7ae338c5e66e1a0ab86ac93bbf7c26de925e",
+    "changes": [
+      {
+        "start": 71,
+        "remove": 1,
+        "prior": [
+          "for(const [path,method]of [['/static-weekly/approved-choices-extra','GET'],['/static-weekly/approved-choices/extra','GET'],['/outside/static-weekly','POST'],['/static-weekly/manager-snapshot-extra','GET'],['/static-weekly/approved-initial/selection-extra','GET'],['/static-weekly/approved-initial/confirmations/','GET']]){\n"
+        ]
+      },
+      {
+        "start": 68,
+        "remove": 1,
+        "prior": [
+          "for(const path of ['/static-weekly/manager-snapshot','/static-weekly/manual-activation/roster','/static-weekly/manual-activation/outcome','/static-weekly/approved-choices','/static-weekly/APPROVED-CHOICES/','/static-weekly/APPROVED-INITIAL/selection/','/static-weekly/approved-initial/confirmations/owned-original','/static-weekly/recurring-adaptation/confirmations/owned-original','/static-weekly/staffing-commands','/static-weekly/staffing-commands/owned-original']){\n"
+        ]
+      },
+      {
+        "start": 63,
+        "remove": 1,
+        "prior": [
+          "currentSame(sourceSha('../src/static-weekly-manager-operation.js'),'5ceffc972ea3c23ae27b47db5974e4d707923e1431ec8200a55117514ca242f6','exact current manager owner Source');\n"
+        ]
+      }
+    ]
+  },
+  "src/static-weekly-manager-operation.js": {
+    "current": "ffe6cd222b4858ff96751567bcf2325ade237aa1ac88a1c1b2e903335a90e483",
+    "previous": "5ceffc972ea3c23ae27b47db5974e4d707923e1431ec8200a55117514ca242f6",
+    "changes": [
+      {
+        "start": 24,
+        "remove": 2,
+        "prior": []
+      }
+    ]
+  },
+  "scripts/static-weekly-recurring-shared-admission-tests.mjs": {
+    "current": "81835c2a94e38c8844bd6f182eea346945972dc9bcd3f7bff371cb0cf35c7eec",
+    "previous": "01c4cccc502c1bf82d12c1088d89c89787ac2f8374eee49a2758efb104101d0e",
+    "changes": [
+      {
+        "start": 9,
+        "remove": 4,
+        "prior": [
+          "    async query() { return { rows: [{ result: { state: \"NOT_FOUND\", ready: true } }] }; } };\n"
+        ]
+      }
+    ]
+  }
+}

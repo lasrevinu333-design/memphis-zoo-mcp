@@ -60,6 +60,60 @@ if(process.argv.includes('--civil-date-only')){
  const {createOpsManagerSession}=await import('../src/auth/shared-access-auth.js');
 let checks=0;const check=(name,a,b)=>{assert.deepEqual(a,b,name);checks++;};
 const doc=createCoverAllPrintDocument(fixture()),c=doc.contractors[0];
+const full=fixture();
+full.source.compiler_input.version={lunchCoveragePolicy:{schema:'memphis-zoo.static-weekly-full-hour-lunch-policy.v1'}};
+const donor=row('morning','Room A','worker','07:00','09:45');
+const successor=row('later','Split area','closer','09:45','10:00');
+successor.work_snapshot.includedLocations.push(...donor.work_snapshot.includedLocations);
+const afterGap=row('after-gap','Room A','closer','10:10','11:00');
+full.snapshot.latest_projection.assignments=[donor,successor,afterGap];
+const loan={service_date:day,normal_owner_slot_id:'worker',coverer_slot_id:contractor,loan_id:'morning-loan',
+ segments:[{planWorkId:'morning',serviceMode:'scan_tracked',normalWindow:{start:'09:30',end:'09:45'},
+ window:{start:'09:30',end:'10:30'},includedLocations:donor.work_snapshot.includedLocations}]};
+full.lunch.responsibilities=[loan];
+const fullDoc=createCoverAllPrintDocument(full);
+const working=fullDoc.contractors[0].periods.filter(period=>period.areas.length);
+check('full loan follows successor and excludes gap', working.map(p=>[p.start,p.end]),[
+ ['09:30','09:45'],['09:45','10:00'],['10:10','10:30']]);
+check('only shared physical room moves',working.flatMap(p=>p.areas.flatMap(a=>a.locations.map(l=>l.id))),['Room A','Room A','Room A']);
+check('relief purpose survives every handoff',working.every(p=>p.areas.every(a=>a.purpose==='lunch_coverage')),true);
+const copies=createCoverAllCopyTexts(fullDoc);
+check('both language copies include remaining loan',copies.every(copy=>copy.text.includes('10:10')&&copy.text.includes('10:30')),true);
+const {coverAllCanonicalBinding,scopeCanonicalCoverAllDocument,renderCanonicalCoverAllLink}=await import('../src/static-weekly-coverall-access.js');
+const bound=coverAllCanonicalBinding(fullDoc,contractor);
+const scoped=scopeCanonicalCoverAllDocument(fullDoc,bound);
+check('private document binds the persisted lunch identity',bound.lunch_document_identity,full.lunch.document_identity);
+for(const copy of copies){
+ const language=copy.language==='en-es'?'both':copy.language;
+ const html=renderCanonicalCoverAllLink(scoped,language);
+ for(const [start,end] of [['09:30','09:45'],['09:45','10:00'],['10:10','10:30']]){
+  for(const text of [copy.text,html]){
+   const periods=text.split(start+' - '+end).slice(1);
+   check('copy and private link show the room in each '+language+' '+start+' to '+end+' interval',
+    periods.length>0 && periods.every(p=>p.split(/\d\d:\d\d - \d\d:\d\d/)[0].includes('Room A restroom')),true);
+  }
+ }
+}
+const fullPdf=await renderCoverAllPdfPair(fullDoc);
+if(process.env.OC24_FULL_HOUR_EVIDENCE_DIR){
+ const out=process.env.OC24_FULL_HOUR_EVIDENCE_DIR;mkdirSync(out,{recursive:true});
+ for(const f of [...fullPdf.files,fullPdf.bilingualFile])writeFileSync(join(out,f.language+'.pdf'),Buffer.from(f.base64,'base64'));
+ writeFileSync(join(out,'handout.json'),JSON.stringify({working,copies,bound,loan},null,2));
+}
+check('accepted loan renders in both PDFs',fullPdf.files.length,2);
+for(const file of fullPdf.files){
+ const parsed=await PDFDocument.load(Buffer.from(file.base64,'base64'));
+ assert.ok(parsed.getPageCount()>=1);checks++;
+}
+const orphan=structuredClone(full);orphan.lunch.responsibilities[0].segments[0].planWorkId='missing';
+assert.throws(()=>createCoverAllPrintDocument(orphan),/invalid_lunch_anchor/);checks++;
+const wrongWindow=structuredClone(full);wrongWindow.lunch.responsibilities[0].segments[0].normalWindow.end='09:44';
+assert.throws(()=>createCoverAllPrintDocument(wrongWindow),/invalid_lunch_anchor/);checks++;
+if(process.argv.includes('--full-hour-handoff-only')){
+ console.log(JSON.stringify({checks,working:working.map(p=>[p.start,p.end]),copy:copies.map(c=>c.language),
+  pdf:[...fullPdf.files,fullPdf.bilingualFile].map(f=>f.language),privateLink:['en','es','both'],status:'PASS'}));
+ process.exit(0);
+}
 check('actual shift retained',c.shift,{start:'07:00',end:'15:00'});
 check('published lunch retained',c.lunch,{start:'12:00',end:'13:00'});
 check('09:45 area change shown',doc.show0945,true);

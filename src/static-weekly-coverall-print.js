@@ -1,6 +1,7 @@
 import {readFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import {canonicalJson,isIsoServiceDate,normalizeWindow,snapshotContractorCapacity} from './static-weekly-schedule-model.js';
+import {FULL_HOUR_LUNCH_POLICY_SCHEMA} from './static-weekly-lunch-policy.js';
 import {suggestCoverAllAreaOrder} from './coverall-advisory-order.js';
 
 const fail=code=>{throw Object.assign(new Error(code),{code});};
@@ -14,6 +15,59 @@ const window=value=>normalizeWindow(value,'accepted CoverAll print window');
 const coverageKeys=segment=>segment.serviceMode
  ?[`routing:${segment.serviceMode}:${segment.areaId}`]
  :segment.locations.map(location=>`physical:${location.id}`);
+
+// Apply a persisted full-hour loan to each actual physical duty piece. A handoff
+// may change its ordinary owner or area. A gap has no piece to reassign.
+function applyFullHourPhysicalLoans(segments, rows, responsibilities, serviceDate) {
+ const byLocation=new Map();
+ const workById=new Map(rows.filter(row=>row.status==='assigned').map(row=>[row.plan_work_id,row]));
+ for(const responsibility of responsibilities){
+  if(responsibility.service_date!==serviceDate)continue;
+  for(const entry of list(responsibility.segments)){
+   if(entry.serviceMode!=='scan_tracked')continue;
+   const span=window(entry.window),anchor=window(entry.normalWindow);
+   const original=workById.get(entry.planWorkId);
+   if(!original||original.owner_slot_id!==responsibility.normal_owner_slot_id||original.work_snapshot.serviceMode!=='scan_tracked')
+    fail('coverall_print_invalid_lunch_anchor');
+   const originalWindow=window(original.work_snapshot.window);
+   if(!text(responsibility.coverer_slot_id)||anchor.startMinute!==Math.max(span.startMinute,originalWindow.startMinute)
+    ||anchor.endMinute!==Math.min(span.endMinute,originalWindow.endMinute)
+    ||canonicalJson(list(entry.includedLocations).map(room=>room.locationId).sort())
+       !==canonicalJson(list(original.work_snapshot.includedLocations).map(room=>room.locationId).sort()))
+    fail('coverall_print_invalid_lunch_anchor');
+   const loan={...span,owner:responsibility.coverer_slot_id};
+   for(const location of list(entry.includedLocations)){
+    const id=text(location.locationId);
+    if(!id)fail('coverall_print_incomplete_assignment');
+    if(!byLocation.has(id))byLocation.set(id,[]);
+    byLocation.get(id).push(loan);
+   }
+  }
+ }
+ return segments.flatMap(segment=>{
+  if(segment.serviceMode)return [segment];
+  const active=segment.locations.flatMap(room=>(byLocation.get(room.id)||[]).filter(loan=>
+   loan.startMinute<segment.end&&segment.start<loan.endMinute));
+  if(!active.length)return [segment];
+  const edges=[...new Set([segment.start,segment.end,...active.flatMap(loan=>[
+   Math.max(segment.start,loan.startMinute),Math.min(segment.end,loan.endMinute)])])].sort((a,b)=>a-b);
+  const result=[];
+  for(let i=1;i<edges.length;i++){
+   const start=edges[i-1],end=edges[i],sections=new Map();
+   for(const location of segment.locations){
+    const owners=new Set((byLocation.get(location.id)||[]).filter(loan=>loan.startMinute<=start&&end<=loan.endMinute).map(loan=>loan.owner));
+    if(owners.size>1)fail('coverall_print_overlapping_lunch_ownership');
+    const owner=owners.size?[...owners][0]:segment.owner;
+    const purpose=owners.size?'lunch_coverage':segment.purpose;
+    const key=JSON.stringify([owner,purpose]);
+    if(!sections.has(key))sections.set(key,{...segment,start,end,owner,purpose,locations:[]});
+    sections.get(key).locations.push(location);
+   }
+   result.push(...sections.values());
+  }
+  return result;
+ });
+}
 
 // The caller supplies the database-verified original actor, never a browser
 // display name. A shared credential authenticates the cohort, not its claim.
@@ -68,7 +122,7 @@ export function createCoverAllPrintDocument({snapshot,source,lunch,serviceDate,e
  if(new Set(contractors.map(c=>c.slotId)).size!==contractors.length)fail('coverall_print_duplicate_capacity');
  const rows=list(projection.assignments).filter(r=>r.service_date===serviceDate);
  if(rows.length>2000)fail('coverall_print_assignment_limit');
- const segments=[];
+ const baseSegments=[];
  for(const r of rows){
   if(r.status!=='assigned')continue;
   const capacity=contractorSlots.get(r.owner_slot_id);
@@ -87,12 +141,14 @@ export function createCoverAllPrintDocument({snapshot,source,lunch,serviceDate,e
    if(loans.length>1)fail('coverall_print_overlapping_lunch_ownership');
    const owner=loans[0]?.owner||r.owner_slot_id;
    if(!text(owner))fail('coverall_print_missing_owner');
-   segments.push({owner,start:a,end:b,areaId:text(w.locationId),area:text(w.locationNameSnapshot)||text(w.locationCodeSnapshot),
+   baseSegments.push({owner,start:a,end:b,areaId:text(w.locationId),area:text(w.locationNameSnapshot)||text(w.locationCodeSnapshot),
     locations:locations.map(l=>({id:text(l.locationId),name:text(l.locationNameSnapshot)})),
     ...(nonphysical?{serviceMode:w.serviceMode}:{}),
     purpose:loans.length?'lunch_coverage':w.serviceMode==='reminder_only'?'reminder_only':'area_owner'});
   }
  }
+ const segments=source.compiler_input?.version?.lunchCoveragePolicy?.schema===FULL_HOUR_LUNCH_POLICY_SCHEMA
+  ?applyFullHourPhysicalLoans(baseSegments,rows,list(lunch.responsibilities),serviceDate):baseSegments;
  const globalSignature=minute=>canonicalJson(segments.filter(s=>s.start<=minute&&minute<s.end)
   .flatMap(s=>coverageKeys(s).map(key=>`${key}|${s.owner}|${s.purpose}`)).sort());
  const keep0945=globalSignature(584)!==globalSignature(585);

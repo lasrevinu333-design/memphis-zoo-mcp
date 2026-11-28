@@ -1256,9 +1256,16 @@ if(process.argv.includes('--approved-confirmation-status-only')){
     returned=original(kind);mutate(returned);const before=calls.length;
     await assert.rejects(cp[method]({manager,confirmationKey:key}));assert.ok(calls.slice(before).some(q=>q.sql==='rollback'));checks++;
    }
-   for(const bad of [{manager:{...manager,read_only:true},confirmationKey:key},{manager,confirmationKey:'not-the-original'},
+   for(const bad of [{manager:{...manager,read_only:true},confirmationKey:key},{manager,confirmationKey:kind==='initial'?' ':'not-the-original'},
     {manager:{...manager,auth_mode:'admin_api_key'},confirmationKey:key}]){
     const before=calls.length;await assert.rejects(cp[method](bad));assert.equal(calls.length,before);checks++;
+   }
+   if(kind==='initial'){
+    const textKey='approved initial 2026-11-23';
+    returned=original(kind);returned.request.idempotencyKey=textKey;
+    const before=calls.length,found=await cp[method]({manager,confirmationKey:textKey});
+    assert.equal(found.state,'ACCEPTED');assert.equal(found.confirmationKey,textKey);
+    assert.deepEqual(calls.slice(before).find(q=>q.sql.includes('read_approved_initial_confirmation')).args,[manager.manager_id,textKey]);checks++;
    }
    returned=original(kind);sqlFailure=Object.assign(Error('UNIT unresolved original read'),{code:'55P03'});
    const before=calls.length;await assert.rejects(cp[method]({manager,confirmationKey:key}));
@@ -1278,11 +1285,12 @@ if(process.argv.includes('--staffing-readers-only')){
  const actor={manager_id:MID,manager_display_name:'Synthetic current owner',auth_mode:'trusted_device',read_only:false};
  const raw={slots:[{id:SOURCE,incumbencies:[]}],version:{vacancyCapableSlotIds:[SOURCE]}};
  const current={...raw,serviceDate:'2026-10-05'},queries=[];
- let revision=42,roster=[],outcome={schema:'custodial.original-staffing-outcome.v1',state:'OUTCOME_UNCONFIRMED',retry_safe:false};
+ let revision=42,roster=[{slot_id:SOURCE}],initialFill=[SOURCE],outcome={schema:'custodial.original-staffing-outcome.v1',state:'OUTCOME_UNCONFIRMED',retry_safe:false};
  class ReadClient extends EventEmitter{
   async query(sql,args=[]){queries.push({sql,args});let result=null;
    if(sql.includes('static_weekly_v3_read_manager_snapshot'))result={authority_revision:revision,roster};
    else if(sql.includes('static_weekly_v3_read_authority_source'))result={source_id:SOURCE,compiler_input:args.length===1?raw:current};
+   else if(sql.includes('static_weekly_initial_fill_slots')){assert.deepEqual(args,[[SOURCE]]);result=initialFill;}
    else if(sql.includes('static_weekly_read_original_staffing_outcome_v1'))result=outcome;
    return{rows:[{result}]};}
   release(){}
@@ -1294,6 +1302,9 @@ if(process.argv.includes('--staffing-readers-only')){
   assert.equal(r.manager_id,MID);assert.equal(r.week_start,'2026-10-05');assert.equal(r.phone_released,false);
   assert.deepEqual(r.registered_compiler_input,raw);assert.deepEqual(r.compiler_input,current);
   assert.notEqual(r.registered_source_digest,r.current_source_digest);
+  assert.deepEqual(r.initial_fill_slot_ids,[SOURCE]);
+  initialFill=null;await assert.rejects(cp.getRosterSourceDetails(input),{code:'static_weekly_staffing_fill_eligibility_unavailable'});
+  initialFill=[];assert.deepEqual((await cp.getRosterSourceDetails(input)).initial_fill_slot_ids,[]);
   revision=43;await assert.rejects(cp.getRosterSourceDetails(input),{code:'static_weekly_staffing_source_revision_changed'});
   revision=42;roster=null;await assert.rejects(cp.getRosterSourceDetails(input),{code:'static_weekly_staffing_roster_unavailable'});
   await assert.rejects(cp.getRosterSourceDetails({...input,manager:{...actor,read_only:true}}),{code:'static_weekly_named_manager_required'});
@@ -1398,7 +1409,7 @@ class Client extends EventEmitter {
     revision++;lunch=envelope.feasibility.lunchDocument;
     accepted={ok:true,persistence_status:'PERSISTED',publication_id:newPublication,projection_id:projection,
       authority_revision:revision,source_id:sourceId,feasibility_digest:envelope.feasibility.digest,lunch_document_identity:lunch.document_identity};
-    saved={request:envelope.request,receipt:{schema:'custodial.approved-static-confirmation.v1',status:'PERSISTED_CURRENT',
+    saved={request:envelope.request,receipt:{schema:initialMode?'custodial.approved-static-initial-confirmation.v1':'custodial.approved-static-confirmation.v1',status:'PERSISTED_CURRENT',
       ...accepted,revision,previewDigest:envelope.previewDigest,solverInvoked:false}};result=accepted;
   } else if(sql.includes('static_weekly_v8_read_lunch_document'))result={persistence_status:'PERSISTED',projection_id:projection,document_identity:lunch.document_identity};
   else if(sql.includes('static_weekly_v21_reconcile_dependency_changes'))result={authorityRevision:revision,processedChangeCount:0,
@@ -1481,7 +1492,23 @@ try {
     assert.equal(calls.at(-1).sql,'rollback');
   });
   readbackBad=false;
-  const result=await cp.publishApprovedInitialBaseline(confirmation);
+  // The single successful publication commits, but its acknowledgement is lost.
+  const beforePublication=calls.length;
+  await assert.rejects(cp.publishApprovedInitialBaseline(confirmation).then(()=>{
+    throw new Error('synthetic lost acknowledgement');
+  }),/synthetic lost acknowledgement/);
+  const beforeRecovery=calls.length;
+  const recovered=await cp.getApprovedInitialConfirmationStatus({manager:actor,confirmationKey:confirmation.idempotencyKey});
+  const result=recovered.receipt;
+  check('lost initial acknowledgement recovers the exact original text key and single publication',()=>{
+    assert.equal(recovered.state,'ACCEPTED');
+    assert.equal(recovered.confirmationKey,confirmation.idempotencyKey);
+    assert.deepEqual(recovered.request,saved.request);
+    assert.deepEqual(recovered.receipt,saved.receipt);
+    assert.equal(calls.slice(beforePublication,beforeRecovery).filter(c=>c.sql.includes('static_weekly_materialize_approved_initial_baseline')).length,1);
+    assert.equal(calls.slice(beforeRecovery).some(c=>c.sql.includes('static_weekly_materialize_approved_initial_baseline')),false);
+    assert.equal(revision,5);
+  });
   check('initial typed baseline publishes over existing historical publication then checks current projection and persisted lunch',()=>{
     assert.equal(result.status,'PERSISTED_CURRENT');assert.equal(result.source_id,sourceId);assert.equal(result.revision,5);
     assert.equal(result.projection_id,projection);assert.ok(calls.some(c=>c.sql.includes('pg_advisory_xact_lock')));

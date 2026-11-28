@@ -1,7 +1,6 @@
 import {createCustodialLeadershipControlPlane} from "./auth/custodial-leadership-runtime.js";
 import {isCustodialLeadershipManagementSession} from "./auth/manager-permissions.js";
-import {createHash,randomUUID} from 'node:crypto';
-import {AsyncLocalStorage} from 'node:async_hooks';
+import {createHash} from 'node:crypto';
 import {coverAllLinkStylePolicy,renderCanonicalCoverAllLink} from './static-weekly-coverall-access.js';
 import "dotenv/config";
 import { pathToFileURL } from "node:url";
@@ -80,10 +79,8 @@ export function createStaticWeeklyControlPlaneRuntime({
   });
   const cohortRuntime=leadershipRuntime||createCustodialLeadershipControlPlane({env,database:authorityDatabase});
   const authorityControlPlane = controlPlane || createControlPlane({ database: authorityDatabase,leadershipRequestActorVerifier:cohortRuntime.verifyTransaction });
-  const datedRequestContext=new AsyncLocalStorage();
-  const bindDatedRequest=async client=>{const context=datedRequestContext.getStore();if(isCustodialLeadershipManagementSession(context?.manager)){if(typeof cohortRuntime.verifyTransaction!=='function')throw fail('custodial_transaction_actor_denied');await cohortRuntime.verifyTransaction(client,context);}};
-  const boundedController=datedTransitionController===undefined&&typeof authorityDatabase?.connect==='function'
-    ?createConfiguredOctoberDatedController(authorityDatabase,{bindRequest:bindDatedRequest}):datedTransitionController;
+  const boundedController=datedTransitionController===undefined&&typeof authorityDatabase?.connect==='function'&&typeof authorityControlPlane.runDatedTransaction==='function'
+    ?createConfiguredOctoberDatedController(authorityDatabase,{runTransaction:authorityControlPlane.runDatedTransaction}):datedTransitionController;
   const app = express();
   app.disable("x-powered-by");
   app.set("trust proxy",1);
@@ -185,7 +182,7 @@ export function createStaticWeeklyControlPlaneRuntime({
       render_service_id: env.RENDER_SERVICE_ID || null,
     } : null;
   }
-  function respond(operation) {
+  function respond(operation, reportError = null) {
     return async (req, res) => {
       let data, operationCompleted=false;
       try {
@@ -195,7 +192,8 @@ export function createStaticWeeklyControlPlaneRuntime({
           ||/^\/static-weekly\/staffing-commands\/[^/]+\/coverall-(?:options|prepare)$/.test(route)?"manage_coverall":
           /^\/static-weekly\/staffing-commands(?:\/|$)/.test(route)?"manage_absences":
           ["/static-weekly/exceptions","/static-weekly/day-changes/batch"].includes(route)?"manage_absences":
-          ["/static-weekly/projections","/static-weekly/rebuild-current-projection"].includes(route)?"regenerate_routes":"write";
+          ["/static-weekly/projections","/static-weekly/rebuild-current-projection"].includes(route)
+          ||/^\/static-weekly\/projections\/outcomes\/[^/]+$/.test(route)?"regenerate_routes":"write";
         if(req.staticWeeklyManagerOperation && typeof authorityControlPlane.runManagerOperation==="function") {
           data=await authorityControlPlane.runManagerOperation({manager:manager(req),permission,
             signal:req.staticWeeklyManagerOperation.readOnly?req.staticWeeklyManagerOperation.signal:req.restoreMutationLease.signal,
@@ -212,6 +210,7 @@ export function createStaticWeeklyControlPlaneRuntime({
           }
           await req.restoreMutationLease.settleBeforeSuccess();
         }
+        if (res.headersSent || res.writableEnded) return;
         res.status(200).json({ ok: true, data });
       }
       catch (error) {
@@ -225,6 +224,7 @@ export function createStaticWeeklyControlPlaneRuntime({
           try { await req.restoreMutationLease.settleBeforeSuccess(); }
           catch (releaseError) { responseError = releaseError; }
         }
+        if (res.headersSent || res.writableEnded) return;
         const unavailable = new Set([
           "static_weekly_control_plane_database_unavailable",
           "static_weekly_control_plane_closing",
@@ -244,6 +244,7 @@ export function createStaticWeeklyControlPlaneRuntime({
           "static_weekly_operation_reap_unproven",
           "static_weekly_compiler_request_aborted",
         ]).has(responseError?.code);
+        if (reportError) return reportError(req,res,responseError,{unavailable,operationCompleted});
         const invalid = ["static_weekly_control_plane_compiler_rejected", "static_weekly_recurring_confirmation_request_invalid", "static_weekly_recurring_delivery_request_invalid",'static_weekly_manual_activation_request_invalid',APPROVED_INITIAL_REQUEST_ERROR,OPENING_COVERAGE_ERROR].includes(responseError?.code);
         const diagnostic=responseError?.code===OPENING_COVERAGE_ERROR?sanitizeOpeningCoverageDiagnostic(responseError.openingCoverageDiagnostic):null;
         res.status(responseError?.code === "42501" ? 403 : invalid ? 422 : unavailable ? 503 : 409).json({ ok: false, error: diagnostic
@@ -297,8 +298,7 @@ export function createStaticWeeklyControlPlaneRuntime({
   app.get("/healthz", liveness);
   app.get(["/health", "/ready"], readiness);
   app.use("/static-weekly/dated-transition",createDatedTransitionManagerRouter({
-    controller:boundedController,requireManagerWrite,namedManager,manager,
-    runWithManager:(principal,work)=>datedRequestContext.run({manager:principal,leadershipRequestId:randomUUID()},work),
+    controller:boundedController,requireManagerWrite,namedManager,manager,respond,
   }));
   app.get("/static-weekly/approved-choices",requireManagerWrite,namedManager,respond(req=>authorityControlPlane.getApprovedScheduleChoices({manager:manager(req)})));
   app.get('/static-weekly/approved-initial/selection',requireManagerWrite,namedManager,respond(req=>{
@@ -364,9 +364,11 @@ export function createStaticWeeklyControlPlaneRuntime({
     }));
   app.get("/static-weekly/approved-initial/confirmations/:idempotencyKey", requireManagerWrite, namedManager, respond((req) =>
     {
-      if(Object.keys(req.query||{}).length||Object.keys(req.body||{}).length||Array.isArray(req.body))
-        throw fail('static_weekly_recurring_confirmation_request_invalid','Status accepts only the original path identity.');
-      return authorityControlPlane.getApprovedInitialConfirmationStatus({manager:manager(req),confirmationKey:req.params.idempotencyKey});
+      const query=req.query||{};
+      const dotPath=req.params.idempotencyKey==='key' && Object.keys(query).length===1 && ['.','..'].includes(query.original);
+      if((Object.keys(query).length && !dotPath)||Object.keys(req.body||{}).length||Array.isArray(req.body))
+        throw fail('static_weekly_recurring_confirmation_request_invalid','Status accepts only the original identity.');
+      return authorityControlPlane.getApprovedInitialConfirmationStatus({manager:manager(req),confirmationKey:dotPath?query.original:req.params.idempotencyKey});
     }));
   app.get("/static-weekly/recurring-adaptation/delivery", requireManagerWrite, namedManager, respond((req) => {
     if (Object.keys(req.query || {}).some(key => key !== "service_date") || typeof req.query?.service_date !== "string") {
@@ -561,6 +563,18 @@ app.post("/static-weekly/contractor-capacity", requireManagerCoverAll, namedSche
       idempotencyKey:req.params.idempotencyKey})));
   app.post("/static-weekly/roster/vacant-slots", requireManagerWrite, namedManager, respond((req) => authorityControlPlane.createVacantRosterSlot({ manager: manager(req), slotId: req.body?.slot_id, slotLabel: req.body?.slot_label, expectedRevision: req.body?.expected_revision, idempotencyKey: req.body?.idempotency_key })));
   app.post("/static-weekly/roster/vacant-slots/:slotId/fill", requireManagerWrite, namedManager, respond((req) => authorityControlPlane.fillVacantRosterSlot({ manager: manager(req), sourceId: req.body?.source_id, slotId: req.params.slotId, newEmployeeName: req.body?.new_employee_name, effectiveStart: req.body?.effective_start, reason: req.body?.reason, expectedRevision: req.body?.expected_revision, idempotencyKey: req.body?.idempotency_key })));
+  app.get("/static-weekly/projections/outcomes/:idempotencyKey", requireManagerRegenerate, namedSchedulerManager, respond(async req => {
+    const {operation='either', original:dotKey}=req.query || {};
+    const dotPath=req.params.idempotencyKey==='key' && (dotKey==='.' || dotKey==='..');
+    if (!['materialize','rebuild','either'].includes(operation)
+        || Object.keys(req.query||{}).some(k=>k!=='operation' && !(k==='original' && dotPath))
+        || Object.keys(req.body||{}).length || Array.isArray(req.body)) {
+      throw fail("static_weekly_original_outcome_request_invalid", "Use the saved request key from the original operation.");
+    }
+    const idempotencyKey=dotPath?dotKey:req.params.idempotencyKey;
+    const original=await authorityControlPlane.getApprovedManualRecurringMaterializationStatus({manager:manager(req),idempotencyKey,operation});
+    return { state: original === null ? "NOT_FOUND" : "ACCEPTED", idempotencyKey, original, doesNotAuthorizeRetry: true };
+  }));
   app.post("/static-weekly/projections", requireManagerRegenerate, namedSchedulerManager, respond((req) => authorityControlPlane.materializeProjection({ manager: manager(req), signal:req.restoreMutationLease.signal, deadlineAt:req.staticWeeklyManagerOperation.deadlineAt, publicationId: req.body?.publication_id, serviceDate: req.body?.service_date, expectedRevision: req.body?.expected_revision, idempotencyKey: req.body?.idempotency_key })));
   app.post("/static-weekly/rebuild-current-projection", requireManagerRegenerate, namedSchedulerManager, respond((req) => authorityControlPlane.rebuildCurrentProjection({ manager: manager(req), signal:req.restoreMutationLease.signal, deadlineAt:req.staticWeeklyManagerOperation.deadlineAt, weekStart: req.body?.week_start, expectedRevision: req.body?.expected_revision, idempotencyKey: req.body?.idempotency_key })));
 
