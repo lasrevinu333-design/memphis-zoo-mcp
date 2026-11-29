@@ -1,4 +1,4 @@
-// Run with the matching manager Pages checkout as the sole argument. All browser
+// Run with the matching Pages and Scheduler checkouts. All browser
 // requests terminate on loopback. This fixture has its own database, cookies and jobs.
 import assert from 'node:assert/strict';
 import { randomBytes, randomUUID, createHmac } from 'node:crypto';
@@ -6,11 +6,12 @@ import { execFileSync } from 'node:child_process';
 import { chmodSync, mkdtempSync, rmdirSync, existsSync, readdirSync, unlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { createRequire } from 'node:module';
 import { setTimeout as wait } from 'node:timers/promises';
 import express from 'express';
 import pg from 'pg';
-import { createCustodialLeadershipControlPlane, createCustodialLeadershipRemoteVerifier } from '../src/auth/custodial-leadership-runtime.js';
+import { createCustodialLeadershipRemoteVerifier } from '../src/auth/custodial-leadership-runtime.js';
 import { createCustodialLeadershipRecordBridge } from '../src/auth/custodial-leadership-record-operation.mjs';
 import { makeOpsAccessMiddleware } from '../src/auth/shared-access-auth.js';
 import { CUSTODIAL_LEADERSHIP_COOKIE_NAMES as cookies } from '../src/custodial-leadership-pin.js';
@@ -19,7 +20,9 @@ import { installManagerInspectionRoutes } from '../src/manager-inspection-routes
 import { productionBackupAllowedDataSchemas } from './production-backup-pg-dump-command.mjs';
 import { createGeneralJsonMiddleware } from '../src/request-json-parser.js';
 
-assert.equal(process.argv.length, 3, 'Pass the local manager Pages checkout');
+assert.equal(process.argv.length, 4, 'Pass the local manager Pages and Scheduler checkouts');
+const scheduler = resolve(process.argv[3]);
+const { createCustodialLeadershipControlPlane } = await import(pathToFileURL(join(scheduler,'src/auth/custodial-leadership-runtime.js')));
 const pages = resolve(process.argv[2]);
 assert.ok(existsSync(join(pages, 'manager-inspections.html')));
 const { chromium } = createRequire(join(pages, 'package.json'))('playwright');
