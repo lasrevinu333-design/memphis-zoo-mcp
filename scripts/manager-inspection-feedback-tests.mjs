@@ -131,18 +131,26 @@ try {
     ${q(manager)},public.fixture_inspection_id(11),'fixture-manager-browser','read_only','fixture-inspection-secret',
     ${q(action)},${q(JSON.stringify(fields))}::jsonb)`);
   const context=managerAction('context',{location_id:location});
+  const selectedScore=8;
   const input={operation_id:inspection,manager_id:manager,location_id:location,binding:context.binding,
-    ratings:[{claim_id:'restroom.service.03',outcome:'met'},
+    location_score:selectedScore,
+    ratings:[{claim_id:'restroom.service.03',outcome:'needs_attention',note:'Bin still full.',improvement:'Empty the bin.'},
       {claim_id:'restroom.service.06',outcome:'needs_attention',note:'Streaks present.',improvement:'Dry the mirror.'},
-      {claim_id:'OTHER',outcome:'met'}],location_note:'Private location note'};
+      {claim_id:'OTHER',outcome:'unverified',note:'The edge was inaccessible.'}],location_note:'Private location note'};
   const submitted=managerAction('submit',input);
   const message=submitted.message;
-  check([submitted.score,submitted.delivery_status],[67,'queued'],'actual authenticated submit produced the queued inspection');
+  check([submitted.met,submitted.needs_attention,submitted.unverified],[0,2,1],'checklist has two missed claims and one unverified claim');
+  check([submitted.score,submitted.location_score,submitted.score_scale,Object.hasOwn(submitted,'employee_score'),submitted.delivery_status],
+    [selectedScore,selectedScore,10,false,'queued'],'attributed inspection uses the manager-selected score');
+  assert.match(message,/\b8\/10\b/);
+  assert.doesNotMatch(message,/\d+(?:\.\d+)?\s*%/);
   assert.ok(message.includes('Dry the mirror.')&&!message.includes('Private location note'));
   const lookup=()=>managerAction('lookup',{operation_id:inspection}).receipt;
   const locationReceipt=managerAction('submit',{operation_id:locationOnly,manager_id:manager,location_id:fixtureId(23),
-    mode:'location_only',binding:null,location_note:'Wet floor',ratings:[]});
-  check(locationReceipt.delivery_status,'not_applicable','ordinary location-only submission produces no coaching job');
+    mode:'location_only',binding:null,location_score:4,location_note:'Wet floor',ratings:[]});
+  check([locationReceipt.location_score,locationReceipt.recipient_name,locationReceipt.message,locationReceipt.delivery_status],
+    [4,null,null,'not_applicable'],'unvisited location has a location score and no employee feedback');
+  check(sql(`select count(*) from public.operational_notification_jobs where source_id=${q(locationOnly)}`),'0','location-only submission enqueues nothing');
   const job=claim(key);
   const deliver=createInspectionFeedbackHandler({backendSecret:()=> 'fixture-inspection-secret',
     runRpc:(name,args)=>{assert.equal(name,'custodial_inspection_feedback_job_v1');return asJson(
@@ -195,6 +203,16 @@ try {
   check(sql('select count(*) from custodial_leadership_private.manager_inspection_messenger_receipts'),'1','one delivery receipt');
   check(asJson('select '+prepare).dispatch_authorized,false,'old assignment cannot receive push');
   check(sql(`select custodial_leadership_private.manager_inspection_message_preview_v1(${q(randomUUID())},'ordinary   text')`),'ordinary text','unrelated native preview unchanged');
+  // With the prior cleaning archived, this location has only a check visit.
+  sql(`insert into public.foundation_removal_archive(source_table,source_id) values('public.sessions',${q(fixtureId(41))})`);
+  const checkOnly=managerAction('context',{location_id:location});
+  check([checkOnly.eligible,checkOnly.latest_check.employee_id],[false,otherEmployee],'only the check visit is attributable');
+  const checkOnlyId=randomUUID();
+  const checkedLocation=managerAction('submit',{operation_id:checkOnlyId,manager_id:manager,location_id:location,
+    mode:'location_only',binding:null,location_score:3,location_note:'The entrance needs attention.',ratings:[]});
+  check([checkedLocation.location_score,checkedLocation.recipient_name,checkedLocation.message,checkedLocation.delivery_status],
+    [3,null,null,'not_applicable'],'the location score does not become feedback for the checker');
+  check(sql(`select count(*) from public.operational_notification_jobs where source_id=${q(checkOnlyId)}`),'0','no feedback job for a check visit');
   const locationKey='manager-inspection-feedback:'+locationOnly;
   sql(`insert into public.operational_notification_jobs(job_key,job_type,source_id,payload_json) values(${q(locationKey)},${q(INSPECTION_FEEDBACK_JOB)},${q(locationOnly)},jsonb_build_object('inspection_id',${q(locationOnly)}::uuid))`);
   assert.throws(()=>sql(callJob(claim(locationKey))),/source unavailable/);

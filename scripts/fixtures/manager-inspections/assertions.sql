@@ -12,7 +12,7 @@ begin
 end $$;
 begin;
 do $$ declare
- ctx jsonb; opts jsonb; op uuid:=fixture_inspection_id(71); obs jsonb; body jsonb; preview jsonb; saved jsonb; hist jsonb; answer jsonb;
+ ctx jsonb; opts jsonb; op uuid:=fixture_inspection_id(71); obs jsonb; body jsonb; preview jsonb; saved jsonb; hist jsonb; answer jsonb; invalid_score jsonb;
 begin
  opts:=fixture_named('options','{}'); assert jsonb_array_length(opts->'managers')=2 and jsonb_array_length(opts->'locations')=3;
  assert opts->>'current_manager_id'=fixture_inspection_id(1)::text;
@@ -27,11 +27,20 @@ begin
  begin perform fixture_context(24);raise exception 'inactive location admitted';exception when sqlstate 'P0002' then null;end;
  obs:='[{"claim_id":"restroom.service.03","outcome":"met"},{"claim_id":"restroom.service.06","outcome":"needs_attention","note":"Streaks present.","improvement":"Dry the mirror."},{"claim_id":"OTHER","outcome":"met"}]';
  body:=jsonb_build_object('operation_id',op,'manager_id',fixture_inspection_id(1),'location_id',fixture_inspection_id(21),
-  'binding',ctx->>'binding','ratings',obs,'location_note','Unrelated private observation');
+  'binding',ctx->>'binding','location_score',8,'ratings',obs,'location_note','Unrelated private observation');
  preview:=fixture_named('preview',body);
- assert preview->>'score'='67' and preview->>'recipient_name'='Cleaner A' and preview->>'delivery_status'='preview';
+ assert preview->>'score'='8' and preview->>'location_score'='8' and not (preview ? 'employee_score')
+   and preview->>'score_scale'='10' and preview->>'rubric_version'='manager-location-10.v1'
+   and preview->>'met'='2' and preview->>'needs_attention'='1' and preview->>'unverified'='0'
+   and position('8/10' in preview->>'message')>0 and not(preview?'scored') and preview->>'recipient_name'='Cleaner A' and preview->>'delivery_status'='preview';
  assert position('Dry the mirror.' in preview->>'message')>0 and position('Unrelated' in preview->>'message')=0;
  assert not exists(select 1 from custodial_leadership_private.manager_inspection_results) and not exists(select 1 from public.operational_notification_jobs);
+ perform fixture_reject('submit',body-'location_score','22023');
+ for invalid_score in select value from jsonb_array_elements('[null,0,11,-1,8.6,"8",true,[],{}]') loop
+  perform fixture_reject('preview',body||jsonb_build_object('location_score',invalid_score),'22023');
+ end loop;
+ assert fixture_named('preview',body||'{"location_score":1}')->>'score'='1';
+ assert fixture_named('preview',body||'{"location_score":10}')->>'score'='10';
  perform fixture_reject('submit',body||jsonb_build_object('manager_id',fixture_inspection_id(2)),'40001');
  perform fixture_reject('submit',jsonb_set(body,'{ratings,0,claim_id}','"waxing"'),'22023');
  perform fixture_reject('submit',jsonb_set(body,'{ratings,0,claim_id}','"OTHER"'),'22023');
@@ -50,22 +59,31 @@ begin
  assert fixture_named('lookup',jsonb_build_object('operation_id',op))->'receipt'=saved;
  assert fixture_named('lookup',jsonb_build_object('operation_id',fixture_inspection_id(99)))='{"found":false}';
  perform fixture_reject('submit',body||'{"location_note":"changed"}','40001');
+ perform fixture_reject('submit',body||'{"location_score":3}','40001');
  hist:=fixture_named('history',jsonb_build_object('location_id',fixture_inspection_id(21),'employee_id',fixture_inspection_id(31)));
- assert hist#>>'{history,0,id}'=op::text and hist#>>'{history,1,legacy}'='true';
+ assert hist#>>'{history,0,id}'=op::text and hist#>>'{history,0,score_scale}'='10'
+  and hist#>>'{history,0,overall_score}'='8' and hist#>>'{history,1,legacy}'='true'
+  and hist#>>'{history,1,score}'='92' and hist#>>'{history,1,score_scale}'='100'
+  and hist#>>'{history,1,rubric_version}'='custodial-v1';
  assert jsonb_array_length(fixture_named('history',jsonb_build_object('location_id',fixture_inspection_id(22)))->'history')=0;
  obs:=jsonb_set(jsonb_set(obs,'{1,outcome}','"unverified"'),'{1,improvement}','""');
  answer:=fixture_named('preview',body||jsonb_build_object('ratings',obs));
- assert answer->>'score'='100' and answer->>'scored'='2' and answer->>'unverified'='1';
+ assert answer->>'score'='8' and answer->>'met'='2' and answer->>'needs_attention'='0' and answer->>'unverified'='1';
  select jsonb_agg(value||'{"outcome":"unverified","note":"Access blocked."}') into obs from jsonb_array_elements(obs);
  answer:=fixture_named('preview',body||jsonb_build_object('ratings',obs));
- assert answer->'score'='null'::jsonb and answer->>'scored'='0' and answer->>'unverified'='3';
+ assert answer->>'score'='8' and answer->>'met'='0' and answer->>'needs_attention'='0' and answer->>'unverified'='3';
  answer:=fixture_named('submit',jsonb_build_object('operation_id',fixture_inspection_id(72),'manager_id',fixture_inspection_id(1),
-  'location_id',fixture_inspection_id(23),'mode','location_only','binding',null,'location_note','Floor wet.','ratings','[]'::jsonb));
- assert answer->>'delivery_status'='not_applicable' and answer->'score'='null'::jsonb and answer->'message'='null'::jsonb;
+  'location_id',fixture_inspection_id(23),'mode','location_only','binding',null,'location_score',3,'location_note','','ratings','[]'::jsonb));
+ assert answer->>'delivery_status'='not_applicable' and answer->>'score'='3' and answer->>'location_score'='3'
+  and answer->>'score_scale'='10' and not (answer ? 'employee_score') and answer->'message'='null'::jsonb;
+ assert fixture_named('history',jsonb_build_object('location_id',fixture_inspection_id(23)))#>>'{history,0,score}'='3';
  assert (select count(*)=1 from public.operational_notification_jobs);
- answer:=fixture_named('submit',body||jsonb_build_object('operation_id',fixture_inspection_id(74),'ratings',obs));
- assert answer->'score'='null'::jsonb;
- assert fixture_named('summary','{}')='{"attributed_inspections":2,"inspected_sessions":1,"scored_inspections":1,"average_score":67,"unscored_inspections":1,"location_observations":1}';
+ answer:=fixture_named('submit',body||jsonb_build_object('operation_id',fixture_inspection_id(74),'location_score',4,'ratings',obs));
+ assert answer->>'score'='4' and not (answer ? 'employee_score') and answer->>'unverified'='3' and position('4/10' in answer->>'message')>0;
+ assert fixture_named('summary','{}')='{"rubric_version":"manager-location-10.v1","score_scale":10,"attributed_inspections":2,"inspected_sessions":1,"total_inspections":3,"average_score":null,"location_observations":1}';
+ assert fixture_named('summary',jsonb_build_object('location_id',fixture_inspection_id(21)))->'average_score'='6'::jsonb;
+ assert fixture_named('summary',jsonb_build_object('location_id',fixture_inspection_id(23)))->'average_score'='3'::jsonb;
+ assert fixture_named('summary',jsonb_build_object('employee_id',fixture_inspection_id(31)))->'average_score'='null'::jsonb;
  assert fixture_named('summary',jsonb_build_object('employee_id',fixture_inspection_id(32)))->'average_score'='null'::jsonb;
  assert fixture_named('summary',jsonb_build_object('location_id',fixture_inspection_id(23)))->>'location_observations'='1';
  assert fixture_named('summary',jsonb_build_object('session_id',fixture_inspection_id(41)))->>'attributed_inspections'='2';

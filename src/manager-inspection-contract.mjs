@@ -16,13 +16,14 @@ const submission = z.object({
   operation_id: uuid,
   manager_id: uuid,
   location_id: uuid,
+  location_score: z.number().int().min(1).max(10),
   binding: z.string().regex(/^[0-9a-f]{64}$/).nullable(),
   ratings: z.array(rating).max(64),
   location_note: text(2000),
   mode: z.enum(['employee', 'location_only']).optional(),
 }).strict().refine(input => {
   if (input.mode === 'location_only') {
-    return input.binding === null && input.ratings.length === 0 && Boolean(input.location_note.trim());
+    return input.binding === null && input.ratings.length === 0;
   }
   return input.binding !== null && input.ratings.length > 0 &&
     new Set(input.ratings.map(row => row.claim_id)).size === input.ratings.length;

@@ -18,13 +18,16 @@ create table custodial_leadership_private.manager_inspection_results (
   request_digest text not null,
   ratings jsonb not null,
   location_note text not null,
-  score integer check (score between 0 and 100),
-  met integer not null, scored integer not null, unverified integer not null,
+  score integer not null check (score between 1 and 10),
+  score_scale integer not null check (score_scale=10),
+  rubric_version text not null check (rubric_version='manager-location-10.v1'),
+  met integer not null, needs_attention integer not null, unverified integer not null,
   follow_up_required boolean not null,
   message text, client_message_id text unique,
-  check (jsonb_typeof(ratings)='array' and met between 0 and scored and unverified>=0),
+  check (jsonb_typeof(ratings)='array' and met>=0 and needs_attention>=0 and unverified>=0
+    and met+needs_attention+unverified=jsonb_array_length(ratings)),
   check ((employee_id is null and session_id is null and completion_id is null and source_snapshot is null
-    and message is null and client_message_id is null and score is null and ratings='[]'::jsonb)
+    and message is null and client_message_id is null and ratings='[]'::jsonb)
     or (employee_id is not null and session_id is not null and completion_id is not null and source_snapshot is not null
       and message is not null and client_message_id is not null))
 );
@@ -66,8 +69,9 @@ returns jsonb language sql stable security invoker set search_path=pg_catalog se
  select jsonb_build_object('id',r.id,'created_at',r.inspected_at,'inspected_at',r.inspected_at,
    'recipient_name',r.source_snapshot->>'employee_name','employee_name',r.source_snapshot->>'employee_name',
    'cleaned_at',r.source_snapshot->'completed_at','inspector_name',r.inspector_name,'notes',r.location_note,
-   'score',r.score,'met',r.met,'scored',r.scored,'unverified',r.unverified,'ratings',r.ratings,
-   'rubric_version','manager-claimed-work.v1','message',r.message,'follow_up_required',r.follow_up_required,
+   'score',r.score,'location_score',r.score,'score_scale',r.score_scale,
+   'met',r.met,'needs_attention',r.needs_attention,'unverified',r.unverified,'ratings',r.ratings,
+   'rubric_version',r.rubric_version,'message',r.message,'follow_up_required',r.follow_up_required,
    'delivery_status',case when r.employee_id is null then 'not_applicable'
     when exists(select 1 from custodial_leadership_private.manager_inspection_messenger_receipts m where m.inspection_id=r.id)
      then 'sent_to_messenger' else coalesce((
@@ -80,7 +84,7 @@ create function custodial_leadership_private.manager_inspection_history_v1(loc u
 returns jsonb language sql stable security invoker set search_path=pg_catalog set timezone='UTC' as $$
  select coalesce(jsonb_agg(page.item order by page.stamp desc,page.id desc),'[]'::jsonb)
  from (select * from (
-   select h.inspected_at stamp,h.id,to_jsonb(h)||jsonb_build_object('legacy',true,'score',h.overall_score,
+   select h.inspected_at stamp,h.id,to_jsonb(h)||jsonb_build_object('legacy',true,'score',h.overall_score,'score_scale',100,'location_score',null,
     'inspector_name',h.inspector_name_snapshot,'employee_name',h.employee_name_snapshot,
     'cleaned_at',h.session_ended_at,'ratings',null,'message',null) item
    from public.cleaning_inspections h where (loc is null or h.location_id=loc)
@@ -217,7 +221,7 @@ returns jsonb language plpgsql volatile security invoker set search_path=pg_cata
 declare op uuid; loc uuid; sel uuid; current_name text; ctx jsonb; cleaning jsonb; claims jsonb;
  row_result custodial_leadership_private.manager_inspection_results%rowtype; answer jsonb; claim jsonb; supplied jsonb; result_rows jsonb:='[]';
  opts jsonb; selector jsonb; location_note text; msg text; details text:=''; line text; finding text; coaching text;
- mode text; n_met integer:=0; n_scored integer:=0; n_unverified integer:=0; pct integer; lim integer;
+ mode text; n_met integer:=0; n_attention integer:=0; n_unverified integer:=0; chosen_score numeric; lim integer;
  digest text; identity jsonb; expected text[]; eligible boolean; is_submit boolean:=action='submit';
 begin
  if jsonb_typeof(input) is distinct from 'object' or octet_length(input::text)>65536 then
@@ -226,8 +230,8 @@ begin
    when 'history' then array['location_id','employee_id','session_id','limit']
    when 'summary' then array['location_id','employee_id','session_id']
    when 'context' then array['location_id','history_limit']
-   when 'preview' then array['operation_id','manager_id','location_id','mode','binding','ratings','location_note']
-   when 'submit' then array['operation_id','manager_id','location_id','mode','binding','ratings','location_note'] end;
+   when 'preview' then array['operation_id','manager_id','location_id','mode','binding','ratings','location_note','location_score']
+   when 'submit' then array['operation_id','manager_id','location_id','mode','binding','ratings','location_note','location_score'] end;
  if expected is null or input-expected<>'{}'::jsonb then raise exception using errcode='22023',message='Unknown inspection action or fields'; end if;
  identity:=jsonb_build_object('principal',actor->>'manager_id','selected',inspector,'kind',coalesce(actor->>'actor_kind','NAMED_MANAGER'));
  select m.name into current_name from custodial_leadership_private.manager_inspection_managers_v1() m where m.id=inspector;
@@ -249,9 +253,9 @@ begin
  end if;
  loc:=(input->>'location_id')::uuid;
  if action='summary' then
-  return (select jsonb_build_object('attributed_inspections',count(n.employee_id),
-    'inspected_sessions',count(distinct n.session_id),'scored_inspections',count(n.score),
-    'average_score',round(avg(n.score),2),'unscored_inspections',count(*) filter(where n.employee_id is not null and n.score is null),
+  return (select jsonb_build_object('rubric_version','manager-location-10.v1','score_scale',10,'attributed_inspections',count(n.employee_id),
+    'inspected_sessions',count(distinct n.session_id),'total_inspections',count(*),
+    'average_score',case when loc is not null then round(avg(n.score),2) end,
     'location_observations',count(*) filter(where n.employee_id is null))
    from custodial_leadership_private.manager_inspection_results n where (loc is null or n.location_id=loc)
     and (input->>'employee_id' is null or n.employee_id=(input->>'employee_id')::uuid)
@@ -270,6 +274,13 @@ begin
  end if;
  sel:=(input->>'manager_id')::uuid;
  if sel is distinct from inspector then raise exception using errcode='40001',message='Selected inspector differs from current manager enrollment';end if;
+ -- Both submission modes require the manager's one deliberate score for this
+ -- location. The checklist below supplies observations and coaching only.
+ if jsonb_typeof(input->'location_score') is distinct from 'number' then
+  raise exception using errcode='22023',message='Choose a whole-number location score from 1 to 10';end if;
+ chosen_score:=(input->>'location_score')::numeric;
+ if chosen_score<>trunc(chosen_score) or chosen_score not between 1 and 10 then
+  raise exception using errcode='22023',message='Choose a whole-number location score from 1 to 10';end if;
  mode:=coalesce(input->>'mode','employee');
  if mode not in ('location_only','employee') then raise exception using errcode='22023',message='Unknown inspection mode';end if;
  if jsonb_typeof(input->'ratings') is distinct from 'array' or jsonb_array_length(input->'ratings')>64
@@ -298,8 +309,8 @@ begin
  ctx:=custodial_leadership_private.manager_inspection_context_v1(loc);
  eligible:=(ctx->>'eligible')::boolean; cleaning:=ctx->'cleaning';
  if mode='location_only' then
-  if input->>'binding' is not null or jsonb_array_length(input->'ratings')<>0 or public.custodial_oc24_service_trim(location_note)='' then
-   raise exception using errcode='22023',message='Location-only inspection requires its own note and no scored claims';end if;
+  if input->>'binding' is not null or jsonb_array_length(input->'ratings')<>0 then
+   raise exception using errcode='22023',message='Location-only inspection cannot attribute employee claims';end if;
   cleaning:=null;
  else
   if not eligible or input->>'binding' is null or input->>'binding' is distinct from ctx->>'binding' then
@@ -320,10 +331,10 @@ begin
    if length(finding)>1000 or length(coaching)>1000 then raise exception using errcode='22023',message='Claim note too long';end if;
    case answer->>'outcome'
    when 'met' then
-    n_met:=n_met+1; n_scored:=n_scored+1; line:=null;
+    n_met:=n_met+1; line:=null;
    when 'needs_attention' then
     if finding='' or coaching='' then raise exception using errcode='22023',message='Needs-attention requires a finding and improvement';end if;
-    n_scored:=n_scored+1; line:=claim->>'label'||' — needs attention. '||finding||' '||coaching;
+    n_attention:=n_attention+1; line:=claim->>'label'||' — needs attention. '||finding||' '||coaching;
    when 'unverified' then
     if finding='' then raise exception using errcode='22023',message='Unable-to-verify requires a reason';end if;
     n_unverified:=n_unverified+1; line:=claim->>'label'||' — unable to verify. '||finding;
@@ -332,9 +343,8 @@ begin
    if line is not null then details:=details||E'\n'||line;end if;
    result_rows:=result_rows||jsonb_build_array(claim||answer);
   end loop;
-  pct:=round(100.0*n_met/nullif(n_scored,0))::integer;
-  msg:=format('Your %s inspection: %s. %s of %s verified reported tasks met standard; %s unable to verify.',
-     ctx#>>'{location,name}',coalesce(pct::text||'%','No score'),n_met,n_scored,n_unverified)||details;
+  msg:=format('Your %s inspection: %s/10. Checklist observations: %s met standard, %s need attention, %s unable to verify.',
+    ctx#>>'{location,name}',chosen_score::integer,n_met,n_attention,n_unverified)||details;
   if length(msg)>2000 then raise exception using errcode='22023',message='inspection_feedback_too_long';end if;
  end if;
  row_result.id:=op; row_result.inspected_at:=clock_timestamp(); row_result.authority:=jsonb_build_object('identity',identity,
@@ -345,8 +355,9 @@ begin
  row_result.employee_id:=(cleaning->>'employee_id')::uuid; row_result.session_id:=(cleaning->>'session_id')::uuid;
  row_result.completion_id:=(cleaning->>'completion_id')::uuid; row_result.source_snapshot:=cleaning;
  row_result.request_digest:=digest; row_result.ratings:=result_rows; row_result.location_note:=location_note;
- row_result.score:=pct; row_result.met:=n_met; row_result.scored:=n_scored; row_result.unverified:=n_unverified;
- row_result.follow_up_required:=n_scored>n_met; row_result.message:=msg;
+ row_result.score:=chosen_score::integer; row_result.score_scale:=10; row_result.rubric_version:='manager-location-10.v1';
+ row_result.met:=n_met; row_result.needs_attention:=n_attention; row_result.unverified:=n_unverified;
+ row_result.follow_up_required:=n_attention>0; row_result.message:=msg;
  if row_result.employee_id is not null then row_result.client_message_id:='manager-inspection:'||op::text||':'||row_result.employee_id::text;end if;
  if not is_submit then
   return custodial_leadership_private.manager_inspection_receipt_v1(row_result)||jsonb_build_object('created_at',null,'inspected_at',null,'delivery_status','preview');

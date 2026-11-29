@@ -64,14 +64,17 @@ if (process.argv[2]==='--print-bootstrap') {
       set local statement_timeout='8s';
       select fixture_named('submit',jsonb_build_object(
         'operation_id',fixture_inspection_id(96),'manager_id',fixture_inspection_id(1),
-        'location_id',fixture_inspection_id(22),'binding',fixture_context(22)->>'binding',
+        'location_id',fixture_inspection_id(22),'binding',fixture_context(22)->>'binding','location_score',7,
         'ratings','[{"claim_id":"exhibit.service.01","outcome":"met"}]'::jsonb))::text;
       select pg_sleep(0.15); commit;`;
     const invoke = () => promisify(execFile)('docker',['--host','unix:///var/run/docker.sock','exec',name,
       'psql','-X','-qAt','-v','ON_ERROR_STOP=1','-U','supabase_admin','-d',db,'-c',concurrentSql],
       {timeout:15000,encoding:'utf8'});
     const [first, second]=await Promise.all([invoke(),invoke()]);
-    assert.deepEqual(JSON.parse(first.stdout),JSON.parse(second.stdout));
+    const received=JSON.parse(first.stdout);
+    assert.deepEqual(received,JSON.parse(second.stdout));
+    assert.equal(received.location_score,7);
+    assert.equal(received.score_scale,10);
     assert.equal(run(db,"select count(*) from public.operational_notification_jobs where source_id=fixture_inspection_id(96);").trim(),'1');
     assert.equal(run(db,"select count(*) from custodial_leadership_private.manager_inspection_results where id=fixture_inspection_id(96);").trim(),'1');
     console.log('MANAGER_INSPECTION_DATABASE_FIXTURES_PASS');

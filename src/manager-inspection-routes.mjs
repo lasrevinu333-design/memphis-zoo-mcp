@@ -46,6 +46,8 @@ export function installManagerInspectionRoutes(app, { requireInspectionManager, 
       if (action === 'history' && !Array.isArray(result.history)) throw fail(503);
       const data = action === 'history' ? result.history : action === 'lookup' ? result.receipt : result;
       if (input.operation_id && data.id !== input.operation_id.toLowerCase()) throw fail(503);
+      if (input.location_score !== undefined &&
+          (data.location_score !== input.location_score || data.score !== input.location_score || data.score_scale !== 10)) throw fail(503);
       res.json({ ok: true, data });
     } catch (error) {
       const outcome = inspectionFailure(error);

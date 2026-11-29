@@ -13,8 +13,8 @@ const credential={credential_id:randomUUID(),device_id:'fixture-manager',manager
   max_access_level:'read_only',expires_at:new Date(Date.now()+3600000).toISOString(),created_at:new Date().toISOString()};
 const session=createOpsManagerSession({env,manager,deviceId:credential.device_id,credentialId:credential.credential_id,maximumAccessLevel:'read_only'});
 const calls=[];
-const key=randomUUID(), location=randomUUID(), receipt={id:key,score:0,created_at:new Date().toISOString()};
-const body={manager_id:manager.manager_id,location_id:location,binding:'a'.repeat(64),location_note:'',
+const key=randomUUID(), location=randomUUID(), receipt={id:key,location_score:8,score:8,score_scale:10,created_at:new Date().toISOString()};
+const body={manager_id:manager.manager_id,location_id:location,location_score:8,binding:'a'.repeat(64),location_note:'',
   ratings:[{claim_id:'OTHER',outcome:'needs_attention',note:'Visible mark',improvement:'Clean the edge'}]};
 let rpcResult;
 const app=express();app.use(express.json());
@@ -48,7 +48,8 @@ test('anonymous requests and mismatched or revoked manager identities cannot obt
 test('malformed or partial forms, reserved fields and unusable receipt keys stop before RPC',async()=>{
   const count=calls.length;
   const row=body.ratings[0];
-  for (const change of [{employee_id:randomUUID()},{operation_id:key},{score:100},{ratings:[row,row]},
+  for (const change of [{employee_id:randomUUID()},{operation_id:key},{score:100},
+    ...[null,undefined,0,11,8.5,'8'].map(location_score=>({location_score})),{ratings:[row,row]},
     {ratings:[{...row,improvement:''}]},{ratings:[]},{ratings:[{...row,outcome:'unverified',note:''}]}]){
     assert.equal((await send('/preview','POST',{...body,...change})).status,422);
   }
@@ -57,6 +58,14 @@ test('malformed or partial forms, reserved fields and unusable receipt keys stop
     assert.equal((await send(path)).status,422);
   }
   assert.equal(calls.length,count);
+});
+test('each location requires one explicit integer, independently of checklist outcomes',()=>{
+  const form={...body,operation_id:key};
+  for(const location_score of [1,5,10]){
+    assert.equal(validateRecordOperation('inspection_preview',{...form,location_score}).location_score,location_score);
+    const area={...form,location_score,mode:'location_only',binding:null,ratings:[],location_note:''};
+    assert.equal(validateRecordOperation('inspection_submit',area).location_score,location_score);
+  }
 });
 test('receipt lookup distinguishes missing, saved and unconfirmed original operations',async()=>{
   const path='/receipt?request_id='+key;
