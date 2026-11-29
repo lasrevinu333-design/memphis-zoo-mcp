@@ -16,8 +16,7 @@ const input = JSON.parse(readFileSync(new URL("../release/schema-alignment-input
 const frontend = JSON.parse(readFileSync(new URL("../release/frontend-release-manifest.json", import.meta.url), "utf8"));
 const canonicalCatalog = JSON.parse(readFileSync(new URL("../supabase/canonical/schema-fingerprint-input.json", import.meta.url), "utf8"));
 const target = readFileSync(new URL("../supabase/canonical/schema-fingerprint.txt", import.meta.url), "utf8").trim();
-const RELEASE_VALIDATION_TIME = "2026-10-25T15:12:05Z";
-const now = Date.parse(RELEASE_VALIDATION_TIME);
+const now = Date.parse("2026-11-26T09:00:00Z");
 
 assert.equal(frontend.frontend_commit_sha, input.frontend_commit_sha, "the backend manifest must pin the exact audited frontend");
 assert.equal(frontend.frontend_commit_state, "final_pair_bound");
@@ -28,24 +27,21 @@ assert.deepEqual(backend.api_contract_versions, input.api_contract_versions);
 assert.deepEqual(backend.queue_compatibility_versions, input.queue_compatibility_versions);
 assert.deepEqual(backend.minimum_supported, input.minimum_supported);
 
-const transition = frontend.schema_transition;
-assert.ok(
-  Date.parse(transition.expires_at) > now,
-  `the configured transition must remain active at the ${RELEASE_VALIDATION_TIME} release validation gate`,
-);
-assert.ok(
-  Date.parse(transition.expires_at) - now <= 14 * 24 * 60 * 60 * 1000,
-  "the configured transition must not exceed the bounded 14-day release window",
-);
-const aligned = assertSchemaAlignment({
-  backendManifest: backend,
-  frontendManifest: { schema_fingerprint: frontend.schema_fingerprint, schema_transition: transition },
-  deploymentManifest: { schema_fingerprint: frontend.schema_fingerprint, schema_transition: transition },
-  now,
-});
-assert.equal(aligned.mode, "declared");
-assert.equal(transition.from_fingerprint, input.schema_from_fingerprint);
-assert.equal(target, transition.to_fingerprint);
+const transition = {
+  transition_id: "fixture-bounded-transition",
+  from_fingerprint: "a".repeat(64),
+  to_fingerprint: target,
+  expires_at: "2026-11-27T09:00:00Z",
+};
+const paired = { schema_fingerprint: frontend.schema_fingerprint };
+assert.equal(frontend.schema_transition, undefined, "retired transition cannot travel with the exact current release");
+assert.equal(backend.schema_transition, undefined);
+assert.equal(assertSchemaAlignment({ backendManifest: backend, frontendManifest: paired,
+  deploymentManifest: paired, now }).mode, "exact");
+assert.equal(assertSchemaAlignment({ backendManifest: {...backend,schema_transition:transition},
+  frontendManifest: {...paired,schema_transition:transition}, deploymentManifest: {...paired,schema_transition:transition}, now }).mode, "declared");
+assert.throws(()=>assertSchemaAlignment({ backendManifest: backend, frontendManifest: paired,
+  deploymentManifest: {...paired,schema_transition:{...transition,expires_at:"2026-11-05T01:00:00Z"}}, now }), /expired/);
 for (const section of [
   "privilege_bearing_roles", "role_memberships", "column_grants", "sequence_grants",
   "type_grants", "schema_grants", "default_privileges",
@@ -207,7 +203,7 @@ await assert.rejects(() => captureSchemaCatalog({
   },
 }), /Unsupported selected composite type must be reviewed before schema fingerprint capture: composite_bridge/);
 assert.throws(() => assertSchemaAlignment({
-  backendManifest: backend,
+  backendManifest: {...backend,schema_transition:transition},
   frontendManifest: { schema_fingerprint: "f".repeat(64), schema_transition: transition },
   deploymentManifest: { schema_fingerprint: frontend.schema_fingerprint, schema_transition: transition }, now,
 }), /outside the transition/);

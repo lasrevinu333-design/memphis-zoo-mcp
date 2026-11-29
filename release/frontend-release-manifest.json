@@ -1,10 +1,10 @@
 {
   "release_id": "release-2026.07.19.custodial-v3.12",
-  "frontend_commit_sha": "3ad57489ddee0fb41ff15a5106d205fe1c5fa187",
+  "frontend_commit_sha": "b9e84c079766caf6d69c782d82e3570416a95696",
   "frontend_commit_state": "final_pair_bound",
   "backend_minimum_version": "release-2026.07.19.custodial-v3.12",
   "schema_fingerprint": "fea262d4eb49204e7c920662cef476c36015c28330435cafd238a358defd79dc",
-  "frontend_release_manifest_sha256": "9f9d9007b4b1652bad9395e3e747a252e80cd7dfe6eb901393c66c2ef0f7396e",
+  "frontend_release_manifest_sha256": "e70b0124e730fe081780bc14b7f3aa604e605221b52914d662d797783c2daaf1",
   "api_contract_versions": {
     "scan": "scan.v4.snapshot-bound-authority",
     "dashboard": "dashboard.v1",

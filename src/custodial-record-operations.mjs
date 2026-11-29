@@ -1,5 +1,6 @@
 import {validateCohortPlaceInput,placeOperationMutates} from './custodial-cohort-place-input.mjs';
 import {feedbackTriageSchema} from './feedback-triage.js';
+import {inspectionAction, validateInspectionInput} from './manager-inspection-contract.mjs';
 // Typed completed-record correction and bounded open-problem projection.
 // A browser supplies facts, never a database actor, RPC name or backend secret.
 const fault=(code,status=422)=>Object.assign(new Error(code),{code,status});
@@ -18,6 +19,8 @@ function timestamp(value){
 export const CORRECTION_FIELDS=['corrected_employee_id','corrected_location_id','corrected_device_id','corrected_started_at','corrected_ended_at'];
 export const isInsightsArchiveAction = action => ['insights_archive_preview','insights_archive_confirm','insights_archive_status'].includes(action);
 export function validateRecordOperation(action,input){
+ const inspection = inspectionAction(action);
+ if (inspection) return validateInspectionInput(inspection, input);
  if(!object(input)||Buffer.byteLength(JSON.stringify(input),'utf8')>(action==='place_operation'?65536:16384))throw fault('invalid_record_request');
  if (isInsightsArchiveAction(action)) {
   if (!uuid(input.preview_id)) throw fault('invalid_record_request');
@@ -101,4 +104,4 @@ export function installCustodialRecordRoutes(app,{requireOpsManagerAuth,requireO
  },'cleaning-truth.v1'));
 }
 
-export const recordOperationRequiresCsrf=(action,input)=>isInsightsArchiveAction(action)||action==='clear_unfinished_work'||action==='correct'||action==='feedback_triage'||(action==='place_operation'&&placeOperationMutates(input));
+export const recordOperationRequiresCsrf=(action,input)=>['inspection_preview','inspection_submit'].includes(action)||isInsightsArchiveAction(action)||action==='clear_unfinished_work'||action==='correct'||action==='feedback_triage'||(action==='place_operation'&&placeOperationMutates(input));
