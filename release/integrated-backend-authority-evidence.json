@@ -1,7 +1,7 @@
 {
   "artifact": "integrated-backend-authority-release-evidence.v2",
   "release_id": "release-2026.07.19.custodial-v3.12",
-  "frontend_commit_sha": "4ac139a78c37b273f3ed7bf7156aa78160d99aa5",
+  "frontend_commit_sha": "2170519c904877e0a6abce5ffb921ef425ee31ac",
   "frontend_commit_state": "final_pair_bound",
   "schema_fingerprint": "fea262d4eb49204e7c920662cef476c36015c28330435cafd238a358defd79dc",
   "frontend_source_fingerprint": "fea262d4eb49204e7c920662cef476c36015c28330435cafd238a358defd79dc",
@@ -1534,7 +1534,7 @@
       {
         "path": "release/frontend-release-manifest.json",
         "mode": "100644",
-        "object_id": "690acd2e28400f2c9576fa11aea0ecd4051e9a91"
+        "object_id": "3ca2a52cbf14df27bb6152a39c3f4b7c6f4fa0bf"
       },
       {
         "path": "release/installed-source/20261006031304_custodial_owner_delegated_actions.sql",
@@ -1944,7 +1944,7 @@
       {
         "path": "release/schema-alignment-input.json",
         "mode": "100644",
-        "object_id": "7760cf99b69c2df8495b459da7ec118bf306bcab"
+        "object_id": "767ae81983a468dfe6ad43d102944a57f4f9828e"
       },
       {
         "path": "release/schema-evidence/EIGHT_ACTIVE302_EXACT_CAPTURE_SOURCE_F85E.mjs",
@@ -4467,14 +4467,19 @@
         "object_id": "6d81e186f1ca4bfc4b605ef481d6cab95fd74b72"
       },
       {
+        "path": "scripts/fixtures/manager-inspection-release-predecessors.mjs",
+        "mode": "100644",
+        "object_id": "904652a9c3bd2ae09d414e458dd43676843e6967"
+      },
+      {
         "path": "scripts/fixtures/manager-inspections/assertions.sql",
         "mode": "100644",
-        "object_id": "8d0ddcfdc814d79c5b36f561b57bfab1168a6820"
+        "object_id": "9111ce7a6384d01db12cbdb4a7ad4afc0ddb7159"
       },
       {
         "path": "scripts/fixtures/manager-inspections/schema.sql",
         "mode": "100644",
-        "object_id": "503692680cfde003fa9ce4ff34288e0905dfa522"
+        "object_id": "d4dd8dbf2082771bec79475ca7a2a03725a5955e"
       },
       {
         "path": "scripts/fixtures/manager-inspections/seed.sql",
@@ -4699,7 +4704,7 @@
       {
         "path": "scripts/fixtures/reminder-timing-source-successor.mjs",
         "mode": "100644",
-        "object_id": "e548e5dff76245e4bf6d24ed52efb1207256d9bc"
+        "object_id": "5e23c031bd86d489700d0ed4a8b678f29f2ef163"
       },
       {
         "path": "scripts/fixtures/resource-observation-r44-source.mjs",
@@ -5584,7 +5589,7 @@
       {
         "path": "scripts/isolated-release-data-preservation-tests.mjs",
         "mode": "100644",
-        "object_id": "513f44ea2116912c25cc304de1c5944e1fa32e7b"
+        "object_id": "18f7530474114872dd3d0f5c2b88b69875f727aa"
       },
       {
         "path": "scripts/isolated-release-data-preservation.mjs",
@@ -5704,12 +5709,12 @@
       {
         "path": "scripts/manager-inspection-database-tests.mjs",
         "mode": "100644",
-        "object_id": "3242efd492a879b306e178126b4690a39d8c7447"
+        "object_id": "48cded9bd6a1d0830f9ad291d752df3d15ee4900"
       },
       {
         "path": "scripts/manager-inspection-feedback-tests.mjs",
         "mode": "100644",
-        "object_id": "aa693b2d56ef30933954dc81689c1e6de76acf9a"
+        "object_id": "7a66e30b7d790b9aa5e3d640fb344287ed8fc34a"
       },
       {
         "path": "scripts/manager-inspection-http-tests.mjs",
@@ -5994,12 +5999,12 @@
       {
         "path": "scripts/migration-replay-order-tests.mjs",
         "mode": "100644",
-        "object_id": "168f93ceec0be55e0ddb5902932fc2d9b5b98937"
+        "object_id": "0854221fec38e25fc873077d4fdcf78d02e495f9"
       },
       {
         "path": "scripts/migration-replay-order.mjs",
         "mode": "100644",
-        "object_id": "3cf2a10f25d6dac6218fb5eb0e87916acb589f1b"
+        "object_id": "87404dd387444d919d969a7bd2ac5468684bef57"
       },
       {
         "path": "scripts/moxie-decommission-tests.mjs",
@@ -7324,12 +7329,12 @@
       {
         "path": "scripts/release-migration-target-capture-tests.mjs",
         "mode": "100644",
-        "object_id": "9aada7845cc278e1b12117a06ef5b6c81256abfa"
+        "object_id": "3e1891c1168f807e9b476f70ca068098a0d1d2b4"
       },
       {
         "path": "scripts/release-migration-target-capture.mjs",
         "mode": "100644",
-        "object_id": "35b67af380583219de4fb9617c657f33f6229c58"
+        "object_id": "2acf294be2a23b8c6c812aff86f0776622bd94f3"
       },
       {
         "path": "scripts/release-migration-target-refusal-tests.mjs",
@@ -7354,7 +7359,7 @@
       {
         "path": "scripts/release-migration-workflow-tests.mjs",
         "mode": "100644",
-        "object_id": "f767d37edf9cb03396e9670ebfd000f5dd9299ce"
+        "object_id": "c32400dbf5be8b153bfd7553e743a4c654342fd1"
       },
       {
         "path": "scripts/release-monitor-contract-tests.mjs",
@@ -9644,7 +9649,7 @@
       {
         "path": "src/manager-inspection-feedback.js",
         "mode": "100644",
-        "object_id": "8633abe8efbdb7fab9f76b5af89dd6d4dc6dba57"
+        "object_id": "e2a52969b3f0c9f43936aa1f2c184eb9b5362503"
       },
       {
         "path": "src/manager-inspection-routes.mjs",
@@ -10624,7 +10629,7 @@
       {
         "path": "supabase/canonical/migration-replay-order.json",
         "mode": "100644",
-        "object_id": "ca97e0769f64eae178a7cca60c3eee00997bafb3"
+        "object_id": "1ba6385faeb4b1c1b45e71f811eaf262020fee72"
       },
       {
         "path": "supabase/canonical/production-schema-fingerprint-input.json",
@@ -12852,6 +12857,21 @@
         "object_id": "55ccc56d20d4fa7444d822791e4f98c6f0219a75"
       },
       {
+        "path": "supabase/migrations/20261104174218_expired_unconsumed_assigned_activation_closure.sql",
+        "mode": "100644",
+        "object_id": "8fcd9ad660ac46416a6df9e9594ee2186f5f8f8b"
+      },
+      {
+        "path": "supabase/migrations/20261110061622_custodial_activation_digest_callsite_retention.sql",
+        "mode": "100644",
+        "object_id": "a7179281c1e707a5d9a8751f8d7ec454ccadfb29"
+      },
+      {
+        "path": "supabase/migrations/20261110081920_custodial_home_reader_projection_scope.sql",
+        "mode": "100644",
+        "object_id": "f2c7ea7f25db297d2250ec772551e8bca60fb4ee"
+      },
+      {
         "path": "supabase/migrations/20261110235223_active_cleaning_dashboard_status_precedence.sql",
         "mode": "100644",
         "object_id": "e8cdbdcfc23aba7d44b8e0729212a9436eb08f9d"
@@ -12860,6 +12880,11 @@
         "path": "supabase/migrations/20261110235651_native_active_session_gps_binding.sql",
         "mode": "100644",
         "object_id": "b36a620707356d26f0aff07dc05680d7efdcdb9b"
+      },
+      {
+        "path": "supabase/migrations/20261111024546_memphis_native_schedule_format.sql",
+        "mode": "100644",
+        "object_id": "4c5781d3eff2399923e094f24c168dac6fbca902"
       },
       {
         "path": "supabase/migrations/20261111160601_active_work_gps_reader_policy.sql",
@@ -12882,6 +12907,26 @@
         "object_id": "8ebb948d250f92333ff11b73f8f04e67a98ed0a1"
       },
       {
+        "path": "supabase/migrations/20261113221252_custodial_manual_event_cohort_intake.sql",
+        "mode": "100644",
+        "object_id": "496a8cae1fc2286008ff707c35fa710bee41fc4a"
+      },
+      {
+        "path": "supabase/migrations/20261113225512_custodial_native_departure_v2_qualified.sql",
+        "mode": "100644",
+        "object_id": "dd1e4b439e06259ddecefc35c5a8e0e9fa779e54"
+      },
+      {
+        "path": "supabase/migrations/20261114005000_custodial_messenger_contact_directory_qualified.sql",
+        "mode": "100644",
+        "object_id": "a34ed3b11c6d5fe264b4e436525f3aba82a84b71"
+      },
+      {
+        "path": "supabase/migrations/20261114045933_custodial_basecamp_birthday_work_qualified.sql",
+        "mode": "100644",
+        "object_id": "9ea3a7fbb54fe93daf044cfef461aded27fefb23"
+      },
+      {
         "path": "supabase/migrations/20261115094558_manual_off_day_phone_targets.sql",
         "mode": "100644",
         "object_id": "0ec1c95bba6022a2e365274168140e700c17b592"
@@ -12892,14 +12937,19 @@
         "object_id": "616df30b2fc97e088e028f4af8442df6cd92fdb2"
       },
       {
+        "path": "supabase/migrations/20261122145828_custodial_messenger_direct_open_v82.sql",
+        "mode": "100644",
+        "object_id": "c61e56003ad92a284dc4a64030132619a63748aa"
+      },
+      {
         "path": "supabase/migrations/20261129170000_manager_inspections.sql",
         "mode": "100644",
-        "object_id": "44b99e360ff087a6b0aacb73edf7ea5945b7a34c"
+        "object_id": "880bcae48eaaeafd8abc4d4b28c450bba253cc16"
       },
       {
         "path": "supabase/migrations/20261129170100_manager_inspection_feedback.sql",
         "mode": "100644",
-        "object_id": "89d4d454b1f4ce89882f5972b8fd158f45cc327d"
+        "object_id": "d483630b78236d821d33cefc004ad97e081cabc5"
       },
       {
         "path": "tmp/write_probe.txt",
@@ -12907,8 +12957,8 @@
         "object_id": "017e9f51b1e7e62fbf534830224101a49cfde99b"
       }
     ],
-    "authority_path_count": 2557,
-    "migration_path_count": 321,
+    "authority_path_count": 2567,
+    "migration_path_count": 330,
     "generated_evidence_excluded_path": "release/integrated-backend-authority-evidence.json",
     "binding": "The executable cutover gate verifies one external Ed25519-signed release attestation, deterministically enumerates every tracked entry in its exact backend tree, rejects non-regular or symlink authority entries and forbidden index flags, compares every worktree byte sequence and mode with its exact tree blob and mode, and separately verifies this generated evidence file against the signed digest and exact tree blob."
   },
@@ -13853,10 +13903,22 @@
       "name": "20261103004520_authoritative_events_cancellation.sql"
     },
     {
+      "name": "20261104174218_expired_unconsumed_assigned_activation_closure.sql"
+    },
+    {
+      "name": "20261110061622_custodial_activation_digest_callsite_retention.sql"
+    },
+    {
+      "name": "20261110081920_custodial_home_reader_projection_scope.sql"
+    },
+    {
       "name": "20261110235223_active_cleaning_dashboard_status_precedence.sql"
     },
     {
       "name": "20261110235651_native_active_session_gps_binding.sql"
+    },
+    {
+      "name": "20261111024546_memphis_native_schedule_format.sql"
     },
     {
       "name": "20261111160601_active_work_gps_reader_policy.sql"
@@ -13871,10 +13933,25 @@
       "name": "20261113164433_approved_manual_exact_shift_count_compatibility.sql"
     },
     {
+      "name": "20261113221252_custodial_manual_event_cohort_intake.sql"
+    },
+    {
+      "name": "20261113225512_custodial_native_departure_v2_qualified.sql"
+    },
+    {
+      "name": "20261114005000_custodial_messenger_contact_directory_qualified.sql"
+    },
+    {
+      "name": "20261114045933_custodial_basecamp_birthday_work_qualified.sql"
+    },
+    {
       "name": "20261115094558_manual_off_day_phone_targets.sql"
     },
     {
       "name": "20261115133604_native_alert_generation_pending.sql"
+    },
+    {
+      "name": "20261122145828_custodial_messenger_direct_open_v82.sql"
     },
     {
       "name": "20261129170000_manager_inspections.sql"
