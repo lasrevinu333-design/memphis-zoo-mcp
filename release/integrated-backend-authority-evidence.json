@@ -1,7 +1,7 @@
 {
   "artifact": "integrated-backend-authority-release-evidence.v2",
   "release_id": "release-2026.07.19.custodial-v3.12",
-  "frontend_commit_sha": "b9e84c079766caf6d69c782d82e3570416a95696",
+  "frontend_commit_sha": "5fbe03ffc094f908d7d5278effd26a544331607d",
   "frontend_commit_state": "final_pair_bound",
   "schema_fingerprint": "fea262d4eb49204e7c920662cef476c36015c28330435cafd238a358defd79dc",
   "frontend_source_fingerprint": "fea262d4eb49204e7c920662cef476c36015c28330435cafd238a358defd79dc",
@@ -1514,7 +1514,7 @@
       {
         "path": "release/frontend-release-manifest.json",
         "mode": "100644",
-        "object_id": "8daa7828d8afcde136bde58603b8c5bb73bf45c5"
+        "object_id": "eeb27f708d23b1b27a5dc38128b883c137ba3a9e"
       },
       {
         "path": "release/installed-source/20261006031304_custodial_owner_delegated_actions.sql",
@@ -1924,7 +1924,7 @@
       {
         "path": "release/schema-alignment-input.json",
         "mode": "100644",
-        "object_id": "d68f914177d7cb32f63c347cab543a08302abcbf"
+        "object_id": "9f218a2fee8f04da2ba2367f6e65ac2f67062e12"
       },
       {
         "path": "release/schema-evidence/EIGHT_ACTIVE302_EXACT_CAPTURE_SOURCE_F85E.mjs",
@@ -9004,7 +9004,7 @@
       {
         "path": "src/manager-inspection-contract.mjs",
         "mode": "100644",
-        "object_id": "a6f6ad24f70dede41481fc8efd8f0ba49be11107"
+        "object_id": "e7103df9f00b041609301590473b55b7d6f2b87a"
       },
       {
         "path": "src/manager-notification-history.js",
