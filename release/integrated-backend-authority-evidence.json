@@ -1,7 +1,7 @@
 {
   "artifact": "integrated-backend-authority-release-evidence.v2",
   "release_id": "release-2026.07.19.custodial-v3.12",
-  "frontend_commit_sha": "b9e84c079766caf6d69c782d82e3570416a95696",
+  "frontend_commit_sha": "5fbe03ffc094f908d7d5278effd26a544331607d",
   "frontend_commit_state": "final_pair_bound",
   "schema_fingerprint": "fea262d4eb49204e7c920662cef476c36015c28330435cafd238a358defd79dc",
   "frontend_source_fingerprint": "fea262d4eb49204e7c920662cef476c36015c28330435cafd238a358defd79dc",
@@ -1534,7 +1534,7 @@
       {
         "path": "release/frontend-release-manifest.json",
         "mode": "100644",
-        "object_id": "8daa7828d8afcde136bde58603b8c5bb73bf45c5"
+        "object_id": "eeb27f708d23b1b27a5dc38128b883c137ba3a9e"
       },
       {
         "path": "release/installed-source/20261006031304_custodial_owner_delegated_actions.sql",
@@ -1944,7 +1944,7 @@
       {
         "path": "release/schema-alignment-input.json",
         "mode": "100644",
-        "object_id": "d68f914177d7cb32f63c347cab543a08302abcbf"
+        "object_id": "9f218a2fee8f04da2ba2367f6e65ac2f67062e12"
       },
       {
         "path": "release/schema-evidence/EIGHT_ACTIVE302_EXACT_CAPTURE_SOURCE_F85E.mjs",
@@ -4464,7 +4464,7 @@
       {
         "path": "scripts/fixtures/manager-inspections/assertions.sql",
         "mode": "100644",
-        "object_id": "dd3dd73c6be0cd7a0054a4d2dfac014b859c3070"
+        "object_id": "07eb4af5badf21198cf361f178f483789c253ba2"
       },
       {
         "path": "scripts/fixtures/manager-inspections/schema.sql",
@@ -5694,22 +5694,22 @@
       {
         "path": "scripts/manager-inspection-browser-database-tests.mjs",
         "mode": "100644",
-        "object_id": "8283fe321c4ec04ae9fbc514233e7cd688c281c4"
+        "object_id": "c896c309ff9af84979352e4180f1bdd101173e2e"
       },
       {
         "path": "scripts/manager-inspection-database-tests.mjs",
         "mode": "100644",
-        "object_id": "62013a4eb7698b096edf428ea1d269f27a596233"
+        "object_id": "3242efd492a879b306e178126b4690a39d8c7447"
       },
       {
         "path": "scripts/manager-inspection-feedback-tests.mjs",
         "mode": "100644",
-        "object_id": "7775e87d8c56a66efb899888aaab8a4d940d57f7"
+        "object_id": "9839bb2a162e31385e60adc07c70ea4722d2a206"
       },
       {
         "path": "scripts/manager-inspection-http-tests.mjs",
         "mode": "100644",
-        "object_id": "38ed9c000c3b7fe9cfbb95df7ec1380efee76f20"
+        "object_id": "1db65a96891de5bda360f857eaa8d871fdb9afff"
       },
       {
         "path": "scripts/manager-inspection-readiness-tests.mjs",
@@ -9634,7 +9634,7 @@
       {
         "path": "src/manager-inspection-contract.mjs",
         "mode": "100644",
-        "object_id": "a6f6ad24f70dede41481fc8efd8f0ba49be11107"
+        "object_id": "e7103df9f00b041609301590473b55b7d6f2b87a"
       },
       {
         "path": "src/manager-inspection-feedback.js",
@@ -9644,7 +9644,7 @@
       {
         "path": "src/manager-inspection-routes.mjs",
         "mode": "100644",
-        "object_id": "f81d0cbfca502b5b607dfb51a8021080a7f376f3"
+        "object_id": "2aadcc52e2b48e808d8964ae7353358fdf473401"
       },
       {
         "path": "src/manager-notification-history.js",
@@ -12889,7 +12889,7 @@
       {
         "path": "supabase/migrations/20261129170000_manager_inspections.sql",
         "mode": "100644",
-        "object_id": "2dd69c63d48d36225f27da9a9085f0b5efc4a2b7"
+        "object_id": "585dad0ba3fdd927717fca7a7a4a3e4e8ad1782c"
       },
       {
         "path": "supabase/migrations/20261129170100_manager_inspection_feedback.sql",
