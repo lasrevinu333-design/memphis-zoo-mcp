@@ -5,7 +5,7 @@ export const MANAGER_PERMISSION_SCHEMA = 'custodial.manager-permissions.v1';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const OWNER_ROLES = Object.freeze(['OPS_MANAGER', 'CUSTODIAL_MANAGER', 'DIRECTOR', 'SECURITY_ADMIN']);
 const MANAGER_ROLES = new Set(OWNER_ROLES);
-const MANAGEMENT_ACTIONS = new Set(['write','close_scan_tickets','manage_absences','manage_coverall','regenerate_routes']);
+const MANAGEMENT_ACTIONS = new Set(['write','close_scan_tickets','manage_absences','manage_coverall','regenerate_routes','record_inspections']);
 
 // Authorization projection only. The server must first verify the signed
 // session and its current stored cohort/browser registration. Selecting a
@@ -57,6 +57,7 @@ export function projectManagerSession(session, manager, { maximumAccessLevel = '
       close_scan_tickets: full || delegate,
       manage_absences: full || delegate,
       manage_coverall: full || delegate,
+      record_inspections: full || delegate,
       regenerate_routes: full || delegate,
       absence_coverage_required: false,
     },
@@ -71,6 +72,6 @@ export function hasManagerPermission(session, action) {
   if (action === 'read') return true;
   if (isCustodialLeadershipManagementSession(session)) return MANAGEMENT_ACTIONS.has(action);
   if (action === 'write') return permission.owner === true && session.read_only === false;
-  if (!['close_scan_tickets', 'manage_absences', 'manage_coverall', 'regenerate_routes'].includes(action)) return false;
+  if (!['close_scan_tickets', 'manage_absences', 'manage_coverall', 'regenerate_routes', 'record_inspections'].includes(action)) return false;
   return permission[action] === true;
 }

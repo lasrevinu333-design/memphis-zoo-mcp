@@ -76,6 +76,8 @@ import { authorityHttpFailure, deferJsonParserErrors, malformedScanAuthorityOutc
 import { installLeadershipHttpRoutes } from "./leadership-bootstrap.js";
 import {installCustodialRecordRoutes} from './custodial-record-operations.mjs';
 import {createCustodialLeadershipRecordBridge} from './auth/custodial-leadership-record-operation.mjs';
+import { installManagerInspectionRoutes } from './manager-inspection-routes.mjs';
+import { createInspectionFeedbackHandler, INSPECTION_FEEDBACK_JOB } from './manager-inspection-feedback.js';
 import {createCustodialLeadershipMessagingBridge} from './auth/custodial-leadership-messaging.mjs';
 import {createCustodialLeadershipApiProxy,createCustodialLeadershipRemoteVerifier,createCustodialLeadershipSecurityBridge,createCustodialLeadershipGeminiBridge,createCustodialLeadershipTicketBridge} from "./auth/custodial-leadership-runtime.js";
 import { installCustodialEmployeeAdminRoutes } from "./custodial-employee-admin.js";
@@ -1989,6 +1991,7 @@ async function migrateLegacySystemFeedbackImageJob(job, mutationLease = {}) {
 }
 
 registerOperationalNotificationJobHandler("feedback_image_migration", migrateLegacySystemFeedbackImageJob);
+registerOperationalNotificationJobHandler(INSPECTION_FEEDBACK_JOB, createInspectionFeedbackHandler({ runRpc, backendSecret: offlineAuthoritySecret }));
 
 function summarizeSystemFeedback({ category, priority, message, hubContext, submittedBy }) {
   const cleanMessage = String(message || "").replace(/\s+/g, " ").trim();
@@ -3223,6 +3226,10 @@ function optionalCorrectionTimestamp(value, label) {
 }
 
 const completionEvidenceRecordBridge = createCustodialLeadershipRecordBridge({env:process.env});
+installManagerInspectionRoutes(app, {
+  requireInspectionManager: makeOpsAccessMiddleware({ trustedDeviceStore: opsTrustedDeviceStore, requiredPermission: 'record_inspections' }),
+  runRpc, backendSecret: offlineAuthoritySecret, leadershipRecordBridge: completionEvidenceRecordBridge,
+});
 app.get("/admin-api/custodial/cleaning-sessions/:sessionUuid/completion-evidence", requireOpsManagerAuth,
   makeCompletionEvidenceReader({ runRpc, managerId: offlineAuthorityManagerId, backendSecret: offlineAuthoritySecret, leadershipRecordBridge: completionEvidenceRecordBridge }));
 // Query transport preserves opaque dot-only identities without URL path normalization.

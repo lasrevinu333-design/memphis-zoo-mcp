@@ -119,6 +119,8 @@
     "test:custodial-device-removal-db": "node scripts/custodial-device-removal-database-tests.mjs",
     "test:phone-readiness": "node scripts/phone-production-readiness-tests.mjs",
     "phone:readiness": "node scripts/phone-production-readiness.mjs",
+    "test:manager-inspections": "node --test scripts/manager-inspection-http-tests.mjs && node scripts/manager-inspection-database-tests.mjs && node scripts/manager-inspection-feedback-tests.mjs",
+    "test:manager-inspections:browser-db": "node scripts/manager-inspection-browser-database-tests.mjs",
     "test:manager-inspection-readiness": "node scripts/manager-inspection-readiness-tests.mjs",
     "manager-inspection:readiness": "node scripts/manager-inspection-readiness.mjs",
     "device-security:password": "node scripts/device-security-password-admin.mjs",

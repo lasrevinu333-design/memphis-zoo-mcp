@@ -1,0 +1,112 @@
+-- Local SQL assertions. The fixture functions below do not enter release code.
+create function public.fixture_named(action text,input jsonb) returns jsonb language sql as $$
+ select public.custodial_manager_inspection_v1(fixture_inspection_id(1),fixture_inspection_id(11),
+ 'fixture-manager-browser','read_only','fixture-inspection-secret',action,input) $$;
+create function public.fixture_context(loc int) returns jsonb language sql as $$
+ select public.fixture_named('context',jsonb_build_object('location_id',fixture_inspection_id(loc))) $$;
+create function public.fixture_reject(action text,arg jsonb,expected text) returns void language plpgsql as $$
+begin
+ begin perform public.fixture_named(action,arg);
+ exception when others then if sqlstate=expected then return;end if;raise;end;
+ raise exception 'Unexpected acceptance for %',action;
+end $$;
+begin;
+do $$ declare
+ ctx jsonb; opts jsonb; op uuid:=fixture_inspection_id(71); obs jsonb; body jsonb; preview jsonb; saved jsonb; hist jsonb; answer jsonb;
+begin
+ opts:=fixture_named('options','{}'); assert jsonb_array_length(opts->'managers')=2 and jsonb_array_length(opts->'locations')=3;
+ assert opts->>'current_manager_id'=fixture_inspection_id(1)::text;
+ assert custodial_leadership_private.manager_inspection_claims_v1('{"form_type":"restroom","services_performed":["secretly inferred"]}','restroom',null) is null;
+ assert custodial_leadership_private.manager_inspection_claims_v1(jsonb_build_object('form_type','restroom','work_result','details','services_performed',jsonb_build_array(chr(160))),'restroom',null) is null;
+ ctx:=fixture_context(21); assert ctx->'eligible'='true'::jsonb and length(ctx->>'binding')=64;
+ assert ctx#>>'{cleaning,employee_name}'='Cleaner A' and ctx#>>'{latest_check,employee_name}'='Checker B';
+ assert ctx#>>'{cleaning,session_uuid}'='restroom/native:opaque v1' and ctx#>>'{cleaning,claims,2,id}'='OTHER';
+ assert ctx#>>'{cleaning,claims,2,label}'='Hand-cleaned the display edge' and ctx#>>'{history,0,rubric_version}'='custodial-v1';
+ assert jsonb_array_length(fixture_context(22)#>'{cleaning,claims}')=1 and fixture_context(22)#>>'{cleaning,mode}'='full';
+ assert fixture_context(23)->>'reason'='no_cleaning';
+ begin perform fixture_context(24);raise exception 'inactive location admitted';exception when sqlstate 'P0002' then null;end;
+ obs:='[{"claim_id":"restroom.service.03","outcome":"met"},{"claim_id":"restroom.service.06","outcome":"needs_attention","note":"Streaks present.","improvement":"Dry the mirror."},{"claim_id":"OTHER","outcome":"met"}]';
+ body:=jsonb_build_object('operation_id',op,'manager_id',fixture_inspection_id(1),'location_id',fixture_inspection_id(21),
+  'binding',ctx->>'binding','ratings',obs,'location_note','Unrelated private observation');
+ preview:=fixture_named('preview',body);
+ assert preview->>'score'='67' and preview->>'recipient_name'='Cleaner A' and preview->>'delivery_status'='preview';
+ assert position('Dry the mirror.' in preview->>'message')>0 and position('Unrelated' in preview->>'message')=0;
+ assert not exists(select 1 from custodial_leadership_private.manager_inspection_results) and not exists(select 1 from public.operational_notification_jobs);
+ perform fixture_reject('submit',body||jsonb_build_object('manager_id',fixture_inspection_id(2)),'40001');
+ perform fixture_reject('submit',jsonb_set(body,'{ratings,0,claim_id}','"waxing"'),'22023');
+ perform fixture_reject('submit',jsonb_set(body,'{ratings,0,claim_id}','"OTHER"'),'22023');
+ perform fixture_reject('submit',jsonb_set(body,'{ratings,1,improvement}','""'),'22023');
+ begin
+  perform fixture_named('preview',jsonb_set(jsonb_set(body,'{ratings,1,improvement}',to_jsonb(repeat('i',1000))),'{ratings,1,note}',to_jsonb(repeat('f',1000))));
+  raise exception 'oversized private feedback admitted';
+ exception when sqlstate '22023' then assert sqlerrm='inspection_feedback_too_long';end;
+ perform fixture_reject('submit',jsonb_set(body,'{ratings,0,outcome}','"unverified"'),'22023');
+ perform fixture_reject('submit',body||'{"employee_id":"forged"}','22023');
+ perform fixture_reject('submit',body||'{"binding":"superseded"}','40001');
+ saved:=fixture_named('submit',body);
+ assert saved->>'delivery_status'='queued' and saved->>'message'=preview->>'message' and saved->>'created_at' is not null;
+ assert fixture_named('submit',body)=saved;
+ assert (select count(*)=1 from public.operational_notification_jobs where job_type='manager_inspection_feedback_v1' and payload_json=jsonb_build_object('inspection_id',op));
+ assert fixture_named('lookup',jsonb_build_object('operation_id',op))->'receipt'=saved;
+ assert fixture_named('lookup',jsonb_build_object('operation_id',fixture_inspection_id(99)))='{"found":false}';
+ perform fixture_reject('submit',body||'{"location_note":"changed"}','40001');
+ hist:=fixture_named('history',jsonb_build_object('location_id',fixture_inspection_id(21),'employee_id',fixture_inspection_id(31)));
+ assert hist#>>'{history,0,id}'=op::text and hist#>>'{history,1,legacy}'='true';
+ assert jsonb_array_length(fixture_named('history',jsonb_build_object('location_id',fixture_inspection_id(22)))->'history')=0;
+ obs:=jsonb_set(jsonb_set(obs,'{1,outcome}','"unverified"'),'{1,improvement}','""');
+ answer:=fixture_named('preview',body||jsonb_build_object('ratings',obs));
+ assert answer->>'score'='100' and answer->>'scored'='2' and answer->>'unverified'='1';
+ select jsonb_agg(value||'{"outcome":"unverified","note":"Access blocked."}') into obs from jsonb_array_elements(obs);
+ answer:=fixture_named('preview',body||jsonb_build_object('ratings',obs));
+ assert answer->'score'='null'::jsonb and answer->>'scored'='0' and answer->>'unverified'='3';
+ answer:=fixture_named('submit',jsonb_build_object('operation_id',fixture_inspection_id(72),'manager_id',fixture_inspection_id(1),
+  'location_id',fixture_inspection_id(23),'mode','location_only','binding',null,'location_note','Floor wet.','ratings','[]'::jsonb));
+ assert answer->>'delivery_status'='not_applicable' and answer->'score'='null'::jsonb and answer->'message'='null'::jsonb;
+ assert (select count(*)=1 from public.operational_notification_jobs);
+ answer:=fixture_named('submit',body||jsonb_build_object('operation_id',fixture_inspection_id(74),'ratings',obs));
+ assert answer->'score'='null'::jsonb;
+ assert fixture_named('summary','{}')='{"attributed_inspections":2,"inspected_sessions":1,"scored_inspections":1,"average_score":67,"unscored_inspections":1,"location_observations":1}';
+ assert fixture_named('summary',jsonb_build_object('employee_id',fixture_inspection_id(32)))->'average_score'='null'::jsonb;
+ assert fixture_named('summary',jsonb_build_object('location_id',fixture_inspection_id(23)))->>'location_observations'='1';
+ assert fixture_named('summary',jsonb_build_object('session_id',fixture_inspection_id(41)))->>'attributed_inspections'='2';
+ perform set_config('fixture.inspection_paused','yes',true);perform fixture_reject('submit',body||jsonb_build_object('operation_id',fixture_inspection_id(79)),'55000');
+ perform set_config('fixture.inspection_paused','no',true);
+ update public.operational_notification_jobs set status='completed';assert fixture_named('lookup',jsonb_build_object('operation_id',op))#>>'{receipt,delivery_status}'='needs_attention';
+ update public.operational_notification_jobs set status='dead';assert fixture_named('lookup',jsonb_build_object('operation_id',op))#>>'{receipt,delivery_status}'='needs_attention';
+ insert into custodial_leadership_private.manager_inspection_messenger_receipts(inspection_id,message_id,recipient_user_id)
+ values(op,fixture_inspection_id(81),fixture_inspection_id(82));
+ assert fixture_named('lookup',jsonb_build_object('operation_id',op))#>>'{receipt,delivery_status}'='sent_to_messenger';
+ delete from public.operational_notification_jobs where source_id=op;
+ assert fixture_named('lookup',jsonb_build_object('operation_id',op))#>>'{receipt,delivery_status}'='sent_to_messenger';
+ insert into public.custodial_session_corrections(session_id,employee_id,location_id) values(fixture_inspection_id(41),fixture_inspection_id(32),fixture_inspection_id(23));
+ assert fixture_context(21)->>'reason'='corrected_completion' and fixture_context(23)->>'reason'='corrected_completion';
+ delete from public.custodial_session_corrections;
+ insert into archive.removed_operational_test_rows values('public.sessions',fixture_inspection_id(41)::text);
+ assert fixture_context(21)->>'reason'='no_cleaning'; delete from archive.removed_operational_test_rows;
+ insert into public.foundation_removal_archive values('public.completion_responses',fixture_inspection_id(51)::text);
+ assert fixture_context(21)->>'reason'='no_cleaning';delete from public.foundation_removal_archive;
+ update public.sessions set ended_at=(select ended_at from public.sessions where id=fixture_inspection_id(41)),location_id=fixture_inspection_id(21) where id=fixture_inspection_id(43);
+ assert fixture_context(21)->>'reason'='ambiguous_cleaning';
+ update public.sessions set location_id=fixture_inspection_id(22) where id=fixture_inspection_id(43);
+ update public.custodial_offline_reconciliation_records set original_employee_id=fixture_inspection_id(32) where session_id=fixture_inspection_id(41);
+ assert fixture_context(21)->>'reason'='completion_unverified'; update public.custodial_offline_reconciliation_records set original_employee_id=fixture_inspection_id(31) where session_id=fixture_inspection_id(41);
+ update public.sessions set started_at=started_at-interval '2 days',ended_at=ended_at-interval '2 days' where id=fixture_inspection_id(41);
+ update public.custodial_offline_actor_contexts set started_at=started_at-interval '2 days',native_completed_at=native_completed_at-interval '2 days' where context_id=fixture_inspection_id(141);
+ update public.custodial_offline_scan_event_evidence set event_payload=jsonb_set(event_payload,'{scanned_at}',to_jsonb(public.custodial_canonical_utc_millis((select ended_at from public.sessions where id=fixture_inspection_id(41))))) where session_id=fixture_inspection_id(41);
+ assert fixture_context(21)->>'reason'='attribution_expired';
+ assert fixture_named('submit',body)->>'id'=op::text;
+ update public.ops_manager_trusted_devices set expires_at=now()-interval '1 hour';
+ perform fixture_reject('lookup',jsonb_build_object('operation_id',op),'42501');
+ assert not has_function_privilege('anon','public.custodial_manager_inspection_v1(uuid,uuid,text,text,text,text,jsonb)','execute');
+ assert not has_table_privilege('service_role','custodial_leadership_private.manager_inspection_results','insert');
+end $$;
+set local role static_weekly_control_plane;
+set local fixture.inspection_bound='yes';
+do $$ declare result jsonb;
+begin
+ result:=public.custodial_leadership_inspection_v1(public.fixture_inspection_id(3),public.fixture_inspection_id(12),public.fixture_inspection_id(13)::text,'options','{}');
+ assert result->>'current_manager_id'=public.fixture_inspection_id(2)::text;
+ result:=public.custodial_leadership_inspection_v1(public.fixture_inspection_id(3),public.fixture_inspection_id(12),public.fixture_inspection_id(13)::text,'lookup',jsonb_build_object('operation_id',public.fixture_inspection_id(71)));
+ assert result='{"found":false}';
+end $$;
+rollback;
