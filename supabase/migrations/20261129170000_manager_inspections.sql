@@ -67,6 +67,7 @@ $$;
 create function custodial_leadership_private.manager_inspection_receipt_v1(r custodial_leadership_private.manager_inspection_results)
 returns jsonb language sql stable security invoker set search_path=pg_catalog set timezone='UTC' as $$
  select jsonb_build_object('id',r.id,'created_at',r.inspected_at,'inspected_at',r.inspected_at,
+   'location_id',r.location_id,'location_name',r.location_name,
    'recipient_name',r.source_snapshot->>'employee_name','employee_name',r.source_snapshot->>'employee_name',
    'cleaned_at',r.source_snapshot->'completed_at','inspector_name',r.inspector_name,'notes',r.location_note,
    'score',r.score,'location_score',r.score,'score_scale',r.score_scale,
@@ -75,7 +76,10 @@ returns jsonb language sql stable security invoker set search_path=pg_catalog se
    'delivery_status',case when r.employee_id is null then 'not_applicable'
     when exists(select 1 from custodial_leadership_private.manager_inspection_messenger_receipts m where m.inspection_id=r.id)
      then 'sent_to_messenger' else coalesce((
-     select case when j.status in ('pending','leased') then 'queued' else 'needs_attention' end
+     select case when j.status='pending' and j.attempts<j.max_attempts then 'queued'
+       when j.status='leased' and j.leased_until is not null
+         and (j.leased_until>statement_timestamp() or j.attempts<j.max_attempts) then 'queued'
+       else 'needs_attention' end
      from public.operational_notification_jobs j where j.job_key='manager-inspection-feedback:'||r.id::text
        and j.job_type='manager_inspection_feedback_v1' and j.source_id=r.id),'needs_attention') end)
 $$;
@@ -309,6 +313,8 @@ begin
  ctx:=custodial_leadership_private.manager_inspection_context_v1(loc);
  eligible:=(ctx->>'eligible')::boolean; cleaning:=ctx->'cleaning';
  if mode='location_only' then
+  if eligible then
+   raise exception using errcode='40001',message='Cleaning attribution changed; review current completion';end if;
   if input->>'binding' is not null or jsonb_array_length(input->'ratings')<>0 then
    raise exception using errcode='22023',message='Location-only inspection cannot attribute employee claims';end if;
   cleaning:=null;

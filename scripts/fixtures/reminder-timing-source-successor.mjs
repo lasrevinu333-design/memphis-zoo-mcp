@@ -1,3 +1,4 @@
+import {readMigrationReplayPlan,inspectionReplayPredecessor,inspectionReplayManifestSha256} from '../migration-replay-order.mjs';
 import {restoreBasecampCiProofSource} from './basecamp-ci-input-successor.mjs';
 // Exact test-only projection. It does not execute SQL or admit a native release.
 import assert from 'node:assert/strict';
@@ -12,6 +13,9 @@ assert.equal(document.schema,'custodial.reminder-timing-source-successor.v1');
 assert.equal(document.historical_pins_rewritten,false);assert.equal(document.production_admission,false);
 const rows=new Map(document.modified.map(r=>[r.path,r]));assert.equal(rows.size,document.modified.length);
 export function restoreReminderHistoricalSource(path,source){
+ if(path==='supabase/canonical/migration-replay-order.json' && sha(source)===inspectionReplayManifestSha256){
+  source=inspectionReplayPredecessor(source).predecessor.toString();
+ }
  source=restoreBasecampCiProofSource(path,source);
  const row=rows.get(path);if(!row||sha(source)!==row.current_sha256)return source;
  for(const h of row.hunks){assert.equal(source.split(h.current).length,2,'unique complete timing successor hunk');source=source.replace(h.current,()=>h.prior);}
@@ -36,6 +40,13 @@ export function historicalMigrationNames(root,names){
   {path:'supabase/migrations/20261115094558_manual_off_day_phone_targets.sql',current_sha256:'148cb9730bf5c0966793c97a529d180a03d575940eb196e1fd4dc26e7610a69a'},
   {path:'supabase/migrations/20261115133604_native_alert_generation_pending.sql',current_sha256:'79dc01a924668455a4438e11fc644a290e7caad8f39bdacf211548b363c99e8b'}];
  for(const row of overlay){const file=resolve(root,row.path);assert.equal(lstatSync(file).isSymbolicLink(),false);assert.equal(sha(readFileSync(file)),row.current_sha256);}
+ const manifest=readFileSync(resolve(root,'supabase/canonical/migration-replay-order.json'));
+ if(sha(manifest)===inspectionReplayManifestSha256){
+  // Verify every candidate SQL hash before selecting the older fixture.
+  readMigrationReplayPlan(root);
+  const inspectionRows=inspectionReplayPredecessor(manifest).append.slice(-2);
+  names=names.filter(name=>!inspectionRows.some(row=>row.name===name));
+ }
  const extra=new Set(overlay.map(r=>r.path.slice('supabase/migrations/'.length)));
  assert.ok([...extra].every(n=>names.includes(n)),'all exact forward overlay members required');
  return names.filter(n=>!extra.has(n));

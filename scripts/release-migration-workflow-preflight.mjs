@@ -85,7 +85,7 @@ export function assertReleaseWorkflowSource(root) {
   const plan = readMigrationReplayPlan(root);
   assert.equal(state.source_binding?.source_replay_manifest, "supabase/canonical/migration-replay-order.json");
   assert.equal(state.source_binding?.source_replay_manifest_sha256, plan.manifestSha256,
-    "The release must bind the exact reviewed migration phases");
+    `Release capture covers ${source.source_authority_migration_count + state.pending_migrations.length} migrations; the candidate contains ${plan.files.length}. A populated target capture bound to the candidate replay manifest is required before release.`);
   assert.equal(plan.baseSourceCommit, state.source_binding?.source_prefix_commit,
     "The installed source prefix must have an explicit immutable commit");
   const applied = plan.files.slice(0, plan.baseCount);

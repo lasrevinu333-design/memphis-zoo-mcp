@@ -71,7 +71,7 @@ export function validateOriginal235PreservationPlan(backendRoot,plan){
   for(const [index,[file,digest]]of additions.entries()){
    const item=plan[160+index];assert.equal(item.order,161+index);assert.equal(item.file,file);
    assert.equal(item.source_migration_version,file.slice(0,14));assert.equal(item.forward_source?.canonical_sha256??item.sha256,digest);
-   assert.ok(!Object.hasOwn(item,'forward_source')||(successorClosure?.canonical_source_count===311&&item.order>170),'Only the exact closed current311 tail may select a dual-hash owner adapter');
+   assert.ok(!Object.hasOwn(item,'forward_source')||(successorClosure?.source311_current&&item.order>170&&item.order<=177),'Only the exact closed current311 tail may select a dual-hash owner adapter');
    const source=resolveReleaseMigrationSource(backendRoot,item);assert.equal(source.canonical_sha256,digest);
    if(Object.hasOwn(item,'sql'))assert.equal(item.sql,source.sql);
   }

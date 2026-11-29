@@ -7,7 +7,7 @@ import {createHash} from 'node:crypto';
 import {materializeVerifiedArchive,readVerifiedMigrationTargetCaptureSource} from './disaster-recovery-archive.mjs';
 import {requireSigningKey,stableJson,stableJsonFileSha256} from './disaster-recovery-crypto.mjs';
 import {bindBackupSchemaExtension,verifyArchivedSchemaExtension} from './backup-release-schema-binding.mjs';
-import {readMigrationReplayPlan} from './migration-replay-order.mjs';
+import {readMigrationReplayPlan,inspectionReplayPredecessor} from './migration-replay-order.mjs';
 import {selectFreshOnlySourceRows,assert302SourceCaptureScope,assert303SourceCaptureScope,assert304SourceCaptureScope} from './ci-fresh-only-source-successor.mjs';
 import {bindExistingPostgresForwardSources,releaseMigrationPlanIdentity} from './production-forward-source.mjs';
 const sha=x=>createHash('sha256').update(x).digest('hex');
@@ -42,22 +42,32 @@ const verifiedCaptureSourceClosures=new WeakSet();
 const freezeClosure=value=>{if(value&&typeof value==='object'){Object.values(value).forEach(freezeClosure);Object.freeze(value);}return value;};
 export function readTargetCaptureSourceClosure(backendRoot){
  const fullReplay=readMigrationReplayPlan(backendRoot),sourceCount=fullReplay.files.length;
- assert.ok([301,302,303,304,311].includes(sourceCount),'Only the exact maintained Source301/302/303/304 or sealed current311 source may extend target capture');
+ assert.ok([301,302,303,304,311,321].includes(sourceCount),'An exact supported source manifest is required for isolated target capture');
  const readActual=(path,expected)=>{const bytes=readFileSync(resolve(backendRoot,path));if(expected){assert.equal(bytes.length,expected.bytes);assert.equal(sha(bytes),expected.sha256);}return bytes;};
  const fullCurrentBytes=readActual('supabase/canonical/migration-replay-order.json');
+ let reviewed311Bytes=fullCurrentBytes;
+ let inspectionAppend=null;
+ if(sourceCount===321){
+  // Source qualification for a rollback-only capture. A new populated target
+  // and its release evidence must still be measured on the matching baseline.
+  const {predecessor,append}=inspectionReplayPredecessor(fullCurrentBytes);
+  assert.deepEqual(append.map(row=>row.name),fullReplay.files.slice(311));
+  reviewed311Bytes=predecessor;
+  inspectionAppend={predecessor_migrations:311,append,production_execution_authorized:false};
+ }
  let current311=null;
- if(sourceCount===311){
+ if(sourceCount===311 || inspectionAppend){
   // Finite source identity only. The populated target is measured later inside
   // its owned rollback transaction; this grants no fingerprint or admission.
-  assert.equal(sha(fullCurrentBytes),'84ac9ee339abf929a2d50c411b0c69b4cb05699f71fa13ee9ddb17606cd5dabe');
-  assert.equal(fullCurrentBytes.length,60726);
+  assert.equal(sha(reviewed311Bytes),'84ac9ee339abf929a2d50c411b0c69b4cb05699f71fa13ee9ddb17606cd5dabe');
+  assert.equal(reviewed311Bytes.length,60726);
   const preserved=readActual('release/fresh-only-replay/SOURCE304_REPLAY_ORDER.json',
    {bytes:57672,sha256:'abba683ec10c75fb3ab585e8a12351a410438bd24822569d3f3671c9ae6fa751'});
-  const current=JSON.parse(fullCurrentBytes),prefix=JSON.parse(preserved),reduced=structuredClone(current);
+  const current=JSON.parse(reviewed311Bytes),prefix=JSON.parse(preserved),reduced=structuredClone(current);
   const tail=reduced.phases.at(-1).files.splice(-7);
   for(const key of ['solo_audit_repair_append','current_qualification_append','current_column_order_qualification_append'])delete reduced[key];
   assert.deepEqual(reduced,prefix,'Exact304 predecessor must remain unchanged in current311');
-  assert.deepEqual(tail.map(item=>item.name),fullReplay.files.slice(304));
+  assert.deepEqual(tail.map(item=>item.name),fullReplay.files.slice(304,311));
   // readMigrationReplayPlan already binds every original SQL byte to this
   // closed, hash-pinned manifest. No arbitrary suffix or caller pin is accepted.
   current311={source_migrations:311,predecessor_migrations:304,
@@ -122,6 +132,7 @@ export function readTargetCaptureSourceClosure(backendRoot){
  const result=freezeClosure({schema:'custodial.target-capture-exact-source-closure.v1',canonical_source_count:sourceCount,
   canonical_replay_manifest_sha256:fullReplay.manifestSha256,canonical_replay_manifest_bytes:fullCurrentBytes.length,
   ...(current311?{source311_current:current311,source304_pending_count:170}:{}),
+  ...(inspectionAppend?{inspection_append:inspectionAppend,source311_pending_count:177}:{}),
   source301_successor:{path:'release/fresh-only-replay/SOURCE301_SUCCESSOR.json',sha256:sha(priorBytes),bytes:priorBytes.length},
   ...(next?{source302_successor:{path:'release/fresh-only-replay/SOURCE302_SUCCESSOR.json',sha256:sha(read('release/fresh-only-replay/SOURCE302_SUCCESSOR.json')),bytes:read('release/fresh-only-replay/SOURCE302_SUCCESSOR.json').length}}:{}),
   ...(count>=303?{source303_successor:{path:'release/fresh-only-replay/SOURCE303_SUCCESSOR.json',sha256:sha(read('release/fresh-only-replay/SOURCE303_SUCCESSOR.json')),bytes:read('release/fresh-only-replay/SOURCE303_SUCCESSOR.json').length},source302_pending_count:168}:{}),
@@ -137,9 +148,14 @@ export function assertTargetCapturePreservationPlan(backendRoot,plan){
 
 export function assertTargetCapturePendingPlan(pending,declared,closure=null) {
  if(closure!==null||pending.length>166){
-  assert.ok(verifiedCaptureSourceClosures.has(closure),'New target/preservation plan needs the full source-verified closed301/302/303/304/311 identity');
+  assert.ok(verifiedCaptureSourceClosures.has(closure),'New target/preservation plan needs the full source-verified source identity');
   assert.deepEqual(pending,closure.pending,'Exact complete current canonical/owner-profile plan required');
-  assert.ok(Array.isArray(declared)&&[160,163,164,165,166,closure.source301_pending_count,...(closure.canonical_source_count>=303?[closure.source302_pending_count]:[]),...(closure.canonical_source_count>=304?[closure.source303_pending_count]:[]),...(closure.canonical_source_count===311?[closure.source304_pending_count]:[]),closure.pending.length].includes(declared.length));
+  const acceptedLengths=[160,163,164,165,166,closure.source301_pending_count,closure.pending.length];
+  if(closure.source302_pending_count)acceptedLengths.push(closure.source302_pending_count);
+  if(closure.source303_pending_count)acceptedLengths.push(closure.source303_pending_count);
+  if(closure.source311_current)acceptedLengths.push(closure.source304_pending_count);
+  if(closure.inspection_append)acceptedLengths.push(closure.source311_pending_count);
+  assert.ok(Array.isArray(declared)&&acceptedLengths.includes(declared.length));
   assert.ok(declared.length<=pending.length);assert.deepEqual(declared,pending.slice(0,declared.length),'Complete declared predecessor/current plan must remain exact');
   assertTargetCapturePendingPlan(pending.slice(0,166),pending.slice(0,166));return pending;
  }

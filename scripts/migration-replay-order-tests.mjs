@@ -35,3 +35,20 @@ test('actual integrated source covers every migration without duplicates',()=>{
  assert.equal(p.files[133],'20261006203931_custodial_delegated_coverall.sql');
  assert.ok(p.files.indexOf('20261002110000_event_impact_preview_and_custodial_notes.sql')>133);
 });
+
+test('inspection candidate keeps the captured 311-file prefix and orders both inspection migrations after their prerequisites',()=>{
+ const plan=readMigrationReplayPlan();
+ const manifest=JSON.parse(readFileSync('supabase/canonical/migration-replay-order.json'));
+ const prior=JSON.parse(readFileSync('release/production-migration-state.json'));
+ const baseline=prior.observed_production.source_authority_migration_count+prior.pending_migrations.length;
+ assert.equal(baseline,311);
+ const tail=manifest.phases.at(-1).files.splice(-(plan.files.length-baseline));
+ assert.equal(hash(JSON.stringify(manifest,null,2)+'\n'),prior.source_binding.source_replay_manifest_sha256);
+ assert.deepEqual(tail.map(row=>row.name),[
+  '20261110235223_active_cleaning_dashboard_status_precedence.sql','20261110235651_native_active_session_gps_binding.sql',
+  '20261111160601_active_work_gps_reader_policy.sql','20261111172325_assigned_phone_location.sql',
+  '20261113132242_native_provider_best_effort_timing.sql','20261113164433_approved_manual_exact_shift_count_compatibility.sql',
+  '20261115094558_manual_off_day_phone_targets.sql','20261115133604_native_alert_generation_pending.sql',
+  '20261129170000_manager_inspections.sql','20261129170100_manager_inspection_feedback.sql']);
+ assert.equal(plan.files.length,321);
+});

@@ -7,6 +7,8 @@ import {materializeVerifiedArchive,readVerifiedMigrationTargetCaptureSource} fro
 import {archiveSignatureBinding,signBinding,stableJsonFile,stableJsonFileSha256} from './disaster-recovery-crypto.mjs';
 import {bindBackupSchemaExtension} from './backup-release-schema-binding.mjs';
 import {historical304ForwardBytes,withCurrentMigrationSourceFixture} from './fixtures/current-migration-source-fixtures.mjs';
+import {validateOriginal235PreservationPlan} from './isolated-release-data-preservation.mjs';
+import {assertReleaseWorkflowSource} from './release-migration-workflow-preflight.mjs';
 import {readMigrationReplayPlan} from './migration-replay-order.mjs';
 import {bindExistingPostgresForwardSources} from './production-forward-source.mjs';
 import {fingerprintSchemaCatalog} from './schema-fingerprint-catalog.mjs';
@@ -22,6 +24,21 @@ for(const [name,ports]of [['blank port',{'5432/tcp':[{HostIp:'127.0.0.1',HostPor
 
 for(const [name,change]of [['wrong run',x=>x.runId='124'],['stopped',x=>x.metadata.running=false],['wrong image',x=>x.metadata.image='sha256:'+'b'.repeat(64)],['mutable tag',x=>x.metadata.image_reference='supabase/postgres:latest'],['missing repository pin',x=>x.image.digests=[]],['public port',x=>x.metadata.ports['5432/tcp'][0].HostIp='0.0.0.0'],['wrong port',x=>x.metadata.ports['5432/tcp'][0].HostPort='8888'],['old volume',x=>x.metadata.mounts.push({Type:'volume'})],['privileged',x=>x.metadata.privileged=true]])run('owned target refuses '+name,()=>{const x=target();change(x);assert.throws(()=>assertOwnedTargetMetadata(x));});
 const declaredState=JSON.parse(fs.readFileSync(join(root,'release/production-migration-state.json')));
+const inspectionPlan=readTargetCaptureSourceClosure(root);
+run('exact inspection source qualifies for isolated capture with the signed predecessor retained',()=>{
+ assert.equal(inspectionPlan.canonical_source_count,321);
+ assert.equal(inspectionPlan.inspection_append.append.length,10);
+ assert.equal(inspectionPlan.inspection_append.production_execution_authorized,false);
+ assert.equal(inspectionPlan.runtime_admission,false);
+ assertTargetCapturePendingPlan(inspectionPlan.pending,declaredState.pending_migrations,inspectionPlan);
+ validateOriginal235PreservationPlan(root,inspectionPlan.pending);
+});
+run('changed inspection SQL, a copied closure, and the earlier release capture cannot admit this candidate',()=>{
+ const changed=structuredClone(inspectionPlan.pending);changed.at(-1).sha256='f'.repeat(64);
+ assert.throws(()=>assertTargetCapturePendingPlan(changed,declaredState.pending_migrations,inspectionPlan));
+ assert.throws(()=>assertTargetCapturePendingPlan(inspectionPlan.pending,declaredState.pending_migrations,structuredClone(inspectionPlan)));
+ assert.throws(()=>assertReleaseWorkflowSource(root),/capture covers 311 migrations; the candidate contains 321/);
+});
 await withCurrentMigrationSourceFixture(root,311,async fixtureRoot=>{
 const actualPlan=bindExistingPostgresForwardSources(fixtureRoot,readMigrationReplayPlan(fixtureRoot).files.slice(134).map((file,i)=>({order:i+1,file,phase:file.slice(15,-4),source_migration_version:file.slice(0,14),sha256:sha(fs.readFileSync(join(fixtureRoot,'supabase/migrations',file)))})));
 const closure=readTargetCaptureSourceClosure(fixtureRoot);

@@ -21,6 +21,7 @@ declare
   message public.msg_messages%rowtype;
   thread public.msg_threads%rowtype;
   bot uuid; recipient uuid; sent_id uuid;
+  pair_low uuid; pair_high uuid; candidates uuid[];
 begin
   perform public.custodial_require_backend_execution_secret(p_backend_execution_secret);
   perform public.custodial_begin_application_mutation();
@@ -43,10 +44,43 @@ begin
     -- same-name employee, a manager inbox, or the new occupant of a kiosk.
     select u.id into strict recipient from public.msg_users u join public.employees e on e.id=u.employee_id
     where u.employee_id=result.employee_id and u.role='employee' and u.is_active and e.active
-      and public.msg_is_runtime_user(u.id) for share of u,e;
+      and e.employee_code ~ '^EMP[0-9]+' for share of u,e;
     select u.id into strict bot from public.msg_users u where u.id=public.msg_get_memphis_user_id()
       and u.is_active and u.role='bot' for share;
-    select * into strict thread from public.msg_get_or_create_memphis_thread(recipient);
+    if public.msg_is_runtime_user(recipient) then
+      select * into strict thread from public.msg_get_or_create_memphis_thread(recipient);
+    else
+      -- An inbox outlives its phone assignment. Serialize with the ordinary
+      -- Memphis resolver, including when the employee receives their next phone.
+      pair_low:=least(bot,recipient); pair_high:=greatest(bot,recipient);
+      perform pg_advisory_xact_lock(hashtextextended('msg-canonical-conversation-pair:v1:'||pair_low::text||':'||pair_high::text,0));
+      perform 1 from public.msg_canonical_thread_pairs
+        where principal_low_id=pair_low and principal_high_id=pair_high for update;
+      select array_agg(id) into candidates from (
+        select t.id from public.msg_threads t
+        join public.msg_thread_participants a on a.thread_id=t.id and a.user_id=recipient and a.left_at is null
+        join public.msg_thread_participants b on b.thread_id=t.id and b.user_id=bot and b.left_at is null
+        where t.is_active and t.thread_type in ('direct','bot')
+          and (select count(*) from public.msg_thread_participants p where p.thread_id=t.id and p.left_at is null)=2
+        order by t.id for update of t
+      ) matches;
+      if cardinality(candidates)>1 then raise exception 'Ambiguous private Memphis inbox'; end if;
+      if candidates is null then
+        insert into public.msg_threads(thread_type,title,created_by_user_id,is_active)
+          values('bot','Memphis',recipient,true) returning * into thread;
+        insert into public.msg_thread_participants(thread_id,user_id) values(thread.id,recipient),(thread.id,bot);
+      else
+        select * into strict thread from public.msg_threads where id=candidates[1];
+        if thread.system_key='ops_manager_shared_chat_v1' then raise exception 'Inspection private conversation unavailable'; end if;
+        if thread.thread_type<>'bot' or thread.title is distinct from 'Memphis' then
+          update public.msg_threads set thread_type='bot',title='Memphis',updated_at=now() where id=thread.id;
+        end if;
+      end if;
+      insert into public.msg_canonical_thread_pairs(principal_low_id,principal_high_id,thread_id,conversation_type)
+        values(pair_low,pair_high,thread.id,'bot')
+        on conflict(principal_low_id,principal_high_id) do update set thread_id=excluded.thread_id,conversation_type='bot'
+        where public.msg_canonical_thread_pairs.thread_id is distinct from excluded.thread_id or public.msg_canonical_thread_pairs.conversation_type<>'bot';
+    end if;
     perform 1 from public.msg_threads where id=thread.id and thread_type='bot' and is_active
       and system_key is distinct from 'ops_manager_shared_chat_v1' for update;
     if not found then raise exception 'Inspection private conversation unavailable'; end if;
@@ -93,7 +127,7 @@ declare
   saved public.custodial_release_authority_restore_inventory%rowtype; owner_name name;
 begin
   if not exists(select 1 from pg_trigger where tgrelid='public.custodial_release_authority_restore_inventory'::regclass
-     and tgname='trg_custodial_release_authority_restore_inventory_immutable' and tgenabled='O') then
+     and tgname='trg_custodial_release_authority_restore_inventory_immutable' and tgenabled='A') then
     raise exception 'Native recovery inventory guard unavailable';
   end if;
   for item in select * from (values
@@ -128,7 +162,7 @@ begin
       where inventory_id=saved.inventory_id and definition_sql=prior and definition_sha256=saved.definition_sha256;
     get diagnostics n=row_count;
     if n<>1 then raise exception 'Native preview recovery tuple unavailable'; end if;
-    alter table public.custodial_release_authority_restore_inventory enable trigger trg_custodial_release_authority_restore_inventory_immutable;
+    alter table public.custodial_release_authority_restore_inventory enable always trigger trg_custodial_release_authority_restore_inventory_immutable;
   end loop;
 end $bind$;
 commit;

@@ -31,3 +31,16 @@ export function readMigrationReplayPlan(root=process.cwd()){
  return Object.freeze({schema:doc.schema,baseSourceCommit:doc.base_source_commit,integrationBaseSourceCommit:paired?doc.integration_base_source_commit:null,files:Object.freeze(ordered),manifestSha256:sha(bytes),baseCount:doc.phases[0].files.length,forwardCount:doc.phases.slice(1).reduce((count,phase)=>count+phase.files.length,0),pairedAlertCount:paired?doc.phases[2].files.length:0});
 }
 export function migrationReplayNames(root=process.cwd()){return [...readMigrationReplayPlan(root).files];}
+
+
+// The two inspection migrations follow eight earlier forward migrations. Keep
+// the original 311-file capture independently verifiable, including its bytes.
+export const inspectionReplayManifestSha256='f106d2eea82b5b9bd46471484b3d5b1028c2d21896318d41e8cc82d8f57d0bd9';
+export function inspectionReplayPredecessor(bytes){
+ if(sha(bytes)!==inspectionReplayManifestSha256)failure('Inspection replay manifest has changed.');
+ const manifest=JSON.parse(bytes);
+ const append=manifest.phases.at(-1).files.splice(-10);
+ const predecessor=Buffer.from(JSON.stringify(manifest,null,2)+'\n');
+ if(sha(predecessor)!=='84ac9ee339abf929a2d50c411b0c69b4cb05699f71fa13ee9ddb17606cd5dabe')failure('Inspection replay predecessor differs from the captured source.');
+ return {predecessor,append};
+}

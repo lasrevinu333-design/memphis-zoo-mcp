@@ -23,7 +23,7 @@ create table public.cleaning_inspections(id uuid primary key,inspected_at timest
  employee_name_snapshot text,session_ended_at timestamptz,location_id uuid,employee_id uuid,session_id uuid,location_name_snapshot text,
  rubric_version text,notes text,follow_up_required boolean,passed boolean);
 create table public.operational_notification_jobs(job_id uuid primary key default gen_random_uuid(),source_id uuid not null,job_type text not null,
- job_key text unique,payload_json jsonb,status text default 'pending',lease_token uuid,leased_until timestamptz,attempts integer default 0);
+ job_key text unique,payload_json jsonb,status text default 'pending',lease_token uuid,leased_until timestamptz,attempts integer default 0,max_attempts integer not null default 12);
 create table public.custodial_completion_taxonomy_versions(version text primary key,catalog_sha256 text,catalog_json jsonb);
 create table public.custodial_offline_reconciliation_records(reconciliation_id uuid,context_id uuid,completion_response_id uuid,session_id uuid,state text,
  occurrence_id uuid,occurrence_fingerprint text,credential_id uuid,location_id uuid,client_session_id text,client_completion_id text,

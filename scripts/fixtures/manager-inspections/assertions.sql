@@ -12,7 +12,7 @@ begin
 end $$;
 begin;
 do $$ declare
- ctx jsonb; opts jsonb; op uuid:=fixture_inspection_id(71); obs jsonb; body jsonb; preview jsonb; saved jsonb; hist jsonb; answer jsonb; invalid_score jsonb;
+ ctx jsonb; opts jsonb; op uuid:=fixture_inspection_id(71); obs jsonb; body jsonb; preview jsonb; saved jsonb; hist jsonb; answer jsonb; invalid_score jsonb; location_draft jsonb;
 begin
  opts:=fixture_named('options','{}'); assert jsonb_array_length(opts->'managers')=2 and jsonb_array_length(opts->'locations')=3;
  assert opts->>'current_manager_id'=fixture_inspection_id(1)::text;
@@ -54,6 +54,7 @@ begin
  perform fixture_reject('submit',body||'{"binding":"superseded"}','40001');
  saved:=fixture_named('submit',body);
  assert saved->>'delivery_status'='queued' and saved->>'message'=preview->>'message' and saved->>'created_at' is not null;
+ assert saved->>'location_id'=fixture_inspection_id(21)::text and saved->>'location_name'=ctx#>>'{location,name}';
  assert fixture_named('submit',body)=saved;
  assert (select count(*)=1 from public.operational_notification_jobs where job_type='manager_inspection_feedback_v1' and payload_json=jsonb_build_object('inspection_id',op));
  assert fixture_named('lookup',jsonb_build_object('operation_id',op))->'receipt'=saved;
@@ -89,6 +90,12 @@ begin
  assert fixture_named('summary',jsonb_build_object('session_id',fixture_inspection_id(41)))->>'attributed_inspections'='2';
  perform set_config('fixture.inspection_paused','yes',true);perform fixture_reject('submit',body||jsonb_build_object('operation_id',fixture_inspection_id(79)),'55000');
  perform set_config('fixture.inspection_paused','no',true);
+ update public.operational_notification_jobs set status='leased',attempts=max_attempts,leased_until=now()+interval '1 minute' where source_id=op;
+ assert fixture_named('lookup',jsonb_build_object('operation_id',op))#>>'{receipt,delivery_status}'='queued';
+ update public.operational_notification_jobs set leased_until=now()-interval '1 minute' where source_id=op;
+ assert fixture_named('lookup',jsonb_build_object('operation_id',op))#>>'{receipt,delivery_status}'='needs_attention';
+ update public.operational_notification_jobs set attempts=max_attempts-1 where source_id=op;
+ assert fixture_named('lookup',jsonb_build_object('operation_id',op))#>>'{receipt,delivery_status}'='queued';
  update public.operational_notification_jobs set status='completed';assert fixture_named('lookup',jsonb_build_object('operation_id',op))#>>'{receipt,delivery_status}'='needs_attention';
  update public.operational_notification_jobs set status='dead';assert fixture_named('lookup',jsonb_build_object('operation_id',op))#>>'{receipt,delivery_status}'='needs_attention';
  insert into custodial_leadership_private.manager_inspection_messenger_receipts(inspection_id,message_id,recipient_user_id)
@@ -108,6 +115,14 @@ begin
  update public.sessions set location_id=fixture_inspection_id(22) where id=fixture_inspection_id(43);
  update public.custodial_offline_reconciliation_records set original_employee_id=fixture_inspection_id(32) where session_id=fixture_inspection_id(41);
  assert fixture_context(21)->>'reason'='completion_unverified'; update public.custodial_offline_reconciliation_records set original_employee_id=fixture_inspection_id(31) where session_id=fixture_inspection_id(41);
+ location_draft:=jsonb_build_object('operation_id',fixture_inspection_id(83),'manager_id',fixture_inspection_id(1),'location_id',fixture_inspection_id(21),
+  'mode','location_only','binding',null,'ratings','[]'::jsonb,'location_score',5);
+ update public.custodial_offline_reconciliation_records set state='pending' where session_id=fixture_inspection_id(41);
+ assert fixture_named('preview',location_draft)->>'delivery_status'='preview';
+ update public.custodial_offline_reconciliation_records set state='committed' where session_id=fixture_inspection_id(41);
+ assert (fixture_context(21)->>'eligible')::boolean;
+ perform fixture_reject('submit',location_draft,'40001');
+ assert fixture_named('lookup',jsonb_build_object('operation_id',fixture_inspection_id(83)))='{"found":false}';
  update public.sessions set started_at=started_at-interval '2 days',ended_at=ended_at-interval '2 days' where id=fixture_inspection_id(41);
  update public.custodial_offline_actor_contexts set started_at=started_at-interval '2 days',native_completed_at=native_completed_at-interval '2 days' where context_id=fixture_inspection_id(141);
  update public.custodial_offline_scan_event_evidence set event_payload=jsonb_set(event_payload,'{scanned_at}',to_jsonb(public.custodial_canonical_utc_millis((select ended_at from public.sessions where id=fixture_inspection_id(41))))) where session_id=fixture_inspection_id(41);

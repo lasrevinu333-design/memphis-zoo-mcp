@@ -50,7 +50,11 @@ const triggers=catalog.triggers.filter(t=>['trg_mz_enqueue_employee_message_push
 const nativeOwnersSql=`
   ${originalIndexes.join('\n')}
     ${sourceOwners.map(functions).join('\n')}
-    ${triggers.map(t=>t.definition+';').join('\n')}
+    ${triggers.map(t=>{
+      const mode={A:'enable always',O:'enable',R:'enable replica',D:'disable'}[t.enabled];
+      assert.ok(mode,'known catalog trigger mode');
+      return t.definition+'; alter table public.'+t.table_name+' '+mode+' trigger '+t.trigger_name+';';
+    }).join('\n')}
     insert into public.custodial_release_authority_restore_inventory(restore_order,object_kind,object_identity,definition_sql,definition_sha256)
       select 1,'function',s,pg_get_functiondef(s::regprocedure),public.static_weekly_digest_text(pg_get_functiondef(s::regprocedure))
       from unnest(array[${originalOwners.map(q).join(',')}]) as s;
@@ -87,7 +91,8 @@ function inspectionMessengerBrowserBootstrap() {
   `;
 }
 if(process.argv[2]==='--print-browser-bootstrap'){
-  process.stdout.write(inspectionMessengerBrowserBootstrap()); process.exit(0);
+  await new Promise((resolve,reject)=>process.stdout.write(inspectionMessengerBrowserBootstrap(),error=>error?reject(error):resolve()));
+  process.exit(0);
 }
 const [employee,otherEmployee,recipient,bot,manager,location,device,credential,registration] =
   [31,32,1031,1032,1,21,61,1061,1062].map(fixtureId);
@@ -127,6 +132,7 @@ try {
   check(acl,[false,false,true,false],'worker-only ACL and private receipt');
   check(sql(`select count(*) from public.custodial_release_authority_restore_inventory where
     definition_sql=pg_get_functiondef(object_identity::regprocedure) and definition_sha256=public.static_weekly_digest_text(definition_sql)`),'2','both native owners rebound');
+  check(sql("select tgenabled from pg_trigger where tgname='trg_custodial_release_authority_restore_inventory_immutable'"),'A','catalog guard remains ALWAYS after migration');
   const managerAction=(action,fields)=>asJson(`set role service_role;select public.custodial_manager_inspection_v1(
     ${q(manager)},public.fixture_inspection_id(11),'fixture-manager-browser','read_only','fixture-inspection-secret',
     ${q(action)},${q(JSON.stringify(fields))}::jsonb)`);
@@ -159,10 +165,20 @@ try {
   assert.throws(()=>sql(callJob(job,'wrong')),/insufficient_privilege|permission denied|42501/i);
   assert.throws(()=>sql(callJob({...job,lease_token:randomUUID()})),/lease unavailable/);
   const absent=sql(`select count(*) from public.msg_messages`);check(absent,'0','no message on invalid authority');
-  sql(`update public.msg_device_assignments set is_active=false where msg_user_id=${q(recipient)}`);
+  sql(`update public.msg_users set is_active=false where id=${q(recipient)}`);
   await assert.rejects(deliver(job,lease),/could not be confirmed/);
   check(sql('select count(*) from public.msg_messages'),'0','inactive original cannot fall back to same name');
-  sql(`update public.msg_device_assignments set is_active=true where msg_user_id=${q(recipient)}`);
+  sql(`update public.msg_users set is_active=true where id=${q(recipient)}`);
+  const neverAssigned=sql(`begin;
+    update public.msg_device_assignments set is_active=false where msg_user_id=${q(recipient)};
+    update public.devices set assigned_employee_id=null where id=${q(device)};
+    ${callJob(job)};
+    select jsonb_build_array(
+      (select count(*) from public.msg_canonical_thread_pairs),
+      (select count(*) from public.msg_receipts where user_id=${q(recipient)}),
+      (select count(*) from public.operational_notification_jobs where job_type='employee_native_push'));
+    rollback;`).split('\n').at(-1);
+  check(JSON.parse(neverAssigned),[1,1,0],'unassigned employee with no previous thread gets one private inbox');
   const thread=sql(`select id from public.msg_get_or_create_memphis_thread(${q(recipient)})`);
   sql(`insert into public.msg_thread_visibility(thread_id,user_id,hidden_before) values(${q(thread)},${q(recipient)},now()-interval '1 day')`);
   const receipt=await deliver(job,lease);
@@ -203,6 +219,22 @@ try {
   check(sql('select count(*) from custodial_leadership_private.manager_inspection_messenger_receipts'),'1','one delivery receipt');
   check(asJson('select '+prepare).dispatch_authorized,false,'old assignment cannot receive push');
   check(sql(`select custodial_leadership_private.manager_inspection_message_preview_v1(${q(randomUUID())},'ordinary   text')`),'ordinary text','unrelated native preview unchanged');
+  const noPhoneInspection=randomUUID();
+  managerAction('submit',{...input,operation_id:noPhoneInspection});
+  const exhausted=sql(`begin;
+    update public.operational_notification_jobs set attempts=max_attempts,status='leased',leased_until=now()-interval '1 minute'
+      where source_id=${q(noPhoneInspection)};
+    select count(*) from public.claim_operational_notification_jobs_v2('exhaustion-fixture',100,90,false) where source_id=${q(noPhoneInspection)};
+    select custodial_leadership_private.manager_inspection_receipt_v1(i)->>'delivery_status'
+      from custodial_leadership_private.manager_inspection_results i where id=${q(noPhoneInspection)};
+    rollback;`).split('\n');
+  check(exhausted,['0','needs_attention'],'unclaimable final lease is visible to the manager');
+  const noPhoneJob=claim('manager-inspection-feedback:'+noPhoneInspection);
+  const noPhoneReceipt=await deliver(noPhoneJob,lease);
+  check(asJson(`select jsonb_build_array(m.thread_id,m.body,r.user_id) from public.msg_messages m join public.msg_receipts r
+    on r.message_id=m.id where m.id=${q(noPhoneReceipt.message_id)}`),[thread,message,recipient],'unassigned original employee receives exact coaching in their own inbox');
+  check(sql(`select count(*) from public.operational_notification_jobs where job_type='employee_native_push' and source_id=${q(noPhoneReceipt.message_id)}`),'0','reassigned handset gets no inspection push');
+  check(await deliver(noPhoneJob,lease),noPhoneReceipt,'unassigned inbox delivery is idempotent');
   // With the prior cleaning archived, this location has only a check visit.
   sql(`insert into public.foundation_removal_archive(source_table,source_id) values('public.sessions',${q(fixtureId(41))})`);
   const checkOnly=managerAction('context',{location_id:location});
@@ -216,7 +248,7 @@ try {
   const locationKey='manager-inspection-feedback:'+locationOnly;
   sql(`insert into public.operational_notification_jobs(job_key,job_type,source_id,payload_json) values(${q(locationKey)},${q(INSPECTION_FEEDBACK_JOB)},${q(locationOnly)},jsonb_build_object('inspection_id',${q(locationOnly)}::uuid))`);
   assert.throws(()=>sql(callJob(claim(locationKey))),/source unavailable/);
-  check(sql('select count(*) from public.msg_messages'),'1','location-only cannot send');
+  check(sql('select count(*) from public.msg_messages'),'2','location-only cannot send');
   sql(`select public.finish_operational_notification_job(${q(job.job_id)},${q(job.lease_token)},true,null,30)`);
   check(lookup().delivery_status,'sent_to_messenger','normal finish remains sent');
   sql(`delete from public.operational_notification_jobs where job_id=${q(job.job_id)}`);
