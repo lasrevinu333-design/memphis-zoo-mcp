@@ -42,12 +42,12 @@ const verifiedCaptureSourceClosures=new WeakSet();
 const freezeClosure=value=>{if(value&&typeof value==='object'){Object.values(value).forEach(freezeClosure);Object.freeze(value);}return value;};
 export function readTargetCaptureSourceClosure(backendRoot){
  const fullReplay=readMigrationReplayPlan(backendRoot),sourceCount=fullReplay.files.length;
- assert.ok([301,302,303,304,311,321].includes(sourceCount),'An exact supported source manifest is required for isolated target capture');
+ assert.ok([301,302,303,304,311,330].includes(sourceCount),'An exact supported source manifest is required for isolated target capture');
  const readActual=(path,expected)=>{const bytes=readFileSync(resolve(backendRoot,path));if(expected){assert.equal(bytes.length,expected.bytes);assert.equal(sha(bytes),expected.sha256);}return bytes;};
  const fullCurrentBytes=readActual('supabase/canonical/migration-replay-order.json');
  let reviewed311Bytes=fullCurrentBytes;
  let inspectionAppend=null;
- if(sourceCount===321){
+ if(sourceCount===330){
   // Source qualification for a rollback-only capture. A new populated target
   // and its release evidence must still be measured on the matching baseline.
   const {predecessor,append}=inspectionReplayPredecessor(fullCurrentBytes);

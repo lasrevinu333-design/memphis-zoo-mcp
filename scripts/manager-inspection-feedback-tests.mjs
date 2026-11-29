@@ -235,6 +235,31 @@ try {
     on r.message_id=m.id where m.id=${q(noPhoneReceipt.message_id)}`),[thread,message,recipient],'unassigned original employee receives exact coaching in their own inbox');
   check(sql(`select count(*) from public.operational_notification_jobs where job_type='employee_native_push' and source_id=${q(noPhoneReceipt.message_id)}`),'0','reassigned handset gets no inspection push');
   check(await deliver(noPhoneJob,lease),noPhoneReceipt,'unassigned inbox delivery is idempotent');
+  const changedInspection=randomUUID();
+  managerAction('submit',{...input,operation_id:changedInspection});
+  const changedJob=claim('manager-inspection-feedback:'+changedInspection);
+  const correction=(person,reason)=>asJson(`insert into public.custodial_session_corrections
+    (session_id,employee_id,corrected_by_manager_id,corrected_by_manager_name_snapshot,reason,changed_fields)
+    values(${q(fixtureId(41))},${q(person)},${q(manager)},'Requesting inspector',${q(reason)},array['employee'])
+    returning to_jsonb(custodial_session_corrections)`);
+  const sourceCorrection=correction(otherEmployee,'Correct the original cleaner');
+  const held=()=>managerAction('lookup',{operation_id:changedInspection}).receipt;
+  check([held().delivery_status,held().amendments[0].correction_id,held().amendments[0].manager_id,
+    held().amendments[0].reason,held().amendments[0].message_disposition],
+    ['withheld_after_correction',sourceCorrection.correction_id,manager,sourceCorrection.reason,'withheld_after_correction'],'unsent correction links to manager, reason and withheld feedback');
+  const withheld={inspection_id:changedInspection,disposition:'withheld_after_correction'};
+  check(await deliver(changedJob,lease),withheld,'correction prevents the first private send');
+  check(lookup().amendments[0].message_disposition,'original_message_retained','existing delivery receipt is preserved');
+  check(await deliver(job,lease),receipt,'correction after send leaves original receipt intact');
+  const restored=correction(employee,'Restore original cleaner');
+  check(held().amendments.map(a=>a.correction_id),[sourceCorrection.correction_id,restored.correction_id],'reversal preserves both linked corrections');
+  check(await deliver(changedJob,lease),withheld,'a reversal never releases an old score');
+  const correctedContext=managerAction('context',{location_id:location});
+  assert.ok(correctedContext.eligible && correctedContext.binding!==context.binding);
+  assert.throws(()=>managerAction('submit',{...input,operation_id:randomUUID()}),/attribution changed or expired/);
+  const fresh=managerAction('preview',{...input,operation_id:randomUUID(),binding:correctedContext.binding});
+  check([fresh.score,fresh.amendments.length],[8,0],'a new inspection binds the corrected revision');
+  check(sql('select count(*) from public.msg_messages'),'2','no additional employee message after two corrections');
   // With the prior cleaning archived, this location has only a check visit.
   sql(`insert into public.foundation_removal_archive(source_table,source_id) values('public.sessions',${q(fixtureId(41))})`);
   const checkOnly=managerAction('context',{location_id:location});

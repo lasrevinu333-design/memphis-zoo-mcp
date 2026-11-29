@@ -20,6 +20,10 @@ export function createInspectionFeedbackHandler({ runRpc, backendSecret }) {
       throw new Error("Inspection feedback delivery could not be confirmed.");
     }
     mutationLease.assertActive();
+    if (receipt?.inspection_id === id && uuid.test(receipt.employee_id)
+        && receipt.disposition === "withheld_after_correction" && !receipt.message_id && !receipt.client_message_id) {
+      return { inspection_id: id, disposition: receipt.disposition };
+    }
     if (receipt?.inspection_id !== id || !uuid.test(receipt?.employee_id)
         || !uuid.test(receipt?.message_id) || receipt?.client_message_id !== `manager-inspection:${id}:${receipt.employee_id}`) {
       throw new Error("Invalid inspection feedback receipt.");

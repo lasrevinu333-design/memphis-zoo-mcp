@@ -64,6 +64,16 @@ returns table(id uuid,name text) language sql stable security invoker set search
    and m.roles && array['OPS_MANAGER','CUSTODIAL_MANAGER','DIRECTOR','SECURITY_ADMIN']::text[]
 $$;
 
+-- The completion correction ledger is append-only. The source snapshot holds
+-- its revision at scoring time so a correction and its reversal remain visible.
+create function custodial_leadership_private.manager_inspection_amendments_v1(r custodial_leadership_private.manager_inspection_results)
+returns setof public.custodial_session_corrections language sql stable security invoker set search_path=pg_catalog as $$
+ select c.* from public.custodial_session_corrections c
+ left join public.custodial_session_corrections base
+   on base.session_id=r.session_id and base.correction_id=(r.source_snapshot->>'correction_id')::uuid
+ where c.session_id=r.session_id and (base.correction_id is null or (c.created_at,c.correction_id)>(base.created_at,base.correction_id))
+$$;
+
 create function custodial_leadership_private.manager_inspection_receipt_v1(r custodial_leadership_private.manager_inspection_results)
 returns jsonb language sql stable security invoker set search_path=pg_catalog set timezone='UTC' as $$
  select jsonb_build_object('id',r.id,'created_at',r.inspected_at,'inspected_at',r.inspected_at,
@@ -73,15 +83,27 @@ returns jsonb language sql stable security invoker set search_path=pg_catalog se
    'score',r.score,'location_score',r.score,'score_scale',r.score_scale,
    'met',r.met,'needs_attention',r.needs_attention,'unverified',r.unverified,'ratings',r.ratings,
    'rubric_version',r.rubric_version,'message',r.message,'follow_up_required',r.follow_up_required,
+   'amendments',amendments.items,
    'delivery_status',case when r.employee_id is null then 'not_applicable'
-    when exists(select 1 from custodial_leadership_private.manager_inspection_messenger_receipts m where m.inspection_id=r.id)
-     then 'sent_to_messenger' else coalesce((
+    when delivery.message_id is not null then 'sent_to_messenger'
+    when amendments.items<>'[]'::jsonb then 'withheld_after_correction'
+    else coalesce((
      select case when j.status='pending' and j.attempts<j.max_attempts then 'queued'
        when j.status='leased' and j.leased_until is not null
          and (j.leased_until>statement_timestamp() or j.attempts<j.max_attempts) then 'queued'
        else 'needs_attention' end
      from public.operational_notification_jobs j where j.job_key='manager-inspection-feedback:'||r.id::text
        and j.job_type='manager_inspection_feedback_v1' and j.source_id=r.id),'needs_attention') end)
+ from (select (select m.message_id from custodial_leadership_private.manager_inspection_messenger_receipts m
+   where m.inspection_id=r.id) message_id) delivery
+ cross join lateral (
+  select coalesce(jsonb_agg(jsonb_build_object('correction_id',c.correction_id,'operation_id',c.operation_id,
+    'amended_at',c.created_at,'manager_id',c.corrected_by_manager_id,'manager_name',c.corrected_by_manager_name_snapshot,
+    'reason',c.reason,'fields',c.changed_fields,'message_disposition',
+    case when delivery.message_id is null then 'withheld_after_correction' else 'original_message_retained' end)
+    order by c.created_at,c.correction_id),'[]') items
+  from custodial_leadership_private.manager_inspection_amendments_v1(r) c
+ ) amendments
 $$;
 
 create function custodial_leadership_private.manager_inspection_history_v1(loc uuid, emp uuid, sess uuid, lim integer)
@@ -162,7 +184,7 @@ end $$;
 create function custodial_leadership_private.manager_inspection_context_v1(loc uuid)
 returns jsonb language plpgsql volatile security invoker set search_path=pg_catalog set timezone='UTC' as $$
 declare area record; cleaner record; check_visit jsonb; cleaning jsonb; evidence jsonb; raw jsonb;
- claims jsonb; binding text; reason text; kind text;
+ claims jsonb; binding text; reason text; kind text; latest_visits jsonb:='[]'; earlier_reports jsonb:='[]';
 begin
  select l.id,l.location_name,lower(coalesce(nullif(l.form_type,''),l.location_type)) kind into area
  from public.locations l where l.id=loc and l.active;
@@ -179,22 +201,48 @@ begin
    and t.current_started_at=s.started_at and t.current_ended_at=s.ended_at
    and not custodial_leadership_private.manager_inspection_archived_v1(s.id,cr.id)
    and cr.response_json->>'work_result'='checked_no_cleaning_needed'
+   and custodial_leadership_private.completion_evidence_v1(s.session_uuid)->'native_exact_receipt_admitted'='true'::jsonb
  order by s.ended_at desc,s.id limit 1;
  -- Unknown historical responses are potential cleanings. They block an
  -- older employee from being credited until the uncertainty is resolved.
- select s.id,s.session_uuid,s.employee_id,s.ended_at,coalesce(s.employee_name_snapshot,e.display_name) employee_name,
-  cr.id completion_id,cr.response_json,count(*) over(partition by greatest(s.ended_at,t.current_ended_at)) peers,
-  (row(t.current_employee_id,t.current_location_id,t.current_device_id,t.current_started_at,t.current_ended_at)
-   is distinct from row(s.employee_id,s.location_id,s.device_id,s.started_at,s.ended_at)) corrected into cleaner
- from public.sessions s join public.completion_responses cr on cr.session_id=s.id join public.employees e on e.id=s.employee_id
- join public.v_custodial_cleaning_session_truth t on t.session_id=s.id
- where (s.location_id=loc or t.current_location_id=loc) and s.status='closed' and s.ended_at is not null
-   and not custodial_leadership_private.manager_inspection_archived_v1(s.id,cr.id)
-   and cr.response_json->>'work_result' is distinct from 'checked_no_cleaning_needed'
- order by greatest(s.ended_at,t.current_ended_at) desc,s.id limit 1;
+ with visits as (
+   select s.id,s.session_uuid,s.employee_id,s.ended_at,coalesce(s.employee_name_snapshot,e.display_name) employee_name,
+     cr.id completion_id,cr.response_json,greatest(s.ended_at,t.current_ended_at) visit_time,
+     t.correction_id,t.current_location_id,t.current_ended_at,t.current_employee_name,
+     (row(t.current_employee_id,t.current_location_id,t.current_device_id,t.current_started_at,t.current_ended_at)
+       is distinct from row(s.employee_id,s.location_id,s.device_id,s.started_at,s.ended_at)) corrected
+   from public.sessions s left join public.completion_responses cr on cr.session_id=s.id
+   left join public.employees e on e.id=s.employee_id
+   join public.v_custodial_cleaning_session_truth t on t.session_id=s.id
+   where (s.location_id=loc or t.current_location_id=loc) and s.status='closed' and s.ended_at is not null
+     and not custodial_leadership_private.manager_inspection_archived_v1(s.id,cr.id)
+     and (cr.response_json->>'work_result' is distinct from 'checked_no_cleaning_needed'
+       or custodial_leadership_private.completion_evidence_v1(s.session_uuid)->'native_exact_receipt_admitted' is distinct from 'true'::jsonb)
+ ), latest as (
+   select * from visits order by visit_time desc fetch first 1 row with ties
+ )
+ select latest.*,count(*) over() peers,
+   jsonb_agg(jsonb_build_object('session_id',id,'employee_name',coalesce(current_employee_name,employee_name),
+     'completed_at',current_ended_at,'at_this_location',current_location_id=loc)) over
+     (order by id rows between unbounded preceding and unbounded following) visits
+ into cleaner from latest order by id limit 1;
  if not found then reason:='no_cleaning';
- elsif cleaner.peers>1 then reason:='ambiguous_cleaning';
- elsif cleaner.corrected then reason:='corrected_completion';
+ elsif cleaner.peers>1 then reason:='ambiguous_cleaning';latest_visits:=cleaner.visits;
+ elsif cleaner.corrected then reason:='corrected_completion';latest_visits:=cleaner.visits;
+ elsif cleaner.completion_id is null then
+   reason:='completion_missing';latest_visits:=cleaner.visits;
+   select coalesce(jsonb_agg(to_jsonb(prior) order by prior.session_id),'[]') into earlier_reports from (
+     select s.id session_id,s.employee_name_snapshot employee_name,s.ended_at completed_at
+     from public.sessions s join public.completion_responses cr on cr.session_id=s.id
+     join public.v_custodial_cleaning_session_truth t on t.session_id=s.id
+     where s.location_id=loc and t.current_location_id=loc and s.status='closed' and s.ended_at<cleaner.visit_time
+       and row(t.current_employee_id,t.current_device_id,t.current_started_at,t.current_ended_at)
+           is not distinct from row(s.employee_id,s.device_id,s.started_at,s.ended_at)
+       and cr.response_json->>'work_result' in ('full','details','selective')
+       and not custodial_leadership_private.manager_inspection_archived_v1(s.id,cr.id)
+       and custodial_leadership_private.completion_evidence_v1(s.session_uuid)->'native_exact_receipt_admitted'='true'::jsonb
+     order by s.ended_at desc fetch first 1 row with ties
+   ) prior;
  else
    evidence:=custodial_leadership_private.completion_evidence_v1(cleaner.session_uuid);
    raw:=evidence->'original_response';
@@ -203,7 +251,7 @@ begin
      or raw is distinct from cleaner.response_json then raise exception using errcode='40001',message='Original completion changed'; end if;
    claims:=custodial_leadership_private.manager_inspection_claims_v1(raw,kind,evidence->>'taxonomy_status');
    cleaning:=jsonb_build_object('session_id',cleaner.id,'session_uuid',cleaner.session_uuid,'completion_id',cleaner.completion_id,
-    'employee_id',cleaner.employee_id,'employee_name',cleaner.employee_name,'completed_at',cleaner.ended_at,
+    'employee_id',cleaner.employee_id,'employee_name',cleaner.employee_name,'completed_at',cleaner.ended_at,'correction_id',cleaner.correction_id,
     'mode',raw->>'work_result','form_type',raw->>'form_type','taxonomy_version',raw#>>'{taxonomy,version}',
     'taxonomy_digest',raw#>>'{taxonomy,digest}','claims',coalesce(claims,'[]'::jsonb),
     'issues',coalesce(raw->'maintenance_issues_found','[]'::jsonb),'notes',coalesce(raw->'note',raw->'notes'),
@@ -216,7 +264,7 @@ begin
    if reason is null then binding:=encode(extensions.digest(convert_to(jsonb_build_array(loc,cleaning)::text,'UTF8'),'sha256'),'hex'); end if;
  end if;
  return jsonb_build_object('location',jsonb_build_object('id',loc,'name',area.location_name,'kind',kind),
-  'cleaning',cleaning,'latest_check',check_visit,'binding',binding,'eligible',reason is null,'reason',reason);
+  'cleaning',cleaning,'earlier_reports',earlier_reports,'latest_visits',latest_visits,'latest_check',check_visit,'binding',binding,'eligible',reason is null,'reason',reason);
 end $$;
 
 
@@ -403,6 +451,7 @@ begin
  return custodial_leadership_private.manager_inspection_operation_v1(actor,(actor->>'claimed_account_id')::uuid,p_action,p_input);
 end $$;
 revoke all on function custodial_leadership_private.manager_inspection_managers_v1(),
+ custodial_leadership_private.manager_inspection_amendments_v1(custodial_leadership_private.manager_inspection_results),
  custodial_leadership_private.manager_inspection_receipt_v1(custodial_leadership_private.manager_inspection_results),
  custodial_leadership_private.manager_inspection_history_v1(uuid,uuid,uuid,integer),
  custodial_leadership_private.manager_inspection_claims_v1(jsonb,text,text),

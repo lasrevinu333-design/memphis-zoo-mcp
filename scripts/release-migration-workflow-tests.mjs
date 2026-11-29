@@ -23,7 +23,7 @@ const captureState=JSON.parse(readFileSync(join(checkout,'release/production-mig
 if(readMigrationReplayPlan(checkout).manifestSha256===inspectionReplayManifestSha256 &&
    captureState.source_binding.source_replay_manifest_sha256==='84ac9ee339abf929a2d50c411b0c69b4cb05699f71fa13ee9ddb17606cd5dabe'){
  check('candidate with additional SQL rejects the previous signed release target',()=>{
-  assert.throws(()=>assertReleaseWorkflowSource(checkout),/capture covers 311 migrations; the candidate contains 321/);
+  assert.throws(()=>assertReleaseWorkflowSource(checkout),/capture covers 311 migrations; the candidate contains 330/);
  });
  const {withCaptured311ReleaseFixture}=await import('./fixtures/captured311-release.mjs');
  await withCaptured311ReleaseFixture(checkout,runCapturedWorkflowTests);

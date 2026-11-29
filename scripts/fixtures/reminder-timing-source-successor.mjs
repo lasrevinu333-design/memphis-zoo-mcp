@@ -44,7 +44,12 @@ export function historicalMigrationNames(root,names){
  if(sha(manifest)===inspectionReplayManifestSha256){
   // Verify every candidate SQL hash before selecting the older fixture.
   readMigrationReplayPlan(root);
-  const inspectionRows=inspectionReplayPredecessor(manifest).append.slice(-2);
+  const retained=new Set([
+   '20261110235223_active_cleaning_dashboard_status_precedence.sql','20261110235651_native_active_session_gps_binding.sql',
+   '20261111160601_active_work_gps_reader_policy.sql','20261111172325_assigned_phone_location.sql',
+   ...overlay.map(item=>item.path.slice('supabase/migrations/'.length))
+  ]);
+  const inspectionRows=inspectionReplayPredecessor(manifest).append.filter(row=>!retained.has(row.name));
   names=names.filter(name=>!inspectionRows.some(row=>row.name===name));
  }
  const extra=new Set(overlay.map(r=>r.path.slice('supabase/migrations/'.length)));

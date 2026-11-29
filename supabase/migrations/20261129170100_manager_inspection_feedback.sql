@@ -40,6 +40,14 @@ begin
   end if;
   select message_id into sent_id from custodial_leadership_private.manager_inspection_messenger_receipts where inspection_id=result.id;
   if sent_id is null then
+    -- The correction writer locks this session before appending a new revision.
+    -- Read the ledger after acquiring the lock so the first send has a definite
+    -- order relative to a correction. A retry of a completed send uses its receipt.
+    perform 1 from public.sessions where id=result.session_id for update;
+    if exists(select 1 from custodial_leadership_private.manager_inspection_amendments_v1(result)) then
+      if job.leased_until<=clock_timestamp() then raise exception 'Inspection feedback lease expired' using errcode='42501'; end if;
+      return jsonb_build_object('inspection_id',result.id,'employee_id',result.employee_id,'disposition','withheld_after_correction');
+    end if;
     -- Resolve exactly the original employee. No fallback to their old device, a
     -- same-name employee, a manager inbox, or the new occupant of a kiosk.
     select u.id into strict recipient from public.msg_users u join public.employees e on e.id=u.employee_id

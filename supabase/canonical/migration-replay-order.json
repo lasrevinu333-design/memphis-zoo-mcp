@@ -1262,6 +1262,18 @@
           "sha256": "21aae942d552b162e024061d34c0fe164adafaa58c6ceb735761f0a2c95a537b"
         },
         {
+          "name": "20261104174218_expired_unconsumed_assigned_activation_closure.sql",
+          "sha256": "acbdbc92b7f30fbbd77c77ba812117362827bb0d91f9edb306dfe0e99017ae6f"
+        },
+        {
+          "name": "20261110061622_custodial_activation_digest_callsite_retention.sql",
+          "sha256": "88e26d3b6c9a11b54c9482880beb282d3af5aa82353ba1dd2115f539fcdab745"
+        },
+        {
+          "name": "20261110081920_custodial_home_reader_projection_scope.sql",
+          "sha256": "0c078554624851d9314a4b3d0a32bc29ac05b31c19667c8ed61c01cc81ca44f1"
+        },
+        {
           "name": "20261110235223_active_cleaning_dashboard_status_precedence.sql",
           "sha256": "155cdc57039955cb05988ae6de620e8c2329a5364635fce92d2139a005aab98b"
         },
@@ -1270,20 +1282,40 @@
           "sha256": "4e2e53ccb2e98159900febcf9f03cf04718daa6a4353029f570576937fa7ae0c"
         },
         {
+          "name": "20261111024546_memphis_native_schedule_format.sql",
+          "sha256": "d27a71d115b5ec248362a86340337e743ecfeeb698fabcc7a24951f4cafda253"
+        },
+        {
           "name": "20261111160601_active_work_gps_reader_policy.sql",
           "sha256": "7f6eee0ea560ac796e3b6975a689eeb8bfa892cddade1024ff7ace4334d6650a"
         },
         {
-          "name": "20261111172325_assigned_phone_location.sql",
-          "sha256": "6bbbf5492f9e33a850935118feec0cdab4ac8e80218df934371e454b04875ca6"
+          "name": "20261113221252_custodial_manual_event_cohort_intake.sql",
+          "sha256": "0b3967d4feab8329f98bfe56007048f2417e6f9592cbe923a9565893518732ab"
+        },
+        {
+          "name": "20261113225512_custodial_native_departure_v2_qualified.sql",
+          "sha256": "1e4054e0957f6b4fa3e1eda5a3dcf9b42ec33e8eabd9db4a9579c0e8d6763c70"
         },
         {
           "name": "20261113132242_native_provider_best_effort_timing.sql",
           "sha256": "c92c06fd99e141a758846dfb69f045fd26415ef84f4a3f49d298f1f77c1aa5bc"
         },
         {
+          "name": "20261111172325_assigned_phone_location.sql",
+          "sha256": "6bbbf5492f9e33a850935118feec0cdab4ac8e80218df934371e454b04875ca6"
+        },
+        {
           "name": "20261113164433_approved_manual_exact_shift_count_compatibility.sql",
           "sha256": "07f9e9b3fd84273578cee74fcfde65b4babb7195614d1a2a2850863c46ed132a"
+        },
+        {
+          "name": "20261114005000_custodial_messenger_contact_directory_qualified.sql",
+          "sha256": "a65e6e8baff42fc5e1427b7c66f181c3f23ea5b17b671894f4bf94acc6093d82"
+        },
+        {
+          "name": "20261114045933_custodial_basecamp_birthday_work_qualified.sql",
+          "sha256": "e34fee0d8f422585e2ced31e4ed472e531f13e0ca8eff72c115986568ecf3383"
         },
         {
           "name": "20261115094558_manual_off_day_phone_targets.sql",
@@ -1294,12 +1326,16 @@
           "sha256": "79dc01a924668455a4438e11fc644a290e7caad8f39bdacf211548b363c99e8b"
         },
         {
+          "name": "20261122145828_custodial_messenger_direct_open_v82.sql",
+          "sha256": "a8db20178acede676f293afb6de21b0af23f297ce3809a40425aabdb3d89f29a"
+        },
+        {
           "name": "20261129170000_manager_inspections.sql",
-          "sha256": "849f475025f623f22c0f32df4ca1d3dc0aad9d7a49688af82ec28e1a7113ade9"
+          "sha256": "ef086ca41e286c2027fc863f835b4e6f1ac5cb6ae27dd1a5a8e0cffbf6cebe27"
         },
         {
           "name": "20261129170100_manager_inspection_feedback.sql",
-          "sha256": "fc67058226c5ee01b517ae30cab124f5131090f2b3e6d665d9d2fcd0f8e614da"
+          "sha256": "c7bbbe047eb2364a0ada74a50096cb5d7f29401d973cdc18664f64d45ce14249"
         }
       ]
     }

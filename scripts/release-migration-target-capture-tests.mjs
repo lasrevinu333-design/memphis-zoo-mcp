@@ -26,8 +26,8 @@ for(const [name,change]of [['wrong run',x=>x.runId='124'],['stopped',x=>x.metada
 const declaredState=JSON.parse(fs.readFileSync(join(root,'release/production-migration-state.json')));
 const inspectionPlan=readTargetCaptureSourceClosure(root);
 run('exact inspection source qualifies for isolated capture with the signed predecessor retained',()=>{
- assert.equal(inspectionPlan.canonical_source_count,321);
- assert.equal(inspectionPlan.inspection_append.append.length,10);
+ assert.equal(inspectionPlan.canonical_source_count,330);
+ assert.equal(inspectionPlan.inspection_append.append.length,19);
  assert.equal(inspectionPlan.inspection_append.production_execution_authorized,false);
  assert.equal(inspectionPlan.runtime_admission,false);
  assertTargetCapturePendingPlan(inspectionPlan.pending,declaredState.pending_migrations,inspectionPlan);
@@ -37,7 +37,7 @@ run('changed inspection SQL, a copied closure, and the earlier release capture c
  const changed=structuredClone(inspectionPlan.pending);changed.at(-1).sha256='f'.repeat(64);
  assert.throws(()=>assertTargetCapturePendingPlan(changed,declaredState.pending_migrations,inspectionPlan));
  assert.throws(()=>assertTargetCapturePendingPlan(inspectionPlan.pending,declaredState.pending_migrations,structuredClone(inspectionPlan)));
- assert.throws(()=>assertReleaseWorkflowSource(root),/capture covers 311 migrations; the candidate contains 321/);
+ assert.throws(()=>assertReleaseWorkflowSource(root),/capture covers 311 migrations; the candidate contains 330/);
 });
 await withCurrentMigrationSourceFixture(root,311,async fixtureRoot=>{
 const actualPlan=bindExistingPostgresForwardSources(fixtureRoot,readMigrationReplayPlan(fixtureRoot).files.slice(134).map((file,i)=>({order:i+1,file,phase:file.slice(15,-4),source_migration_version:file.slice(0,14),sha256:sha(fs.readFileSync(join(fixtureRoot,'supabase/migrations',file)))})));

@@ -45,10 +45,25 @@ test('inspection candidate keeps the captured 311-file prefix and orders both in
  const tail=manifest.phases.at(-1).files.splice(-(plan.files.length-baseline));
  assert.equal(hash(JSON.stringify(manifest,null,2)+'\n'),prior.source_binding.source_replay_manifest_sha256);
  assert.deepEqual(tail.map(row=>row.name),[
-  '20261110235223_active_cleaning_dashboard_status_precedence.sql','20261110235651_native_active_session_gps_binding.sql',
-  '20261111160601_active_work_gps_reader_policy.sql','20261111172325_assigned_phone_location.sql',
-  '20261113132242_native_provider_best_effort_timing.sql','20261113164433_approved_manual_exact_shift_count_compatibility.sql',
-  '20261115094558_manual_off_day_phone_targets.sql','20261115133604_native_alert_generation_pending.sql',
-  '20261129170000_manager_inspections.sql','20261129170100_manager_inspection_feedback.sql']);
- assert.equal(plan.files.length,321);
+  '20261104174218_expired_unconsumed_assigned_activation_closure.sql',
+  '20261110061622_custodial_activation_digest_callsite_retention.sql',
+  '20261110081920_custodial_home_reader_projection_scope.sql',
+  '20261110235223_active_cleaning_dashboard_status_precedence.sql',
+  '20261110235651_native_active_session_gps_binding.sql',
+  '20261111024546_memphis_native_schedule_format.sql',
+  '20261111160601_active_work_gps_reader_policy.sql',
+  '20261113221252_custodial_manual_event_cohort_intake.sql',
+  '20261113225512_custodial_native_departure_v2_qualified.sql',
+  '20261113132242_native_provider_best_effort_timing.sql',
+  '20261111172325_assigned_phone_location.sql',
+  '20261113164433_approved_manual_exact_shift_count_compatibility.sql',
+  '20261114005000_custodial_messenger_contact_directory_qualified.sql',
+  '20261114045933_custodial_basecamp_birthday_work_qualified.sql',
+  '20261115094558_manual_off_day_phone_targets.sql',
+  '20261115133604_native_alert_generation_pending.sql',
+  '20261122145828_custodial_messenger_direct_open_v82.sql',
+  '20261129170000_manager_inspections.sql',
+  '20261129170100_manager_inspection_feedback.sql',
+ ]);
+ assert.equal(plan.files.length,330);
 });

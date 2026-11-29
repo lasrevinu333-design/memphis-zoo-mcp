@@ -4,6 +4,18 @@ import {createHash} from 'node:crypto';
 const FILE=/^[0-9]{14}_[a-zA-Z0-9_]+\.sql$/,HASH=/^[a-f0-9]{64}$/,COMMIT=/^[a-f0-9]{40}$/;
 const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
 function failure(message){throw Object.assign(new Error(message),{code:'migration_replay_order_invalid'});}
+// Original source filenames are used by their owning suites. In this exact
+// successor only, the installed ledger orders the eight independently dated files.
+const installedVersions=new Map([
+ ['20261110235223_active_cleaning_dashboard_status_precedence.sql','20261110235315'],
+ ['20261110235651_native_active_session_gps_binding.sql','20261110235935'],
+ ['20261111160601_active_work_gps_reader_policy.sql','20261111161430'],
+ ['20261113132242_native_provider_best_effort_timing.sql','20261113225605'],
+ ['20261111172325_assigned_phone_location.sql','20261113225713'],
+ ['20261113164433_approved_manual_exact_shift_count_compatibility.sql','20261113225746'],
+ ['20261115094558_manual_off_day_phone_targets.sql','20261115101824'],
+ ['20261115133604_native_alert_generation_pending.sql','20261115162648'],
+]);
 /** Exact full reconstruction order, never a claim that migrations were applied. */
 export function readMigrationReplayPlan(root=process.cwd()){
  root=resolve(root);const dir=join(root,'supabase/migrations'),manifestPath=join(root,'supabase/canonical/migration-replay-order.json');
@@ -16,15 +28,17 @@ export function readMigrationReplayPlan(root=process.cwd()){
   ||doc.phases[0]?.kind!=='verified_main_source_prefix'||doc.phases[1]?.kind!=='forward_source_after_prefix'
   ||(paired&&(!COMMIT.test(doc.integration_base_source_commit||'')||doc.phases[2]?.kind!=='paired_native_alert_source_after_current_forward'))
   ||doc.production_execution_authorized!==false)failure('Migration replay manifest has an unsupported scope.');
+ const useInstalledOrder=sha(bytes)===inspectionReplayManifestSha256;
  const ordered=[],seen=new Set();
  for(const phase of doc.phases){
   if(!Array.isArray(phase.files)||!phase.files.length||phase.files.length>1024)failure('Migration phase is empty or oversized.');let previous='';
   for(const item of phase.files){
+   const orderKey=(useInstalledOrder && installedVersions.get(item?.name)) || item?.name;
    if(!item||Object.keys(item).sort().join(',')!=='name,sha256'||!FILE.test(item.name||'')||!HASH.test(item.sha256||'')
-    ||seen.has(item.name)||item.name<=previous)failure('Migration phase contains a duplicate, invalid or unordered filename.');
+    ||seen.has(item.name)||orderKey<=previous)failure('Migration phase contains a duplicate, invalid or unordered filename.');
    const file=join(dir,item.name);let st;try{st=lstatSync(file);}catch{failure('A source migration is missing.');}
    if(!st.isFile()||st.isSymbolicLink()||st.size>16*1024*1024||sha(readFileSync(file))!==item.sha256)failure('A source migration differs from its declared bytes: '+item.name);
-   previous=item.name;seen.add(item.name);ordered.push(item.name);
+   previous=orderKey;seen.add(item.name);ordered.push(item.name);
   }
  }
  if(present.length!==ordered.length||present.some(name=>!seen.has(name)))failure('The replay manifest omits or adds a migration.');
@@ -33,13 +47,13 @@ export function readMigrationReplayPlan(root=process.cwd()){
 export function migrationReplayNames(root=process.cwd()){return [...readMigrationReplayPlan(root).files];}
 
 
-// The two inspection migrations follow eight earlier forward migrations. Keep
+// The inspection migrations follow the complete installed 413–429 history. Keep
 // the original 311-file capture independently verifiable, including its bytes.
-export const inspectionReplayManifestSha256='f106d2eea82b5b9bd46471484b3d5b1028c2d21896318d41e8cc82d8f57d0bd9';
+export const inspectionReplayManifestSha256='ee444398b9b6600264d123d98a0c95d59b53257074fc2f774ef8da506022e65c';
 export function inspectionReplayPredecessor(bytes){
  if(sha(bytes)!==inspectionReplayManifestSha256)failure('Inspection replay manifest has changed.');
  const manifest=JSON.parse(bytes);
- const append=manifest.phases.at(-1).files.splice(-10);
+ const append=manifest.phases.at(-1).files.splice(-19);
  const predecessor=Buffer.from(JSON.stringify(manifest,null,2)+'\n');
  if(sha(predecessor)!=='84ac9ee339abf929a2d50c411b0c69b4cb05699f71fa13ee9ddb17606cd5dabe')failure('Inspection replay predecessor differs from the captured source.');
  return {predecessor,append};

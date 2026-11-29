@@ -54,11 +54,15 @@ create function public.custodial_canonical_utc_millis(stamp timestamptz) returns
 create table public.foundation_removal_archive(source_table text,source_id text);
 create schema archive;
 create table archive.removed_operational_test_rows(source_table text,source_id text);
-create table public.custodial_session_corrections(session_id uuid primary key references public.sessions,employee_id uuid,location_id uuid,device_id uuid,started_at timestamptz,ended_at timestamptz);
-create view public.v_custodial_cleaning_session_truth as select s.id session_id,
+create table public.custodial_session_corrections(session_id uuid references public.sessions,employee_id uuid,location_id uuid,device_id uuid,started_at timestamptz,ended_at timestamptz,
+ correction_id uuid primary key default gen_random_uuid(),operation_id uuid unique default gen_random_uuid(),created_at timestamptz not null default clock_timestamp(),
+ corrected_by_manager_id uuid,corrected_by_manager_name_snapshot text,reason text,changed_fields text[]);
+create view public.v_custodial_cleaning_session_truth as select s.id session_id,c.correction_id,
+ coalesce((select e.display_name from public.employees e where e.id=c.employee_id),s.employee_name_snapshot) current_employee_name,
  coalesce(c.employee_id,s.employee_id) current_employee_id,coalesce(c.location_id,s.location_id) current_location_id,
  coalesce(c.device_id,s.device_id) current_device_id,coalesce(c.started_at,s.started_at) current_started_at,
- coalesce(c.ended_at,s.ended_at) current_ended_at from public.sessions s left join public.custodial_session_corrections c on c.session_id=s.id;
+ coalesce(c.ended_at,s.ended_at) current_ended_at from public.sessions s left join lateral
+ (select * from public.custodial_session_corrections where session_id=s.id order by created_at desc,correction_id desc limit 1) c on true;
 
 create schema custodial_dr;
 create function public.custodial_begin_application_mutation() returns void language plpgsql as $$

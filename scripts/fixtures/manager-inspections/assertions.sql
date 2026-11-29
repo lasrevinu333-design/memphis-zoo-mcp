@@ -20,6 +20,11 @@ begin
  assert custodial_leadership_private.manager_inspection_claims_v1(jsonb_build_object('form_type','restroom','work_result','details','services_performed',jsonb_build_array(chr(160))),'restroom',null) is null;
  ctx:=fixture_context(21); assert ctx->'eligible'='true'::jsonb and length(ctx->>'binding')=64;
  assert ctx#>>'{cleaning,employee_name}'='Cleaner A' and ctx#>>'{latest_check,employee_name}'='Checker B';
+ update public.custodial_offline_reconciliation_records set state='pending' where session_id=fixture_inspection_id(42);
+ answer:=fixture_context(21);
+ assert answer->>'reason'='completion_unverified' and answer->>'binding' is null and answer->>'latest_check' is null;
+ update public.custodial_offline_reconciliation_records set state='committed' where session_id=fixture_inspection_id(42);
+ assert (fixture_context(21)->>'eligible')::boolean;
  assert ctx#>>'{cleaning,session_uuid}'='restroom/native:opaque v1' and ctx#>>'{cleaning,claims,2,id}'='OTHER';
  assert ctx#>>'{cleaning,claims,2,label}'='Hand-cleaned the display edge' and ctx#>>'{history,0,rubric_version}'='custodial-v1';
  assert jsonb_array_length(fixture_context(22)#>'{cleaning,claims}')=1 and fixture_context(22)#>>'{cleaning,mode}'='full';
@@ -111,7 +116,8 @@ begin
  insert into public.foundation_removal_archive values('public.completion_responses',fixture_inspection_id(51)::text);
  assert fixture_context(21)->>'reason'='no_cleaning';delete from public.foundation_removal_archive;
  update public.sessions set ended_at=(select ended_at from public.sessions where id=fixture_inspection_id(41)),location_id=fixture_inspection_id(21) where id=fixture_inspection_id(43);
- assert fixture_context(21)->>'reason'='ambiguous_cleaning';
+ answer:=fixture_context(21);
+ assert answer->>'reason'='ambiguous_cleaning' and jsonb_array_length(answer->'latest_visits')=2 and answer->>'binding' is null;
  update public.sessions set location_id=fixture_inspection_id(22) where id=fixture_inspection_id(43);
  update public.custodial_offline_reconciliation_records set original_employee_id=fixture_inspection_id(32) where session_id=fixture_inspection_id(41);
  assert fixture_context(21)->>'reason'='completion_unverified'; update public.custodial_offline_reconciliation_records set original_employee_id=fixture_inspection_id(31) where session_id=fixture_inspection_id(41);
@@ -123,6 +129,19 @@ begin
  assert (fixture_context(21)->>'eligible')::boolean;
  perform fixture_reject('submit',location_draft,'40001');
  assert fixture_named('lookup',jsonb_build_object('operation_id',fixture_inspection_id(83)))='{"found":false}';
+ -- A newer closed visit may still acquire its original response. No score or
+ -- feedback may be tied to the older employee while that visit is unresolved.
+ insert into public.sessions select fixture_inspection_id(45),'missing-completion',fixture_inspection_id(21),fixture_inspection_id(32),
+   'Checker B',fixture_inspection_id(61),'closed',now()-interval '30 minutes',now()-interval '10 minutes','missing-client';
+ answer:=fixture_context(21);
+ assert answer->>'reason'='completion_missing' and answer->>'binding' is null
+   and answer#>>'{latest_visits,0,employee_name}'='Checker B' and answer#>>'{latest_visits,0,at_this_location}'='true'
+   and answer#>>'{earlier_reports,0,employee_name}'='Cleaner A';
+ perform fixture_reject('submit',body||jsonb_build_object('operation_id',fixture_inspection_id(84)),'40001');
+ answer:=fixture_named('submit',location_draft);
+ assert answer->>'delivery_status'='not_applicable' and answer->>'message' is null;
+ assert not exists(select 1 from public.operational_notification_jobs where source_id in(fixture_inspection_id(83),fixture_inspection_id(84)));
+ delete from public.sessions where id=fixture_inspection_id(45);
  update public.sessions set started_at=started_at-interval '2 days',ended_at=ended_at-interval '2 days' where id=fixture_inspection_id(41);
  update public.custodial_offline_actor_contexts set started_at=started_at-interval '2 days',native_completed_at=native_completed_at-interval '2 days' where context_id=fixture_inspection_id(141);
  update public.custodial_offline_scan_event_evidence set event_payload=jsonb_set(event_payload,'{scanned_at}',to_jsonb(public.custodial_canonical_utc_millis((select ended_at from public.sessions where id=fixture_inspection_id(41))))) where session_id=fixture_inspection_id(41);

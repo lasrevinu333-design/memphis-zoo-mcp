@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import {execFile, execFileSync} from 'node:child_process';
 import {promisify} from 'node:util';
+import {inspectionPredecessorFixture} from './fixtures/manager-inspection-release-predecessors.mjs';
+import {fileURLToPath} from 'node:url';
 import {randomUUID, createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {setTimeout as delay} from 'node:timers/promises';
@@ -77,6 +79,10 @@ if (process.argv[2]==='--print-bootstrap') {
     assert.equal(received.score_scale,10);
     assert.equal(run(db,"select count(*) from public.operational_notification_jobs where source_id=fixture_inspection_id(96);").trim(),'1');
     assert.equal(run(db,"select count(*) from custodial_leadership_private.manager_inspection_results where id=fixture_inspection_id(96);").trim(),'1');
+    const transitions='inspection_fixture_predecessors';
+    run('postgres','create database '+transitions);
+    run(transitions,inspectionPredecessorFixture(fileURLToPath(new URL('..',import.meta.url))));
+    console.log('PASS complete provider timing and manual shift-count SQL on 6 and 8 exact predecessor inputs; rollback restored every fixture inventory row, routine, owner, ACL and ALWAYS guard');
     console.log('MANAGER_INSPECTION_DATABASE_FIXTURES_PASS');
   } catch(error) {
     process.stderr.write(String(error.stderr||error.message).slice(-5500)+'\n');process.exitCode=1;

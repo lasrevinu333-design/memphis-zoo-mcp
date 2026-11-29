@@ -45,14 +45,14 @@ await test('maintained ordinary restore canonical formatting is exactly retained
 });
 const canonicalPlan=manifest.plan.map(x=>({order:x.order,file:x.file,source_migration_version:x.file.slice(0,14),sha256:x.canonical_sha256}));
 const actualPlan=bindExistingPostgresForwardSources(root,canonicalPlan);
-const current177=bindExistingPostgresForwardSources(root,readMigrationReplayPlan(root).files.slice(134).map((file,index)=>({
+const currentPlan=bindExistingPostgresForwardSources(root,readMigrationReplayPlan(root).files.slice(134).map((file,index)=>({
  order:index+1,file,phase:file.slice(15,-4),source_migration_version:file.slice(0,14),sha256:createHash('sha256').update(read('supabase/migrations/'+file)).digest('hex'),
 })));
-await test('exact closed311/177 plan preserves all original235 comparison obligations',()=>{
- assert.equal(current177.length,177);assert.deepEqual(validateOriginal235PreservationPlan(root,current177),manifest);
+await test('exact current replay plan preserves all original235 comparison obligations',()=>{
+ assert.equal(currentPlan.length,readMigrationReplayPlan(root).forwardCount);assert.deepEqual(validateOriginal235PreservationPlan(root,currentPlan),manifest);
 });
 for(const mutation of [p=>p.at(-1).sha256='0'.repeat(64),p=>p.at(-1).phase='unknown',p=>p.at(-1).forward_source={},p=>p[160].sha256='0'.repeat(64),p=>p.push({...p.at(-1)})]){
- await test('compact preservation rejects changed tail, prefix, execution profile or extra migration',()=>{const p=structuredClone(current177);mutation(p);assert.throws(()=>validateOriginal235PreservationPlan(root,p));});
+ await test('compact preservation rejects changed tail, prefix, execution profile or extra migration',()=>{const p=structuredClone(currentPlan);mutation(p);assert.throws(()=>validateOriginal235PreservationPlan(root,p));});
 }
 await test('all160 actual source inputs admitted through shipping dualhash resolver',()=>{
  validateOriginal235PreservationPlan(root,actualPlan);
@@ -74,10 +74,10 @@ await test('approved Q07 compares every native field and every row except the tw
  assert.throws(()=>compileApprovedOffsiteComparison({...t,schema:'auth'}));
  assert.throws(()=>compileApprovedOffsiteComparison({...t,columns:t.columns.slice(1)}));
  assert.equal(planIncludesApprovedOffsiteRepair(actualPlan),false);
- assert.equal(planIncludesApprovedOffsiteRepair(current177.slice(0,170)),true);
- assert.equal(planIncludesApprovedOffsiteRepair(current177),true);
+ assert.equal(planIncludesApprovedOffsiteRepair(currentPlan.slice(0,170)),true);
+ assert.equal(planIncludesApprovedOffsiteRepair(currentPlan),true);
  for(const mutate of [p=>p[169].sha256='0'.repeat(64),p=>p[169].order=171,p=>p[169].forward_source={},p=>p.push({...p[169]})]){
-  const p=structuredClone(current177);mutate(p);assert.throws(()=>planIncludesApprovedOffsiteRepair(p));
+  const p=structuredClone(currentPlan);mutate(p);assert.throws(()=>planIncludesApprovedOffsiteRepair(p));
  }
  assert.ok(module.includes("assert.equal(row.source_eligible,'1');assert.equal(row.current_eligible,'1');assert.equal(row.invalid_transformation,'0')"));
  const ordinary=compileOriginalTableComparison(t);assert.ok(!ordinary.includes('Q07_APPROVED_MIGRATION_TIME'),'Historical plans keep their exact original row comparison');
