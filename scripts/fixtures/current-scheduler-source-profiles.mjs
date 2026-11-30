@@ -9,12 +9,12 @@ assert.ok(bytes.length<=1024*1024);assert.equal(sha(bytes),'1d832c27a0e59a2804e9
 const document=JSON.parse(bytes);assert.equal(document.schema,'custodial.current-scheduler-retained-source-deltas.v1');
 assert.equal(document.profiles.length,15);assert.equal(new Set(document.profiles.map(row=>row.profile)).size,15);
 const implementationBytes=readFileSync(new URL('./current-scheduler-implementation-source-successors.json',import.meta.url));
-assert.ok(implementationBytes.length<=256*1024);assert.equal(sha(implementationBytes),'0d525297806b6e54d5a3dcb5a1e9d2028b03e3c2f8cb2a905c5b1dc0c8df3652');
-const implementations=JSON.parse(implementationBytes);assert.equal(implementations.schema,'custodial.test-only-exact-implementation-source-successors.v1');assert.equal(implementations.profiles.length,2);
+assert.ok(implementationBytes.length<=256*1024);assert.equal(sha(implementationBytes),'dba4a3949b7e8c87676e12340c93fd163eeab090f14e946f8cc8eaaf76a305ee');
+const implementations=JSON.parse(implementationBytes);assert.equal(implementations.schema,'custodial.test-only-exact-implementation-source-successors.v1');assert.equal(implementations.profiles.length,3);
 export function restoreSchedulerProofSource(profile,source){
  assert.equal(typeof profile,'string');assert.equal(typeof source,'string');
  const row=document.profiles.find(value=>value.profile===profile);assert.ok(row,'explicit retained Source profile required');
- // Restore only these two complete, hash-bound implementation successors
+ // Restore only these complete, hash-bound implementation successors
  // to their preserved Git ancestors before the immutable15 historical proofs.
  const implementation=implementations.profiles.find(value=>value.profile===profile&&value.current_sha256===sha(source));
  if(implementation){

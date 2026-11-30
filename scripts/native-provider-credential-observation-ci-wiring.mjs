@@ -29,7 +29,19 @@ function validate(source,actual,files){
 }
 export function verifyCredentialObservationWiring(source,root){
  const actual=readFileSync(resolve(root,'scripts/native-provider-credential-observation-ci-tests.mjs'),'utf8');
- const files=Object.fromEntries(Object.keys(pins).map(p=>{const source=readFileSync(resolve(root,p),'utf8');return[p,p==='src/auth/device-credential-auth.js'?restoreSchedulerProofSource('NATIVE_CURRENT_DEVICE_FULL_SOURCE_FOR_RETAINED_WIRING',source):p==='scripts/native-provider-credential-observation-http-tests.mjs'?restoreSchedulerProofSource('NATIVE_CURRENT_HTTP_SELECTED_DEVICE_PIN',source):source];}));
+ const files={};
+ for(const path of Object.keys(pins)){
+  let text=readFileSync(resolve(root,path),'utf8');
+  if(path==='src/request-json-parser.js'){
+   assert.equal(sha(text),'b26bda8e6bd9840f4e2853e1c3999df2bab4b87a6ba24225ff72b2b34f015250');
+   text=readFileSync(new URL('./fixtures/retained-observation-request-parser.txt',import.meta.url),'utf8');
+  }else if(path==='src/auth/device-credential-auth.js'){
+   text=restoreSchedulerProofSource('NATIVE_CURRENT_DEVICE_FULL_SOURCE_FOR_RETAINED_WIRING',text);
+  }else if(path==='scripts/native-provider-credential-observation-http-tests.mjs'){
+   text=restoreSchedulerProofSource('NATIVE_CURRENT_HTTP_SELECTED_DEVICE_PIN',text);
+  }
+  files[path]=text;
+ }
  const prior=validate(source,actual,files);let hostile=0;
  for(const replacement of ['', '// '+statement,statement+'\n'+statement,'if(false){'+statement+'}',statement.replace('await ',''),statement.replace(');',').catch(()=>{});')]){
   assert.throws(()=>validate(source.replace(statement,replacement),actual,files));hostile++;
