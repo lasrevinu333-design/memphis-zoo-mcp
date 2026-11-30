@@ -21,6 +21,7 @@ on:
           - backup_only
           - target_capture
           - reviewed_target_capture
+          - archive_schema_readback
       reviewed_disposition_sha256:
         description: Exact issued Root nine-discrepancy disposition digest, required only for reviewed_target_capture
         required: false
@@ -400,7 +401,7 @@ jobs:
       github.actor == 'lasrevinu333-design' && github.triggering_actor == github.actor &&
       github.event_name == 'workflow_dispatch' && github.run_attempt == '1' &&
       inputs.backup_run_id == '41769104306' && !inputs.official_local_storage_provider &&
-      ((inputs.rehearsal_scope == 'target_capture' && inputs.reviewed_disposition_sha256 == '') ||
+      (((inputs.rehearsal_scope == 'target_capture' || inputs.rehearsal_scope == 'archive_schema_readback') && inputs.reviewed_disposition_sha256 == '') ||
        (inputs.rehearsal_scope == 'reviewed_target_capture' && inputs.reviewed_disposition_sha256 == 'fbb35d8a6cd822f7191ad816d04e6392caaa604da44b24385b46f98f15b4fd26'))
     runs-on: custodial-foundation-isolated
     timeout-minutes: 60

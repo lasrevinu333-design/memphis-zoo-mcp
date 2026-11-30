@@ -43,7 +43,7 @@ if [[ "$mode" == reviewed_target_capture ]]; then
   test "${REVIEWED_DISPOSITION_SHA256:-}" = "$capture_review"
   bundle=$(select_input source.bundle manager-inspections-e613018.bundle 5117983 "$bundle_digest")
 else
-  test "$mode" = target_capture
+  [[ "$mode" == target_capture || "$mode" == archive_schema_readback ]]
 fi
 if [[ $# == 1 && $1 == --check-input ]]; then
   echo 'The isolated runner verified the staged input.'
@@ -128,6 +128,12 @@ test "$ledger_count" = 235 && test "$head" = 20261021111917 || exit 1
 test "$ledger_hash" = 2f80104d2f1fe54a6604c2c84436f823b1a78542bc4ba3d7975236951db93b66
 node scripts/production-backup-rehearsal-scope.mjs source-binding >>"$log" 2>&1
 echo 'The archive signature, original producer, and 235 ledger entries match.'
+if [[ "$mode" == archive_schema_readback ]]; then
+  stage=authenticated-schema-readback
+  node scripts/retained-digest-archive-readback.mjs >"$work/schema-readback.json" 2>>"$log"
+  seal_report "$work/schema-readback.json" schema-readback.cms
+  exit 0
+fi
 stage=postgres
 docker pull "$image" >>"$log" 2>&1
 container_id="$(docker run -d --name "$container" --tmpfs /var/lib/postgresql/data:rw,size=1g \
