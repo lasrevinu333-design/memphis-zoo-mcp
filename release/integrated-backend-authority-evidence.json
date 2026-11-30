@@ -200,7 +200,7 @@
       {
         "path": ".github/workflows/production-backup-migration-rehearsal.yml",
         "mode": "100644",
-        "object_id": "55cc157b9c7e976478ba3ab11ddf6251571646dc"
+        "object_id": "40fa335782153491b55cef88aa6ac0caf1765bc7"
       },
       {
         "path": ".github/workflows/production-database-credential-bridge.yml",
@@ -2770,7 +2770,7 @@
       {
         "path": "scripts/ci-workflow-contract-tests.mjs",
         "mode": "100644",
-        "object_id": "7a91adfa6ab5b60d595c511c31cebc7a8b55b0ff"
+        "object_id": "3fe6b136bed1978c708aca75445ee78f83913078"
       },
       {
         "path": "scripts/cleaning-identity-gps-database-tests.mjs",
@@ -3200,7 +3200,7 @@
       {
         "path": "scripts/diagnose-retained-inspection-backup.sh",
         "mode": "100644",
-        "object_id": "963621d00d83703d53f244f913123a7bc3b7c83c"
+        "object_id": "185d16f668dc83493dd6af8d4524d88bc27c6e4a"
       },
       {
         "path": "scripts/disaster-recovery-archive-tests.mjs",
@@ -3645,7 +3645,7 @@
       {
         "path": "scripts/fixtures/current-scheduler-implementation-source-successors.json",
         "mode": "100644",
-        "object_id": "664a594448fa0785627c5e068c56513252472888"
+        "object_id": "9316e58c5a0f359fc347203a623569fd056ba931"
       },
       {
         "path": "scripts/fixtures/current-scheduler-source-profile-deltas.json",
@@ -3660,7 +3660,7 @@
       {
         "path": "scripts/fixtures/current-scheduler-source-profiles.mjs",
         "mode": "100644",
-        "object_id": "5be6351ad8b8f53cca9bc22a9fbc36565eaf1e99"
+        "object_id": "f28c86d5874f5c2f8a15b02aee1bf10ebd3c226a"
       },
       {
         "path": "scripts/fixtures/current309-final-uncertainty-counterpart.json",
@@ -6166,6 +6166,11 @@
         "path": "scripts/restroom-rebalance-route-tests.mjs",
         "mode": "100644",
         "object_id": "a13221457d2e23a6b1c6984176184eca58027552"
+      },
+      {
+        "path": "scripts/retained-digest-archive-readback.mjs",
+        "mode": "100644",
+        "object_id": "3753b0db5f7dcfb933a104fca5bf6d34c52ff948"
       },
       {
         "path": "scripts/retained-inspection-disposition.mjs",
@@ -11423,7 +11428,7 @@
         "object_id": "017e9f51b1e7e62fbf534830224101a49cfde99b"
       }
     ],
-    "authority_path_count": 2259,
+    "authority_path_count": 2260,
     "migration_path_count": 311,
     "generated_evidence_excluded_path": "release/integrated-backend-authority-evidence.json",
     "binding": "The executable cutover gate verifies one external Ed25519-signed release attestation, deterministically enumerates every tracked entry in its exact backend tree, rejects non-regular or symlink authority entries and forbidden index flags, compares every worktree byte sequence and mode with its exact tree blob and mode, and separately verifies this generated evidence file against the signed digest and exact tree blob."
