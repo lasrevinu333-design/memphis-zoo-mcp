@@ -2784,12 +2784,12 @@
       {
         "path": "scripts/backup-capture-lineage-tests.mjs",
         "mode": "100644",
-        "object_id": "244487e6db04ad8cb78e69355a75bdd9fcb76ef1"
+        "object_id": "2b786d847c471b146c34b03aa13993ed5147900d"
       },
       {
         "path": "scripts/backup-capture-lineage.mjs",
         "mode": "100644",
-        "object_id": "a0a3491929c688cb2dc0b1f2aefb70d3804d6bc6"
+        "object_id": "33d04aa83f0b81fb6b659b430ae34d3f12727bf8"
       },
       {
         "path": "scripts/backup-release-schema-binding-tests.mjs",
@@ -3782,9 +3782,14 @@
         "object_id": "8e15814a5957d324ac9b05b1a91cff70f9ccacb9"
       },
       {
+        "path": "scripts/fixtures/build52-source311-schema-alignment-input.json",
+        "mode": "100644",
+        "object_id": "ab33f089961d98e26478800bcff29ffd26389207"
+      },
+      {
         "path": "scripts/fixtures/captured311-release.mjs",
         "mode": "100644",
-        "object_id": "7fbd05e106f5dc557f955c32c39219a55faf061a"
+        "object_id": "a18346a8aaa41a43b373dd8a1199441b1c9cd457"
       },
       {
         "path": "scripts/fixtures/cohort-places-feedback-database-regression.sql",
@@ -5694,7 +5699,7 @@
       {
         "path": "scripts/integrated-backend-authority-cutover-check.mjs",
         "mode": "100644",
-        "object_id": "83149fa18b0a6e3269ca37937cfe5cc951212f6e"
+        "object_id": "c1c652c232a7fb8ca8dc88914cdd21102ce20d89"
       },
       {
         "path": "scripts/integrated-backend-authority-release-provenance-tests.mjs",
@@ -13097,7 +13102,7 @@
         "object_id": "017e9f51b1e7e62fbf534830224101a49cfde99b"
       }
     ],
-    "authority_path_count": 2595,
+    "authority_path_count": 2596,
     "migration_path_count": 330,
     "generated_evidence_excluded_path": "release/integrated-backend-authority-evidence.json",
     "binding": "The executable cutover gate verifies one external Ed25519-signed release attestation, deterministically enumerates every tracked entry in its exact backend tree, rejects non-regular or symlink authority entries and forbidden index flags, compares every worktree byte sequence and mode with its exact tree blob and mode, and separately verifies this generated evidence file against the signed digest and exact tree blob."
