@@ -2,16 +2,22 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { createHash } from 'node:crypto';
+import { gunzipSync } from 'node:zlib';
 import { validateProductionTargetSchemaProfile, resolveReleaseSchemaTarget } from './production-target-schema-profile.mjs';
 import { fingerprintSchemaCatalog } from './schema-fingerprint-catalog.mjs';
 
 const root = resolve(new URL('..', import.meta.url).pathname);
-const currentCanonical=JSON.parse(readFileSync(join(root,'supabase/canonical/schema-fingerprint-input.json'))),
- currentProfile=JSON.parse(readFileSync(join(root,'release/production-target-schema-profile.json'))),
- canonical=structuredClone(currentCanonical),profile=currentProfile.parent_profile||currentProfile;
-if(currentProfile.previous_function){const previous=currentProfile.previous_function;
- const i=canonical.functions.findIndex(f=>f.schema_name===previous.schema_name&&f.function_name===previous.function_name&&f.identity_arguments===previous.identity_arguments);
- assert.ok(i>=0);canonical.functions[i]=structuredClone(previous);}
+const currentProfile = JSON.parse(readFileSync(join(root, 'release/production-target-schema-profile.json')));
+// These cases exercise the populated 166-step profile recorded at 1ae69c1.
+// Keep its catalog and profile paired even as the active release advances.
+const fixture = join(root, 'scripts/fixtures/schema-profile-source300');
+const catalogBytes = gunzipSync(readFileSync(join(fixture, 'schema-fingerprint-input.json.gz')));
+const profileBytes = readFileSync(join(fixture, 'production-target-schema-profile.json'));
+assert.equal(createHash('sha256').update(catalogBytes).digest('hex'), 'ba4e01a5f3806f3f7be195a441543084d7779fd16c1b10377d48de10f6dd6e4d');
+assert.equal(createHash('sha256').update(profileBytes).digest('hex'), '5ca44962b5f8d9d8753ec83a57f7106bf37e62386dfae81a71f3f1b5676eab8a');
+const canonical = JSON.parse(catalogBytes);
+const profile = JSON.parse(profileBytes);
 const clone = value => JSON.parse(JSON.stringify(value));
 let checks = 0;
 function check(name, run) { run(); checks++; }
@@ -79,9 +85,10 @@ check('source resolver reads the declared physical profile and keeps legacy no-p
   } finally { rmSync(dir, {recursive: true}); }
 });
 const preparationProfile=JSON.parse(readFileSync(join(root,'release/schema-evidence/SOURCE299_PRE_CAPTURE_EXPECTATION.json')));
-if(preparationProfile.schema==='custodial.production-target-schema-profile.forward.v1'){
+assert.equal(preparationProfile.schema,'custodial.production-target-schema-profile.forward.v1');
+{
  const currentProfile=preparationProfile,profile=currentProfile.parent_profile;
- const historicalCanonical=clone(currentCanonical),predecessors=JSON.parse(readFileSync(join(root,'release/schema-evidence/SOURCE300_FUNCTION_PREDECESSORS.json')));
+ const historicalCanonical=clone(canonical),predecessors=JSON.parse(readFileSync(join(root,'release/schema-evidence/SOURCE300_FUNCTION_PREDECESSORS.json')));
  for(const f of predecessors.functions){const i=historicalCanonical.functions.findIndex(row=>row.schema_name===f.schema_name&&row.function_name===f.function_name&&row.identity_arguments===f.identity_arguments);assert.ok(i>=0);historicalCanonical.functions[i]=clone(f);}
  assert.equal(fingerprintSchemaCatalog(historicalCanonical).fingerprint,preparationProfile.canonical_fingerprint);
 
