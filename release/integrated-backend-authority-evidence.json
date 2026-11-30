@@ -1910,7 +1910,7 @@
       {
         "path": "scripts/observe-production-release-availability.mjs",
         "mode": "100644",
-        "object_id": "d30dd634e521f0e94dfa82f72daf0439cd15294c"
+        "object_id": "7b44681d2ea7d74f0b0ec393e0af57b3e8bc1404"
       },
       {
         "path": "scripts/oc24-candidate-diagnostics-proof.mjs",
@@ -2250,12 +2250,12 @@
       {
         "path": "scripts/release-monitor-contract-tests.mjs",
         "mode": "100644",
-        "object_id": "943fb9f7c0b613b7c3cc89782d876a971df3dadf"
+        "object_id": "afd70e6f3ef95b0ebcba96d1a5162e8b3411167a"
       },
       {
         "path": "scripts/release-monitor-observations.mjs",
         "mode": "100644",
-        "object_id": "84369fcda4d2119e640cee545ba5bd74db68f627"
+        "object_id": "488b87cc06c96ca16ce3ce4047ec7989a53a91db"
       },
       {
         "path": "scripts/release-pair-consumer-regression-tests.mjs",
