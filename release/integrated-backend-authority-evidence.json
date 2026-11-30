@@ -3200,7 +3200,7 @@
       {
         "path": "scripts/diagnose-retained-inspection-backup.sh",
         "mode": "100644",
-        "object_id": "b5ea2ad354d6ffdd85f2659f0cde4dc612df842b"
+        "object_id": "963621d00d83703d53f244f913123a7bc3b7c83c"
       },
       {
         "path": "scripts/disaster-recovery-archive-tests.mjs",
@@ -6145,7 +6145,7 @@
       {
         "path": "scripts/restore-isolated-event-owner-schema.mjs",
         "mode": "100644",
-        "object_id": "62cfbd34bf6814ba7ae18b039f35ad41c47c79b8"
+        "object_id": "3e73b34196c90391b13c40bea372549554a2e64a"
       },
       {
         "path": "scripts/restore-mutation-gate-terminated-owner-fixture.mjs",
@@ -6171,6 +6171,16 @@
         "path": "scripts/retained-inspection-disposition.mjs",
         "mode": "100644",
         "object_id": "edeb5f188a922f9384c5d93cadd578f7f43b1a97"
+      },
+      {
+        "path": "scripts/retained-pgcrypto-owner-tests.mjs",
+        "mode": "100644",
+        "object_id": "d98f2bd45e64dea1ac07323ae46e66965fbebe2d"
+      },
+      {
+        "path": "scripts/retained-pgcrypto-owner.mjs",
+        "mode": "100644",
+        "object_id": "fa4c093e17c330d3bec45f0d46d3fab3861abed0"
       },
       {
         "path": "scripts/reviewed-regression-execution-tests.mjs",
@@ -11413,7 +11423,7 @@
         "object_id": "017e9f51b1e7e62fbf534830224101a49cfde99b"
       }
     ],
-    "authority_path_count": 2257,
+    "authority_path_count": 2259,
     "migration_path_count": 311,
     "generated_evidence_excluded_path": "release/integrated-backend-authority-evidence.json",
     "binding": "The executable cutover gate verifies one external Ed25519-signed release attestation, deterministically enumerates every tracked entry in its exact backend tree, rejects non-regular or symlink authority entries and forbidden index flags, compares every worktree byte sequence and mode with its exact tree blob and mode, and separately verifies this generated evidence file against the signed digest and exact tree blob."
