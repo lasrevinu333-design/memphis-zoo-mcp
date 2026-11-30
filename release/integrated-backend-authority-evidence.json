@@ -7864,7 +7864,7 @@
       {
         "path": "scripts/sealed-canonical304-source-fixture-tests.mjs",
         "mode": "100644",
-        "object_id": "2fb845800969867cb9233293a1b4530c2ddc3102"
+        "object_id": "2f6fa4cfd21b182b9763d69ee6bc39b574e563c9"
       },
       {
         "path": "scripts/sealed-repair-canonical-database-tests.mjs",
