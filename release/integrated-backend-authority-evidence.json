@@ -2730,7 +2730,7 @@
       {
         "path": "scripts/capture-staged-inspection-source.mjs",
         "mode": "100644",
-        "object_id": "fa31703644639e11c284c8b1ed10a0805a354d23"
+        "object_id": "6357fda93d27da76ce79cabd4e59a452344f73ff"
       },
       {
         "path": "scripts/ci-fresh-only-replay.mjs",
@@ -3200,7 +3200,7 @@
       {
         "path": "scripts/diagnose-retained-inspection-backup.sh",
         "mode": "100644",
-        "object_id": "b16d603ac3f28982c4e87bc8b71b0a52d60a1f13"
+        "object_id": "096a5868af38112a0f0a55ef2f95d8dee4ef450b"
       },
       {
         "path": "scripts/disaster-recovery-archive-tests.mjs",
