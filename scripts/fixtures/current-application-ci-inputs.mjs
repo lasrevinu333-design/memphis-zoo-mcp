@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
+import {restoreSplitFoundationWorkflow} from '../foundation-ci-split-layout.mjs';
 const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
 const packagePin='96c15bb157f90f9985c5b2e2a1152c5689d670cfc3a4464216822d29396001cd',previousPackage='fda67843739193dded328d2ff03a01559b15e6f1a835dd0a7ffd137ac58ace4d',lockPin='0abad3f9217f49630e2fa709f9b5a46e11f4847c944cb3d9b4cdcc30d20e4915',previousLock='3b9f30421adbcd7261d37756b533df03372403e633ed7073a9e7703c03ab4204';
 const inspectionPackage='c7834a4286c6a5e0ab105bc3e1f812b220edc54971c71e87e9149285cb32d71e';
@@ -26,6 +27,9 @@ const workflows={
 // Historical fixtures keep the previously reviewed disk route. The live job
 // also accepts an owner push on the dedicated full-qualification branch.
 function priorFoundationRoute(source) {
+ // The current layout has its own direct tests. Only its exact verified form
+ // selects the original workflow file for the historical contract tests.
+ source=restoreSplitFoundationWorkflow(source,'foundation-security-gate.yml');
  if (sha(source) !== '43f1e18dcd727ede4914a532223a6fce7e8981250b78c9357c0a3baf52889277') return source;
  const original = "github.ref == 'refs/heads/codex/mod-full-name-20261114'";
  const extended = "(github.ref == 'refs/heads/codex/mod-full-name-20261114' || (github.repository == 'lasrevinu333-design/memphis-zoo-mcp' && github.triggering_actor == github.actor && github.ref == 'refs/heads/codex/manager-inspections-full-qualification'))";
