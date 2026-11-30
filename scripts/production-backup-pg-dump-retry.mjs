@@ -33,9 +33,10 @@ export async function captureBackupExporterIdentity(client) {
     throw fatal('BACKUP_DUMP_EXPORTER_IDENTITY_INVALID');
   }
   const row = result?.rows?.[0];
+  // PostgreSQL 17 numbers backend slots from zero. The local transaction ID starts at one.
   if (result?.rowCount !== 1 || !Array.isArray(result.rows) || result.rows.length !== 1
       || !Number.isSafeInteger(row?.backend_pid) || row.backend_pid <= 0
-      || typeof row.virtualxid !== 'string' || !/^[1-9][0-9]*\/[1-9][0-9]*$/.test(row.virtualxid)) {
+      || typeof row.virtualxid !== 'string' || !/^(?:0|[1-9][0-9]*)\/[1-9][0-9]*$/.test(row.virtualxid)) {
     throw fatal('BACKUP_DUMP_EXPORTER_IDENTITY_INVALID');
   }
   return Object.freeze({ backend_pid: row.backend_pid, virtualxid: row.virtualxid });
