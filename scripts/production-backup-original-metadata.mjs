@@ -344,7 +344,7 @@ export async function captureProductionBackupOriginalMetadata(client) {
     assert.equal(value.read_only,"on");assert.equal(value.isolation,"repeatable read");
     assert.equal(value.search_path,"pg_catalog");assert.equal(value.row_security,"off");
     assert.ok(typeof value.snapshot_id==="string"&&/^[0-9]+:[0-9]+:[0-9,]*$/.test(value.snapshot_id));
-    assert.ok(typeof value.virtual_xid==="string"&&/^[1-9][0-9]*\/[1-9][0-9]*$/.test(value.virtual_xid));
+    assert.ok(typeof value.virtual_xid==="string"&&/^(?:0|[1-9][0-9]*)\/[1-9][0-9]*$/.test(value.virtual_xid));
     assert.ok(typeof value.transaction_started_at==="string"&&value.transaction_started_at.length>0);
     if(originalContext)assert.deepEqual(value,originalContext,"Original read-only snapshot context changed");
     return value;

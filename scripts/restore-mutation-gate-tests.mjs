@@ -1109,7 +1109,7 @@ if (process.argv.includes("--authority-original-recovery-only")) {
     recovery.slice(recovery.indexOf("const authorityRequestKeys = "), recovery.indexOf("function authorityOwn(")) +
     recovery.slice(recovery.indexOf("const authorityDiscoveryKeys = "), recovery.indexOf("// Restart recovery from")) +
     "\nreturn {captureRequest,captureStatus,captureAuthorityRequest,captureAuthorityStatus,captureDiscoveredAuthorityRequest,authorityDiscoveryKeys,authorityDiscoverySql,authorityStatusKeys,statusKeys,authorityRequestKeys,requestKeys,closedData,authorityUnavailable,authorityDecimal};")(isProxy);
-  const context = { database_oid: recorded.databaseOid, backend_pid: 9876, virtual_transaction: "3/9", assigned_transaction_id: null,
+  const context = { database_oid: recorded.databaseOid, backend_pid: 9876, virtual_transaction: "0/9", assigned_transaction_id: null,
     snapshot: "1:2:", actor: "supabase_admin", session_actor: "supabase_admin", read_only: "on", isolation: "repeatable read",
     replication: "origin", search_path: "pg_catalog, pg_temp", first_schema: "pg_catalog", database_owner: "postgres", dr_owner: "postgres", control_owner: "supabase_admin" };
   const discovered = { database_oid: recorded.databaseOid, effect_backend_pid: recorded.effectBackendPid, effect_transaction_id: recorded.effectTransactionId,
