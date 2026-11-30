@@ -1073,8 +1073,20 @@ const productionBackupRehearsal = readFileSync(resolve(workflowDirectory, "produ
 // not as a parser for arbitrary future YAML. Any workflow edit fails before
 // an actual workflow reaches scalar measurement and requires a reviewed pin.
 assert.equal(createHash("sha256").update(productionBackupRehearsal, "utf8").digest("hex"),
-  "fb21dbdd66438f74d8eb2fc7d53bf6c30a5da7feec0f99b3841f8ef8c892aba5",
+  "9b176f2c6cf6831e50304d102a795f577f04ae0053434ff2902dd3444afd62fd",
   "rehearsal length measurement requires the exact Main F08 caller candidate workflow");
+const inspectionQaRef = "refs/heads/codex/inspection-retained-backup-20261129";
+const initialRehearseJob = workflowJobs(productionBackupRehearsal).find(job => job.name === "rehearse").source;
+const branchGuard = "    if: github.ref != '" + inspectionQaRef + "' && !inputs.scratch_readback_only\n";
+assert.ok(initialRehearseJob.includes(branchGuard), "the retained-input branch must never run the ordinary rehearsal");
+const unchangedRehearseJob = initialRehearseJob.replace(branchGuard, "").trimEnd();
+assert.equal(createHash("sha256").update(unchangedRehearseJob).digest("hex"), "dd9339bb7e8cdc1d5b281440ceaad4a81ef52b9dc4da69aa66138c333d4cea94",
+  "the production rehearsal must retain its complete original job");
+const retainedInspectionJob = workflowJobs(productionBackupRehearsal).find(job => job.name === "diagnose").source;
+assert.ok(retainedInspectionJob.includes("github.ref == '" + inspectionQaRef + "'"));
+assert.ok(retainedInspectionJob.includes("inputs.backup_run_id == '41769104306' && inputs.rehearsal_scope == 'target_capture'"));
+assert.ok(retainedInspectionJob.includes("github.triggering_actor == github.actor"));
+assert.doesNotMatch(retainedInspectionJob, /secrets\.(?:PRODUCTION|SUPABASE|REHEARSAL_ATTESTATION)/);
 const blankGapPlainRunMutant = productionBackupRehearsal.replace(
   "      - run: npm ci --ignore-scripts\n",
   "      - run: npm ci --ignore-scripts\n" + "  \n" + "          " + "x".repeat(20_977) + "\n",

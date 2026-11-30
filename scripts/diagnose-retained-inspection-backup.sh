@@ -39,7 +39,7 @@ stage=admission
 seal_report() {
   local input="$1" output="$2"
   openssl cms -encrypt -aes-256-gcm -binary -outform DER \
-    -in "$input" -out "$export_dir/$output.partial" scripts/inspection-report-recipient.pem
+    -in "$input" -out "$export_dir/$output.partial" scripts/inspection-report-recipient.pem || return 1
   mv -- "$export_dir/$output.partial" "$export_dir/$output"
 }
 cleanup() {
@@ -47,7 +47,10 @@ cleanup() {
   trap - EXIT INT TERM
   set +e
   if [[ -n ${work:-} && -f "$work/diagnostic.log" && $status != 0 ]]; then
-    seal_report "$work/diagnostic.log" error.cms || status=1
+    # Only structured failure metadata may leave the isolated database.
+    jq -n --arg stage "$stage" --argjson code "$status" \
+      '{stage:$stage,exit_code:$code}' >"$work/failure.json" &&
+      seal_report "$work/failure.json" error.cms || status=1
   fi
   if [[ -n ${container_id:-} ]]; then
     docker rm -f "$container_id" >/dev/null || status=1
@@ -96,13 +99,16 @@ container_id="$(docker run -d --name "$container" --tmpfs /var/lib/postgresql/da
 [[ "$container_id" =~ ^[a-f0-9]{64}$ ]]
 ready=false
 for attempt in $(seq 1 680); do
-  if [[ "$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{end}}' "$container_id")" = healthy ]] &&
-     docker exec "$container_id" psql -U supabase_admin -d postgres -Atc 'select 1' 2>/dev/null | grep -qx 1; then
+  if health="$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}unconfigured{{end}}' "$container_id")" &&
+     [[ "$health" == healthy || "$health" == unconfigured ]] &&
+     docker exec "$container_id" psql -X -U supabase_admin -d postgres -Atc 'select 1' 2>/dev/null | grep -qx 1; then
     ready=true; break
   fi
   sleep 1
 done
 test "$ready" = true
+# The original producer gives the image's first-start initialization time to finish.
+sleep 10
 docker exec -i "$container_id" psql -v ON_ERROR_STOP=1 -U supabase_admin -d postgres \
   <supabase/canonical/production-source-role-catalog.sql >>"$log" 2>&1
 docker exec "$container_id" createdb -U supabase_admin -O postgres -T template0 "$container" >>"$log" 2>&1
