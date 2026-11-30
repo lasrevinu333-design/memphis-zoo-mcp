@@ -4774,7 +4774,7 @@
       {
         "path": "scripts/fixtures/sealed-canonical304-source-fixture.mjs",
         "mode": "100644",
-        "object_id": "52f41dbdac3eb608fb185a279b9b37cca8137f75"
+        "object_id": "715e13e299c6296e6ee778bc0d539467afc75ce2"
       },
       {
         "path": "scripts/fixtures/sealed-repair/CANONICAL304_PLAN.json",
@@ -4784,7 +4784,7 @@
       {
         "path": "scripts/fixtures/sealed-repair/CANONICAL304_PREDECESSORS.json",
         "mode": "100644",
-        "object_id": "ea921b3a28ffbe08ac7a35dc17d388328fb28b8b"
+        "object_id": "7e67338c0a837cb8ce35cedbc4b5b9e19b9144e6"
       },
       {
         "path": "scripts/fixtures/sealed-repair/F01_regression.sql",
@@ -4837,9 +4837,29 @@
         "object_id": "37da2ea492fa66de97e2a4e68a07a3ce574c7f01"
       },
       {
+        "path": "scripts/fixtures/sealed-repair/canonical304-predecessor/scripts/broadcast-repair-database-extension.mjs",
+        "mode": "100644",
+        "object_id": "227ec092fb3c4ed0175f8a4aee226644cad6a1e4"
+      },
+      {
         "path": "scripts/fixtures/sealed-repair/canonical304-predecessor/scripts/ci-fresh-only-replay.mjs",
         "mode": "100644",
         "object_id": "9c21493be033bbc2ac9e1086b44fc306352eced2"
+      },
+      {
+        "path": "scripts/fixtures/sealed-repair/canonical304-predecessor/scripts/ci-fresh-owned-disk-contract-tests.mjs",
+        "mode": "100644",
+        "object_id": "33590476a246d3ef4b3b7cfe141940b223da22cf"
+      },
+      {
+        "path": "scripts/fixtures/sealed-repair/canonical304-predecessor/scripts/empty-database-rebuild-check.mjs",
+        "mode": "100644",
+        "object_id": "bd7f28b67af15c490fa6fc946c14a28b8adec15d"
+      },
+      {
+        "path": "scripts/fixtures/sealed-repair/canonical304-predecessor/scripts/schema-fingerprint-catalog.mjs",
+        "mode": "100644",
+        "object_id": "459241b59c61cdaf900b2aa20ddeea095dd34bd5"
       },
       {
         "path": "scripts/fixtures/sealed-repair/canonical304-predecessor/src/ai/memphis-ai-daily.js",
@@ -4850,6 +4870,21 @@
         "path": "scripts/fixtures/sealed-repair/canonical304-predecessor/src/ai/memphis-ai-intent.js",
         "mode": "100644",
         "object_id": "573e8c360892c2f595e8e03ad72b2113ff47a375"
+      },
+      {
+        "path": "scripts/fixtures/sealed-repair/canonical304-predecessor/src/ai/memphis-ai-ops-schedule.js",
+        "mode": "100644",
+        "object_id": "d413a0a8e3d2992b10c40f49d5a0673447be8018"
+      },
+      {
+        "path": "scripts/fixtures/sealed-repair/canonical304-predecessor/src/ai/memphis-ai-thread-context.js",
+        "mode": "100644",
+        "object_id": "4f2da8b8fcd6fd224042f4df24dc73ff61aeebec"
+      },
+      {
+        "path": "scripts/fixtures/sealed-repair/canonical304-predecessor/src/ai/memphis-ai-utils.js",
+        "mode": "100644",
+        "object_id": "0e8952679de77461f0f709e80b1f7676c6de15f8"
       },
       {
         "path": "scripts/fixtures/sealed-repair/canonical304-predecessor/src/ai/memphis-ai-weather.js",
@@ -4897,6 +4932,16 @@
         "object_id": "2896965b4a3afa01d3cd2b981111e58a1038adf6"
       },
       {
+        "path": "scripts/fixtures/sealed-repair/canonical304-predecessor/src/auth/manager-permissions.js",
+        "mode": "100644",
+        "object_id": "e498245d6332278a45e63ce4c908872571f6193c"
+      },
+      {
+        "path": "scripts/fixtures/sealed-repair/canonical304-predecessor/src/auth/mcp-self-contained-oauth.js",
+        "mode": "100644",
+        "object_id": "a73ac5c9403e7cb98d7374798f97eec276e47db5"
+      },
+      {
         "path": "scripts/fixtures/sealed-repair/canonical304-predecessor/src/auth/shared-access-auth.js",
         "mode": "100644",
         "object_id": "d2d385cb30988c9dd8cc98d269588b28c6b58ef6"
@@ -4910,6 +4955,11 @@
         "path": "scripts/fixtures/sealed-repair/canonical304-predecessor/src/custodial-employee-admin.js",
         "mode": "100644",
         "object_id": "d50207a2eaa2157760b359dfa27bdd85f9657832"
+      },
+      {
+        "path": "scripts/fixtures/sealed-repair/canonical304-predecessor/src/custodial-leadership-pin.js",
+        "mode": "100644",
+        "object_id": "bbfbdb28e40da71ad8958c62e1b59a81802ec701"
       },
       {
         "path": "scripts/fixtures/sealed-repair/canonical304-predecessor/src/custodial-record-operations.mjs",
@@ -4952,6 +5002,11 @@
         "object_id": "a4183bc18f033165b5567bdbd1efa19e7ad61ddf"
       },
       {
+        "path": "scripts/fixtures/sealed-repair/canonical304-predecessor/src/gemini-controlled-worker.js",
+        "mode": "100644",
+        "object_id": "a8a2082fb186f352265910a5d47af5030acd881b"
+      },
+      {
         "path": "scripts/fixtures/sealed-repair/canonical304-predecessor/src/github/client.js",
         "mode": "100644",
         "object_id": "00eb8891b0358422b6677df43192be47dff2a3bc"
@@ -4972,9 +5027,24 @@
         "object_id": "a9bf05b14ec65357f493a7e9c0b7440e4b597ff4"
       },
       {
+        "path": "scripts/fixtures/sealed-repair/canonical304-predecessor/src/gps-map-context-route.js",
+        "mode": "100644",
+        "object_id": "352c386be5b1c2fc878c2a02965fac49d7ccf6dc"
+      },
+      {
         "path": "scripts/fixtures/sealed-repair/canonical304-predecessor/src/index.js",
         "mode": "100644",
         "object_id": "171492da927a8547c58161985a4d73a41a1c6e80"
+      },
+      {
+        "path": "scripts/fixtures/sealed-repair/canonical304-predecessor/src/manager-notifications.js",
+        "mode": "100644",
+        "object_id": "859e363a1b5f7528e5280980c0e88aa110d887c7"
+      },
+      {
+        "path": "scripts/fixtures/sealed-repair/canonical304-predecessor/src/mcp/github-tools.js",
+        "mode": "100644",
+        "object_id": "e92202c70dd60483fdad2b429068a01b66bbff2d"
       },
       {
         "path": "scripts/fixtures/sealed-repair/canonical304-predecessor/src/mcp/outlook-event-tools.js",
@@ -5067,6 +5137,11 @@
         "object_id": "b7c8f64dfc714a06dd5af14ea2d724a4c7e085cb"
       },
       {
+        "path": "scripts/fixtures/sealed-repair/canonical304-predecessor/src/operational-analytics-api.js",
+        "mode": "100644",
+        "object_id": "ad7fd72f1bfb652db8a1bcbebc6b94e06c222b3e"
+      },
+      {
         "path": "scripts/fixtures/sealed-repair/canonical304-predecessor/src/operations-board.js",
         "mode": "100644",
         "object_id": "2630b4bffd9c75d41d1c717c7b64b7d7220d4aca"
@@ -5092,9 +5167,24 @@
         "object_id": "5b9e63ce450f3f1324ef52c602f74ac665437191"
       },
       {
+        "path": "scripts/fixtures/sealed-repair/canonical304-predecessor/src/production-release-deployment-recorder.js",
+        "mode": "100644",
+        "object_id": "50b740c9b07be1316f17a19bbbe87b6c858f76fe"
+      },
+      {
+        "path": "scripts/fixtures/sealed-repair/canonical304-predecessor/src/production-schema-identity.js",
+        "mode": "100644",
+        "object_id": "24c3a13878b22aad144ddee70cff3a7806ca4443"
+      },
+      {
         "path": "scripts/fixtures/sealed-repair/canonical304-predecessor/src/release-contract.js",
         "mode": "100644",
         "object_id": "b9d6fdd102a50855ec42189f899129720cdedf26"
+      },
+      {
+        "path": "scripts/fixtures/sealed-repair/canonical304-predecessor/src/release-manifest.js",
+        "mode": "100644",
+        "object_id": "04db3bd7af63b07fd3fea1c892e770182340e8ad"
       },
       {
         "path": "scripts/fixtures/sealed-repair/canonical304-predecessor/src/request-json-parser.js",
@@ -5117,6 +5207,11 @@
         "object_id": "d2202d2d87a2a490dfa6dbd5e043452f098ba525"
       },
       {
+        "path": "scripts/fixtures/sealed-repair/canonical304-predecessor/src/shared-events-feed.js",
+        "mode": "100644",
+        "object_id": "955224b0850e9adf2de3ea38919f05126cfb975c"
+      },
+      {
         "path": "scripts/fixtures/sealed-repair/canonical304-predecessor/src/static-weekly-control-plane-runtime.js",
         "mode": "100644",
         "object_id": "e5ab88b4bcb6d2a683fba4a859222785eab1b4b3"
@@ -5125,6 +5220,26 @@
         "path": "scripts/fixtures/sealed-repair/canonical304-predecessor/src/static-weekly-control-plane.js",
         "mode": "100644",
         "object_id": "0b8d1b06bfe79637dfd09d160d142e3fe8259254"
+      },
+      {
+        "path": "scripts/fixtures/sealed-repair/canonical304-predecessor/src/static-weekly-coverall-access.js",
+        "mode": "100644",
+        "object_id": "cf62db5ed71fa7e5cebcc7309f1d047dfb707ad7"
+      },
+      {
+        "path": "scripts/fixtures/sealed-repair/canonical304-predecessor/src/static-weekly-coverall-print.js",
+        "mode": "100644",
+        "object_id": "a0d93d768ce33bfea82c2c768fdba7c3f8289410"
+      },
+      {
+        "path": "scripts/fixtures/sealed-repair/canonical304-predecessor/src/static-weekly-dated-transition-manager-router.js",
+        "mode": "100644",
+        "object_id": "755777ccd739fb0d08c2ad1301f1d01c33a42d36"
+      },
+      {
+        "path": "scripts/fixtures/sealed-repair/canonical304-predecessor/src/static-weekly-dated-transition-postgres.js",
+        "mode": "100644",
+        "object_id": "2b7026ae813fb6a34f1f23b119183d2f8a0e83f5"
       },
       {
         "path": "scripts/fixtures/sealed-repair/canonical304-predecessor/src/static-weekly-manager-operation.js",
@@ -5140,6 +5255,11 @@
         "path": "scripts/fixtures/sealed-repair/canonical304-predecessor/src/static-weekly-recurring-staffing-adaptation.js",
         "mode": "100644",
         "object_id": "86ea95fd3f7f993cbaba9eeee44ff0b6bea960a7"
+      },
+      {
+        "path": "scripts/fixtures/sealed-repair/canonical304-predecessor/src/static-weekly-schedule-compiler-runtime.js",
+        "mode": "100644",
+        "object_id": "31b42a9ba3dd151d91a9cb34a87b675dbe0315fc"
       },
       {
         "path": "scripts/fixtures/sealed-repair/canonical304-predecessor/src/static-weekly-schedule-model.js",
@@ -5160,6 +5280,11 @@
         "path": "scripts/fixtures/sealed-repair/canonical304-predecessor/src/static-weekly-shift-end-derivation.js",
         "mode": "100644",
         "object_id": "3b230feac74ebe8b27d11946b1b2c5d2b15eaa5c"
+      },
+      {
+        "path": "scripts/fixtures/sealed-repair/canonical304-predecessor/src/supabase/read.js",
+        "mode": "100644",
+        "object_id": "ff5cf204288485a1ed217c58a8538093ec57b4df"
       },
       {
         "path": "scripts/fixtures/sealed-repair/manual-repeat-memory-regression.sql",
@@ -7739,7 +7864,7 @@
       {
         "path": "scripts/sealed-canonical304-source-fixture-tests.mjs",
         "mode": "100644",
-        "object_id": "cdd06708732170a2efac323cab475367e8ab62fe"
+        "object_id": "2fb845800969867cb9233293a1b4530c2ddc3102"
       },
       {
         "path": "scripts/sealed-repair-canonical-database-tests.mjs",
@@ -7764,7 +7889,7 @@
       {
         "path": "scripts/security-http-boundary-tests.mjs",
         "mode": "100644",
-        "object_id": "e88440db174647f030859f7bd18de1a015725c72"
+        "object_id": "ac60ab8045ea6d2627bdd60d0689846e049ea8cf"
       },
       {
         "path": "scripts/separation-auth-admission-source-tests.mjs",
@@ -12972,7 +13097,7 @@
         "object_id": "017e9f51b1e7e62fbf534830224101a49cfde99b"
       }
     ],
-    "authority_path_count": 2570,
+    "authority_path_count": 2595,
     "migration_path_count": 330,
     "generated_evidence_excluded_path": "release/integrated-backend-authority-evidence.json",
     "binding": "The executable cutover gate verifies one external Ed25519-signed release attestation, deterministically enumerates every tracked entry in its exact backend tree, rejects non-regular or symlink authority entries and forbidden index flags, compares every worktree byte sequence and mode with its exact tree blob and mode, and separately verifies this generated evidence file against the signed digest and exact tree blob."
