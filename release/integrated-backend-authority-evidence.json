@@ -3339,7 +3339,7 @@
       {
         "path": "scripts/disaster-recovery-archive-tests.mjs",
         "mode": "100644",
-        "object_id": "a768fd7f5b24009ab4554b3eaae6549dd808ba77"
+        "object_id": "8b41e129d37746ab905e3e917f56fb11b86d9ee4"
       },
       {
         "path": "scripts/disaster-recovery-archive.mjs",
@@ -5004,7 +5004,7 @@
       {
         "path": "scripts/immutable-private-data-import.mjs",
         "mode": "100644",
-        "object_id": "e2632990857deb8e4568d3936cf5d0beeb4b7c3f"
+        "object_id": "fefbb1cedc6dae6550b25255ab35d2fa563997a8"
       },
       {
         "path": "scripts/immutable-private-domain-source.mjs",
@@ -5039,7 +5039,7 @@
       {
         "path": "scripts/immutable-private-fresh-restore-recovery.mjs",
         "mode": "100644",
-        "object_id": "baffb2c0c30935e3187f86b32d528174cec13905"
+        "object_id": "0c8209f720adc17899d76575bb334f3ea7954cb6"
       },
       {
         "path": "scripts/immutable-private-message-source.mjs",
@@ -6334,7 +6334,7 @@
       {
         "path": "scripts/production-backup-original-metadata.mjs",
         "mode": "100644",
-        "object_id": "815187c69d7a210dbc8d9ef3a5870f7c48ac2f0d"
+        "object_id": "b7314ff40f7ac91ca95c7a1b771567f383057b32"
       },
       {
         "path": "scripts/production-backup-pg-dump-command-tests.mjs",
@@ -6854,7 +6854,7 @@
       {
         "path": "scripts/restore-mutation-gate-tests.mjs",
         "mode": "100644",
-        "object_id": "58fa8865edfa1325cb6e0491122f425a458e56ff"
+        "object_id": "d7df65e345725de07f974c0f434b8c5016424521"
       },
       {
         "path": "scripts/restore-unvalidated-checks.mjs",
