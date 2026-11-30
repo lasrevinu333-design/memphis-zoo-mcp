@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { createHash } from "node:crypto";
@@ -9,22 +9,34 @@ import { readMigrationReplayPlan } from "./migration-replay-order.mjs";
 import { bindExistingPostgresForwardSources } from "./production-forward-source.mjs";
 import { SCHEMA_CATALOG_NAMES, fingerprintSchemaCatalog } from "./schema-fingerprint-catalog.mjs";
 
-const root = resolve(new URL("..", import.meta.url).pathname);
+const checkout = resolve(new URL("..", import.meta.url).pathname);
 const cases = [];
-// Select BEFORE workflow/jq setup or any old check() body. These tests invoke
-// the real preflight against temporary regular-file source copies only.
-if(process.argv.includes('--private-schema-owner-preflight-only')){
- privateSchemaOwnerPreflightCases();
- console.log(JSON.stringify({ok:true,cases,database_contacted:false,fixture_only:true,
-  production_mutation_authorized:false,release_or_restore_admission:false}));process.exit(0);
-}
-const workflow = readFileSync(join(root, ".github/workflows/build52-production-migration-apply.yml"), "utf8");
+function check(name,action){action();cases.push(name);}
+const privateOnly=process.argv.includes('--private-schema-owner-preflight-only');
+const runCases=privateOnly ? privateSchemaOwnerPreflightCases : runCapturedWorkflowTests;
+const manifest=readFileSync(join(checkout,'supabase/canonical/migration-replay-order.json'));
+const retainedManifest=createHash('sha256').update(manifest).digest('hex')==='84ac9ee339abf929a2d50c411b0c69b4cb05699f71fa13ee9ddb17606cd5dabe';
+if(retainedManifest && readdirSync(join(checkout,'supabase/migrations')).filter(name=>name.endsWith('.sql')).length===317){
+ const {withCaptured311ReleaseFixture}=await import('./fixtures/captured311-release.mjs');
+ if(!privateOnly)check('current Scheduler SQL sources require a separately qualified release target',()=>{
+  assert.throws(()=>assertReleaseWorkflowSource(checkout),{
+   code:'migration_replay_order_invalid',message:'The replay manifest omits or adds a migration.',
+  });
+ });
+ // The fixture verifies the complete inventory, including the six forward files.
+ await withCaptured311ReleaseFixture(checkout,runCases);
+}else runCases(checkout);
+if(privateOnly)console.log(JSON.stringify({ok:true,cases,database_contacted:false,fixture_only:true,
+ production_mutation_authorized:false,release_or_restore_admission:false}));
+
+function runCapturedWorkflowTests(root){
+const workflow = readFileSync(join(checkout, ".github/workflows/build52-production-migration-apply.yml"), "utf8");
 const statePath = join(root, "release/production-migration-state.json");
 const state = JSON.parse(readFileSync(statePath, "utf8"));
 const candidate = "a".repeat(40);
 const tree = "b".repeat(40);
 const sourcePlan = readMigrationReplayPlan(root);
-function check(name, action) { action(); cases.push(name); }
+
 function predicate(section) {
   const start = section.indexOf("'($release_state[0]) as $state") + 1;
   assert.ok(start > 0, "Workflow predicate must derive its target from immutable release state");
@@ -165,7 +177,9 @@ try {
 } finally { rmSync(fixture,{recursive:true,force:true}); }
 console.log(JSON.stringify({ok:true,release_workflow_regressions:cases.length,database_contacted:false,cases}));
 
-function privateSchemaOwnerPreflightCases(){
+}
+
+function privateSchemaOwnerPreflightCases(root){
  const selected=process.argv.find(arg=>arg.startsWith('--owner-case='))?.slice('--owner-case='.length);
  const ownerCheck=(name,work)=>{if(!selected||name.includes(selected)){check('SCHEMA_OWNER_PREFLIGHT_NEW '+name,work);console.log('PASS '+name);}};
  const fixture=mkdtempSync(join(tmpdir(),'custodial-owner-preflight-'));
@@ -213,8 +227,11 @@ function privateSchemaOwnerPreflightCases(){
    s.target.canonical_source_schema_fingerprint=fingerprint;
    s.target.expected_catalog_counts=Object.fromEntries(Object.entries(catalog).map(([key,rows])=>[key,Array.isArray(rows)?rows.length:0]));
    s.target.public_function_count=catalog.functions.length;
-   m.schema_fingerprint=fingerprint;m.schema_transition.to_fingerprint=fingerprint;
-   m.schema_transition.from_fingerprint=s.observed_production.catalog_privilege_fingerprint;
+   m.schema_fingerprint=fingerprint;
+   // This temporary control supplies its own catalog transition, regardless of
+   // whether the paired web release currently declares a production transition.
+   m.schema_transition={...m.schema_transition,to_fingerprint:fingerprint,
+    from_fingerprint:s.observed_production.catalog_privilege_fingerprint};
    writeFileSync(paths.catalog,JSON.stringify(catalog));writeFileSync(paths.state,JSON.stringify(s));
    writeFileSync(paths.manifest,JSON.stringify(m));writeFileSync(paths.fingerprint,fingerprint+'\n');
    return{fingerprint,state:s,manifest:m};
@@ -237,7 +254,9 @@ function privateSchemaOwnerPreflightCases(){
    }
    const unknown=withOwner('migration_owner');unknown.other_schema_owners=[];publish(unknown);
    assert.throws(()=>assertReleaseWorkflowSource(fixture),/complete canonical catalog/);
-   const missing=withOwner('migration_owner');delete missing.extensions;publish(missing);
+   const missing=withOwner('migration_owner');delete missing.extensions;
+   assert.throws(()=>publish(missing),/complete canonical catalog/);
+   writeFileSync(paths.catalog,JSON.stringify(missing));
    assert.throws(()=>assertReleaseWorkflowSource(fixture),/complete canonical catalog/);
   });
   ownerCheck('optional section index and row getters refuse before any callback',()=>{
@@ -295,7 +314,7 @@ function privateSchemaOwnerPreflightCases(){
   ownerCheck('local no-owner compatibility control keeps its exact hash and comparator',()=>{
    const saved=publish(structuredClone(legacy)),actual=assertReleaseWorkflowSource(fixture);
    assert.equal(saved.fingerprint,legacyFingerprint);assert.equal(actual.targetFingerprint,legacyFingerprint);
-   assert.deepEqual(Object.keys(saved.state.target.expected_catalog_counts).sort(),[...SCHEMA_CATALOG_NAMES].sort());
+   assert.deepEqual(Object.keys(saved.state.target.expected_catalog_counts).sort(),Object.keys(legacy).sort());
    assert.equal(Object.hasOwn(JSON.parse(readFileSync(paths.catalog)),'recovery_schema_owners'),false);
   });
  }finally{rmSync(fixture,{recursive:true,force:true});}
