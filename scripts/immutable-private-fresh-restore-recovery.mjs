@@ -304,7 +304,7 @@ export async function readVerifiedImmutableFreshAuthorityCommitOutcome(options) 
           || row.actor !== row.session_actor || row.control_owner !== row.actor || row.database_owner !== "postgres" || row.dr_owner !== "postgres"
           || row.read_only !== "on" || row.isolation !== "repeatable read" || row.replication !== "origin"
           || row.search_path !== "pg_catalog, pg_temp" || row.first_schema !== "pg_catalog"
-          || typeof row.virtual_transaction !== "string" || !/^[1-9][0-9]*\/[1-9][0-9]*(?![\s\S])/.test(row.virtual_transaction)
+          || typeof row.virtual_transaction !== "string" || !/^(?:0|[1-9][0-9]*)\/[1-9][0-9]*(?![\s\S])/.test(row.virtual_transaction)
           || typeof row.snapshot !== "string" || !/^[0-9]+:[0-9]+:(?:[0-9]+(?:,[0-9]+)*)?(?![\s\S])/.test(row.snapshot)) authorityUnavailable();
       if (row.assigned_transaction_id !== null) {
         authorityDecimal(row.assigned_transaction_id, true);
@@ -413,7 +413,7 @@ export async function readVerifiedImmutableFreshAuthorityCommitOutcomeFromOrigin
           || row.actor !== row.session_actor || row.control_owner !== row.actor || row.database_owner !== "postgres" || row.dr_owner !== "postgres"
           || row.read_only !== "on" || row.isolation !== "repeatable read" || row.replication !== "origin"
           || row.search_path !== "pg_catalog, pg_temp" || row.first_schema !== "pg_catalog"
-          || typeof row.virtual_transaction !== "string" || !/^[1-9][0-9]*\/[1-9][0-9]*(?![\s\S])/.test(row.virtual_transaction)
+          || typeof row.virtual_transaction !== "string" || !/^(?:0|[1-9][0-9]*)\/[1-9][0-9]*(?![\s\S])/.test(row.virtual_transaction)
           || typeof row.snapshot !== "string" || !/^[0-9]+:[0-9]+:(?:[0-9]+(?:,[0-9]+)*)?(?![\s\S])/.test(row.snapshot)) authorityUnavailable();
       if (row.assigned_transaction_id !== null) authorityDecimal(row.assigned_transaction_id, true);
       if (originalContext) for (const key of authorityContextKeys) if (row[key] !== originalContext[key]) authorityUnavailable();

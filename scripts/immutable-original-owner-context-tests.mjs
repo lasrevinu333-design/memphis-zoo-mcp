@@ -269,9 +269,11 @@ test('ACL and committed-frame consumers retain native equality and branded state
  // The builtin codec owner is not the restore actor and remains pinned.
  assert.match(importer,/ti.proowner='supabase_admin'::pg_catalog.regrole/);
 });
-function comparatorFixture(profile,kind,mode){
- const code=removePrivateContextCostObservation('scripts/immutable-private-data-import.mjs',text('./immutable-private-data-import.mjs')),name=kind==='private'?'compareVerifiedImmutablePrivateTableData':'compareVerifiedImmutableOrdinaryTableData';
- const start=code.indexOf('export async function '+name+'('),end=kind==='private'?code.indexOf('// Ordinary original DATA only',start):code.length;
+function comparatorFixture(profile,kind,mode,xid){
+ const current=text('./immutable-private-data-import.mjs');
+ const code=xid===undefined?removePrivateContextCostObservation('scripts/immutable-private-data-import.mjs',current):current;
+ const name=kind==='private'?'compareVerifiedImmutablePrivateTableData':'compareVerifiedImmutableOrdinaryTableData';
+ const start=code.indexOf('export async function '+name+'('),end=code.indexOf('\n}\n',start)+2;
  assert.ok(start>0&&end>start);
  const archive={},sourceBinding={},column={name:'id',data_type:'text',generated:'',identity:''};
  const table=(schema_name,table_name)=>({schema_name,table_name,data_file:`database/${schema_name}.${table_name}.jsonl`,
@@ -282,7 +284,7 @@ function comparatorFixture(profile,kind,mode){
   privateDataMembers:privateTables.map(t=>({...t,bytes:'0',sha256:'a'.repeat(64)}))};
  let calls=0,withdrawn=false;
  const context={database_oid:'5',database_name:'UNIT_ONLY',backend_pid:411,actor:profile.actor,session_actor:profile.actor,
-  control_owner:profile.actor,transaction_id:'1285',virtual_xid:'1/1',snapshot_id:'1:2:',transaction_started_at:'UNIT_TIME',
+  control_owner:profile.actor,transaction_id:'1285',virtual_xid:xid??'1/1',snapshot_id:'1:2:',transaction_started_at:'UNIT_TIME',
   read_only:'on',isolation:'repeatable read',row_security:'off',search_path:'pg_catalog',first_schema:'pg_catalog',float_digits:'3',
   ...(kind==='ordinary'?{timezone:'UTC',date_style:'ISO, YMD',interval_style:'postgres'}:{})};
  if(mode==='actor')context.actor=context.session_actor=profile.actor==='postgres'?'supabase_admin':'postgres';
@@ -301,6 +303,13 @@ function comparatorFixture(profile,kind,mode){
   code.slice(start,end).replace('export async function','async function')+'\nreturn '+name+';')(...Object.values(deps));
  return {run:()=>fn({db:new RecordingClient(),verifiedArchive:archive}),calls:()=>calls};
 }
+for(const kind of ['private','ordinary'])test(kind+' readback accepts PostgreSQL process slot zero and refuses invalid transaction IDs',async()=>{
+ for(const [xid,calls] of [['0/2',2],['1/2',2],['0/0',1],['00/2',1],['0/02',1],['-1/2',1],['0/2\n',1]]){
+  const f=comparatorFixture(profiles[0],kind,'valid',xid);
+  await f.run();
+  assert.equal(f.calls(),calls,xid);
+ }
+});
 for(const profile of profiles)for(const kind of ['private','ordinary'])test(kind+' readback binds '+profile.id+' to native session and control owner',async()=>{
  for(const mode of ['valid','actor','session','control','withdraw','forged']){
   const f=comparatorFixture(profile,kind,mode),result=await f.run();assert.equal(result.state,'UNSUPPORTED');

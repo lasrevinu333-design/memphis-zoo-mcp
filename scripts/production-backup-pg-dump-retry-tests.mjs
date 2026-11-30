@@ -159,8 +159,14 @@ test('exporter identity requires exactly one valid native PID and virtual-XID lo
     return good;
   } });
   assert.deepEqual(identity, good.rows[0]); assert.ok(Object.isFrozen(identity));
+  const firstProcessSlot = { backend_pid: 28, virtualxid: '0/2' };
+  assert.deepEqual(await captureBackupExporterIdentity({
+    query: async () => ({ rowCount: 1, rows: [firstProcessSlot] }),
+  }), firstProcessSlot);
   for (const bad of [null, {rowCount:1}, {rowCount:1,rows:{}}, {rowCount:0,rows:[]}, {rowCount:2,rows:[...good.rows,...good.rows]}, {rowCount:1,rows:[]},
-    ...[{backend_pid:0,virtualxid:'3/4'},{backend_pid:'23',virtualxid:'3/4'},{backend_pid:23,virtualxid:'0/0'},{backend_pid:23,virtualxid:'bad'}].map(row=>({rowCount:1,rows:[row]}))]) {
+    ...[{backend_pid:0,virtualxid:'3/4'},{backend_pid:'23',virtualxid:'3/4'},
+      ...['0/0','3/0','00/2','0/02','-1/2','bad'].map(virtualxid=>({backend_pid:23,virtualxid})),
+    ].map(row=>({rowCount:1,rows:[row]}))]) {
     await assert.rejects(captureBackupExporterIdentity({query: async()=>bad}), error=>error.code==='BACKUP_DUMP_EXPORTER_IDENTITY_INVALID');
   }
 });

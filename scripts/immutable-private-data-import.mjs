@@ -2026,7 +2026,7 @@ export async function compareVerifiedImmutablePrivateTableData(options) {
         ||!Number.isInteger(value.backend_pid)||value.backend_pid<=0||value.backend_pid>2147483647
         ||value.actor!==ownerProfile.actor||value.actor!==value.session_actor||value.control_owner!==value.actor
         ||(value.transaction_id!==null&&(!decimal(value.transaction_id)||value.transaction_id==='0'))
-        ||typeof value.virtual_xid!=='string'||!(/^[1-9][0-9]*\/[1-9][0-9]*$/).test(value.virtual_xid)
+        ||typeof value.virtual_xid!=='string'||!(/^(?:0|[1-9][0-9]*)\/[1-9][0-9]*$/).test(value.virtual_xid)
         ||typeof value.snapshot_id!=='string'||!(/^[0-9]+:[0-9]+:[0-9,]*$/).test(value.snapshot_id)
         ||typeof value.transaction_started_at!=='string'||!value.transaction_started_at
         ||value.read_only!=='on'||!['repeatable read','serializable'].includes(value.isolation)
@@ -2357,7 +2357,7 @@ export async function compareVerifiedImmutableOrdinaryTableData(options) {
       if(!oid(value.database_oid)||!name(value.database_name)||!Number.isInteger(value.backend_pid)||value.backend_pid<=0||value.backend_pid>2147483647
         ||value.actor!==ownerProfile.actor||value.actor!==value.session_actor||value.control_owner!==value.actor
         ||(value.transaction_id!==null&&(!decimal(value.transaction_id)||value.transaction_id==='0'))
-        ||typeof value.virtual_xid!=='string'||!(/^[1-9][0-9]*\/[1-9][0-9]*$/).test(value.virtual_xid)
+        ||typeof value.virtual_xid!=='string'||!(/^(?:0|[1-9][0-9]*)\/[1-9][0-9]*$/).test(value.virtual_xid)
         ||typeof value.snapshot_id!=='string'||!(/^[0-9]+:[0-9]+:[0-9,]*$/).test(value.snapshot_id)
         ||typeof value.transaction_started_at!=='string'||!value.transaction_started_at
         ||value.read_only!=='on'||value.isolation!=='repeatable read'||value.row_security!=='off'

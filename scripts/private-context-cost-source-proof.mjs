@@ -54,6 +54,14 @@ export function removeRehearsalRevisions(name,source){
 }
 
 export function removeCurrent429Qualification(name,source){
+ // Older diagnostic fixtures compare complete file bytes. Recognize exactly
+ // the two slot-zero parser edits before applying their historical inverses.
+ if(name==='scripts/immutable-private-data-import.mjs' && sha(source)==='e9764220727b1abb2e74d96eea743399b3a6021506f3e76c28f1d1a5146f4a07'){
+  const current=String.raw`^(?:0|[1-9][0-9]*)\/[1-9][0-9]*$`;
+  assert.equal(source.split(current).length,3);
+  source=source.replaceAll(current,String.raw`^[1-9][0-9]*\/[1-9][0-9]*$`);
+  assert.equal(sha(source),'cbbaef7f2f67e01216ffc015d67303216d5e1987ba5287c8220b92617edd44ad');
+ }
  if(name==='.github/workflows/production-backup-migration-rehearsal.yml')source=beforeCurrent429CommitReceipts(source);
  // The later pg_cron repair passes the signed sequence counter through four
  // initializer sites. Project only those exact bytes for this historical test.
