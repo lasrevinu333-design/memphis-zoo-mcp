@@ -21,7 +21,7 @@ import { installManagerInspectionRoutes } from '../src/manager-inspection-routes
 import { productionBackupAllowedDataSchemas } from './production-backup-pg-dump-command.mjs';
 import { createGeneralJsonMiddleware } from '../src/request-json-parser.js';
 
-assert.equal(process.argv.length, 4, 'Pass the local manager Pages and Scheduler checkouts');
+assert.ok([4, 5].includes(process.argv.length), 'Pass Pages, Scheduler and optionally the Android source checkout');
 const scheduler = resolve(process.argv[3]);
 const { createCustodialLeadershipControlPlane } = await import(pathToFileURL(join(scheduler,'src/auth/custodial-leadership-runtime.js')));
 const pages = resolve(process.argv[2]);
@@ -196,6 +196,11 @@ try {
     assert.equal(push.rowCount,1);
     assert.ok(JSON.stringify(push.rows).includes('You have a new message from Memphis.'));
     assert.ok(!JSON.stringify(push.rows).includes('Wipe the mirror edge'));
+    if (process.argv[4]) {
+      const { verifyEmployeeFeedbackDisplay } = await import('./fixtures/manager-inspections/employee-display.mjs');
+      await verifyEmployeeFeedbackDisplay({ browser, pool, android:resolve(process.argv[4]), push:push.rows[0].payload_json,
+        messageId:receipt.message_id, employeeId:record.employee_id, expectedBody:record.message });
+    }
     await pool.query('select public.finish_operational_notification_job($1,$2,true,null,30)',[job.job_id,job.lease_token]);
     const lookup=await page.evaluate(async ({key,base})=>{
       const headers=await window.MemphisAuth.opsManagerAuthHeaders();
