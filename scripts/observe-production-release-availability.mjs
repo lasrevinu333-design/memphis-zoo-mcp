@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import { assertBackendFrontendIdentity, assertFrontendReleaseDeclaration, assertFrontendReleaseIdentity, assertManifestContract, assertExactReleaseAttestation, assertObservedSchemaIdentity } from "../src/release-contract.js";
 import { assertSchemaAlignment } from "../src/schema-transition.js";
 import { assertDashboardReleaseCompatibility } from "../src/dashboard-release-compatibility.js";
-import { assertSchedulerObservation,observeReleaseEndpoints,releaseMonitorEndpointPlan } from "./release-monitor-observations.mjs";
+import { assertForwardApplicationReadiness, assertSchedulerObservation, observeReleaseEndpoints, releaseMonitorEndpointPlan } from "./release-monitor-observations.mjs";
 
 const root = realpathSync(resolve(fileURLToPath(new URL("..", import.meta.url))));
 
@@ -105,6 +105,8 @@ assert.equal(health.worker?.dead_letters, 0, "backend has dead operational jobs"
 assert.equal(health.worker?.expired_leases, 0, "backend has expired operational-job leases");
 assert.ok(healthProbe.elapsedMs <= 4_000, `backend dependency health exceeded four seconds (${healthProbe.elapsedMs.toFixed(0)} ms)`);
 if(schemaTarget.forward){
+  check='schedule_and_inspection_readiness';
+  assertForwardApplicationReadiness(health);
   check='exact_pages_and_scheduler_subject';
   const pages=await verifyExactPagesAssets({releaseUrl:requiredEnv('FRONTEND_RELEASE_MANIFEST_URL'),
     deploymentUrl:requiredEnv('FRONTEND_DEPLOYMENT_MANIFEST_URL'),commit:attestation.frontend_commit_sha,
@@ -121,7 +123,6 @@ if(schemaTarget.forward){
   assert.equal(schedulerReady.release_identity?.deployment_fingerprint,schemaTarget.deploymentFingerprint);
   assert.equal(schedulerReady.release_identity?.backend_evidence_sha256,schedulerAttestation.backend_evidence_sha256);
   assert.equal(schedulerReady.data?.initial_fill_ready,true);
-  assert.equal(health.current429_callers_ready,true);
 }
 check='custodial_authority';
 assert.equal(authorityHealth.ok, true, "canonical custodial authority health endpoint failed");

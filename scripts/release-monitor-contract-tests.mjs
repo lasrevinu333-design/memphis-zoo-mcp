@@ -1,7 +1,7 @@
 // Exercise the current closed request plan and all settled observations.
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {assertSchedulerObservation,observeReleaseEndpoints,releaseMonitorEndpointPlan} from './release-monitor-observations.mjs';
+import {assertForwardApplicationReadiness,assertSchedulerObservation,observeReleaseEndpoints,releaseMonitorEndpointPlan} from './release-monitor-observations.mjs';
 
 const token='SYNTHETIC-OBSERVER-TOKEN',input={
  backendUrl:'https://backend.invalid/release-manifest', frontendReleaseUrl:'https://frontend.invalid/release.json?fixed=1',
@@ -41,6 +41,24 @@ assert.equal(evidence.find(row=>row.id==='authority_health').state,'timeout');
 assert.equal(evidence.find(row=>row.id==='backend_dependencies').cache_age_seconds,4);
 assert.ok(evidence.every(row=>Number.isFinite(Date.parse(row.observed_at))&&row.elapsed_ms>=0));
 assert.doesNotMatch(JSON.stringify(evidence),/SYNTHETIC-OBSERVER-TOKEN|private error|NO_REPORT_ACCESS/);
+
+const readyDependencies = {
+  ok: true, database_reachable: true, required_schema_present: true,
+  current429_callers_ready: true, manager_inspection_callers_ready: true, current_week_schedule_ready: true,
+};
+assert.doesNotThrow(() => assertForwardApplicationReadiness(readyDependencies));
+for (const [field, reason] of [
+  ['current429_callers_ready', /Custodial database routines/],
+  ['manager_inspection_callers_ready', /Manager Inspections/],
+  ['current_week_schedule_ready', /current Chicago week/],
+]) {
+  const missing = {...readyDependencies};
+  delete missing[field];
+  assert.throws(() => assertForwardApplicationReadiness(missing), reason);
+  for (const value of [false, 'true']) {
+    assert.throws(() => assertForwardApplicationReadiness({...readyDependencies, [field]: value}), reason);
+  }
+}
 
 const common={release_id:'fixture',frontend_commit_sha:'a'.repeat(40),schema_fingerprint:'c'.repeat(64)};
 const app={...common,backend_commit_sha:'b'.repeat(40),backend_tree_sha:'d'.repeat(40)};

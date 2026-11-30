@@ -64,6 +64,12 @@ export async function observeReleaseEndpoints(plan, fetchImpl = fetch) {
   }));
 }
 
+export function assertForwardApplicationReadiness(health) {
+  assert.equal(health.current429_callers_ready, true, 'Required Custodial database routines are unavailable');
+  assert.equal(health.manager_inspection_callers_ready, true, 'Manager Inspections database routines are unavailable');
+  assert.equal(health.current_week_schedule_ready, true, 'The published Schedule is unavailable for the current Chicago week or active service day');
+}
+
 export function assertSchedulerObservation(scheduler, schedulerAttestation, applicationAttestation) {
   for (const key of ['release_id','frontend_commit_sha','schema_fingerprint']) {
     assert.equal(schedulerAttestation[key], applicationAttestation[key], `scheduler ${key} differs from the signed application identity`);
