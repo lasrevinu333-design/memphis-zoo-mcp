@@ -2634,7 +2634,7 @@
       {
         "path": "scripts/approved-manual-period-projection-tests.mjs",
         "mode": "100644",
-        "object_id": "5766437d0b52c95bdfbc99a0e0d3cc1459883c03"
+        "object_id": "b85f0ca1aeb43cf9a02e76dac33897f6f3285051"
       },
       {
         "path": "scripts/approved-manual-period-tests.mjs",
@@ -4649,12 +4649,12 @@
       {
         "path": "scripts/fixtures/scheduler-repair-proof-source.json",
         "mode": "100644",
-        "object_id": "35d8415d539a9503fbaabcb5c84a7dfa757c2718"
+        "object_id": "aa6a5b74ba9c2940a32d5c7b662962e7635fa161"
       },
       {
         "path": "scripts/fixtures/scheduler-repair-proof-source.mjs",
         "mode": "100644",
-        "object_id": "093b743f3b08b5abdefad106e2c57ceeb41b74e7"
+        "object_id": "5fe39e09edb99aea048eef4c942c07644f813266"
       },
       {
         "path": "scripts/fixtures/scheduler-runtime-source-successor.json",
@@ -4664,7 +4664,7 @@
       {
         "path": "scripts/fixtures/scheduler-runtime-source-successor.mjs",
         "mode": "100644",
-        "object_id": "3318f3526318997cff9b56f28f8baa40759e8d5c"
+        "object_id": "3e46906042c44dbb6efeb640561a49deeb79a7ce"
       },
       {
         "path": "scripts/fixtures/scheduling-current310-http-fixture.mjs",
@@ -8654,7 +8654,7 @@
       {
         "path": "src/approved-manual-period-projection.js",
         "mode": "100644",
-        "object_id": "66c6d961536d63f653006e90ca2dba2e83feb781"
+        "object_id": "130b89938cb85a6ea0991a01a884242985f94205"
       },
       {
         "path": "src/approved-manual-period-worker.js",
@@ -9884,7 +9884,7 @@
       {
         "path": "src/static-weekly-schedule-program.js",
         "mode": "100644",
-        "object_id": "352558a2817baa240c510c59cdd37ee6a4fd7df9"
+        "object_id": "2e9930e4ed557f97c347ac888573350549673782"
       },
       {
         "path": "src/static-weekly-schedule-runtime-policy.js",
