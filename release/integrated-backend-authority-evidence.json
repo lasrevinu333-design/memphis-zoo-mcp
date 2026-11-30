@@ -200,7 +200,7 @@
       {
         "path": ".github/workflows/production-backup-migration-rehearsal.yml",
         "mode": "100644",
-        "object_id": "40fa335782153491b55cef88aa6ac0caf1765bc7"
+        "object_id": "ec6dad56dda5f232350a0c3f3e0d8b505e76d4e4"
       },
       {
         "path": ".github/workflows/production-database-credential-bridge.yml",
@@ -2730,7 +2730,7 @@
       {
         "path": "scripts/capture-staged-inspection-source.mjs",
         "mode": "100644",
-        "object_id": "58def57f2d2bda830a56daee1352948c2f8b9516"
+        "object_id": "fa31703644639e11c284c8b1ed10a0805a354d23"
       },
       {
         "path": "scripts/ci-fresh-only-replay.mjs",
@@ -3200,7 +3200,7 @@
       {
         "path": "scripts/diagnose-retained-inspection-backup.sh",
         "mode": "100644",
-        "object_id": "185d16f668dc83493dd6af8d4524d88bc27c6e4a"
+        "object_id": "2373b5da993496acd1a4640fcee497a13dae754d"
       },
       {
         "path": "scripts/disaster-recovery-archive-tests.mjs",
@@ -6145,7 +6145,7 @@
       {
         "path": "scripts/restore-isolated-event-owner-schema.mjs",
         "mode": "100644",
-        "object_id": "3e73b34196c90391b13c40bea372549554a2e64a"
+        "object_id": "42b5a31d7edb66e8c1158f7cb70e74d8a3cd90ad"
       },
       {
         "path": "scripts/restore-mutation-gate-terminated-owner-fixture.mjs",
@@ -6180,12 +6180,12 @@
       {
         "path": "scripts/retained-pgcrypto-owner-tests.mjs",
         "mode": "100644",
-        "object_id": "d98f2bd45e64dea1ac07323ae46e66965fbebe2d"
+        "object_id": "30738ff7a771f859e1e9c5c883d35912667f65ee"
       },
       {
         "path": "scripts/retained-pgcrypto-owner.mjs",
         "mode": "100644",
-        "object_id": "fa4c093e17c330d3bec45f0d46d3fab3861abed0"
+        "object_id": "6e738f1715e43f232e86f788fe919a2dcbfe988c"
       },
       {
         "path": "scripts/reviewed-regression-execution-tests.mjs",
@@ -6230,7 +6230,7 @@
       {
         "path": "scripts/run-release-migration-target-capture.mjs",
         "mode": "100644",
-        "object_id": "67432e34b1aa731971418cd92fe04a24c93e0d6a"
+        "object_id": "45ea09a751feb94c8a6de863bfe70587c7a9189c"
       },
       {
         "path": "scripts/run-specialized-lunch-receipt-database-tests.mjs",
