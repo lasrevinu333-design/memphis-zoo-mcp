@@ -90,6 +90,12 @@
       "git_commit": "eb346dd0ac631598c140bd7c4ec417aceaec70ad"
     },
     {
+      "path": "src/approved-manual-period-projection.js",
+      "sha256": "f123aa2f05dfc4663048a0c7e8dee0db45450add538159aba3c9255438a9a330",
+      "bytes": 21741,
+      "git_commit": "5087b584289d343ef7a33304c9bf3c9a457359ea"
+    },
+    {
       "path": "src/approved-manual-recurring-period.js",
       "bytes": 9589,
       "sha256": "4c1e2a6720345c0fe2023d73b563cb51563ff990b9ae0375ed2e021106a68b7a",

@@ -8,7 +8,7 @@ import {dirname,relative,resolve,sep} from 'node:path';
 import {withCurrentMigrationSourceFixture} from './current-migration-source-fixtures.mjs';
 const sha=b=>createHash('sha256').update(b).digest('hex');
 const PLAN_SHA='4d0ce42a8777bb6493e14ed43207cacd03a80463204c3f9e98182d487c7c4c2d';
-const PREDECESSORS_SHA='dc349efded6da247919f83025855db49aa385fb876427f950f6e54f619009a41';
+const PREDECESSORS_SHA='b6e7d8df1ea35ca0de163b954226861e3461f820c463e4d1dae0d39ed01a038f';
 function regular(root,path){
  assert.equal(root,resolve(root));const file=resolve(root,path),rel=relative(root,file);
  assert.ok(rel&&!rel.startsWith('..'+sep)&&!rel.startsWith(sep));
@@ -32,7 +32,7 @@ export function verifyCanonical304Predecessors(root){
  assert.equal(sha(bytes),PREDECESSORS_SHA,'Unknown historical source inventory refused');
  const p=JSON.parse(bytes);assert.equal(p.schema,'custodial.sealed-canonical304-genuine-predecessors.v1');
  assert.equal(p.original_plan_sha256,PLAN_SHA);assert.equal(p.historical_pins_rewritten,false);assert.equal(p.runtime_admission,false);
- assert.equal(p.files.length,91);assert.equal(new Set(p.files.map(r=>r.path)).size,91);
+ assert.equal(p.files.length,92);assert.equal(new Set(p.files.map(r=>r.path)).size,92);
  const refs=rows(plan),base='scripts/fixtures/sealed-repair/canonical304-predecessor',observed=[];
  function walk(dir){for(const name of readdirSync(resolve(root,dir)).sort()){
   const path=dir+'/'+name,st=lstatSync(resolve(root,path));assert.equal(st.isSymbolicLink(),false);

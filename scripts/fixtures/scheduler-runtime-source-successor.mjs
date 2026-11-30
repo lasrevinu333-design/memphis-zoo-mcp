@@ -12,7 +12,24 @@ assert.equal(document.schema,'custodial.scheduler-runtime-proof-successor.v1');
 assert.equal(document.profiles.length,9);
 const profiles=new Map(document.profiles.map(row=>[row.path,row]));assert.equal(profiles.size,9);
 export const isRuntimeSuccessorPath=path=>profiles.has(path);
+// Restore the pre-off-day program exclusively for pinned historical text checks.
+function beforeApprovedOffDay(path,source){
+ if(path!=='src/static-weekly-schedule-program.js'||sha(source)!=='13ba65c1a7fbb6574df9b04137758017f3891783cfea24f29083d98b7d3d2157')return source;
+ const lines=source.match(/[^\n]*\n|[^\n]+$/g);
+ const edits=[
+  [1331,2,["export function prepareStaticWeeklySchedulingProblem(input, deadline = null) {\n","  return prepareStaticWeeklyProblem(input, deadline, null);\n"]],
+  [1210,1,["      overlays.forEach((item) => applyException(state, item));\n"]],
+  [1117,1,["function prepareStaticWeeklyProblem(input, deadline, projection) {\n"]],
+  [997,3,[]],
+  [992,1,["function applyException(state, exception) {\n"]],
+ ];
+ for(const [line,count,original] of edits)lines.splice(line,count,...original);
+ const previous=lines.join('');
+ assert.equal(sha(previous),'b9a46b68c3f3a1f2e0a56d38772a71c68012634e83c7fe8f1ef19c950021a510');
+ return previous;
+}
 export function restoreRuntimeCurrentSource(path,source){
+ source=beforeApprovedOffDay(path,source);
  const row=profiles.get(path);assert.ok(row,'explicit runtime successor path required');assert.equal(typeof source,'string');
  assert.equal(sha(source),row.current_sha256,'whole qualified runtime successor required: '+path);
  assert.ok(row.hunks.length>0&&row.hunks.length<=16);
@@ -20,6 +37,7 @@ export function restoreRuntimeCurrentSource(path,source){
  assert.equal(sha(source),row.prior_sha256,'entire frozen predecessor required');return source;
 }
 export function restoreRecognizedRuntimeSource(path,source){
+ source=beforeApprovedOffDay(path,source);
  const row=profiles.get(path);return row&&sha(source)===row.current_sha256?restoreRuntimeCurrentSource(path,source):source;
 }
 const paths=[...profiles.keys(),...document.owning_inputs.map(row=>row.path)];assert.equal(new Set(paths).size,paths.length);

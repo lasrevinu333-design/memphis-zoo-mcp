@@ -120,6 +120,11 @@ const historicalInputs = JSON.parse(revisions);
 // Recover a prior wiring input only after identifying the complete reviewed
 // successor. Current checks execute their original, unmodified files.
 export function ingressInputPredecessor(path, source) {
+ if (path === 'scripts/restore-mutation-gate-tests.mjs' && sha(source) === '7bee3191482b9fa0e06b9928462233bd6056a3c2cce9fb81da41bc3827ef3089') {
+   source=source.replace('backend_pid: 9876, virtual_transaction: "0/9"','backend_pid: 9876, virtual_transaction: "3/9"');
+   assert.equal(sha(source),'ee13999541ead4829621bda7ac689d6084ecaa13bd2516f7d36daa4a7971ad4c','Exact pre-PostgreSQL 17 fixture required');
+ }
+
  if (path === '.github/workflows/production-backup-migration-rehearsal.yml' &&
      sha(source) === '2a92105df0916ddbbe3cd3e7e8eae18cc5d168477ac05cd638535a9a295dffed') {
    // Historical caller tests use the exact job before the retained-archive route.

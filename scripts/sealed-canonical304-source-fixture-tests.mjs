@@ -42,7 +42,7 @@ try{
 let fixturePath;
 await withSealedCanonical304SourceFixture(root,async(fixture,receipt)=>{
  fixturePath=fixture;assert.equal(dirname(fixture),scratchRoot);assert.equal(receipt.historical_migrations,304);assert.equal(receipt.protected_source_refs,refs.size);
- assert.equal(receipt.genuine_predecessors,91);assert.equal(receipt.current319_or_production_admission,false);checks++;
+ assert.equal(receipt.genuine_predecessors,92);assert.equal(receipt.current319_or_production_admission,false);checks++;
 });
 assert.equal(existsSync(fixturePath),false);checks++;
 await assert.rejects(()=>withSealedCanonical304SourceFixture(root,async fixture=>{
