@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {execFileSync} from 'node:child_process';
 import {readFileSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
@@ -16,8 +17,8 @@ export function verifyCurrent429Result({receipt, candidate, tree, runId, inspect
   const plan=readCurrent429Plan();
   assert.match(candidate,commit);
   assert.equal(result?.source_commit,candidate);
-  assert.match(result.source_tree,commit);
-  if(tree)assert.equal(result.source_tree,tree);
+  assert.match(tree,commit,'A verified candidate Git tree is required');
+  assert.equal(result.source_tree,tree,'The VM receipt must match the candidate Git tree');
   assert.equal(String(result.qualification_run_id),String(runId));
   assert.equal(result.backup_run_id,current429.runId);
   assert.equal(result.archive_digest,current429.archiveDigest);
@@ -72,8 +73,12 @@ export function verifyCurrent429Result({receipt, candidate, tree, runId, inspect
 }
 
 if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href){
+  const [candidate,tree]=execFileSync('git',['rev-parse','HEAD','HEAD^{tree}'],{
+    cwd:new URL('..',import.meta.url),encoding:'utf8',
+  }).trim().split('\n');
+  assert.equal(candidate,process.env.GITHUB_SHA,'The verifier checkout must match the workflow commit');
   verifyCurrent429Result({receipt:readFileSync(process.env.RELEASE_MIGRATION_REHEARSAL_RECEIPT,'utf8'),
-    candidate:process.env.GITHUB_SHA,runId:process.env.GITHUB_RUN_ID,
+    candidate,tree,runId:process.env.GITHUB_RUN_ID,
     inspectSuccessor:process.env.INSPECTION_ROLLBACK_CAPTURE==='true'});
   console.log('Verified rollback receipt for the requested migration scope.');
 }

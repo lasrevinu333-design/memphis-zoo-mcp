@@ -1,11 +1,12 @@
 import test from 'node:test';
 import {createHash} from 'node:crypto';
-import {mkdtempSync,readFileSync,rmSync} from 'node:fs';
+import {mkdtempSync,readFileSync,rmSync,writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {tmpdir} from 'node:os';
 import {runInNewContext} from 'node:vm';
 import {EventEmitter} from 'node:events';
-import {spawnSync} from 'node:child_process';
+import {execFileSync,spawnSync} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
 import {prepareOriginalMigrationReceipt} from './original-release-migration-commit.mjs';
 import assert from 'node:assert/strict';
 import {assertCurrent429ForwardMetadata,current429,readCurrent429Plan,readVerifiedCurrent429ForwardQualificationSource} from './current429-forward-qualification-source.mjs';
@@ -331,6 +332,30 @@ test('signing requires the successful scoped result, checked catalog and verifie
     working_schedule_verified:true,rollback_to_source_verified:true};
   const integratedReceipt=JSON.stringify(integrated);
   verifyCurrent429Result({receipt:integratedReceipt,candidate,tree,runId,inspectSuccessor:true});
+  const root=fileURLToPath(new URL('..',import.meta.url));
+  const [checkout,checkoutTree]=execFileSync('git',['rev-parse','HEAD','HEAD^{tree}'],{
+    cwd:root,encoding:'utf8',
+  }).trim().split('\n');
+  const directory=mkdtempSync(join(tmpdir(),'custodial-receipt-checkout-'));
+  try {
+    const receiptFile=join(directory,'receipt.json');
+    for (const sample of [result,integrated]) {
+      const row=structuredClone(sample);
+      row.source_commit=row.current429_target_capture.candidate_commit=checkout;
+      const runVerifier=()=>spawnSync(process.execPath,[join(root,'scripts','verify-current429-rehearsal.mjs')],{
+        cwd:directory,encoding:'utf8',env:{...process.env,GITHUB_SHA:checkout,GITHUB_RUN_ID:runId,
+          INSPECTION_ROLLBACK_CAPTURE:String(sample===integrated),RELEASE_MIGRATION_REHEARSAL_RECEIPT:receiptFile},
+      });
+      writeFileSync(receiptFile,JSON.stringify(row));
+      const mismatch=runVerifier();
+      assert.equal(mismatch.status,1,mismatch.stderr);
+      assert.match(mismatch.stderr,/The VM receipt must match the candidate Git tree/);
+      row.source_tree=row.current429_target_capture.candidate_tree=checkoutTree;
+      writeFileSync(receiptFile,JSON.stringify(row));
+      const matched=runVerifier();
+      assert.equal(matched.status,0,matched.stderr);
+    }
+  } finally { rmSync(directory,{recursive:true,force:true}); }
   assert.throws(()=>verifyCurrent429Result({receipt,candidate,tree,runId,inspectSuccessor:true}),/requested scope/);
   assert.throws(()=>verifySignedCurrent429Receipt({...input,receipt:integratedReceipt}),/requested scope/);
   for(const change of [
