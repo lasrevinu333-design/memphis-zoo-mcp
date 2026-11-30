@@ -4762,6 +4762,16 @@
         "object_id": "2a1cefc2541487da08cf1f6c4620947dcc56b17f"
       },
       {
+        "path": "scripts/fixtures/schema-profile-source300/production-target-schema-profile.json",
+        "mode": "100644",
+        "object_id": "ef8194ccd79fab4d263817dc2423460327b9d2cd"
+      },
+      {
+        "path": "scripts/fixtures/schema-profile-source300/schema-fingerprint-input.json.gz",
+        "mode": "100644",
+        "object_id": "6d83dc12931343afab281fc124196b4949fc0ecc"
+      },
+      {
         "path": "scripts/fixtures/sealed-canonical304-source-fixture.mjs",
         "mode": "100644",
         "object_id": "52f41dbdac3eb608fb185a279b9b37cca8137f75"
@@ -7084,7 +7094,7 @@
       {
         "path": "scripts/production-target-schema-profile-tests.mjs",
         "mode": "100644",
-        "object_id": "afb405e82d93ee3f72993069d91e714b30ea75a3"
+        "object_id": "a10a03662e44bae88d6e9e5c94b6623ad7f85d08"
       },
       {
         "path": "scripts/production-target-schema-profile.mjs",
@@ -12957,7 +12967,7 @@
         "object_id": "017e9f51b1e7e62fbf534830224101a49cfde99b"
       }
     ],
-    "authority_path_count": 2567,
+    "authority_path_count": 2569,
     "migration_path_count": 330,
     "generated_evidence_excluded_path": "release/integrated-backend-authority-evidence.json",
     "binding": "The executable cutover gate verifies one external Ed25519-signed release attestation, deterministically enumerates every tracked entry in its exact backend tree, rejects non-regular or symlink authority entries and forbidden index flags, compares every worktree byte sequence and mode with its exact tree blob and mode, and separately verifies this generated evidence file against the signed digest and exact tree blob."
