@@ -205,7 +205,7 @@
       {
         "path": ".github/workflows/production-backup-migration-rehearsal.yml",
         "mode": "100644",
-        "object_id": "1e99fdafbd83670b804d7a81f26ce374cccc34e3"
+        "object_id": "54487dbda56232d7fda6a408be8affff0a23317b"
       },
       {
         "path": ".github/workflows/production-database-credential-bridge.yml",
@@ -1681,6 +1681,16 @@
         "path": "release/frontend-release-manifest.json",
         "mode": "100644",
         "object_id": "8e15814a5957d324ac9b05b1a91cff70f9ccacb9"
+      },
+      {
+        "path": "release/inspections-rollback-sql/20261129170000_manager_inspections.sql",
+        "mode": "100644",
+        "object_id": "880bcae48eaaeafd8abc4d4b28c450bba253cc16"
+      },
+      {
+        "path": "release/inspections-rollback-sql/20261129170100_manager_inspection_feedback.sql",
+        "mode": "100644",
+        "object_id": "d483630b78236d821d33cefc004ad97e081cabc5"
       },
       {
         "path": "release/installed-source/20260922050000_lunch_delivery_failure_manager_alert.sql",
@@ -4300,7 +4310,7 @@
       {
         "path": "scripts/ci-workflow-contract-tests.mjs",
         "mode": "100644",
-        "object_id": "13af22b9b624b99b7687cc8fd7d3119592974b17"
+        "object_id": "9a7b34b96815cb919f1061daf455ab5d35c407c9"
       },
       {
         "path": "scripts/city-work-orders-tests.mjs",
@@ -4605,17 +4615,17 @@
       {
         "path": "scripts/current428-rollback-target-tests.mjs",
         "mode": "100644",
-        "object_id": "9ff1b6b333f7a98aae7c867cd30283ae7bb36cbb"
+        "object_id": "8d2e9ff77a6b1df115e60d41d183a98049390af0"
       },
       {
         "path": "scripts/current428-rollback-target.mjs",
         "mode": "100644",
-        "object_id": "90825874234f957434a342289a7029433a6a3cb8"
+        "object_id": "2679719c83e9d9a626ae9afba5cdc501f7e47cab"
       },
       {
         "path": "scripts/current429-forward-qualification-source.mjs",
         "mode": "100644",
-        "object_id": "b875cc172f63f41fe2b60055f9913d7f4b1779a1"
+        "object_id": "8c0b9beea364e6d31fc28664aa27da2f8bcb3ec3"
       },
       {
         "path": "scripts/current429-forward-readback.mjs",
@@ -4625,7 +4635,7 @@
       {
         "path": "scripts/current429-rehearsal-tests.mjs",
         "mode": "100644",
-        "object_id": "7fd607707f1837334f3fae32a70518b753a89d8f"
+        "object_id": "5a8038f7437ce9c2cd854c32d60455d3002bdcaa"
       },
       {
         "path": "scripts/current429-vm-scratch.sh",
@@ -4810,7 +4820,7 @@
       {
         "path": "scripts/disaster-recovery-archive-tests.mjs",
         "mode": "100644",
-        "object_id": "94cffa9f4438e5b5f6880da2b95035bf2b5900da"
+        "object_id": "e4f6bc83c12d6ce59e4fe14e420a629f654f279b"
       },
       {
         "path": "scripts/disaster-recovery-archive.mjs",
@@ -5690,7 +5700,7 @@
       {
         "path": "scripts/fixtures/current429-commit-receipt-workflow.mjs",
         "mode": "100644",
-        "object_id": "ef01a7b308e70b8961ce574541a0d7ddb51177e4"
+        "object_id": "3f8f1e73309567579cc4a78d58a269ea4693861c"
       },
       {
         "path": "scripts/fixtures/custodial-pg-wire-relay.c",
@@ -6170,7 +6180,7 @@
       {
         "path": "scripts/fixtures/rehearsal-shell-source.mjs",
         "mode": "100644",
-        "object_id": "ea210201cb76e780a774f5e7c4e7b45ca54a2db5"
+        "object_id": "5807c7be4ced1a89d29a60577f853ddec3ed44c0"
       },
       {
         "path": "scripts/fixtures/release-migration-original23-literal.txt",
@@ -7190,7 +7200,7 @@
       {
         "path": "scripts/immutable-original-owner-context-tests.mjs",
         "mode": "100644",
-        "object_id": "a24ba962195704209ee2ee0920a690b86dd7f454"
+        "object_id": "e40b4b24752bed25b2ceebcba983f958b0ccbd40"
       },
       {
         "path": "scripts/immutable-postgres-acl-qualification-tests.mjs",
@@ -7200,7 +7210,7 @@
       {
         "path": "scripts/immutable-private-data-import.mjs",
         "mode": "100644",
-        "object_id": "f31db5442783b48ba952a084b778c35ca9c0352d"
+        "object_id": "7e9cdd069304468dc7a7d2a3c6e915dcb4bb3b2a"
       },
       {
         "path": "scripts/immutable-private-domain-source.mjs",
@@ -7235,7 +7245,7 @@
       {
         "path": "scripts/immutable-private-fresh-restore-recovery.mjs",
         "mode": "100644",
-        "object_id": "baffb2c0c30935e3187f86b32d528174cec13905"
+        "object_id": "0c8209f720adc17899d76575bb334f3ea7954cb6"
       },
       {
         "path": "scripts/immutable-private-message-source.mjs",
@@ -7496,6 +7506,11 @@
         "path": "scripts/manager-inspection-readiness.mjs",
         "mode": "100644",
         "object_id": "85987c0fb566893a479220eeb0fd7c16c649ef0a"
+      },
+      {
+        "path": "scripts/manager-inspection-rollback-readback.mjs",
+        "mode": "100644",
+        "object_id": "070977b72e5fdd54bf1690ac8e79aa12d81567c1"
       },
       {
         "path": "scripts/manager-issue-outcomes-database-tests.mjs",
@@ -8640,7 +8655,7 @@
       {
         "path": "scripts/prepare-backup-rehearsal-context.sh",
         "mode": "100644",
-        "object_id": "9f7b0cc5748c4df4ccb461d6790ec2296b1d5775"
+        "object_id": "9caeeadd3bda4b476582ad2f3f27741db4b0ed85"
       },
       {
         "path": "scripts/prepare-isolated-restore-target.mjs",
@@ -8680,7 +8695,7 @@
       {
         "path": "scripts/private-context-cost-source-proof.mjs",
         "mode": "100644",
-        "object_id": "614827522a2cabeae90e8fb4387a5ee7319f4a5c"
+        "object_id": "791936d8b894874d1407481e8b541c7dcc67d98d"
       },
       {
         "path": "scripts/private-context-cost-tests.mjs",
@@ -8705,7 +8720,7 @@
       {
         "path": "scripts/production-backup-original-metadata.mjs",
         "mode": "100644",
-        "object_id": "815187c69d7a210dbc8d9ef3a5870f7c48ac2f0d"
+        "object_id": "b7314ff40f7ac91ca95c7a1b771567f383057b32"
       },
       {
         "path": "scripts/production-backup-pg-dump-command-tests.mjs",
@@ -8725,12 +8740,12 @@
       {
         "path": "scripts/production-backup-pg-dump-retry-tests.mjs",
         "mode": "100644",
-        "object_id": "607f4e31e2a6aa0d1c9d15501e4fa24611b60a3d"
+        "object_id": "c4ad04c7af12a1bb01561156e05d8def7842b393"
       },
       {
         "path": "scripts/production-backup-pg-dump-retry.mjs",
         "mode": "100644",
-        "object_id": "fcbc3ac41db79bd20decff7eedd9a7015558b140"
+        "object_id": "8fc626c028c3fb3d40021e5c57c9b3c5b95c3588"
       },
       {
         "path": "scripts/production-backup-rehearsal-scope.mjs",
@@ -9255,7 +9270,7 @@
       {
         "path": "scripts/restore-mutation-gate-tests.mjs",
         "mode": "100644",
-        "object_id": "9f8d0ef3053d04ffbb9d25398a86fd9ca569907e"
+        "object_id": "5a783150bceab1dff7cf2e9ca63fef12a14501f8"
       },
       {
         "path": "scripts/restore-unvalidated-checks.mjs",
@@ -10095,7 +10110,7 @@
       {
         "path": "scripts/static-weekly-manager-ingress-ci-wiring.mjs",
         "mode": "100644",
-        "object_id": "8df85628cbb790bf6671a0b34479a83a67c182da"
+        "object_id": "85ae3cb6722535424d133c56059266ffc27d60fa"
       },
       {
         "path": "scripts/static-weekly-manager-ingress-http-tests.mjs",
@@ -10710,7 +10725,7 @@
       {
         "path": "scripts/unified-backup-ci-source-successor-tests.mjs",
         "mode": "100644",
-        "object_id": "050ad446d53505888cdbc0ab2c32527140a77eb0"
+        "object_id": "8ee92ec61a62e013e41b45c2fd8c9ef5f79fabb7"
       },
       {
         "path": "scripts/verified-visit-completion-integration-tests.mjs",
@@ -10735,7 +10750,7 @@
       {
         "path": "scripts/verify-current429-rehearsal.mjs",
         "mode": "100644",
-        "object_id": "50ae5bf1f8f440b32872333057213bc048b9a98c"
+        "object_id": "99891fafa71ef793a60642b1d4adb34a09bfe929"
       },
       {
         "path": "scripts/verify-encrypted-backup-readback.py",
@@ -14803,7 +14818,7 @@
         "object_id": "017e9f51b1e7e62fbf534830224101a49cfde99b"
       }
     ],
-    "authority_path_count": 2935,
+    "authority_path_count": 2938,
     "migration_path_count": 322,
     "generated_evidence_excluded_path": "release/integrated-backend-authority-evidence.json",
     "binding": "The executable cutover gate verifies one external Ed25519-signed release attestation, deterministically enumerates every tracked entry in its exact backend tree, rejects non-regular or symlink authority entries and forbidden index flags, compares every worktree byte sequence and mode with its exact tree blob and mode, and separately verifies this generated evidence file against the signed digest and exact tree blob."
