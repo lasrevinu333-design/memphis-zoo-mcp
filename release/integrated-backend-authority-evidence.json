@@ -3204,7 +3204,7 @@
       {
         "path": "scripts/current429-release-binding-tests.mjs",
         "mode": "100644",
-        "object_id": "7f38ae8b687d1c0904d9291753499ee7160e6a6e"
+        "object_id": "29dfa8bfa00d049d64d6726452e269f2eeb8f310"
       },
       {
         "path": "scripts/current429-release-binding.mjs",
@@ -3324,7 +3324,7 @@
       {
         "path": "scripts/dashboard-reader-produced-dto-tests.mjs",
         "mode": "100644",
-        "object_id": "a4f42204681c18d83930a6d8c0689abd62b18298"
+        "object_id": "73fc2f5d480c2f4ca7f37a0f4937309f0c3e6ad0"
       },
       {
         "path": "scripts/dashboard-recent-activity-contract-tests.mjs",
@@ -5794,7 +5794,7 @@
       {
         "path": "scripts/live-release-alignment-check.mjs",
         "mode": "100644",
-        "object_id": "fb484a36975cbf0ee1fd9eef0f8f8e71023c6da9"
+        "object_id": "1b1f8095d4de4a1d3a7ec0e525300f7b5327b83d"
       },
       {
         "path": "scripts/local-enrollment-retention-sql-tests.mjs",
@@ -5859,7 +5859,7 @@
       {
         "path": "scripts/manager-inspection-browser-database-tests.mjs",
         "mode": "100644",
-        "object_id": "c896c309ff9af84979352e4180f1bdd101173e2e"
+        "object_id": "d3ebab9b3f95ce296ab799f26193452d2833d088"
       },
       {
         "path": "scripts/manager-inspection-database-tests.mjs",
@@ -7919,7 +7919,7 @@
       {
         "path": "scripts/security-http-boundary-tests.mjs",
         "mode": "100644",
-        "object_id": "ac60ab8045ea6d2627bdd60d0689846e049ea8cf"
+        "object_id": "c0b330aad7b8c730a5dc9337a897aabf808e36eb"
       },
       {
         "path": "scripts/separation-auth-admission-source-tests.mjs",
@@ -9614,7 +9614,7 @@
       {
         "path": "src/current429-rpc-readiness.js",
         "mode": "100644",
-        "object_id": "cd96755dfade2c50ce82431f94282a3c4d20de6e"
+        "object_id": "8ece92e8d4bfe8d17984e7b188e5f0c86ad0889b"
       },
       {
         "path": "src/custodial-cohort-place-input.mjs",
@@ -9779,7 +9779,7 @@
       {
         "path": "src/index.js",
         "mode": "100644",
-        "object_id": "3a3e5f04c1c0e91826c3b53a0ee51091975f7428"
+        "object_id": "85f8d1cb5c84c150a8ab841d9bc9ccd62aeb6aeb"
       },
       {
         "path": "src/integrated-backend-authority-release-evidence.js",
@@ -10479,7 +10479,7 @@
       {
         "path": "src/security-http-boundaries.js",
         "mode": "100644",
-        "object_id": "ca7e3f547c072d4a5e26c12f3ba3908b2c539d04"
+        "object_id": "f62a339f2ee812f7c9352a88056b330e67644d65"
       },
       {
         "path": "src/services/index.js",
