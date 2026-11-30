@@ -108,6 +108,7 @@ assertSchedulerObservation(schedulerReady,schedulerAttestation,attestation);
 let splitIdentity;
 if (split) {
   assert.equal(health.current429_callers_ready, true);
+  assert.equal(health.manager_inspection_callers_ready, true);
   assert.equal(schedulerReady.data?.initial_fill_ready, true);
   assert.equal(schedulerReady.release_identity?.deployment_fingerprint, schemaTarget.deploymentFingerprint);
   assert.equal(schedulerReady.release_identity?.backend_evidence_sha256, schedulerAttestation.backend_evidence_sha256);

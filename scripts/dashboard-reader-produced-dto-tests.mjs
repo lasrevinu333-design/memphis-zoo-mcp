@@ -4,10 +4,11 @@ import { createHash } from 'node:crypto';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import vm from 'node:vm';
+import { inspectionCallerReadinessSql } from '../src/current429-rpc-readiness.js';
 import {requireHealthDiagnostics,healthResponse,isReleaseMonitorRequest} from '../src/security-http-boundaries.js';
 import { publicOperationsDashboard } from '../src/public-operations-viewer.js';
 import { publicDashboardDetails } from '../src/public-dashboard-details.js';
-import { resolveReleaseSchemaTarget } from './production-target-schema-profile.mjs';
+import { resolveActiveReleaseSchemaTarget } from './current429-release-binding.mjs';
 import { assertDashboardReleaseCompatibility } from '../src/dashboard-release-compatibility.js';
 
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
@@ -23,7 +24,8 @@ function between(start, end) {
   return source.slice(from, to);
 }
 const context = vm.createContext({
-  createHash, readFileSync, existsSync, readdirSync, dirname, join, relative, fileURLToPath, resolveReleaseSchemaTarget,
+  inspectionCallerReadinessSql,
+  createHash, readFileSync, existsSync, readdirSync, dirname, join, relative, fileURLToPath, resolveActiveReleaseSchemaTarget,
   process: { env: { NODE_ENV: 'test', RENDER_GIT_COMMIT: fixtureCommit } },
   console: { error() {} },
   app: { get(paths, ...handlers) { for (const path of [paths].flat()) routes.set(path, handlers); } },
@@ -51,7 +53,7 @@ const context = vm.createContext({
       database_reachable: true, transaction_read_only: state.readerReady, dedicated_reader_member: state.readerReady,
       reader_role_restricted: state.readerReady, sessions_table: true, messages_table: true,
       notification_outbox_table: true, message_audit_table: true, exact_finish_rpc: true,
-      manager_messaging_rpc: true, worker_claim_rpc: true, notification_backlog: 0,
+      manager_messaging_rpc: true, worker_claim_rpc: true, current429_callers: true, manager_inspection_callers: true, notification_backlog: 0,
       notification_dead_letters: 0, expired_worker_leases: 0,
     }];
     if (sql.includes('inconsistent_count')) return [{ inconsistent_count: 0 }];
@@ -128,6 +130,8 @@ assert.equal((await get(monitorPath,{fixtureManager:true})).statusCode,401);
 const monitor = await get(monitorPath,{fixtureMonitor:true});
 assert.equal(monitor.statusCode,200);
 assert.equal(monitor.body.read_authority_ready,true);
+assert.equal(monitor.body.current429_callers_ready,true);
+assert.equal(monitor.body.manager_inspection_callers_ready,true);
 assert.equal(monitor.body.release_canary.device_identifier,undefined);
 assert.equal(monitor.body.device_credential_secret,undefined);
 const expected = { releaseId: version.body.release_id, appVersion: version.body.version, backendCommitSha: version.body.backend_commit_sha };

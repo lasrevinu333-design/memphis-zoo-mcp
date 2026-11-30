@@ -8,6 +8,8 @@ export function healthResponse(req, diagnostics) {
     ok:diagnostics.ok===true,process_alive:diagnostics.process_alive===true,
     backend_commit_sha:diagnostics.backend_commit_sha,read_authority_ready:diagnostics.read_authority_ready,
     database_reachable:diagnostics.database_reachable,required_schema_present:diagnostics.required_schema_present,
+    current429_callers_ready:diagnostics.current429_callers_ready===true,
+    manager_inspection_callers_ready:diagnostics.manager_inspection_callers_ready===true,
     worker:{backlog:diagnostics.worker?.backlog,dead_letters:diagnostics.worker?.dead_letters,
       expired_leases:diagnostics.worker?.expired_leases,exhausted_leases:diagnostics.worker?.exhausted_leases},
     release_canary:{configured:diagnostics.release_canary?.configured,control_initialized:diagnostics.release_canary?.control_initialized,paused:diagnostics.release_canary?.paused},

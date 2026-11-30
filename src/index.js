@@ -11,7 +11,7 @@ import { installManagerHeldEventCorrectionRoutes } from "./manager-held-event-co
 import "dotenv/config";
 import { createHash, createHmac, randomUUID, timingSafeEqual } from "crypto";
 import express from "express";
-import { current429PostgrestReady } from "./current429-rpc-readiness.js";
+import { inspectionCallerReadinessSql, releasePostgrestReady } from "./current429-rpc-readiness.js";
 import { setAllowedCorsOrigin, requireHealthDiagnostics, healthResponse, releaseMonitorAuthority, isReleaseMonitorRequest } from "./security-http-boundaries.js";
 import { createGeneralJsonMiddleware, createGeneralUrlencodedMiddleware } from "./request-json-parser.js";
 import { parse as parseAttendanceDocument } from "parse5";
@@ -2636,6 +2636,7 @@ async function serveHealthDependencies(req, res) {
           and not coalesce(has_function_privilege('anon',to_regprocedure(signature),'EXECUTE'),false)
           and not coalesce(has_function_privilege('authenticated',to_regprocedure(signature),'EXECUTE'),false)
         ) as current429_callers,
+        ${inspectionCallerReadinessSql} as manager_inspection_callers,
         (select count(*)::int from public.operational_notification_jobs where status in ('pending','leased')) as notification_backlog,
         (select count(*)::int from public.operational_notification_jobs where status = 'dead') as notification_dead_letters,
         (select count(*)::int from public.operational_notification_jobs where status = 'leased' and leased_until < now()) as expired_worker_leases,
@@ -2661,6 +2662,7 @@ async function serveHealthDependencies(req, res) {
       "manager_messaging_rpc",
       "worker_claim_rpc",
       "current429_callers",
+      "manager_inspection_callers",
     ].every((key) => dependencies[key] === true);
     const readAuthorityReady = dependencies.transaction_read_only === true
       && dependencies.dedicated_reader_member === true
@@ -2680,6 +2682,7 @@ async function serveHealthDependencies(req, res) {
       read_authority_ready: readAuthorityReady,
       required_schema_present: requiredSchemaPresent,
       current429_callers_ready: dependencies.current429_callers === true,
+      manager_inspection_callers_ready: dependencies.manager_inspection_callers === true,
       release_canary: {
         configured: Boolean(canaryDeviceId),
         device_identifier: canaryDeviceId,
@@ -3447,8 +3450,8 @@ if (releaseCanaryConfigurationRequired()) {
 }
 assertConfiguredReleaseIdentity();
 if (releaseAttestationRequired() && hasVerifiedCurrent429Deployment()) {
-  if (!await current429PostgrestReady({url:process.env.SUPABASE_URL,key:process.env.SUPABASE_SERVICE_ROLE_KEY})) {
-    throw new Error("Current429 PostgREST callers are not ready. The candidate is not serving traffic.");
+  if (!await releasePostgrestReady({url:process.env.SUPABASE_URL,key:process.env.SUPABASE_SERVICE_ROLE_KEY})) {
+    throw new Error("Required PostgREST endpoints for Custodial and Manager Inspections are unavailable.");
   }
 }
 function startOwnedSweep(name, sweep) {

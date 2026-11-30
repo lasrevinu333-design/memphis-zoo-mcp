@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
+import { inspectionCallerReadinessSql } from '../src/current429-rpc-readiness.js';
 import {randomBytes,randomUUID,timingSafeEqual} from 'node:crypto';
 import {setAllowedCorsOrigin,requireHealthDiagnostics,healthResponse,releaseMonitorAuthority,isReleaseMonitorRequest} from '../src/security-http-boundaries.js';
 import {makeOpsAccessMiddleware,createOpsManagerSession} from '../src/auth/shared-access-auth.js';
@@ -14,8 +15,10 @@ const sign=now=>createOpsManagerSession({credentialId:row.credential_id,deviceId
 const token=sign(),expired=sign(new Date(Date.now()-3600000)),requireOpsManagerAuth=makeOpsAccessMiddleware({env,trustedDeviceStore:{find:async id=>id===row.credential_id?row:null}});
 const monitorToken="SYNTHETIC-RELEASE-OBSERVER-TOKEN-ONLY-0001";
 let probes=0,probeError=false,healthy=true;const routes=[];
-let forwardCallerProbe = {current429_callers:true};
-const context=vm.createContext({app:{get:(path,...stack)=>routes.push({paths:Array.isArray(path)?path:[path],stack})},requireOpsManagerAuth,requireHealthDiagnostics,healthResponse,releaseMonitorAuthority,isReleaseMonitorRequest,setAllowedCorsOrigin,Buffer,timingSafeEqual,
+const readyCallers = {current429_callers:true, manager_inspection_callers:true};
+let forwardCallerProbe = readyCallers;
+const context=vm.createContext({
+  inspectionCallerReadinessSql,app:{get:(path,...stack)=>routes.push({paths:Array.isArray(path)?path:[path],stack})},requireOpsManagerAuth,requireHealthDiagnostics,healthResponse,releaseMonitorAuthority,isReleaseMonitorRequest,setAllowedCorsOrigin,Buffer,timingSafeEqual,
  CORS_ORIGINS_SET:new Set(['https://allowed.invalid']),setPublicDashboardCors(){},configuredReleaseCanaryDeviceId:()=> 'SYNTHETIC-CANARY-PRIVATE',releaseCanaryConfigurationRequired:()=>true,
  runReadOnlySql:async()=>{probes++;if(probeError)throw Error('SYNTHETIC-RAW-SECRET');return [{database_reachable:healthy,transaction_read_only:true,dedicated_reader_member:true,reader_role_restricted:true,sessions_table:true,messages_table:true,notification_outbox_table:true,message_audit_table:true,exact_finish_rpc:true,manager_messaging_rpc:true,worker_claim_rpc:true,...forwardCallerProbe,notification_backlog:7}];},
  runRpc:async()=>false,offlineAuthoritySecret:()=> 'SYNTHETIC-NO-PROVIDER',getDeviceCredentialSecretReadiness:async()=>({ready:true,private_count:9}),supabaseAdmin:null,process:{env:{MEMPHIS_RELEASE_SCHEMA_IDENTITY_TOKEN:monitorToken}},
@@ -39,13 +42,13 @@ for(const path of ['/health/dependencies','/dashboard-api/canary','/scan-api/aut
  row.revoked_at=new Date().toISOString();const before=probes,r=await request(path,token);assert.equal(r.statusCode,401);assert.equal(probes,before);row.revoked_at=null;pass(path+' rejects revoked manager before probes');
  const allowed=await request(path,token);assert.equal(allowed.statusCode,200);assert.ok(JSON.stringify(allowed.body).includes('private')||JSON.stringify(allowed.body).includes('PRIVATE'));pass(path+' retains detailed response for current manager');
 }
-for (const result of [{current429_callers:false}, {}]) {
+for (const result of [{...readyCallers,current429_callers:false}, {...readyCallers,manager_inspection_callers:false}, {current429_callers:true}, {}]) {
   forwardCallerProbe = result;
   const r = await request('/health/dependencies',token);
   assert.equal(r.statusCode,503);
   assert.equal(r.body.required_schema_present,false);
 }
-forwardCallerProbe = {current429_callers:true};
+forwardCallerProbe = readyCallers;
 pass('unavailable or unreported forward RPC access keeps dependency health unavailable');
 for(const [ready,error,status] of [[true,false,200],[false,false,503],[true,true,503]]){healthy=ready;probeError=error;const r=await request('/health');assert.equal(r.statusCode,status);assert.deepEqual(r.body,{ok:status===200,process_alive:true});}pass('public health preserves successful, unhealthy and failed-probe readiness status with only minimal payload');
 const runtime=readFileSync(new URL('../src/auth/custodial-leadership-runtime.js',import.meta.url),'utf8'),start=runtime.indexOf('function allowedPath('),end=runtime.indexOf('\nfunction controlOrigin(',start);const allow=vm.runInNewContext(runtime.slice(start,end)+';allowedPath');

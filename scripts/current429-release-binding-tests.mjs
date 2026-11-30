@@ -117,12 +117,13 @@ test('split recorder binds the scheduler deploy and tree, Pages manifest and ful
   assert.throws(()=>run({...live,split_identity:null}));
 });
 
-test('PostgREST readiness only reads the intended project and verifies all three exposed service-role endpoints',async()=>{
-  const {current429PostgrestReady}=await import('../src/current429-rpc-readiness.js');
+test('PostgREST readiness reads the intended project and requires each Custodial and inspection endpoint',async()=>{
+  const {releasePostgrestReady}=await import('../src/current429-rpc-readiness.js');
   const key='synthetic-service-role';
   const url='https://rqquvtjdmugpigbndmne.supabase.co';
   const paths=Object.fromEntries(['custodial_feedback_create_current_employee','custodial_assign_employee_device_at_epoch',
-    'msg_set_memphis_thread_context_for_turn'].map(name=>['/rpc/'+name,{post:{}}]));
+    'msg_set_memphis_thread_context_for_turn','custodial_manager_inspection_v1','custodial_inspection_feedback_job_v1']
+    .map(name=>['/rpc/'+name,{post:{}}]));
   let reads=0;
   const fetchImpl=async (target,options)=>{
     reads++;
@@ -132,12 +133,16 @@ test('PostgREST readiness only reads the intended project and verifies all three
     assert.equal(options.headers.authorization,'Bearer '+key);
     return Response.json({paths});
   };
-  assert.equal(await current429PostgrestReady({url,key,fetchImpl}),true);
-  assert.equal(await current429PostgrestReady({url:'https://foreign.example.invalid',key,fetchImpl}),false);
+  assert.equal(await releasePostgrestReady({url,key,fetchImpl}),true);
+  assert.equal(await releasePostgrestReady({url:'https://foreign.example.invalid',key,fetchImpl}),false);
   assert.equal(reads,1);
-  delete paths['/rpc/msg_set_memphis_thread_context_for_turn'];
-  assert.equal(await current429PostgrestReady({url,key,fetchImpl}),false);
-  assert.equal(reads,2);
+  for (const route of Object.keys(paths)) {
+    const entry = paths[route];
+    delete paths[route];
+    assert.equal(await releasePostgrestReady({url,key,fetchImpl}),false,route);
+    paths[route] = entry;
+  }
+  assert.equal(reads,6);
 });
 
 test('a signed recent Render API readback must match both currently reviewed deployment IDs',async()=>{

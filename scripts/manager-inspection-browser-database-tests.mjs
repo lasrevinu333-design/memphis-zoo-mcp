@@ -16,6 +16,7 @@ import { createCustodialLeadershipRecordBridge } from '../src/auth/custodial-lea
 import { makeOpsAccessMiddleware } from '../src/auth/shared-access-auth.js';
 import { CUSTODIAL_LEADERSHIP_COOKIE_NAMES as cookies } from '../src/custodial-leadership-pin.js';
 import { createInspectionFeedbackHandler } from '../src/manager-inspection-feedback.js';
+import { inspectionCallerReadinessSql } from '../src/current429-rpc-readiness.js';
 import { installManagerInspectionRoutes } from '../src/manager-inspection-routes.mjs';
 import { productionBackupAllowedDataSchemas } from './production-backup-pg-dump-command.mjs';
 import { createGeneralJsonMiddleware } from '../src/request-json-parser.js';
@@ -86,6 +87,21 @@ try {
   execFileSync('docker',['--host','unix:///var/run/docker.sock','exec','-i',container,'psql','-X','-v','ON_ERROR_STOP=1','-U','supabase_admin','-d',database],
     {input:bootstrap,stdio:['pipe','pipe','pipe'],maxBuffer:16*1024*1024});
   pool=new pg.Pool({...config,database});
+  const probe = await pool.connect();
+  try {
+    const ready = async () => (await probe.query('select ' + inspectionCallerReadinessSql + ' as ready')).rows[0].ready;
+    assert.equal(await ready(), true, 'Both inspection migrations expose their required callers');
+    await probe.query('begin');
+    try {
+      await probe.query('revoke execute on function public.custodial_inspection_feedback_job_v1(uuid,uuid,text) from service_role');
+      assert.equal(await ready(), false, 'Missing feedback worker permission keeps the release unready');
+    } finally {
+      await probe.query('rollback');
+    }
+    assert.equal(await ready(), true);
+  } finally {
+    probe.release();
+  }
   // Model only the existing enrollment persistence and transaction binding, using
   // the same fixture manager and browser as the database tests. The inspection
   // functions, signed-session verification, private bridge and HTTP routes run unmodified.
