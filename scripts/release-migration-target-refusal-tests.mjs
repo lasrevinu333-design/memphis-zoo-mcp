@@ -72,6 +72,42 @@ for(const key of ['order','sha256'])await check('changed87 canonical tuple canno
 });
 await check('normal full87 invokes no diagnostic/savepoint SQL',async()=>{const db=grantFixture();assert.equal(await runTargetCaptureStep({db,migration:migration87,targetCapture:false,run:async()=>23,onRefusal:()=>assert.fail()}),23);assert.deepEqual(db.calls,[]);});
 await check('87 arbitrary PG error message still never exported',async()=>{const db=grantFixture();let diagnostic;const sentinel='UNIT87_PRIVATE_DATA_MUST_REMAIN_IN_ORIGINAL_EXCEPTION';const error=Object.assign(Error(sentinel),{code:'P0001'});await assert.rejects(runTargetCaptureStep({db,migration:migration87,targetCapture:true,run:async()=>{db.abort();throw error;},onRefusal:x=>diagnostic=x}),e=>e===error);assert.ok(!JSON.stringify(diagnostic).includes(sentinel));assert.equal(error.message,sentinel);});
+const digestStep = {order:179, file:'20261110061622_custodial_activation_digest_callsite_retention.sql',
+ sha256:'88e26d3b6c9a11b54c9482880beb282d3af5aa82353ba1dd2115f539fcdab745'};
+const digestCaller = 'public.static_weekly_manual_store_initial_baseline(uuid,text,jsonb)';
+const digestHelper = 'public.static_weekly_digest_jsonb(jsonb)';
+async function observeDigestRefusal(message, code='P0001', migration=digestStep) {
+ const db=fixture(), original=Object.assign(Error(message),{code});
+ let receipt;
+ await assert.rejects(runTargetCaptureStep({db,migration,targetCapture:true,
+  run:async()=>{db.abort();throw original;},onRefusal:value=>{receipt=value;}}),e=>e===original);
+ assert.equal(db.calls[1].sql,'rollback to savepoint custodial_target_migration_step');
+ assert.ok(!db.calls.some(call=>/^(select|with|commit)/i.test(call.sql)));
+ assert.equal(receipt.predecessors,undefined);
+ return receipt;
+}
+for (const [message,guard,identity] of [
+ ['Exact existing pgcrypto binding differs','Exact existing pgcrypto binding differs'],
+ ['Exact digest caller metadata differs: '+digestCaller,'Exact digest caller metadata differs: %',digestCaller],
+ ['Exact unchanged digest helper differs: '+digestHelper,'Exact unchanged digest helper differs: %',digestHelper],
+ ['Exact unchanged digest helper differs: '+digestCaller,null],
+ ['Exact digest caller metadata differs: '+digestCaller+' PRIVATE_SENTINEL',null],
+ ['The admitted manual policy/configuration changed',null],
+ ['PRIVATE_SENTINEL',null],
+]) await check('179 classifies only its own guard and source identity',async()=>{
+ const receipt=await observeDigestRefusal(message);
+ assert.equal(receipt.failed_guard,guard);assert.equal(receipt.source_identity,identity);
+ assert.equal(receipt.metadata_source_sha256,digestStep.sha256);assert.ok(!JSON.stringify(receipt).includes('PRIVATE_SENTINEL'));
+});
+await check('179 requires matching SQLSTATE',async()=>{
+ assert.equal((await observeDigestRefusal('Exact existing pgcrypto binding differs','42501')).failed_guard,null);
+});
+for (const changed of [{order:180},{sha256:'a'.repeat(64)},{forward_source:{}}]) {
+ await check('179 refuses an unrecognized migration tuple',async()=>{
+  const receipt=await observeDigestRefusal('PRIVATE_SENTINEL','P0001',{...digestStep,...changed});
+  assert.equal(receipt.metadata_read_failed,true);assert.equal(receipt.failed_guard,undefined);
+ });
+}
 const work=fs.mkdtempSync(join(tmpdir(),'UNIT-target-refusal-'));try{
  const receipt={scope:'target_preparation_failure',committed:false,rollback_verified:true,production_authorized:false,candidate_migration_admission:false,runtime_admission:false,full_rehearsal_attestation:false};
  await check('refusal metadata publication is exclusive0600, no success-admission shape',()=>{const path=join(work,'refusal.json');writeTargetCaptureRefusal(path,receipt);assert.equal(fs.statSync(path).mode&0o777,0o600);assert.deepEqual(JSON.parse(fs.readFileSync(path)),receipt);assert.throws(()=>writeTargetCaptureRefusal(path,receipt));});

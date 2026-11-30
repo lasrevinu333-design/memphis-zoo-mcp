@@ -520,7 +520,40 @@ async function readAuthorityIdentity158Refusal(db){
   arbitrary_SQL_or_guard_change:false,canonical_or_production_authority:false};
 }
 
-async function readSelectedTargetRefusal(db,migration) {
+const digestCallsiteFile = '20261110061622_custodial_activation_digest_callsite_retention.sql';
+const digestCallsiteSha = '88e26d3b6c9a11b54c9482880beb282d3af5aa82353ba1dd2115f539fcdab745';
+
+function digestCallsiteRefusal(migration, error) {
+ assert.equal(migration.order, 179);
+ assert.equal(migration.sha256, digestCallsiteSha);
+ assert.ok(!migration.forward_source);
+ const source = readFileSync(new URL('../supabase/migrations/' + digestCallsiteFile, import.meta.url), 'utf8');
+ assert.equal(createHash('sha256').update(source).digest('hex'), digestCallsiteSha);
+ const diagnostic = {metadata_source_file: digestCallsiteFile, metadata_source_sha256: digestCallsiteSha, failed_guard: null};
+ if (error.code !== 'P0001') return diagnostic;
+
+ // Match only the outer migration's own messages. The declarations contain
+ // entire function bodies with unrelated errors. Never export free-form text.
+ const body = source.slice(source.indexOf('\nbegin\n'));
+ const identitiesByArgument = {
+  identity: JSON.parse(source.split('$targets$')[1]).map(target => target.identity),
+  "h->>'identity'": JSON.parse(source.split('$helpers$')[1]).map(helper => helper.identity),
+ };
+ for (const match of body.matchAll(/raise exception '([^']+)'(?:,(identity|h->>'identity'))?;/g)) {
+  const [, format, argument] = match;
+  if (!argument) {
+   if (error.message === format) return {...diagnostic, failed_guard: format};
+   continue;
+  }
+  for (const identity of identitiesByArgument[argument]) {
+   if (error.message === format.replace('%', identity)) return {...diagnostic, failed_guard: format, source_identity: identity};
+  }
+ }
+ return diagnostic;
+}
+
+async function readSelectedTargetRefusal(db,migration,error) {
+ if (migration.file === digestCallsiteFile) return digestCallsiteRefusal(migration, error);
  if(migration.file===CURRENT308_FILE){
   assert.equal(migration.order,175);assert.ok([CURRENT308_SHA256,CURRENT308_FORWARD_SHA256].includes(migration.sha256));
   if(migration.sha256===CURRENT308_FORWARD_SHA256){
@@ -591,7 +624,7 @@ export async function runTargetCaptureStep({db,migration,run,targetCapture,produ
  catch(error){
   await db.query('rollback to savepoint custodial_target_migration_step');
   let diagnostic;
-  try {await db.query('set local search_path=pg_catalog,public,extensions');diagnostic=await readSelectedTargetRefusal(db,migration);}
+  try {await db.query('set local search_path=pg_catalog,public,extensions');diagnostic=await readSelectedTargetRefusal(db,migration,error);}
   catch(readError){await db.query('rollback to savepoint custodial_target_migration_step');diagnostic={metadata_read_failed:true,code:String(readError.code||'METADATA_READ_FAILED')};}
   onRefusal({migration:{order:migration.order,file:migration.file,sha256:migration.sha256},
    sqlstate:String(error.code||'SQL_ERROR'),reason_code:'TARGET_MIGRATION_SQL_REFUSAL',...diagnostic});
