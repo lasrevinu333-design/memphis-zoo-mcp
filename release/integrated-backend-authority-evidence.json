@@ -7494,12 +7494,12 @@
       {
         "path": "scripts/release-migration-target-refusal-tests.mjs",
         "mode": "100644",
-        "object_id": "1a21107c1464f5b750504cf9a86901ab97cb7d72"
+        "object_id": "383151382e98e9c503c628edadb75e7a28bf6907"
       },
       {
         "path": "scripts/release-migration-target-refusal.mjs",
         "mode": "100644",
-        "object_id": "36c0e31c1f57deb202f34e42a59b8c9cbd58a69c"
+        "object_id": "cebf41c693e1010e3ad7e80f214b97de1eb16466"
       },
       {
         "path": "scripts/release-migration-target-source-successor-tests.mjs",
