@@ -25,6 +25,17 @@ test "$(stat -c '%U:%G:%a' "$inbox")" = root:runner:750
 test -f "$ciphertext" && test ! -L "$ciphertext" || exit 1
 test "$(stat -c '%U:%G:%a:%h:%s' "$ciphertext")" = root:runner:440:1:15485840
 printf '%s  %s\n' "$expected_ciphertext" "$ciphertext" | sha256sum --check --status
+capture_review=fbb35d8a6cd822f7191ad816d04e6392caaa604da44b24385b46f98f15b4fd26
+mode="${INSPECTION_MODE:-target_capture}"
+if [[ "$mode" == reviewed_target_capture ]]; then
+  test "${REVIEWED_DISPOSITION_SHA256:-}" = "$capture_review"
+  bundle="$inbox/manager-inspections-e613018.bundle"
+  test -f "$bundle" && test ! -L "$bundle" || exit 1
+  test "$(stat -c '%U:%G:%a:%h:%s' "$bundle")" = root:runner:440:1:5117983
+  printf '%s  %s\n' 56d97eb7b443e8625e762588f319bc9ac6a7b551710b45922d9c73e83414b637 "$bundle" | sha256sum --check --status
+else
+  test "$mode" = target_capture
+fi
 if [[ $# == 1 && $1 == --check-input ]]; then
   echo 'The isolated runner verified the staged input.'
   exit 0
@@ -71,6 +82,17 @@ work="$RUNNER_TEMP"
 export RESTORE_SOURCE_DIR="$work/production-backup"
 log="$work/diagnostic.log"
 touch "$log"
+if [[ "$mode" == reviewed_target_capture ]]; then
+  stage=private-source
+  candidate="$work/inspection-candidate"
+  git clone --quiet --no-checkout --no-hardlinks --local "$GITHUB_WORKSPACE" "$candidate" >>"$log" 2>&1
+  git -C "$candidate" bundle verify "$bundle" >>"$log" 2>&1
+  git -C "$candidate" fetch --no-tags "$bundle" HEAD >>"$log" 2>&1
+  test "$(git -C "$candidate" rev-parse FETCH_HEAD)" = e61301824e21f60ea75b51e6ca01b8bae84f5350
+  git -C "$candidate" -c advice.detachedHead=false checkout --detach FETCH_HEAD >>"$log" 2>&1
+  test "$(git -C "$candidate" rev-parse 'HEAD^{tree}')" = cdc173879307769b0c4e5387c9c876f03cde5cea
+  (cd "$candidate"; env -u GH_TOKEN -u BACKUP_ENCRYPTION_PASSPHRASE -u RESTORE_ARCHIVE_VERIFY_KEY npm ci --ignore-scripts --no-audit --no-fund) >>"$log" 2>&1
+fi
 stage=decrypt
 openssl enc -d -aes-256-cbc -pbkdf2 -iter 250000 -pass env:BACKUP_ENCRYPTION_PASSPHRASE \
   -in "$ciphertext" -out "$work/backup.tar.gz"
@@ -129,8 +151,39 @@ RESTORE_APPLY=true RESTORE_DATABASE_ONLY=true RESTORE_CONFIRM_PROJECT_REF="$proj
   RESTORE_INTENT_VERIFY_KEY="$intent_key" RESTORE_INTENT_VERIFY_KEY_ID="$intent_id" \
   RESTORE_INTENT_JSON="$(cat "$work/intent.json")" npm run --silent restore:verify \
   >"$work/backup-only-owned-restore-result.json" 2>>"$log"
-unset intent_key
 node scripts/production-backup-rehearsal-scope.mjs restore-result >>"$log" 2>&1
+if [[ "$mode" == reviewed_target_capture ]]; then
+  stage=verify-fresh-review
+  export RESTORE_REHEARSAL_EXPECTED_ARCHIVE_DIGEST="$expected_archive"
+  node scripts/export-isolated-pre-reconcile-metadata.mjs --reviewed-target-capture >>"$log" 2>&1
+  stage=isolated-reconciliation
+  export RESTORE_RECONCILIATION_NAMED_ACTOR='Root reviewed isolated target capture'
+  RESTORE_RECONCILIATION_SIGNING_KEY="$intent_key" RESTORE_RECONCILIATION_SIGNING_KEY_ID="$intent_id" \
+    RESTORE_RECONCILIATION_RESOLUTIONS_JSON="$(<"$work/target-capture-reviewed-resolutions.json")" \
+    npm run --silent restore:reconciliation:create >"$work/signed-reconciliation.json" 2>>"$log"
+  RESTORE_RECONCILIATION_CONFIRM_PROJECT_REF="$project" RESTORE_RECONCILIATION_VERIFY_KEY="$intent_key" \
+    RESTORE_RECONCILIATION_VERIFY_KEY_ID="$intent_id" RESTORE_RECONCILIATION_JSON="$(<"$work/signed-reconciliation.json")" \
+    npm run --silent restore:reconciliation:apply >>"$log" 2>&1
+  unset intent_key
+  node scripts/verify-isolated-source-lease-state.mjs >>"$log" 2>&1
+  stage=populated-candidate-and-rollback
+  capture_status=0
+  node scripts/capture-staged-inspection-source.mjs "$container" "${address##*:}" >>"$log" 2>&1 || capture_status=$?
+  if [[ "$capture_status" != 0 ]]; then
+    if [[ -f "$work/production-migration-target-capture-refusal.json" ]]; then
+      seal_report "$work/production-migration-target-capture-refusal.json" refusal.cms
+    fi
+    # Only the fixed correction diagnostic is exported, encrypted for this host.
+    # SQL, row values, and process environments stay on the disposable disk.
+    python3 scripts/inspection-safe-error.py "$log" "$work/candidate-error.json"
+    seal_report "$work/candidate-error.json" candidate-error.cms
+    exit "$capture_status"
+  fi
+  seal_report "$work/production-migration-target-capture.json" target.cms
+  stage=verified-target-and-rollback
+  exit 0
+fi
+unset intent_key
 stage=measure-reconciliation
 code=0
 RESTORE_REHEARSAL_EXPECTED_ARCHIVE_DIGEST="$expected_archive" \

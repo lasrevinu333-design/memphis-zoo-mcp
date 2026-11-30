@@ -1,3 +1,4 @@
+import { retainedDisposition, retainedDispositionSha256 } from './retained-inspection-disposition.mjs';
 import assert from 'node:assert/strict';
 import {readFileSync,readSync,fstatSync,lstatSync,openSync,writeSync,fsyncSync,closeSync,constants} from 'node:fs';
 import {resolve,dirname} from 'node:path';
@@ -48,7 +49,8 @@ export const CURRENT311_ROOT_DISPOSITION_JSON = readFileSync(new URL('../release
 export function reviewedTargetCaptureResolutions(diagnostic, summary, dispositionSha256) {
  const issued=dispositionSha256===REVIEWED_ROOT_DISPOSITION_SHA256?REVIEWED_ROOT_DISPOSITION_JSON:
   dispositionSha256===FULL_HOUR_ROOT_DISPOSITION_SHA256?FULL_HOUR_ROOT_DISPOSITION_JSON:
-  dispositionSha256===CURRENT311_ROOT_DISPOSITION_SHA256?CURRENT311_ROOT_DISPOSITION_JSON:null;
+  dispositionSha256===CURRENT311_ROOT_DISPOSITION_SHA256?CURRENT311_ROOT_DISPOSITION_JSON:
+  dispositionSha256===retainedDispositionSha256?retainedDisposition(diagnostic):null;
  assert.ok(issued,'Exact issued Root disposition required');
  assert.equal(sha(issued),dispositionSha256);
  const reviewed=JSON.parse(issued);
@@ -71,7 +73,7 @@ export function reviewedTargetCaptureResolutions(diagnostic, summary, dispositio
  for(const k of ['database_verified','storage_verified','authority_invalidated','post_restore_verified'])assert.equal(diagnostic.manifest[k],true);
  assert.equal(diagnostic.manifest.database_tables,String(summary.table_count));assert.equal(diagnostic.manifest.database_rows,String(summary.database_row_count));
  assert.deepEqual(diagnostic.manifest.native_text_import,{state:'MATCH',tables:reviewed.expected_manifest_database_tables,original_text_multiset:true});
- assert.equal(diagnostic.manifest.storage_sql.status,'MATCH');assert.equal(diagnostic.manifest.storage_sql.tables,dispositionSha256===CURRENT311_ROOT_DISPOSITION_SHA256?reviewed.expected_storage_sql_tables:8);assert.equal(diagnostic.manifest.storage_sql.original_text_multiset,true);
+ assert.equal(diagnostic.manifest.storage_sql.status,'MATCH');assert.equal(diagnostic.manifest.storage_sql.tables,reviewed.expected_storage_sql_tables ?? 8);assert.equal(diagnostic.manifest.storage_sql.original_text_multiset,true);
  assert.deepEqual(diagnostic.leases,{total:'0',active:'0',expired:'0'});assert.deepEqual(diagnostic.unknown_categories,[]);
  for(const k of ['resolve_performed','unpause_performed','target_capture_performed'])assert.equal(diagnostic[k],false);
  assert.equal(diagnostic.Root_disposition,null);

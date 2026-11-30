@@ -63,14 +63,14 @@ const freshReplayWorkflowPaths = new Set([
 // its earlier recorder retains the distinct rehearsal image. Bind the whole
 // reviewed workflow so this exception cannot admit another image caller.
 const mixedFreshRepairWorkflowPath = resolve(workflowDirectory, "custodial-production-repair.yml");
-const mixedFreshRepairWorkflowSha256 = "6f70812189d0bd11a45f7888cd8fdc673aaf493a0c40d2725b77d721096d03e3";
+const mixedFreshRepairWorkflowSha256 = "5a8e97b9b905157af3a07899a1b31b3fe6f08947685200ad2b9694ffc4b450e5";
 // Foundation provisions the exact manifest-selected fresh fixture image before
 // its existing constructor; the earlier recorder keeps its rehearsal image.
 const mixedFreshFoundationWorkflowPath = resolve(workflowDirectory, "foundation-security-gate.yml");
 // Bind the approved manual GPS/absence and native period checks and run these fast wiring
 // checks before the unchanged disposable SQL suites. Construction and all
 // process/resource limits remain exact.
-const mixedFreshFoundationWorkflowSha256 = "32e24c53b37eecb323211588778af80594fdc504b8fbeaa43ff7a56b58298636";
+const mixedFreshFoundationWorkflowSha256 = "4bd444306ddfd69fef34f4112483326b4fe3757200717064392303cbd78f30f1";
 const thisContractPath = fileURLToPath(import.meta.url);
 const postgresImagePins = postgresPinSources.flatMap((path) => {
   const pins = [...readFileSync(path, "utf8").matchAll(/(?:public\.ecr\.aws\/|docker\.io\/)?supabase\/postgres@sha256:[0-9a-f]{64}/g)]
@@ -374,6 +374,9 @@ function assertReviewedRegressionGate(source, jobName, label) {
     ...reviewedInputChecks,
     "          REVIEWED_INPUTS",
     `          ${reviewedRegressionCommand}`,
+    ...(jobName === "validate" ? [
+      "          node --test scripts/source252-production-role-order-tests.mjs scripts/current310-production-role-order-tests.mjs scripts/production-forward-current310-311-tests.mjs",
+    ] : []),
   ].join("\n")], `${label} requires the exact dedicated fail-fast step, including image provision; no skip, exit, heredoc or shell wrapper`);
 }
 assertReviewedRegressionGate(schedulerGate, "validate", "foundation-security-gate.yml:validate");
@@ -1073,7 +1076,7 @@ const productionBackupRehearsal = readFileSync(resolve(workflowDirectory, "produ
 // not as a parser for arbitrary future YAML. Any workflow edit fails before
 // an actual workflow reaches scalar measurement and requires a reviewed pin.
 assert.equal(createHash("sha256").update(productionBackupRehearsal, "utf8").digest("hex"),
-  "9b176f2c6cf6831e50304d102a795f577f04ae0053434ff2902dd3444afd62fd",
+  "3705fec07895d901dd4b0dba59bfe80a1b3275406a52c2f700f39c4a18cc7d4b",
   "rehearsal length measurement requires the exact Main F08 caller candidate workflow");
 const inspectionQaRef = "refs/heads/codex/inspection-retained-backup-20261129";
 const initialRehearseJob = workflowJobs(productionBackupRehearsal).find(job => job.name === "rehearse").source;
@@ -1084,7 +1087,7 @@ assert.equal(createHash("sha256").update(unchangedRehearseJob).digest("hex"), "d
   "the production rehearsal must retain its complete original job");
 const retainedInspectionJob = workflowJobs(productionBackupRehearsal).find(job => job.name === "diagnose").source;
 assert.ok(retainedInspectionJob.includes("github.ref == '" + inspectionQaRef + "'"));
-assert.ok(retainedInspectionJob.includes("inputs.backup_run_id == '41769104306' && inputs.rehearsal_scope == 'target_capture'"));
+assert.ok(retainedInspectionJob.includes("inputs.backup_run_id == '41769104306' && !inputs.official_local_storage_provider"));
 assert.ok(retainedInspectionJob.includes("github.triggering_actor == github.actor"));
 assert.doesNotMatch(retainedInspectionJob, /secrets\.(?:PRODUCTION|SUPABASE|REHEARSAL_ATTESTATION)/);
 const blankGapPlainRunMutant = productionBackupRehearsal.replace(
