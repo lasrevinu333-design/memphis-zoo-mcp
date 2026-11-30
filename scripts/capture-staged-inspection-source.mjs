@@ -6,8 +6,8 @@ import { fileURLToPath } from 'node:url';
 import { targetCaptureCommand } from './run-release-migration-target-capture.mjs';
 
 const controller = fileURLToPath(new URL('../', import.meta.url));
-const revision = 'e61301824e21f60ea75b51e6ca01b8bae84f5350';
-const tree = 'cdc173879307769b0c4e5387c9c876f03cde5cea';
+const revision = 'c7b44ed1e2f3566750ba5b90950eb7954517f786';
+const tree = '9b302b640d5a68c1a0a734f55b1eb2ec5b816f7d';
 const git = (cwd, ...args) => execFileSync('git', args, {cwd, encoding:'utf8'}).trim();
 const env = process.env;
 assert.equal(env.GITHUB_REF, 'refs/heads/codex/inspection-retained-backup-20261129');

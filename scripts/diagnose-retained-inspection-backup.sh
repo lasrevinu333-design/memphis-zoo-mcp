@@ -5,7 +5,7 @@ umask 077
 export BACKUP_RUN_ID=41769104306
 inbox=/run/custodial-inspection-41769104306
 file_inbox=/run/custodial-file-inbox
-bundle_digest=56d97eb7b443e8625e762588f319bc9ac6a7b551710b45922d9c73e83414b637
+bundle_digest=3d5fc2e1b7763b675c1c25f09ac5679b65cb39240f3c2f4c622592e9b222d141
 expected_ciphertext=90e04532d936dca07e5624cea9e63a63d4708e1062e4218b47ae2849af16e811
 expected_archive=2dd0146f64d910fca19016c8915467b83f386daa8802daa1a71a4a75ddeef3dc
 producer=745262b3a16bf8cd7aece91f0694fa37bd7eb5d9
@@ -41,7 +41,7 @@ capture_review=fbb35d8a6cd822f7191ad816d04e6392caaa604da44b24385b46f98f15b4fd26
 mode="${INSPECTION_MODE:-target_capture}"
 if [[ "$mode" == reviewed_target_capture || "$mode" == isolated_schema_check ]]; then
   test "${REVIEWED_DISPOSITION_SHA256:-}" = "$capture_review"
-  bundle=$(select_input source.bundle manager-inspections-e613018.bundle 5117983 "$bundle_digest")
+  bundle=$(select_input source.bundle manager-inspections-c7b44ed.bundle 5119183 "$bundle_digest")
 else
   [[ "$mode" == target_capture || "$mode" == archive_schema_readback ]]
 fi
@@ -51,7 +51,7 @@ if [[ $# == 1 && $1 == --check-input ]]; then
 fi
 test "$#" = 0
 if [[ "$mode" == reviewed_target_capture ]]; then
-  test "$GITHUB_SHA" = e61301824e21f60ea75b51e6ca01b8bae84f5350 || {
+  test "$GITHUB_SHA" = c7b44ed1e2f3566750ba5b90950eb7954517f786 || {
     echo 'The reviewed full target capture must run on the candidate revision.'
     exit 1
   }
@@ -116,9 +116,9 @@ if [[ "$mode" == reviewed_target_capture || "$mode" == isolated_schema_check ]];
   git clone --quiet --no-checkout --no-hardlinks --local "$GITHUB_WORKSPACE" "$candidate" >>"$log" 2>&1
   git -C "$candidate" bundle verify "$bundle" >>"$log" 2>&1
   git -C "$candidate" fetch --no-tags "$bundle" HEAD >>"$log" 2>&1
-  test "$(git -C "$candidate" rev-parse FETCH_HEAD)" = e61301824e21f60ea75b51e6ca01b8bae84f5350
+  test "$(git -C "$candidate" rev-parse FETCH_HEAD)" = c7b44ed1e2f3566750ba5b90950eb7954517f786
   git -C "$candidate" -c advice.detachedHead=false checkout --detach FETCH_HEAD >>"$log" 2>&1
-  test "$(git -C "$candidate" rev-parse 'HEAD^{tree}')" = cdc173879307769b0c4e5387c9c876f03cde5cea
+  test "$(git -C "$candidate" rev-parse 'HEAD^{tree}')" = 9b302b640d5a68c1a0a734f55b1eb2ec5b816f7d
   (cd "$candidate"; env -u GH_TOKEN -u BACKUP_ENCRYPTION_PASSPHRASE -u RESTORE_ARCHIVE_VERIFY_KEY npm ci --ignore-scripts --no-audit --no-fund) >>"$log" 2>&1
 fi
 stage=decrypt
