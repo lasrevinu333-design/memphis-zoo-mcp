@@ -46,9 +46,9 @@ function transactionBody(sql) {
   return sql.slice(statements[0].end,statements.at(-1).tokens[0].start);
 }
 
-export function readCurrent429Plan() {
-  const pending=refs.map(([file,digest])=>{
-    const path=new URL('../release/pending-reviewed-sql/'+file,import.meta.url);
+function readPinnedPlan(directory, files, startingCount) {
+  const pending=files.map(([file,digest])=>{
+    const path=new URL('../release/'+directory+'/'+file,import.meta.url);
     const state=lstatSync(path);
     assert.ok(state.isFile()&&state.nlink===1&&state.size>0&&state.size<65536);
     const bytes=readFileSync(path);
@@ -58,7 +58,20 @@ export function readCurrent429Plan() {
   });
   return Object.freeze({pending:Object.freeze(pending),
     plan_sha256:sha(JSON.stringify(pending.map(({file,version,sha256})=>[file,version,sha256]))),
-    expected_target_ledger_count:current429.sourceCount+pending.length,expected_target_ledger_head:pending.at(-1).version});
+    expected_target_ledger_count:startingCount+pending.length,expected_target_ledger_head:pending.at(-1).version});
+}
+
+export function readCurrent429Plan() {
+  return readPinnedPlan('pending-reviewed-sql',refs,current429.sourceCount);
+}
+
+// These two follow the four-reviewed-SQL target and belong only to the
+// nested rollback check. No production plan reads this directory.
+export function readInspectionRollbackPlan() {
+  return readPinnedPlan('inspections-rollback-sql',[
+    ['20261129170000_manager_inspections.sql','ef086ca41e286c2027fc863f835b4e6f1ac5cb6ae27dd1a5a8e0cffbf6cebe27'],
+    ['20261129170100_manager_inspection_feedback.sql','c7bbbe047eb2364a0ada74a50096cb5d7f29401d973cdc18664f64d45ce14249'],
+  ],433);
 }
 
 // Check the exact backup pins after authenticating and validating the archive.

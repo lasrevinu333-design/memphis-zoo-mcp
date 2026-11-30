@@ -3,12 +3,15 @@ import {createHash} from 'node:crypto';
 import {mkdtempSync,readFileSync,rmSync} from 'node:fs';
 import {join} from 'node:path';
 import {tmpdir} from 'node:os';
+import {runInNewContext} from 'node:vm';
 import {EventEmitter} from 'node:events';
 import {spawnSync} from 'node:child_process';
 import {prepareOriginalMigrationReceipt} from './original-release-migration-commit.mjs';
 import assert from 'node:assert/strict';
 import {assertCurrent429ForwardMetadata,current429,readCurrent429Plan,readVerifiedCurrent429ForwardQualificationSource} from './current429-forward-qualification-source.mjs';
 import {assertCurrent429CatalogDelta} from './current429-forward-readback.mjs';
+import {inspectionStages,verifyInspectionRollbackCapture} from './manager-inspection-rollback-readback.mjs';
+import {readInspectionRollbackPlan} from './current429-forward-qualification-source.mjs';
 import {verifyCurrent429Result} from './verify-current429-rehearsal.mjs';
 import {parseRehearsalScratchCapacity} from './run-private-backup-only-rehearsal.mjs';
 import {privateScratchVolumeName,assertPrivateScratchMount} from './run-official-local-storage-rehearsal.mjs';
@@ -25,6 +28,38 @@ test('exact source plan binds four migrations to baseline 429',()=>{
   assert.equal(plan.pending.length,4);
   assert.ok(plan.pending.every(item=>item.version>current429.sourceHead&&!/^\s*begin;/i.test(item.body)));
   assert.throws(()=>readVerifiedCurrent429ForwardQualificationSource({...current429}));
+});
+
+test('the Inspections dispatch runs only on the bound VM and never selects production apply',()=>{
+  const workflow=readFileSync(new URL('../.github/workflows/production-backup-migration-rehearsal.yml',import.meta.url),'utf8');
+  const job=name=>workflow.split('\n  '+name+':\n')[1]?.split(/\n  \w+:\n/)[0];
+  const condition=name=>job(name).match(/    if: >-\n\s*\$\{\{ ([\s\S]*?) \}\}/)[1];
+  const rehearsal=condition('rehearse'), apply=condition('apply_current429');
+  const github={actor:'lasrevinu333-design',triggering_actor:'lasrevinu333-design',
+    repository:'lasrevinu333-design/memphis-zoo-mcp',ref:'refs/heads/codex/custodial-429-rehearsal-preparation',run_attempt:'1',sha:'a'.repeat(40)};
+  const inputs={use_secondary_drive_vm:true,rehearsal_scope:'inspection_rollback',backup_run_id:'45645963579',
+    current429_candidate_commit:github.sha,official_local_storage_provider:true,private_current429_forward_capture:true,
+    deploy_current429_if_verified:false,private_current428_forward_capture:false,private_context_cost_diagnostic_only:false};
+  const check=(expr,overrides={},context={})=>runInNewContext(expr,{inputs:{...inputs,...overrides},github:{...github,...context},
+    needs:{rehearse:{result:'success'},sign_current429_vm:{result:'success'}},cancelled:()=>false},{timeout:250});
+  assert.equal(check(rehearsal),true);
+  for(const overrides of [{use_secondary_drive_vm:false},{backup_run_id:'other'},{current429_candidate_commit:'other'},
+    {official_local_storage_provider:false},{private_current429_forward_capture:false},{private_current428_forward_capture:true},
+    {deploy_current429_if_verified:true},{private_context_cost_diagnostic_only:true}])assert.equal(check(rehearsal,overrides),false);
+  for(const context of [{repository:'other'},{actor:'other'},{triggering_actor:'other'},{ref:'refs/heads/main'},{run_attempt:'2'}])
+    assert.equal(check(rehearsal,{},context),false);
+  assert.equal(check(apply),false);
+  assert.equal(check(apply,{deploy_current429_if_verified:true}),false);
+  const four={rehearsal_scope:'backup_only',deploy_current429_if_verified:true};
+  assert.equal(check(rehearsal,four),true);
+  assert.equal(check(apply,four),true);
+  const env=(block,name)=>block.match(new RegExp('^ +'+name+': \\$\\{\\{ (.*?) \\}\\}$','m'))[1];
+  for(const stage of ['rehearse','sign_current429_vm']){
+    assert.equal(check(env(job(stage),'INSPECTION_ROLLBACK_CAPTURE')),true);
+    assert.equal(check(env(job(stage),'INSPECTION_ROLLBACK_CAPTURE'),four),false);
+  }
+  assert.equal(check(env(job('rehearse'),'REHEARSAL_SCOPE')),'backup_only');
+  assert.equal(check(env(job('rehearse'),'REHEARSAL_SCOPE'),{rehearsal_scope:'full_candidate'}),'full_candidate');
 });
 
 test('backup lookup requires exactly one unexpired artifact across all GitHub CLI pages', () => {
@@ -227,6 +262,47 @@ test('signing requires the successful scoped result, checked catalog and verifie
     key_id:keyId,attestation,signature:signBinding(releaseMigrationRehearsalAttestationBinding(attestation),key)};
   const input={receipt,envelope,key,keyId,candidate,tree,runId,attempt,workflowRef,now:Date.parse('2026-11-25T20:31:00Z')};
   assert.deepEqual(verifySignedCurrent429Receipt(input),result.current429_target_capture.target);
+  const integrated=structuredClone(result);
+  const capture=integrated.current429_target_capture;
+  const counts={extensions:8,types:0,sequences:0,tables:323,columns:3407,constraints:2153,indexes:1002,
+    functions:1145,views:33,triggers:672,policies:52,owned_scheduler_roles:3,owned_scheduler_role_memberships:3,
+    privilege_bearing_roles:4,role_memberships:25,table_grants:1848,column_grants:43,sequence_grants:0,
+    routine_grants:707,type_grants:0,schema_grants:19,default_privileges:12,cron_jobs:10,
+    recovery_schema_owners:1,private_schema_owners:3};
+  Object.assign(capture.target,{ledger_sha256:inspectionStages.sourceLedger,catalog:{fingerprint:inspectionStages.sourceCatalog,counts}});
+  const pair=readInspectionRollbackPlan();
+  assert.equal(pair.pending.length,2);
+  assert.equal(pair.expected_target_ledger_count,435);
+  assert.equal(plan.pending.length,4);
+  assert.ok(pair.pending.every(migration=>!plan.pending.some(m=>m.version===migration.version)));
+  capture.inspection_successor={scope:'isolated_manager_inspections_rollback',plan_sha256:pair.plan_sha256,
+    source_catalog_fingerprint:inspectionStages.sourceCatalog,source_ledger_sha256:inspectionStages.sourceLedger,
+    ledger_count:435,ledger_head:pair.expected_target_ledger_head,ledger_sha256:inspectionStages.targetLedger,
+    catalog:{fingerprint:inspectionStages.targetCatalog,counts:{...counts,tables:325,columns:3435,constraints:2169,indexes:1008,
+      functions:1157,triggers:674,table_grants:1864,routine_grants:719}},
+    inspection_rows:0,feedback_receipts:0,registry_and_guards_verified:true,original_rows_preserved:true,
+    working_schedule_verified:true,rollback_to_source_verified:true};
+  const integratedReceipt=JSON.stringify(integrated);
+  verifyCurrent429Result({receipt:integratedReceipt,candidate,tree,runId,inspectSuccessor:true});
+  assert.throws(()=>verifyCurrent429Result({receipt,candidate,tree,runId,inspectSuccessor:true}),/requested scope/);
+  assert.throws(()=>verifySignedCurrent429Receipt({...input,receipt:integratedReceipt}),/requested scope/);
+  for(const change of [
+    c=>c.target.ledger_sha256='0'.repeat(64),
+    c=>c.inspection_successor.plan_sha256=plan.plan_sha256,
+    c=>c.inspection_successor.source_catalog_fingerprint=inspectionStages.targetCatalog,
+    c=>c.inspection_successor.ledger_sha256=c.target.ledger_sha256,
+    c=>c.inspection_successor.ledger_count=433,
+    c=>c.inspection_successor.catalog.counts.routine_grants--,
+    c=>{delete c.target.catalog.counts.views;delete c.inspection_successor.catalog.counts.views;},
+    c=>{c.target.catalog.counts.views++;c.inspection_successor.catalog.counts.views++;},
+    c=>c.inspection_successor.feedback_receipts=1,
+    c=>c.inspection_successor.working_schedule_verified=false,
+    c=>c.inspection_successor.rollback_to_source_verified=false,
+  ]){
+    const wrong=structuredClone(capture);
+    change(wrong);
+    assert.throws(()=>verifyInspectionRollbackCapture(wrong));
+  }
   assert.throws(()=>verifySignedCurrent429Receipt({...input,attempt:'2'}));
   assert.throws(()=>verifySignedCurrent429Receipt({...input,receipt:receipt+'\n'}));
   assert.throws(()=>verifySignedCurrent429Receipt({...input,key:Buffer.alloc(32,0x22)}));

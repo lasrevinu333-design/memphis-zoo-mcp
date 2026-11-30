@@ -2,12 +2,14 @@ import assert from 'node:assert/strict';
 import pg from 'pg';
 import { stableJsonFileSha256 } from './disaster-recovery-crypto.mjs';
 import { NATIVE_TEXT_PRESERVATION_SETTINGS } from './isolated-release-data-preservation.mjs';
-import { captureCatalogFromSnapshot } from './schema-catalog-readonly-client.mjs';
+import { CATALOG_RENDERING_SEARCH_PATH, captureCatalogFromSnapshot } from './schema-catalog-readonly-client.mjs';
 import { fingerprintSchemaCatalog } from './schema-fingerprint-catalog.mjs';
 import { readCurrent428PreservedRows, readCurrent428RecoveryDefinitions } from './current428-forward-readback.mjs';
-import { current429, readPrivateForwardQualificationSource } from './current429-forward-qualification-source.mjs';
+import { current429, readPrivateForwardQualificationSource, readInspectionRollbackPlan } from './current429-forward-qualification-source.mjs';
 import { assertCurrent429CatalogDelta, readCurrent429Registry } from './current429-forward-readback.mjs';
 import { assertVerifiedImmutableBootstrapSource } from './immutable-private-source-bootstrap.mjs';
+
+import {inspectionStages,readInspectionRestoreInventory,verifyInspectionRollbackCapture} from './manager-inspection-rollback-readback.mjs';
 
 const { Client } = pg;
 const nativeQuery = Client.prototype.query;
@@ -19,6 +21,7 @@ const ledgerSql = 'select version::text,name::text,statements from supabase_migr
 const stages = new Set([
   'SIGNED_RECONCILIATION', 'RESTORED_BASELINE', 'NORMALIZE_REGISTRY', 'VERIFY_NORMALIZED_CATALOG',
   'APPLY_FORWARD', 'VERIFY_CURRENT_WEEK', 'VERIFY_TARGET', 'ROLLBACK_READBACK',
+  'INSPECTIONS_FORWARD','INSPECTIONS_TARGET','INSPECTIONS_ROLLBACK',
 ]);
 
 export function current428CaptureRefusal(error) {
@@ -229,6 +232,12 @@ export async function captureCurrent428RollbackTarget({client, archive, bootstra
   const database = 'mz_schema_rebuild_' + process.env.GITHUB_RUN_ID;
   const source = readPrivateForwardQualificationSource(archive);
   const is429=source.archive_digest===current429.archiveDigest;
+  const inspectSuccessor=process.env.INSPECTION_ROLLBACK_CAPTURE==='true';
+  if(inspectSuccessor){
+    assert.ok(is429);
+    assert.equal(process.env.PRIVATE_REHEARSAL_SECONDARY_VM,'true');
+    assert.equal(process.env.PRIVATE_CURRENT429_FORWARD_CAPTURE,'true');
+  }
   assertVerifiedImmutableBootstrapSource(bootstrapSource, archive);
   assert.equal(paused.scope, 'original_owner_paused_restore_readback');
   assert.equal(paused.archive_digest, source.archive_digest);
@@ -287,7 +296,7 @@ export async function captureCurrent428RollbackTarget({client, archive, bootstra
   await verifyTarget();
   verifyClient();
   assert.equal(client._txStatus, 'I', 'The owning runner must supply an idle native session');
-  let initial, target, failure, version = null, rollbackVerified = false;
+  let initial, target, inspectionSuccessor, failure, version = null, rollbackVerified = false;
   let stage = 'SIGNED_RECONCILIATION';
   try {
     await query('begin isolation level serializable');
@@ -325,7 +334,7 @@ export async function captureCurrent428RollbackTarget({client, archive, bootstra
     const registryBefore=is429?await readCurrent429Registry(query,'before'):null;
 
     stage = 'APPLY_FORWARD';
-    for (const migration of source.pending) {
+    const applyMigration=async migration=>{
       version = migration.version;
       await query(migration.body);
       if(is429)await restoreCurrent429ProofBudgets(query);
@@ -333,7 +342,11 @@ export async function captureCurrent428RollbackTarget({client, archive, bootstra
         values($1,$2::text[],$3,$4,null,null)`, [
         migration.version, [migration.sql], migration.file.slice(15, -4), 'isolated-forward-target-capture',
       ]);
-    }
+    };
+    for(const migration of source.pending)await applyMigration(migration);
+    // The first 429 migration sets a transaction-local rendering path. Reapply
+    // the original row reader's required settings before comparing any data.
+    if(is429)await context();
     stage = 'VERIFY_TARGET';
     version = null;
     const afterLedger = (await query(ledgerSql)).rows;
@@ -364,6 +377,56 @@ export async function captureCurrent428RollbackTarget({client, archive, bootstra
       current_chicago_week: weekAfter.days,
       current_chicago_week_coverage: weekAfter.coverage,
     };
+    if(inspectSuccessor){
+      stage='INSPECTIONS_FORWARD';
+      assert.equal(target.catalog.fingerprint,inspectionStages.sourceCatalog);
+      assert.equal(target.ledger_sha256,inspectionStages.sourceLedger);
+      const plan=readInspectionRollbackPlan();
+      await verifyTarget();
+      await query('savepoint manager_inspections');
+      // The inventory uses PostgreSQL's unqualified regprocedure identities.
+      // Use the same rendering context as the catalog that owns them.
+      await query("select pg_catalog.set_config('search_path',$1,true)",[CATALOG_RENDERING_SEARCH_PATH]);
+      const inventoryBefore=await readInspectionRestoreInventory(query,'before');
+      for(const migration of plan.pending)await applyMigration(migration);
+      version=null;
+      stage='INSPECTIONS_TARGET';
+      const inspectionLedger=(await query(ledgerSql)).rows;
+      assert.deepEqual(inspectionLedger,afterLedger.concat(plan.pending.map(migration=>({
+        version:migration.version,name:migration.file.slice(15,-4),statements:[migration.sql],
+      }))));
+      const inspectionCatalog=await catalog();
+      assert.equal(inspectionCatalog.fingerprint,inspectionStages.targetCatalog);
+      const inventoryAfter=await readInspectionRestoreInventory(query,'after');
+      assert.deepEqual(inventoryAfter,inventoryBefore);
+      const {rows:[counts]}=await query(`select
+        (select count(*)::int from custodial_leadership_private.manager_inspection_results) inspection_rows,
+        (select count(*)::int from custodial_leadership_private.manager_inspection_messenger_receipts) feedback_receipts`);
+      assert.deepEqual(counts,{inspection_rows:0,feedback_receipts:0});
+      await context();
+      assert.deepEqual(await data(),initial.data);
+      assert.deepEqual(await readCurrentWeek(query,{requireVersion2:true}),weekAfter);
+      await readReconciliation();
+
+      stage='INSPECTIONS_ROLLBACK';
+      await query('rollback to savepoint manager_inspections');
+      await query('release savepoint manager_inspections');
+      assert.deepEqual((await query(ledgerSql)).rows,afterLedger);
+      assert.deepEqual(await catalog(),target.catalog);
+      assert.deepEqual(await readCurrent429Registry(query,'after'),registryBefore);
+      assert.deepEqual(await data(),initial.data);
+      assert.deepEqual(await readCurrentWeek(query,{requireVersion2:true}),weekAfter);
+      assert.deepEqual(readInspectionRollbackPlan(),plan);
+      inspectionSuccessor={
+        scope:'isolated_manager_inspections_rollback',plan_sha256:plan.plan_sha256,
+        source_catalog_fingerprint:target.catalog.fingerprint,source_ledger_sha256:target.ledger_sha256,
+        ledger_count:inspectionLedger.length,ledger_head:inspectionLedger.at(-1).version,
+        ledger_sha256:stableJsonFileSha256(inspectionLedger),catalog:inspectionCatalog,...counts,
+        original_rows_preserved:true,working_schedule_verified:true,registry_and_guards_verified:true,
+        rollback_to_source_verified:true,
+      };
+      verifyInspectionRollbackCapture({target,inspection_successor:inspectionSuccessor});
+    }
     source.assertCurrent();
   } catch (error) {
     failure = {error, stage, version};
@@ -398,6 +461,7 @@ export async function captureCurrent428RollbackTarget({client, archive, bootstra
   }
   return Object.freeze({scope: is429?'isolated_current429_rollback_target':'isolated_current428_rollback_target', archive_digest: source.archive_digest,
     ...(is429?{plan_sha256:source.plan_sha256}:{}),
+    ...(inspectSuccessor?{inspection_successor:Object.freeze(inspectionSuccessor)}:{}),
     target: Object.freeze(target), application_tables_preserved: initial.data.tables,
     rollback_verified: true, runtime_admission: false, production_written: false});
 }

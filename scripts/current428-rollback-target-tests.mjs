@@ -31,6 +31,15 @@ const source = {
 
 function fixture(options = {}) {
   const calls = [];
+  const extra = ['one','two'].map((suffix,i)=>({
+    file:'2026111500010'+i+'_inspection_'+suffix+'.sql',version:'2026111500010'+i,body:'fixture inspection '+suffix,sql:'select '+(30+i),
+  }));
+  const four=options.inspections
+    ? [...pending,{file:'20261115000004_fourth.sql',version:'20261115000004',body:'fixture fourth',sql:'select 5'}]
+    : pending;
+  const appliedRows=migrations=>migrations.map(m=>({version:m.version,name:m.file.slice(15,-4),statements:[m.sql]}));
+  const fixtureSource={...source,pending:four,expected_target_ledger_count:baseLedger.length+four.length,expected_target_ledger_head:four.at(-1).version};
+  const stages={sourceCatalog:'target',sourceLedger:stableJsonFileSha256(baseLedger.concat(appliedRows(four))),targetCatalog:'inspections'};
   class Client {
     connectionParameters = { host: '127.0.0.1', database, user: 'postgres', ...options.connection };
     _txStatus = 'I';
@@ -38,6 +47,8 @@ function fixture(options = {}) {
     normal = false;
     changes = 0;
     disabled = false;
+    path = 'pg_catalog';
+    savepoint = null;
     async query(sql, args) {
       calls.push(sql);
       if (sql.startsWith('begin isolation level ')) { this._txStatus = 'T'; return {}; }
@@ -56,6 +67,16 @@ function fixture(options = {}) {
         };
         return { rowCount: 1, rows: [row] };
       }
+      if (sql==='set local search_path=pg_catalog') { this.path='pg_catalog'; return {}; }
+      if (sql.includes("pg_catalog.set_config('search_path'")) { this.path=args[0]; return {}; }
+      if (sql==='savepoint manager_inspections') {
+        this.savepoint={ledger:[...this.ledger],changes:this.changes,path:this.path};
+        return {};
+      }
+      if (sql==='rollback to savepoint manager_inspections') { Object.assign(this,this.savepoint); return {}; }
+      if (sql==='release savepoint manager_inspections') { this.savepoint=null; return {}; }
+      if (sql.includes('from custodial_leadership_private.manager_inspection_results) inspection_rows'))
+        return {rows:[{inspection_rows:0,feedback_receipts:0}]};
       if (sql.startsWith('select version::text')) return { rows: [...this.ledger] };
       if (sql.startsWith('with week as')) {
         const rows = ['16','17','18','19','20','21','22'].map(day => ({
@@ -63,6 +84,7 @@ function fixture(options = {}) {
           roster_employees: 8, current_employees: 8, reader_execute: true,
           normal_assignments: 26, assignment_differences: 0, employees_missing_assignments: 0, lunch_coverage_current: true,
           employee_days_sha256: (this.changes && options.changedSchedule ? 'b' : 'a').repeat(64),
+          ...(options.inspections?{coverage_version:2,capacity_rows:0,invalid_capacity_rows:0,explicit_off_day:false}:{}),
           ...options.days?.[day],
         }));
         return {rowCount: rows.length, rows};
@@ -75,7 +97,9 @@ function fixture(options = {}) {
         this.normal = true;
         return { rowCount: options.reversalCount ?? 47 };
       }
-      if (pending.some(migration => migration.body === sql)) {
+      if (four.concat(extra).some(migration => migration.body === sql)) {
+        if(options.inspections && sql===four[0].body)this.path='pg_catalog,public,extensions';
+        if(extra.some(m=>m.body===sql))assert.equal(this.path,'pg_catalog,public,extensions');
         assert.equal(this.disabled, false);
         assert.equal(this.normal, true);
         this.changes++;
@@ -93,17 +117,34 @@ function fixture(options = {}) {
   const execute = new Function('assert', 'pg', 'stableJsonFileSha256', 'NATIVE_TEXT_PRESERVATION_SETTINGS',
     'captureCatalogFromSnapshot', 'fingerprintSchemaCatalog', 'readCurrent428PreservedRows',
     'readCurrent428RecoveryDefinitions', 'readPrivateForwardQualificationSource', 'current429',
-    'assertVerifiedImmutableBootstrapSource', 'process', sourceText + '\nreturn captureCurrent428RollbackTarget;')(
+    'assertVerifiedImmutableBootstrapSource', 'process', 'readCurrent429Registry','assertCurrent429CatalogDelta',
+    'inspectionStages','readInspectionRollbackPlan','readInspectionRestoreInventory','verifyInspectionRollbackCapture',
+    'CATALOG_RENDERING_SEARCH_PATH',sourceText + '\nreturn captureCurrent428RollbackTarget;')(
     assert, { Client }, stableJsonFileSha256, [['row_security','off']],
-    async client => ({ cron_jobs: [], footprint: [client.changes ? 'target' : client.normal ? options.original ?? 'original' : 'restored'] }),
+    async client => ({ cron_jobs: [], footprint: [client.changes>four.length?'inspections':client.changes ? 'target' : client.normal ? options.original ?? 'original' : 'restored'] }),
     catalog => ({ fingerprint: catalog.footprint[0] }),
-    async ({client}) => client.changes && options.dataChanged ? { ...data, rows_sha256: 'changed' } : data,
+    async ({client}) => {
+      assert.equal(client.path,'pg_catalog','row comparison must use the original data rendering context');
+      return client.changes && options.dataChanged ? { ...data, rows_sha256: 'changed' } : data;
+    },
     async ({client, state}) => {
       assert.equal(client.disabled, false);
       assert.equal(client.normal, state === 'original');
       return originalProof;
     },
-    () => source, {archiveDigest:'9'.repeat(64)}, () => {}, { env: { GITHUB_ACTIONS:'true', GITHUB_RUN_ID:'1234', OFFICIAL_LOCAL_STORAGE_PROVIDER:'true', REHEARSAL_SCOPE:'backup_only' } });
+    () => fixtureSource, {archiveDigest:options.inspections?archiveDigest:'9'.repeat(64)}, () => {},
+    {env:{GITHUB_ACTIONS:'true',GITHUB_RUN_ID:'1234',OFFICIAL_LOCAL_STORAGE_PROVIDER:'true',REHEARSAL_SCOPE:'backup_only',
+      ...(options.inspections?{INSPECTION_ROLLBACK_CAPTURE:'true',PRIVATE_REHEARSAL_SECONDARY_VM:'true',PRIVATE_CURRENT429_FORWARD_CAPTURE:'true'}:{})}},
+    async()=>({event_guard_sha256:'3'.repeat(64)}),()=>{},stages,
+    ()=>({pending:extra,plan_sha256:'4'.repeat(64)}),
+    async(_query,phase)=>{
+      assert.equal(client.path,'pg_catalog,public,extensions');
+      assert.equal(client.changes,phase==='before'?four.length:four.length+extra.length);
+      return {inventory_count:7820};
+    },
+    ({inspection_successor:inspection})=>{
+      assert.equal(inspection.ledger_sha256,stableJsonFileSha256(baseLedger.concat(appliedRows([...four,...extra]))));
+    },'pg_catalog,public,extensions');
   const client = new Client();
   return { calls, client, run: () => execute({
     client, archive: {}, bootstrapSource: { recipes: [{ before:'fixture before' }], registryRows: [], registrySource: {} },
@@ -127,6 +168,23 @@ test('the original three forwards run only after signed-state and exact baseline
   assert.deepEqual(unit.calls.filter(sql => sql.startsWith('fixture ') && sql !== 'fixture before'), pending.map(row => row.body));
   assert.deepEqual(unit.calls.filter(sql => /^(commit|rollback)/i.test(sql)), ['rollback','rollback']);
   assert.deepEqual(unit.client.ledger, baseLedger);
+});
+
+test('the six-migration owner restores both rendering contexts and its original rows after success or refusal',async()=>{
+  const unit=fixture({inspections:true});
+  const result=await unit.run();
+  assert.equal(result.inspection_successor.rollback_to_source_verified,true);
+  assert.equal(result.inspection_successor.ledger_count,result.target.ledger_count+2);
+  assert.deepEqual(unit.calls.filter(sql=>/^(savepoint|release savepoint|rollback|commit)/.test(sql)),
+    ['savepoint manager_inspections','rollback to savepoint manager_inspections','release savepoint manager_inspections','rollback','rollback']);
+  assert.deepEqual(unit.client.ledger,baseLedger);
+  const broken=fixture({inspections:true,refuse:'fixture inspection two'});
+  await assert.rejects(broken.run,error=>{
+    assert.deepEqual(current428CaptureRefusal(error),{stage:'INSPECTIONS_FORWARD',sqlstate:'23514',migration:'20261115000101',rollback_readback_verified:true});
+    return true;
+  });
+  assert.deepEqual(broken.client.ledger,baseLedger);
+  assert.ok(!broken.calls.includes('commit'));
 });
 
 test('unchanged missing schedule or lunch data proves preservation without proving working coverage', async () => {

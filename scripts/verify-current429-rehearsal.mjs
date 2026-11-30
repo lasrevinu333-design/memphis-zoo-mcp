@@ -6,10 +6,12 @@ import {parseJsonValueStream} from './json-value-stream.mjs';
 import {summarizeCurrentWeekCoverage} from './current428-rollback-target.mjs';
 import {current429,readCurrent429Plan} from './current429-forward-qualification-source.mjs';
 
+import {verifyInspectionRollbackCapture} from './manager-inspection-rollback-readback.mjs';
+
 const hash=/^[a-f0-9]{64}$/;
 const commit=/^[a-f0-9]{40}$/;
 
-export function verifyCurrent429Result({receipt, candidate, tree, runId}) {
+export function verifyCurrent429Result({receipt, candidate, tree, runId, inspectSuccessor=false}) {
   const result=parseJsonValueStream(receipt,'429 rehearsal receipt').at(-1);
   const plan=readCurrent429Plan();
   assert.match(candidate,commit);
@@ -63,12 +65,15 @@ export function verifyCurrent429Result({receipt, candidate, tree, runId}) {
   const schedule=summarizeCurrentWeekCoverage(capture.target.current_chicago_week,{requireVersion2:true});
   assert.deepEqual(capture.target.current_chicago_week_coverage,schedule);
   assert.equal(schedule.working_coverage,true,'Usable signed Chicago week required');
+  assert.equal(Object.hasOwn(capture,'inspection_successor'),inspectSuccessor,'Rehearsal receipt must match the requested scope');
+  if(inspectSuccessor)verifyInspectionRollbackCapture(capture);
   assert.match(result.completed_at,/^\d{4}-\d\d-\d\dT/);
   return result;
 }
 
 if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href){
   verifyCurrent429Result({receipt:readFileSync(process.env.RELEASE_MIGRATION_REHEARSAL_RECEIPT,'utf8'),
-    candidate:process.env.GITHUB_SHA,runId:process.env.GITHUB_RUN_ID});
-  console.log('Verified exact private four-SQL rollback receipt for signing.');
+    candidate:process.env.GITHUB_SHA,runId:process.env.GITHUB_RUN_ID,
+    inspectSuccessor:process.env.INSPECTION_ROLLBACK_CAPTURE==='true'});
+  console.log('Verified rollback receipt for the requested migration scope.');
 }

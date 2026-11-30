@@ -7,6 +7,22 @@ const sha = text => createHash('sha256').update(text).digest('hex');
 // Reverse only the verified addition of the original transaction receipts.
 export function beforeCurrent429CommitReceipts(source) {
   source = withRehearsalContext(source);
+  // Compare historical contracts against the exact four-SQL workflow. Current
+  // dispatch and signature tests always exercise the actual successor.
+  if (sha(source) === 'faa73cf68bd2b2f72487b9bf83fae203841facdf534e85e8a7ffbdfa6e2e794c') {
+    const lines = source.match(/[^\n]*\n|[^\n]+$/g);
+    const changes = [
+      [537,1,["      inputs.private_current429_forward_capture && inputs.deploy_current429_if_verified }}\n"]],
+      [512,1,[]],
+      [131,2,["          REHEARSAL_SCOPE: ${{ inputs.rehearsal_scope || 'full_candidate' }}\n"]],
+      [83,2,["       inputs.current429_candidate_commit == github.sha && inputs.rehearsal_scope == 'backup_only' &&\n"]],
+      [78,2,["      ${{ !inputs.use_secondary_drive_vm ||\n","      (github.repository == 'lasrevinu333-design/memphis-zoo-mcp' &&\n"]],
+      [17,1,[]],
+    ];
+    for (const [offset, count, previous] of changes) lines.splice(offset, count, ...previous);
+    source = lines.join('');
+    assert.equal(sha(source), '2c766a3d081399c9fd53004838f083c9ed987663fc7e050f44d332dc19639d47');
+  }
   // Historical checks use the exact predecessor of the CLI pagination repair.
   if (sha(source) === '2c766a3d081399c9fd53004838f083c9ed987663fc7e050f44d332dc19639d47') {
     source = source.replace('gh api --paginate "', 'gh api --paginate --slurp "')

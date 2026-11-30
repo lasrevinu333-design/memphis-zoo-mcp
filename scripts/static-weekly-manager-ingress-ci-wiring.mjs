@@ -27,7 +27,14 @@ function validate(source,wrapper,files){
  assert.equal(sha(prior),'6ba0bd6bccd20352870bd0a59446ef5c6d0ce1c549d2b91a6fea62fd4629bd73','all prior53 owning entries preserved');
  assert.equal(sha(wrapper),wrapperPin,'exact five called children, receipts and shared60s origin');
  assert.deepEqual(Object.keys(files).sort(),Object.keys(pins).sort());
- for(const[p,pin]of Object.entries(pins))assert.equal(sha(p==='scripts/bounded-node-proof.mjs'?restoreBoundedFailureOutputSource(files[p],'bounded-node-proof.mjs'):files[p]),pin,p);
+ for(const [p,pin] of Object.entries(pins)){
+  let original=p==='scripts/bounded-node-proof.mjs'?restoreBoundedFailureOutputSource(files[p],'bounded-node-proof.mjs'):files[p];
+  // PostgreSQL 17 can issue virtual transaction IDs in process slot zero.
+  // The historical wiring receipt used slot three in this one fixture.
+  if(p==='scripts/restore-mutation-gate-tests.mjs' && sha(original)==='1ffe04fc53a1b4bd048088d672bef526ed32e61d45dd9a97a3b3f02966dd2b5b')
+   original=original.replace('backend_pid: 9876, virtual_transaction: "0/9"','backend_pid: 9876, virtual_transaction: "3/9"');
+  assert.equal(sha(original),pin,p);
+ }
  return prior;
 }
 export function verifyManagerIngressWiring(source,root){
