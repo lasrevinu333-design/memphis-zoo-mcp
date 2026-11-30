@@ -154,7 +154,7 @@
       {
         "path": ".github/workflows/foundation-security-gate.yml",
         "mode": "100644",
-        "object_id": "a9c84f2b9d428888cde5ac8cb258c2f63e7cb26f"
+        "object_id": "c9988a59bdda713e89ae067a53b771fc4a5b593b"
       },
       {
         "path": ".github/workflows/integrated-release-attestation.yml",
@@ -1145,6 +1145,11 @@
         "path": "release/disaster-recovery-runtime-contract.json",
         "mode": "100644",
         "object_id": "45e51917fcb994f038c6cad8ff8d372f2cb1d42f"
+      },
+      {
+        "path": "release/foundation-ci-workflow-source/43f1e18dcd727ede4914a532223a6fce7e8981250b78c9357c0a3baf52889277.yml",
+        "mode": "100644",
+        "object_id": "a9c84f2b9d428888cde5ac8cb258c2f63e7cb26f"
       },
       {
         "path": "release/fresh-only-replay/BOOTSTRAP.sql",
@@ -3814,7 +3819,7 @@
       {
         "path": "scripts/fixtures/current-application-ci-inputs.mjs",
         "mode": "100644",
-        "object_id": "2dd4a8d03f930035e149b94c5ab2743d99350bf3"
+        "object_id": "d250eb1816f662301dff106a384719cf63f4ff9d"
       },
       {
         "path": "scripts/fixtures/current-departure-source-successor-tests.mjs",
@@ -5470,6 +5475,16 @@
         "path": "scripts/fixtures/visitor-attendance-runtime-fixture.mjs",
         "mode": "100644",
         "object_id": "8843bf259a7866b1ef6989f147e051f646d4d907"
+      },
+      {
+        "path": "scripts/foundation-ci-split-layout-tests.mjs",
+        "mode": "100644",
+        "object_id": "8090138c0178d22ecd1cee7bfa8f0aea1c41a427"
+      },
+      {
+        "path": "scripts/foundation-ci-split-layout.mjs",
+        "mode": "100644",
+        "object_id": "65b99b517b316ff08c942f333b0522dcbaba582d"
       },
       {
         "path": "scripts/foundation-repair-tests.mjs",
@@ -7622,9 +7637,19 @@
         "object_id": "bff76b6c7195d11428c4ca5d8eb94b0d114ceef6"
       },
       {
+        "path": "scripts/run-retained-release-provenance-tests.mjs",
+        "mode": "100644",
+        "object_id": "9b629c30d085b96c8064671be8efbdf83debf247"
+      },
+      {
         "path": "scripts/run-sealed-canonical304-fixture.mjs",
         "mode": "100644",
         "object_id": "9ad0f39cfe8d8fde0e119e80d4d8710e3901d2a8"
+      },
+      {
+        "path": "scripts/run-sealed-legacy-scheduler-database-tests.mjs",
+        "mode": "100644",
+        "object_id": "92d704f46b64de05f008eee8469c48a1343257e3"
       },
       {
         "path": "scripts/run-specialized-lunch-receipt-database-tests.mjs",
@@ -13102,7 +13127,7 @@
         "object_id": "017e9f51b1e7e62fbf534830224101a49cfde99b"
       }
     ],
-    "authority_path_count": 2596,
+    "authority_path_count": 2601,
     "migration_path_count": 330,
     "generated_evidence_excluded_path": "release/integrated-backend-authority-evidence.json",
     "binding": "The executable cutover gate verifies one external Ed25519-signed release attestation, deterministically enumerates every tracked entry in its exact backend tree, rejects non-regular or symlink authority entries and forbidden index flags, compares every worktree byte sequence and mode with its exact tree blob and mode, and separately verifies this generated evidence file against the signed digest and exact tree blob."
