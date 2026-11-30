@@ -4615,12 +4615,12 @@
       {
         "path": "scripts/current428-rollback-target-tests.mjs",
         "mode": "100644",
-        "object_id": "8d2e9ff77a6b1df115e60d41d183a98049390af0"
+        "object_id": "c362c3f8b2427b96c559948d7844360d1ab5205e"
       },
       {
         "path": "scripts/current428-rollback-target.mjs",
         "mode": "100644",
-        "object_id": "2679719c83e9d9a626ae9afba5cdc501f7e47cab"
+        "object_id": "21be453cfc52b863550afafc2d0adb3d4042c6a5"
       },
       {
         "path": "scripts/current429-forward-qualification-source.mjs",
@@ -4635,7 +4635,7 @@
       {
         "path": "scripts/current429-rehearsal-tests.mjs",
         "mode": "100644",
-        "object_id": "5048b82c1730d7e68a77435bde5d813ad4538336"
+        "object_id": "f287d2d8e1f7a48aabb826530f55f8eb43b46e82"
       },
       {
         "path": "scripts/current429-vm-scratch.sh",
@@ -7510,7 +7510,7 @@
       {
         "path": "scripts/manager-inspection-rollback-readback.mjs",
         "mode": "100644",
-        "object_id": "070977b72e5fdd54bf1690ac8e79aa12d81567c1"
+        "object_id": "58a9dcefe4aa28577b247952f80694fff35988dd"
       },
       {
         "path": "scripts/manager-issue-outcomes-database-tests.mjs",
