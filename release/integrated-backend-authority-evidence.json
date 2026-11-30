@@ -200,7 +200,7 @@
       {
         "path": ".github/workflows/production-backup-migration-rehearsal.yml",
         "mode": "100644",
-        "object_id": "79085556f00c67d6de652a21172a18492b5c831b"
+        "object_id": "0eaef09c2f7e9183b8b7b157088b491b41073bfd"
       },
       {
         "path": ".github/workflows/production-database-credential-bridge.yml",
@@ -2765,7 +2765,7 @@
       {
         "path": "scripts/ci-workflow-contract-tests.mjs",
         "mode": "100644",
-        "object_id": "ae7bd965eb88e2f2198974cb54ff250f9858cb32"
+        "object_id": "3569ad0c0bc837184589ae984a9054b8d03ca1ab"
       },
       {
         "path": "scripts/cleaning-identity-gps-database-tests.mjs",
@@ -3023,6 +3023,11 @@
         "object_id": "67aade6af23b117b8a0d4e95603e3268934f6298"
       },
       {
+        "path": "scripts/current429-vm-scratch.sh",
+        "mode": "100644",
+        "object_id": "1a6265a07ce5e910c86ce01745531b6ad962def0"
+      },
+      {
         "path": "scripts/custodial-atomic-commit-database-tests.mjs",
         "mode": "100644",
         "object_id": "c2a3366ab833ba9dc129713db30423f0360a7aa4"
@@ -3186,6 +3191,11 @@
         "path": "scripts/device-status-native-matrix-tests.mjs",
         "mode": "100644",
         "object_id": "1ce53ff3c913bcfc3d278186a66ed1bafb1acc1b"
+      },
+      {
+        "path": "scripts/diagnose-retained-inspection-backup.sh",
+        "mode": "100644",
+        "object_id": "eb8140ddf94710346f87d65be09b0d5601b4b02d"
       },
       {
         "path": "scripts/disaster-recovery-archive-tests.mjs",
@@ -3401,6 +3411,11 @@
         "path": "scripts/export-isolated-pre-reconcile-metadata.mjs",
         "mode": "100644",
         "object_id": "6f69f9f8b80bb246f71ffe11520cb4457cc60acc"
+      },
+      {
+        "path": "scripts/extract-rehearsal-archive.py",
+        "mode": "100644",
+        "object_id": "58e09ca0ed9ec5039d41ba6711715fcb399093f9"
       },
       {
         "path": "scripts/extract-weighted-static-weekly-pdf.mjs",
@@ -4366,6 +4381,11 @@
         "path": "scripts/immutable-private-source-initializer.mjs",
         "mode": "100644",
         "object_id": "da84f127708b753e87c81f48d13b625adb507cbb"
+      },
+      {
+        "path": "scripts/inspection-report-recipient.pem",
+        "mode": "100644",
+        "object_id": "7acd47d83f79b9556c3b63b24979ced26acd7d33"
       },
       {
         "path": "scripts/integrated-backend-authority-contract-tests.mjs",
@@ -5806,6 +5826,11 @@
         "path": "scripts/qualified-alert-integration-sql-tests.mjs",
         "mode": "100644",
         "object_id": "c8a015782a0478c083cc8ff6e5ac1a785b477a90"
+      },
+      {
+        "path": "scripts/read-inspection-runner-state.sh",
+        "mode": "100644",
+        "object_id": "d99ec4b3995453c9804f6137988880bb1894cf1d"
       },
       {
         "path": "scripts/read-only-database-authority-tests.mjs",
@@ -7486,6 +7511,11 @@
         "path": "scripts/verified-visit-reminder-database-tests.mjs",
         "mode": "100644",
         "object_id": "c8f15fb1cb73e5a6696e0cc210fe445e44c2a728"
+      },
+      {
+        "path": "scripts/verify-encrypted-backup-readback.py",
+        "mode": "100644",
+        "object_id": "70f48098efb877c4f47d247141e6cc3ab0c0d4e7"
       },
       {
         "path": "scripts/verify-isolated-rehearsal-backend-dependencies.sh",
@@ -11348,7 +11378,7 @@
         "object_id": "017e9f51b1e7e62fbf534830224101a49cfde99b"
       }
     ],
-    "authority_path_count": 2244,
+    "authority_path_count": 2250,
     "migration_path_count": 311,
     "generated_evidence_excluded_path": "release/integrated-backend-authority-evidence.json",
     "binding": "The executable cutover gate verifies one external Ed25519-signed release attestation, deterministically enumerates every tracked entry in its exact backend tree, rejects non-regular or symlink authority entries and forbidden index flags, compares every worktree byte sequence and mode with its exact tree blob and mode, and separately verifies this generated evidence file against the signed digest and exact tree blob."
