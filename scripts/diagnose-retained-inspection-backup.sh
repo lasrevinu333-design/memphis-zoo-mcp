@@ -156,7 +156,7 @@ address="$(docker port "$container_id" 5432/tcp)"
 export SUPABASE_DB_URL="postgresql://supabase_admin:postgres@$address/$container"
 export SUPABASE_PROJECT_REF="$project"
 stage=isolated-schema
-node scripts/restore-isolated-event-owner-schema.mjs >>"$log" 2>&1
+node scripts/restore-isolated-event-owner-schema.mjs --retained-archive-pgcrypto-owner >>"$log" 2>&1
 npm run --silent restore:prepare-isolated >>"$log" 2>&1
 stage=populated-restore
 intent_key="$(openssl rand -hex 32)"

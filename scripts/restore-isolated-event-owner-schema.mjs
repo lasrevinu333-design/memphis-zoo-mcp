@@ -1,3 +1,4 @@
+import {retainedDigestOwnerClient} from './retained-pgcrypto-owner.mjs';
 #!/usr/bin/env node
 
 import assert from "node:assert/strict";
@@ -29,7 +30,16 @@ console.log(JSON.stringify({
 const db = new pg.Client({ connectionString, application_name: "memphis-zoo-isolated-event-owner-restore" });
 await db.connect();
 try {
-  const result = await executeEventOwnerPlan(db, plan);
+  const options=process.argv.slice(2);
+  let client=db;
+  if(options.length){
+    assert.deepEqual(options,['--retained-archive-pgcrypto-owner']);
+    assert.equal(process.env.BACKUP_RUN_ID,'41769104306');
+    assert.equal(process.env.GITHUB_REF,'refs/heads/codex/inspection-retained-backup-20261129');
+    assert.equal(target.pathname,'/mz_schema_rebuild_'+process.env.GITHUB_RUN_ID);
+    client=retainedDigestOwnerClient(db,plan);
+  }
+  const result = await executeEventOwnerPlan(client, plan);
   console.log(JSON.stringify({ stage: "isolated_event_owner_restore_complete", ...result }));
 } finally {
   await db.query("RESET ROLE").catch(() => {});
