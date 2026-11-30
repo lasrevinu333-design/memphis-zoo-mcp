@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {readFileSync} from 'node:fs';
 import {stableJsonFileSha256} from './disaster-recovery-crypto.mjs';
 import {readInspectionRollbackPlan} from './current429-forward-qualification-source.mjs';
 
@@ -10,7 +12,48 @@ export const inspectionStages = Object.freeze({
   sourceLedger: '8131cf3c49fd7aa111b3a410268911a498a70aa948332bf940db8dd1e5aeb3d4',
   targetCatalog: '93af97b483af264fbb91d2bcfbe234b3954008e38ef69aa1dc397b6e781d5fef',
   targetLedger: '748bb7e1f239630eee0a730c5253fdf633110fdf57362bd2b99b8ae60d0580a0',
+  applicationManifest: 'ee444398b9b6600264d123d98a0c95d59b53257074fc2f774ef8da506022e65c',
 });
+// The database recorded these eight app migrations under release-time filenames.
+const applicationFilenames = new Map([
+  ['20261110235315_active_cleaning_dashboard_status_precedence.sql', '20261110235223_active_cleaning_dashboard_status_precedence.sql'],
+  ['20261110235935_native_active_session_gps_binding.sql', '20261110235651_native_active_session_gps_binding.sql'],
+  ['20261111161430_active_work_gps_reader_policy.sql', '20261111160601_active_work_gps_reader_policy.sql'],
+  ['20261113225605_custodial_native_provider_best_effort_timing_qualified.sql', '20261113132242_native_provider_best_effort_timing.sql'],
+  ['20261113225713_custodial_assigned_phone_location_qualified.sql', '20261111172325_assigned_phone_location.sql'],
+  ['20261113225746_custodial_approved_manual_exact_shift_count_compatibility_qualified.sql', '20261113164433_approved_manual_exact_shift_count_compatibility.sql'],
+  ['20261115101824_custodial_manual_off_day_phone_targets_qualified.sql', '20261115094558_manual_off_day_phone_targets.sql'],
+  ['20261115162648_native_alert_generation_pending.sql', '20261115133604_native_alert_generation_pending.sql'],
+]);
+const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
+
+export function measureInspectionReplayManifest(installedRows, inspectionRows) {
+  assert.equal(installedRows.length, 17);
+  assert.equal(inspectionRows.length, 2);
+  const prefix = readFileSync(new URL('../supabase/canonical/migration-replay-order.json', import.meta.url));
+  assert.equal(sha256(prefix), '84ac9ee339abf929a2d50c411b0c69b4cb05699f71fa13ee9ddb17606cd5dabe');
+  const manifest = JSON.parse(prefix);
+  const files = manifest.phases.at(-1).files;
+  for (const row of [...installedRows, ...inspectionRows]) {
+    const installed = row.version + '_' + row.name + '.sql';
+    assert.equal(row.statements.length, 1);
+    const [sql] = row.statements;
+    assert.equal(typeof sql, 'string');
+    let digest = sha256(sql);
+    // This one installed statement omits the app file's final newline.
+    if (installed === '20261111161430_active_work_gps_reader_policy.sql') {
+      assert.equal(digest, '6bc39e329941413b3487834e2a88f08d5d0cbbca77750983e4da71b5cdf48360');
+      digest = sha256(sql + '\n');
+    }
+    files.push({name: applicationFilenames.get(installed) ?? installed, sha256: digest});
+  }
+  const manifestSha256 = sha256(JSON.stringify(manifest, null, 2) + '\n');
+  assert.equal(manifestSha256, inspectionStages.applicationManifest, 'Restored statements must reproduce the reviewed application manifest');
+  return {
+    source_replay_manifest_sha256: manifestSha256,
+    source_authority_migration_count: manifest.phases.reduce((total, phase) => total + phase.files.length, 0),
+  };
+}
 const nativeHashes = {
   before: ['fa2f76a58fe3fc24f2c07ac4827549656451301347094e043d5b1abe94430f20','f92cb203c31ebb06322984cdcc10ab64cc37719e58e4a0ba1aa4fd2e0ae80ed5'],
   after: ['3e6c7d8d45702340a913bc15a38302e97364f20d68ac2adc81dabe7e914cf39a','a316b8b7a2f8cfca03a599d7448d487a02839a668675fcd0158fa9ee38b2a80b'],
@@ -61,6 +104,8 @@ export function verifyInspectionRollbackCapture(capture) {
   assert.equal(stableJsonFileSha256(target.catalog.counts),inspectionStages.sourceCounts);
   assert.equal(s?.scope,'isolated_manager_inspections_rollback');
   assert.equal(s.plan_sha256,plan.plan_sha256);
+  assert.equal(s.source_replay_manifest_sha256, inspectionStages.applicationManifest);
+  assert.equal(s.source_authority_migration_count, 330);
   assert.equal(s.source_catalog_fingerprint,target.catalog.fingerprint);
   assert.equal(s.source_ledger_sha256,target.ledger_sha256);
   assert.equal(s.ledger_count,plan.expected_target_ledger_count);

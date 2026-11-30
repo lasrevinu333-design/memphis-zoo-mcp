@@ -9,7 +9,7 @@ import { current429, readPrivateForwardQualificationSource, readInspectionRollba
 import { assertCurrent429CatalogDelta, readCurrent429Registry } from './current429-forward-readback.mjs';
 import { assertVerifiedImmutableBootstrapSource } from './immutable-private-source-bootstrap.mjs';
 
-import {inspectionStages,readInspectionRestoreInventory,verifyInspectionRollbackCapture} from './manager-inspection-rollback-readback.mjs';
+import {inspectionStages,measureInspectionReplayManifest,readInspectionRestoreInventory,verifyInspectionRollbackCapture} from './manager-inspection-rollback-readback.mjs';
 
 const { Client } = pg;
 const nativeQuery = Client.prototype.query;
@@ -397,6 +397,8 @@ export async function captureCurrent428RollbackTarget({client, archive, bootstra
       }))));
       const inspectionCatalog=await catalog();
       assert.equal(inspectionCatalog.fingerprint,inspectionStages.targetCatalog);
+      // The four intervening database migrations are bound by their own plan.
+      const applicationReplay = measureInspectionReplayManifest(beforeLedger.slice(-17), inspectionLedger.slice(afterLedger.length));
       const inventoryAfter=await readInspectionRestoreInventory(query,'after');
       assert.deepEqual(inventoryAfter,inventoryBefore);
       const {rows:[counts]}=await query(`select
@@ -419,6 +421,7 @@ export async function captureCurrent428RollbackTarget({client, archive, bootstra
       assert.deepEqual(readInspectionRollbackPlan(),plan);
       inspectionSuccessor={
         scope:'isolated_manager_inspections_rollback',plan_sha256:plan.plan_sha256,
+        ...applicationReplay,
         source_catalog_fingerprint:target.catalog.fingerprint,source_ledger_sha256:target.ledger_sha256,
         ledger_count:inspectionLedger.length,ledger_head:inspectionLedger.at(-1).version,
         ledger_sha256:stableJsonFileSha256(inspectionLedger),catalog:inspectionCatalog,...counts,

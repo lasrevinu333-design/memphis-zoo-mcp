@@ -10,7 +10,7 @@ import {prepareOriginalMigrationReceipt} from './original-release-migration-comm
 import assert from 'node:assert/strict';
 import {assertCurrent429ForwardMetadata,current429,readCurrent429Plan,readVerifiedCurrent429ForwardQualificationSource} from './current429-forward-qualification-source.mjs';
 import {assertCurrent429CatalogDelta} from './current429-forward-readback.mjs';
-import {inspectionStages,verifyInspectionRollbackCapture} from './manager-inspection-rollback-readback.mjs';
+import {inspectionStages,measureInspectionReplayManifest,verifyInspectionRollbackCapture} from './manager-inspection-rollback-readback.mjs';
 import {readInspectionRollbackPlan} from './current429-forward-qualification-source.mjs';
 import {verifyCurrent429Result} from './verify-current429-rehearsal.mjs';
 import {parseRehearsalScratchCapacity} from './run-private-backup-only-rehearsal.mjs';
@@ -248,6 +248,35 @@ test('current employee coverage accepts verified CoverAll and explicit off days,
   assert.throws(summarize);
 });
 
+test('the recorded migration statements reconstruct the exact Inspections app manifest', () => {
+  const release = new URL('../release/', import.meta.url);
+  const retained = JSON.parse(readFileSync(new URL('production-backup-source-extension-v2.active.json', release)));
+  const installed = retained.ledger.slice(-17).map(({version, name, statement_sha256}) => {
+    const sql = readFileSync(new URL('installed-source/' + version + '_' + name + '.sql', release), 'utf8');
+    assert.deepEqual(statement_sha256, [createHash('sha256').update(sql).digest('hex')]);
+    return {version, name, statements: [sql]};
+  });
+  const inspections = readInspectionRollbackPlan().pending.map(({version, file, sql}) => ({
+    version, name: file.slice(15, -4), statements: [sql],
+  }));
+  assert.deepEqual(measureInspectionReplayManifest(installed, inspections), {
+    source_replay_manifest_sha256: inspectionStages.applicationManifest, source_authority_migration_count: 330,
+  });
+  assert.throws(() => measureInspectionReplayManifest(installed.slice(1), inspections));
+  assert.throws(() => measureInspectionReplayManifest([...installed].reverse(), inspections));
+  assert.throws(() => measureInspectionReplayManifest(installed, [...inspections].reverse()));
+  for (const row of installed) {
+    const changed = {...row, statements: [row.statements[0] + '\n']};
+    assert.throws(() => measureInspectionReplayManifest(installed.map(v => v === row ? changed : v), inspections));
+  }
+  const renamed = {...installed[3], name: 'different_migration'};
+  assert.throws(() => measureInspectionReplayManifest(installed.with(3, renamed), inspections));
+  const separate = readCurrent429Plan().pending.at(-1);
+  assert.throws(() => measureInspectionReplayManifest(installed, [
+    {version: separate.version, name: separate.file.slice(15, -4), statements: [separate.sql]}, inspections[1],
+  ]));
+});
+
 test('signing requires the successful scoped result, checked catalog and verified rollback',()=>{
   const plan=readCurrent429Plan(),candidate='a'.repeat(40),tree='b'.repeat(40),runId='246';
   const week=fixtureWeek();
@@ -293,6 +322,7 @@ test('signing requires the successful scoped result, checked catalog and verifie
   assert.equal(plan.pending.length,4);
   assert.ok(pair.pending.every(migration=>!plan.pending.some(m=>m.version===migration.version)));
   capture.inspection_successor={scope:'isolated_manager_inspections_rollback',plan_sha256:pair.plan_sha256,
+    source_replay_manifest_sha256:inspectionStages.applicationManifest,source_authority_migration_count:330,
     source_catalog_fingerprint:inspectionStages.sourceCatalog,source_ledger_sha256:inspectionStages.sourceLedger,
     ledger_count:435,ledger_head:pair.expected_target_ledger_head,ledger_sha256:inspectionStages.targetLedger,
     catalog:{fingerprint:inspectionStages.targetCatalog,counts:{...counts,tables:325,columns:3435,constraints:2169,indexes:1008,
@@ -306,6 +336,9 @@ test('signing requires the successful scoped result, checked catalog and verifie
   for(const change of [
     c=>c.target.ledger_sha256='0'.repeat(64),
     c=>c.inspection_successor.plan_sha256=plan.plan_sha256,
+    c=>{delete c.inspection_successor.source_replay_manifest_sha256;},
+    c=>c.inspection_successor.source_replay_manifest_sha256='84ac9ee339abf929a2d50c411b0c69b4cb05699f71fa13ee9ddb17606cd5dabe',
+    c=>c.inspection_successor.source_authority_migration_count=311,
     c=>c.inspection_successor.source_catalog_fingerprint=inspectionStages.targetCatalog,
     c=>c.inspection_successor.ledger_sha256=c.target.ledger_sha256,
     c=>c.inspection_successor.ledger_count=433,

@@ -118,7 +118,7 @@ function fixture(options = {}) {
     'captureCatalogFromSnapshot', 'fingerprintSchemaCatalog', 'readCurrent428PreservedRows',
     'readCurrent428RecoveryDefinitions', 'readPrivateForwardQualificationSource', 'current429',
     'assertVerifiedImmutableBootstrapSource', 'process', 'readCurrent429Registry','assertCurrent429CatalogDelta',
-    'inspectionStages','readInspectionRollbackPlan','readInspectionRestoreInventory','verifyInspectionRollbackCapture',
+    'inspectionStages','readInspectionRollbackPlan','readInspectionRestoreInventory','verifyInspectionRollbackCapture','measureInspectionReplayManifest',
     'CATALOG_RENDERING_SEARCH_PATH',sourceText + '\nreturn captureCurrent428RollbackTarget;')(
     assert, { Client }, stableJsonFileSha256, [['row_security','off']],
     async client => ({ cron_jobs: [], footprint: [client.changes>four.length?'inspections':client.changes ? 'target' : client.normal ? options.original ?? 'original' : 'restored'] }),
@@ -144,6 +144,17 @@ function fixture(options = {}) {
     },
     ({inspection_successor:inspection})=>{
       assert.equal(inspection.ledger_sha256,stableJsonFileSha256(baseLedger.concat(appliedRows([...four,...extra]))));
+      assert.equal(inspection.source_replay_manifest_sha256,stableJsonFileSha256(baseLedger.concat(appliedRows(extra))));
+      assert.equal(inspection.source_authority_migration_count,baseLedger.length+extra.length);
+    },
+    (installed,inspections)=>{
+      assert.deepEqual(installed,baseLedger);
+      assert.deepEqual(inspections,appliedRows(extra));
+      assert.ok(!options.replayMismatch, 'Fixture application manifest mismatch');
+      return {
+        source_replay_manifest_sha256:stableJsonFileSha256(installed.concat(inspections)),
+        source_authority_migration_count:installed.length+inspections.length,
+      };
     },'pg_catalog,public,extensions');
   const client = new Client();
   return { calls, client, run: () => execute({
@@ -185,6 +196,15 @@ test('the six-migration owner restores both rendering contexts and its original 
   });
   assert.deepEqual(broken.client.ledger,baseLedger);
   assert.ok(!broken.calls.includes('commit'));
+  const mismatch=fixture({inspections:true,replayMismatch:true});
+  await assert.rejects(mismatch.run,error=>{
+    const refusal=current428CaptureRefusal(error);
+    assert.equal(refusal.stage,'INSPECTIONS_TARGET');
+    assert.equal(refusal.rollback_readback_verified,true);
+    return true;
+  });
+  assert.deepEqual(mismatch.client.ledger,baseLedger);
+  assert.ok(!mismatch.calls.includes('commit'));
 });
 
 test('unchanged missing schedule or lunch data proves preservation without proving working coverage', async () => {
