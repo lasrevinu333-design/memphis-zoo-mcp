@@ -6,9 +6,11 @@ import {createHash} from 'node:crypto';
 const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
 const packagePin='96c15bb157f90f9985c5b2e2a1152c5689d670cfc3a4464216822d29396001cd',previousPackage='fda67843739193dded328d2ff03a01559b15e6f1a835dd0a7ffd137ac58ace4d',lockPin='0abad3f9217f49630e2fa709f9b5a46e11f4847c944cb3d9b4cdcc30d20e4915',previousLock='3b9f30421adbcd7261d37756b533df03372403e633ed7073a9e7703c03ab4204';
 const inspectionPackage='c7834a4286c6a5e0ab105bc3e1f812b220edc54971c71e87e9149285cb32d71e';
+const recorderPin='8384db9ddcc3ccce64283d505edb540b22a2a36ef68cc2f93c45cef17de0dc2a  scripts/production-release-recorder-database-tests.mjs';
+const priorRecorderPin='c2b5f2f3324cd7615844cfb3c458c4e1febc11ce7e8c4f05368567fce1e64cfe  scripts/production-release-recorder-database-tests.mjs';
 const inspectionWorkflows={
-  "foundation-security-gate.yml": "296387d33351e7b49a1c5236264415b9b8d410889908da4412fb5c3d6e10111b",
-  "custodial-production-repair.yml": "6aa969d5ff26bb6db2b1b3c2de821f6330239386d6d435b4584b49814663dc07"
+  "foundation-security-gate.yml": "a6f06c42856312d3489a30a99eef0c6b36df443940481a4aa2088f862b755eb4",
+  "custodial-production-repair.yml": "17a9748151f22bc5663c51f939cfe71266e96bb6084b602f93539d2d9da510e6"
 };
 const workflows={
   "foundation-security-gate.yml": [
@@ -25,7 +27,8 @@ export function applicationWorkflow(source,name){
  if(sha(source)===inspectionWorkflows[name]){
   const pin=inspectionPackage+'  package.json';
   assert.equal(source.split(pin).length,2);
-  source=source.replace(pin,packagePin+'  package.json');
+  assert.equal(source.split(recorderPin).length,2);
+  source=source.replace(pin,packagePin+'  package.json').replace(recorderPin,priorRecorderPin);
   assert.equal(sha(source),workflows[name][0]);
  }
  const pair=workflows[name];
@@ -66,6 +69,10 @@ export function currentApplicationRegressionView(projected,original){
  const current=projected.replace(previousPackage+'  package.json',expectedPackage+'  package.json')
    .replace(previousLock+'  package-lock.json',lockPin+'  package-lock.json');
  for(const pin of [expectedPackage+'  package.json',lockPin+'  package-lock.json'])assert.equal(current.split(pin).length,2);
+ if(inspections){
+  assert.equal(current.split(priorRecorderPin).length,2);
+  return current.replace(priorRecorderPin,recorderPin);
+ }
  return current;
 }
 

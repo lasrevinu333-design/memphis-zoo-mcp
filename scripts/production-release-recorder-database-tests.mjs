@@ -2,6 +2,9 @@ import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import {readFileSync,realpathSync} from 'node:fs';
 import pg from 'pg';
+import {createHash} from 'node:crypto';
+import {stableJson} from './disaster-recovery-crypto.mjs';
+import {loadRecoveryRuntimeContract,validateRecoveryRuntimeConfiguration} from './disaster-recovery-runtime-contract.mjs';
 import {buildRecordingPlan,sameReleaseIdentity,sameReleaseOccurrence,archivedReleaseId,archivedReleaseRecord} from '../src/production-release-deployment-recorder.js';
 // Exercise the exact CLI transaction body against disposable SQL fixtures.
 // External signature/live-service gates are NOT simulated as production proof.
@@ -29,9 +32,23 @@ const liveCheck={ok:true,release_id:target.release_id,backend_commit_sha:target.
  backend_health_latency_ms:50,operational_backlog:0};
 const provenance={kind:'github-actions',repository:'synthetic/repo',run_id:'101',run_attempt:'1',
  workflow_sha:target.backend_commit,actor:'synthetic-reviewer'};
-const runtimeConfigurationSha256='2'.repeat(64);
-const runtimeConfiguration={services:{backend:{service_id:'synthetic-backend',deployment_id:'synthetic-deploy'},
- static_weekly_control_plane:{service_id:'synthetic-scheduler',deployment_id:'synthetic-scheduler-deploy'}}};
+const projectRef='abcdefghijklmnopqrst';
+const runtimeContract=loadRecoveryRuntimeContract(new URL('../release/disaster-recovery-runtime-contract.json',import.meta.url));
+function fixtureRuntimeConfiguration(identity){
+ const ids={backend:['synthetic-backend','synthetic-deploy'],static_weekly_control_plane:['synthetic-scheduler','synthetic-scheduler-deploy']};
+ const services={};
+ for(const [name,contract] of Object.entries(runtimeContract.services)){
+  const [service_id,deployment_id]=ids[name];
+  services[name]={service_id,deployment_id,deployment_commit:identity.backend_commit,public_url:'https://'+service_id+'.example.test',
+   build_command:contract.build_command,start_command:contract.start_command,liveness_path:contract.liveness_path,readiness_path:contract.readiness_path,
+   non_secret_environment:Object.fromEntries(Object.entries(contract.required_non_secret_environment).map(([k,v])=>[k,v==='$SUPABASE_PROJECT_URL'?'https://'+projectRef+'.supabase.co':v])),
+   required_secret_presence:Object.fromEntries(contract.required_secret_presence.map(k=>[k,true]))};
+ }
+ return {format:'memphis-zoo.disaster-recovery-runtime-configuration.v1',project_ref:projectRef,
+  release_id:identity.release_id,backend_commit:identity.backend_commit,frontend_commit:identity.frontend_commit,migration_head:identity.migration_head,
+  services,dependencies:{supabase_project_ref:projectRef,backend_render_service_id:services.backend.service_id,
+   static_weekly_render_service_id:services.static_weekly_control_plane.service_id,frontend_origin:'https://frontend.example.test',attendance_origin:'https://attendance.example.test'}};
+}
 const state={target:{production_ledger_count:1,source_migration_version:target.migration_head}};
 const attestation={schema_fingerprint:liveCheck.observed_production_schema_fingerprint,
  backend_tree_sha:liveCheck.backend_tree_sha,backend_evidence_sha256:liveCheck.backend_evidence_sha256};
@@ -46,7 +63,10 @@ async function invoke(apply,expected,overrides={}){
    return result;
  };}
  const actualTarget=overrides.target||target;
- const context={client,apply,state,target:actualTarget,liveCheck:{...liveCheck,release_id:actualTarget.release_id,...overrides.liveCheck},
+ const runtimeConfiguration=fixtureRuntimeConfiguration(actualTarget);
+ const runtimeConfigurationSha256=createHash('sha256').update(stableJson(runtimeConfiguration)).digest('hex');
+ // This fixture covers the original release path with no current429 forward receipt.
+ const context={client,apply,state,forward:null,projectRef,runtimeContract,validateRecoveryRuntimeConfiguration,target:actualTarget,liveCheck:{...liveCheck,release_id:actualTarget.release_id,...overrides.liveCheck},
   provenance:{...provenance,...overrides.provenance},runtimeConfigurationSha256,runtimeConfiguration,
   attestation,buildRecordingPlan,sameReleaseIdentity,sameReleaseOccurrence,archivedReleaseRecord,assert,JSON,Date,
   requiredEnv:name=>{assert.equal(name,'PRODUCTION_RELEASE_RECORD_EXPECTED_PLAN_SHA256');return expected;},
