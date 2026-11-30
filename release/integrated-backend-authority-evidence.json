@@ -5850,7 +5850,7 @@
       {
         "path": "scripts/read-inspection-runner-state.sh",
         "mode": "100644",
-        "object_id": "d99ec4b3995453c9804f6137988880bb1894cf1d"
+        "object_id": "da4c342fe5a8235be1e5f2fd50957a605f7a581d"
       },
       {
         "path": "scripts/read-only-database-authority-tests.mjs",
