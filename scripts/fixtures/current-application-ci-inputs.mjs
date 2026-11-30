@@ -23,7 +23,20 @@ const workflows={
   ]
 };
 
+// Historical fixtures keep the previously reviewed disk route. The live job
+// also accepts an owner push on the dedicated full-qualification branch.
+function priorFoundationRoute(source) {
+ if (sha(source) !== '43f1e18dcd727ede4914a532223a6fce7e8981250b78c9357c0a3baf52889277') return source;
+ const original = "github.ref == 'refs/heads/codex/mod-full-name-20261114'";
+ const extended = "(github.ref == 'refs/heads/codex/mod-full-name-20261114' || (github.repository == 'lasrevinu333-design/memphis-zoo-mcp' && github.triggering_actor == github.actor && github.ref == 'refs/heads/codex/manager-inspections-full-qualification'))";
+ assert.equal(source.split(extended).length,2);
+ const prior = source.replace(extended,original);
+ assert.equal(sha(prior),'a6f06c42856312d3489a30a99eef0c6b36df443940481a4aa2088f862b755eb4');
+ return prior;
+}
+
 export function applicationWorkflow(source,name){
+ if(name==="foundation-security-gate.yml") source=priorFoundationRoute(source);
  if(sha(source)===inspectionWorkflows[name]){
   const pin=inspectionPackage+'  package.json';
   assert.equal(source.split(pin).length,2);
@@ -63,7 +76,7 @@ export function applicationPackage(bytes){
 }
 
 export function currentApplicationRegressionView(projected,original){
- const inspections=sha(original)===inspectionWorkflows['foundation-security-gate.yml'];
+ const inspections=sha(priorFoundationRoute(original))===inspectionWorkflows['foundation-security-gate.yml'];
  if(!inspections && sha(original)!==workflows['foundation-security-gate.yml'][0])return projected;
  const expectedPackage=inspections?inspectionPackage:packagePin;
  const current=projected.replace(previousPackage+'  package.json',expectedPackage+'  package.json')
