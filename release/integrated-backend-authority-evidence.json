@@ -154,7 +154,7 @@
       {
         "path": ".github/workflows/foundation-security-gate.yml",
         "mode": "100644",
-        "object_id": "0e79632fdd814b7e76af87c80280bee5114d1366"
+        "object_id": "a9c84f2b9d428888cde5ac8cb258c2f63e7cb26f"
       },
       {
         "path": ".github/workflows/integrated-release-attestation.yml",
@@ -3809,7 +3809,7 @@
       {
         "path": "scripts/fixtures/current-application-ci-inputs.mjs",
         "mode": "100644",
-        "object_id": "a7c546c8bcbfc5b0a9b46cd3fa62441bedaa512b"
+        "object_id": "2dd4a8d03f930035e149b94c5ab2743d99350bf3"
       },
       {
         "path": "scripts/fixtures/current-departure-source-successor-tests.mjs",
