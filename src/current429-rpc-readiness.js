@@ -20,6 +20,27 @@ where has_function_privilege(caller, to_regprocedure(signature), 'EXECUTE')
   )
 )`;
 
+// Only the authenticated release monitor runs the operational day reader.
+// Early on Monday the active service day can still be the preceding Sunday.
+export const currentWeekScheduleReadinessSql = `(
+  with dates as (
+    select date_trunc('week', transaction_timestamp() at time zone 'America/Chicago')::date + offset_days as day
+    from generate_series(0, 6) as offsets(offset_days)
+    union select public.sch_service_date(transaction_timestamp())
+  ), days as materialized (
+    select day, public.custodial_memphis_schedule_day(day) as payload from dates
+  )
+  select count(*) between 7 and 8 and bool_and((
+    payload->>'schema' = 'memphis.schedule-day.v1'
+    and payload->'service_date' = to_jsonb(day)
+    and payload->>'status' = 'current'
+    and payload->'governed' = 'true'::jsonb
+    and nullif(payload->>'publication_id', '') is not null
+    and nullif(payload->>'projection_id', '') is not null
+    and case when jsonb_typeof(payload->'rows') = 'array' then jsonb_array_length(payload->'rows') > 0 else false end
+  ) is true) from days
+)`;
+
 // The SQL grant check is separate. This read also proves the production
 // PostgREST schema cache exposes every new service-role caller.
 export async function releasePostgrestReady({url, key, fetchImpl = fetch}) {

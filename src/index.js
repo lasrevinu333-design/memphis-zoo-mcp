@@ -11,7 +11,7 @@ import { installManagerHeldEventCorrectionRoutes } from "./manager-held-event-co
 import "dotenv/config";
 import { createHash, createHmac, randomUUID, timingSafeEqual } from "crypto";
 import express from "express";
-import { inspectionCallerReadinessSql, releasePostgrestReady } from "./current429-rpc-readiness.js";
+import { currentWeekScheduleReadinessSql, inspectionCallerReadinessSql, releasePostgrestReady } from "./current429-rpc-readiness.js";
 import { setAllowedCorsOrigin, requireHealthDiagnostics, healthResponse, releaseMonitorAuthority, isReleaseMonitorRequest } from "./security-http-boundaries.js";
 import { createGeneralJsonMiddleware, createGeneralUrlencodedMiddleware } from "./request-json-parser.js";
 import { parse as parseAttendanceDocument } from "parse5";
@@ -2604,6 +2604,7 @@ async function serveHealthDependencies(req, res) {
   setPublicDashboardCors(res, req);
   try {
     const canaryDeviceId = configuredReleaseCanaryDeviceId();
+    const releaseMonitor = isReleaseMonitorRequest(req);
     const rows = await runReadOnlySql(`
       select
         true as database_reachable,
@@ -2637,6 +2638,7 @@ async function serveHealthDependencies(req, res) {
           and not coalesce(has_function_privilege('authenticated',to_regprocedure(signature),'EXECUTE'),false)
         ) as current429_callers,
         ${inspectionCallerReadinessSql} as manager_inspection_callers,
+        ${releaseMonitor ? currentWeekScheduleReadinessSql + ' as current_week_schedule_ready,' : ''}
         (select count(*)::int from public.operational_notification_jobs where status in ('pending','leased')) as notification_backlog,
         (select count(*)::int from public.operational_notification_jobs where status = 'dead') as notification_dead_letters,
         (select count(*)::int from public.operational_notification_jobs where status = 'leased' and leased_until < now()) as expired_worker_leases,
@@ -2673,6 +2675,7 @@ async function serveHealthDependencies(req, res) {
     const ok = dependencies.database_reachable === true
       && readAuthorityReady
       && requiredSchemaPresent
+      && (!releaseMonitor || dependencies.current_week_schedule_ready === true)
       && canaryReady
       && deviceCredentialSecret.ready === true;
     res.status(ok ? 200 : 503).json(healthResponse(req, buildHealthPayload("dependencies", {
@@ -2683,6 +2686,7 @@ async function serveHealthDependencies(req, res) {
       required_schema_present: requiredSchemaPresent,
       current429_callers_ready: dependencies.current429_callers === true,
       manager_inspection_callers_ready: dependencies.manager_inspection_callers === true,
+      ...(releaseMonitor ? {current_week_schedule_ready: dependencies.current_week_schedule_ready === true} : {}),
       release_canary: {
         configured: Boolean(canaryDeviceId),
         device_identifier: canaryDeviceId,

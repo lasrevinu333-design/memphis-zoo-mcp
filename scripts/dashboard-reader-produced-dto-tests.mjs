@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import vm from 'node:vm';
-import { inspectionCallerReadinessSql } from '../src/current429-rpc-readiness.js';
+import { currentWeekScheduleReadinessSql, inspectionCallerReadinessSql } from '../src/current429-rpc-readiness.js';
 import {requireHealthDiagnostics,healthResponse,isReleaseMonitorRequest} from '../src/security-http-boundaries.js';
 import { publicOperationsDashboard } from '../src/public-operations-viewer.js';
 import { publicDashboardDetails } from '../src/public-dashboard-details.js';
@@ -16,7 +16,7 @@ const source = readFileSync(join(root, 'src/index.js'), 'utf8');
 const manifestSource = readFileSync(join(root, 'src/release-manifest.js'), 'utf8');
 const input = JSON.parse(readFileSync(join(root, 'release/schema-alignment-input.json'), 'utf8'));
 const fixtureCommit = 'ef8c3b56005c32b06f3325cbc8afac5b6d61a9ea';
-const state = { readerReady: true, denied: null, calls: [] };
+const state = { readerReady: true, weekReady: true, denied: null, calls: [] };
 const routes = new Map();
 function between(start, end) {
   const from = source.indexOf(start); assert.ok(from >= 0, `shipping producer missing: ${start}`);
@@ -24,7 +24,7 @@ function between(start, end) {
   return source.slice(from, to);
 }
 const context = vm.createContext({
-  inspectionCallerReadinessSql,
+  inspectionCallerReadinessSql, currentWeekScheduleReadinessSql,
   createHash, readFileSync, existsSync, readdirSync, dirname, join, relative, fileURLToPath, resolveActiveReleaseSchemaTarget,
   process: { env: { NODE_ENV: 'test', RENDER_GIT_COMMIT: fixtureCommit } },
   console: { error() {} },
@@ -54,6 +54,7 @@ const context = vm.createContext({
       reader_role_restricted: state.readerReady, sessions_table: true, messages_table: true,
       notification_outbox_table: true, message_audit_table: true, exact_finish_rpc: true,
       manager_messaging_rpc: true, worker_claim_rpc: true, current429_callers: true, manager_inspection_callers: true, notification_backlog: 0,
+      current_week_schedule_ready: sql.includes('public.custodial_memphis_schedule_day(') ? state.weekReady : undefined,
       notification_dead_letters: 0, expired_worker_leases: 0,
     }];
     if (sql.includes('inconsistent_count')) return [{ inconsistent_count: 0 }];
@@ -127,11 +128,19 @@ const canary = await get('/dashboard-api/canary',{fixtureManager:true});
 assert.equal(version.statusCode, 200); assert.equal(health.statusCode, 200); assert.equal(canary.statusCode, 200);
 const monitorPath = '/admin-api/release-monitor/dependencies';
 assert.equal((await get(monitorPath,{fixtureManager:true})).statusCode,401);
+assert.ok(!state.calls.some(call => call.sql?.includes('public.custodial_memphis_schedule_day(')));
+state.weekReady = false;
+const unpublishedWeek = await get(monitorPath,{fixtureMonitor:true});
+assert.equal(unpublishedWeek.statusCode,503,'A missing schedule week must fail the release monitor');
+assert.equal(unpublishedWeek.body.current_week_schedule_ready,false);
+assert.equal((await get('/health')).statusCode,200);
+state.weekReady = true;
 const monitor = await get(monitorPath,{fixtureMonitor:true});
 assert.equal(monitor.statusCode,200);
 assert.equal(monitor.body.read_authority_ready,true);
 assert.equal(monitor.body.current429_callers_ready,true);
 assert.equal(monitor.body.manager_inspection_callers_ready,true);
+assert.equal(monitor.body.current_week_schedule_ready,true);
 assert.equal(monitor.body.release_canary.device_identifier,undefined);
 assert.equal(monitor.body.device_credential_secret,undefined);
 const expected = { releaseId: version.body.release_id, appVersion: version.body.version, backendCommitSha: version.body.backend_commit_sha };
