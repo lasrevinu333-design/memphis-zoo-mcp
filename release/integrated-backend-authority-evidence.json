@@ -3200,7 +3200,7 @@
       {
         "path": "scripts/diagnose-retained-inspection-backup.sh",
         "mode": "100644",
-        "object_id": "efdc2202b83e75535651d9416ada08cc3e0eb926"
+        "object_id": "b5ea2ad354d6ffdd85f2659f0cde4dc612df842b"
       },
       {
         "path": "scripts/disaster-recovery-archive-tests.mjs",
@@ -3645,7 +3645,7 @@
       {
         "path": "scripts/fixtures/current-scheduler-implementation-source-successors.json",
         "mode": "100644",
-        "object_id": "f333280c54835efd4fb88b8e6966a7e7bc194ce7"
+        "object_id": "664a594448fa0785627c5e068c56513252472888"
       },
       {
         "path": "scripts/fixtures/current-scheduler-source-profile-deltas.json",
@@ -3660,7 +3660,7 @@
       {
         "path": "scripts/fixtures/current-scheduler-source-profiles.mjs",
         "mode": "100644",
-        "object_id": "a17ee9799be2726651333f60e1ba98c56cb27ef2"
+        "object_id": "5be6351ad8b8f53cca9bc22a9fbc36565eaf1e99"
       },
       {
         "path": "scripts/fixtures/current309-final-uncertainty-counterpart.json",
@@ -3996,6 +3996,11 @@
         "path": "scripts/fixtures/release-migration-original23-literal.txt",
         "mode": "100644",
         "object_id": "589a907cfedf3ce6f4624e2111c18a73b245a161"
+      },
+      {
+        "path": "scripts/fixtures/retained-observation-request-parser.txt",
+        "mode": "100644",
+        "object_id": "b8ecad586175133864cb94bc76641a6a4dd30386"
       },
       {
         "path": "scripts/fixtures/retained-producer-304-source.json",
@@ -4398,6 +4403,11 @@
         "object_id": "da84f127708b753e87c81f48d13b625adb507cbb"
       },
       {
+        "path": "scripts/inspection-digest-predecessor.mjs",
+        "mode": "100644",
+        "object_id": "003c2ddd5d71259ec4802955dd90f24ead20a75d"
+      },
+      {
         "path": "scripts/inspection-report-recipient.pem",
         "mode": "100644",
         "object_id": "7acd47d83f79b9556c3b63b24979ced26acd7d33"
@@ -4405,7 +4415,7 @@
       {
         "path": "scripts/inspection-safe-error.py",
         "mode": "100644",
-        "object_id": "50550eb08c5432f7d68cb5a0ca0b0298a20a33a0"
+        "object_id": "0e3e5975b4cbf902c4dee83bba059212e7869eee"
       },
       {
         "path": "scripts/integrated-backend-authority-contract-tests.mjs",
@@ -5055,7 +5065,7 @@
       {
         "path": "scripts/native-provider-credential-observation-ci-wiring.mjs",
         "mode": "100644",
-        "object_id": "1e3e2a447f5f6e03fd99198d78ba5882c6036b23"
+        "object_id": "13a13fbcd4debe18fecc972d38aac04bb85f6388"
       },
       {
         "path": "scripts/native-provider-credential-observation-contract-tests.mjs",
@@ -11403,7 +11413,7 @@
         "object_id": "017e9f51b1e7e62fbf534830224101a49cfde99b"
       }
     ],
-    "authority_path_count": 2255,
+    "authority_path_count": 2257,
     "migration_path_count": 311,
     "generated_evidence_excluded_path": "release/integrated-backend-authority-evidence.json",
     "binding": "The executable cutover gate verifies one external Ed25519-signed release attestation, deterministically enumerates every tracked entry in its exact backend tree, rejects non-regular or symlink authority entries and forbidden index flags, compares every worktree byte sequence and mode with its exact tree blob and mode, and separately verifies this generated evidence file against the signed digest and exact tree blob."
