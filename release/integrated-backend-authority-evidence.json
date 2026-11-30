@@ -3200,7 +3200,7 @@
       {
         "path": "scripts/diagnose-retained-inspection-backup.sh",
         "mode": "100644",
-        "object_id": "2373b5da993496acd1a4640fcee497a13dae754d"
+        "object_id": "b16d603ac3f28982c4e87bc8b71b0a52d60a1f13"
       },
       {
         "path": "scripts/disaster-recovery-archive-tests.mjs",
@@ -6145,7 +6145,7 @@
       {
         "path": "scripts/restore-isolated-event-owner-schema.mjs",
         "mode": "100644",
-        "object_id": "42b5a31d7edb66e8c1158f7cb70e74d8a3cd90ad"
+        "object_id": "6fe1edf6690db3b32bdbae4e43218f41da012a42"
       },
       {
         "path": "scripts/restore-mutation-gate-terminated-owner-fixture.mjs",
