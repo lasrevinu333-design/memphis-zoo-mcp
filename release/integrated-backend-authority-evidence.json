@@ -3324,7 +3324,7 @@
       {
         "path": "scripts/dashboard-reader-produced-dto-tests.mjs",
         "mode": "100644",
-        "object_id": "73fc2f5d480c2f4ca7f37a0f4937309f0c3e6ad0"
+        "object_id": "be38588cdee56a9da06044c6a50657245a90a69e"
       },
       {
         "path": "scripts/dashboard-recent-activity-contract-tests.mjs",
@@ -5794,7 +5794,7 @@
       {
         "path": "scripts/live-release-alignment-check.mjs",
         "mode": "100644",
-        "object_id": "1b1f8095d4de4a1d3a7ec0e525300f7b5327b83d"
+        "object_id": "ad69475434e35892c0ff7bd3e2ca0f149b431789"
       },
       {
         "path": "scripts/local-enrollment-retention-sql-tests.mjs",
@@ -7919,7 +7919,7 @@
       {
         "path": "scripts/security-http-boundary-tests.mjs",
         "mode": "100644",
-        "object_id": "c0b330aad7b8c730a5dc9337a897aabf808e36eb"
+        "object_id": "1823df4dacf9c9431ba96913eeca68a28eccb954"
       },
       {
         "path": "scripts/separation-auth-admission-source-tests.mjs",
@@ -9614,7 +9614,7 @@
       {
         "path": "src/current429-rpc-readiness.js",
         "mode": "100644",
-        "object_id": "8ece92e8d4bfe8d17984e7b188e5f0c86ad0889b"
+        "object_id": "870a425a2ee0a665c23c028ac253fdda0156aac7"
       },
       {
         "path": "src/custodial-cohort-place-input.mjs",
@@ -9779,7 +9779,7 @@
       {
         "path": "src/index.js",
         "mode": "100644",
-        "object_id": "85f8d1cb5c84c150a8ab841d9bc9ccd62aeb6aeb"
+        "object_id": "fbb7783914e3ccc46d52177c2317d7290d0353f3"
       },
       {
         "path": "src/integrated-backend-authority-release-evidence.js",
@@ -10479,7 +10479,7 @@
       {
         "path": "src/security-http-boundaries.js",
         "mode": "100644",
-        "object_id": "f62a339f2ee812f7c9352a88056b330e67644d65"
+        "object_id": "7ef6ebd25626429ea430fe3826cc10495808371c"
       },
       {
         "path": "src/services/index.js",
