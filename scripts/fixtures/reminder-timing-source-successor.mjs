@@ -13,6 +13,13 @@ assert.equal(document.schema,'custodial.reminder-timing-source-successor.v1');
 assert.equal(document.historical_pins_rewritten,false);assert.equal(document.production_admission,false);
 const rows=new Map(document.modified.map(r=>[r.path,r]));assert.equal(rows.size,document.modified.length);
 export function restoreReminderHistoricalSource(path,source){
+ if(path==='scripts/migration-replay-order-tests.mjs' && sha(source)==='15e287cdc5c835cfa4487e821faa5604c10707c1c4c6979a56e239c76fc5a42e'){
+  const marker="\ntest('inspection candidate keeps the captured 311-file prefix";
+  const index=source.indexOf(marker);
+  assert.ok(index>=0 && index===source.lastIndexOf(marker));
+  source=source.slice(0,index);
+  assert.equal(sha(source),'7c7f23e6d3fbfb07b195354e21b61e025889a640465014abf43a9d7c1723ba88');
+ }
  if(path==='supabase/canonical/migration-replay-order.json' && sha(source)===inspectionReplayManifestSha256){
   source=inspectionReplayPredecessor(source).predecessor.toString();
  }
