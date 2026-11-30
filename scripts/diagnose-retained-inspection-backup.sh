@@ -39,7 +39,7 @@ select_input() {
 ciphertext=$(select_input backup.enc memphis-zoo-backup.tar.gz.enc 15485840 "$expected_ciphertext")
 capture_review=fbb35d8a6cd822f7191ad816d04e6392caaa604da44b24385b46f98f15b4fd26
 mode="${INSPECTION_MODE:-target_capture}"
-if [[ "$mode" == reviewed_target_capture ]]; then
+if [[ "$mode" == reviewed_target_capture || "$mode" == isolated_schema_check ]]; then
   test "${REVIEWED_DISPOSITION_SHA256:-}" = "$capture_review"
   bundle=$(select_input source.bundle manager-inspections-e613018.bundle 5117983 "$bundle_digest")
 else
@@ -50,6 +50,12 @@ if [[ $# == 1 && $1 == --check-input ]]; then
   exit 0
 fi
 test "$#" = 0
+if [[ "$mode" == reviewed_target_capture ]]; then
+  test "$GITHUB_SHA" = e61301824e21f60ea75b51e6ca01b8bae84f5350 || {
+    echo 'The reviewed full target capture must run on the candidate revision.'
+    exit 1
+  }
+fi
 : "${BACKUP_ENCRYPTION_PASSPHRASE:?}" "${RESTORE_ARCHIVE_VERIFY_KEY:?}" "${RESTORE_ARCHIVE_VERIFY_KEY_ID:?}"
 source scripts/current429-vm-scratch.sh
 container="mz_schema_rebuild_$GITHUB_RUN_ID"
@@ -68,6 +74,8 @@ cleanup() {
   set +e
   if [[ -n ${work:-} && -f "$work/diagnostic.log" && $status != 0 ]]; then
     # Only structured failure metadata may leave the isolated database.
+    python3 scripts/inspection-safe-error.py "$work/diagnostic.log" "$work/schema-error.json" &&
+      seal_report "$work/schema-error.json" schema-error.cms || status=1
     jq -n --arg stage "$stage" --argjson code "$status" \
       '{stage:$stage,exit_code:$code}' >"$work/failure.json" &&
       seal_report "$work/failure.json" error.cms || status=1
@@ -96,7 +104,7 @@ touch "$log"
 cp -- "$ciphertext" "$work/retained-backup.enc"
 ciphertext="$work/retained-backup.enc"
 printf '%s  %s\n' "$expected_ciphertext" "$ciphertext" | sha256sum --check --status
-if [[ "$mode" == reviewed_target_capture ]]; then
+if [[ "$mode" == reviewed_target_capture || "$mode" == isolated_schema_check ]]; then
   stage=private-source
   cp -- "$bundle" "$work/retained-source.bundle"
   bundle="$work/retained-source.bundle"
@@ -163,6 +171,14 @@ export SUPABASE_DB_URL="postgresql://supabase_admin:postgres@$address/$container
 export SUPABASE_PROJECT_REF="$project"
 stage=isolated-schema
 node scripts/restore-isolated-event-owner-schema.mjs --retained-archive-pgcrypto-owner >>"$log" 2>&1
+if [[ "$mode" == isolated_schema_check ]]; then
+  stage=restored-schema-extension-readback
+  node scripts/inspection-digest-predecessor.mjs >"$work/extension-binding.json" 2>>"$log"
+  seal_report "$work/extension-binding.json" extension-binding.cms
+  jq -e '.differences==[]' "$work/extension-binding.json" >/dev/null
+  exit 0
+fi
+stage=prepare-isolated
 npm run --silent restore:prepare-isolated >>"$log" 2>&1
 stage=populated-restore
 intent_key="$(openssl rand -hex 32)"

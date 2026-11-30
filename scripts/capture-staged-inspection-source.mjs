@@ -12,6 +12,7 @@ const git = (cwd, ...args) => execFileSync('git', args, {cwd, encoding:'utf8'}).
 const env = process.env;
 assert.equal(env.GITHUB_REF, 'refs/heads/codex/inspection-retained-backup-20261129');
 assert.equal(env.GITHUB_EVENT_NAME,'workflow_dispatch');
+assert.equal(env.GITHUB_SHA,revision,'The reviewed capture producer binds the candidate to the dispatched revision');
 assert.equal(env.GITHUB_SHA,git(controller,'rev-parse','HEAD'));
 assert.equal(git(controller,'status','--porcelain'),'');
 const checkout = resolve(env.RUNNER_TEMP,'inspection-candidate');
@@ -25,7 +26,7 @@ const backupDir = resolve(env.RUNNER_TEMP,'production-backup');
 // The authenticated dispatch selects this controller; its fixed input identifies
 // a separate private checkout. The database child verifies that checkout itself.
 const command = targetCaptureCommand({backendRoot:checkout, backupDir, container,port,env,
-  git:args=>git(checkout,...args), verifiedPrivateSource:{controller:git(controller,'rev-parse','HEAD'),commit:revision}});
+  git:args=>git(checkout,...args)});
 assert.equal(command.env.RELEASE_MIGRATION_REHEARSAL,'true');
 assert.equal(command.env.RELEASE_MIGRATION_TARGET_CAPTURE,'true');
 assert.equal(command.env.RELEASE_MIGRATION_CANDIDATE_TREE,tree);

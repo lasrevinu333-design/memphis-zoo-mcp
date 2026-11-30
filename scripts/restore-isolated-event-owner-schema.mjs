@@ -37,6 +37,7 @@ try {
     assert.equal(process.env.BACKUP_RUN_ID,'41769104306');
     assert.equal(process.env.GITHUB_REF,'refs/heads/codex/inspection-retained-backup-20261129');
     assert.equal(target.pathname,'/mz_schema_rebuild_'+process.env.GITHUB_RUN_ID);
+    assert.equal(createHash('sha256').update(bytes).digest('hex'),'25e889570dc30cb08a908d2053ba0b149f690cf5ae47fc08cad73ae299e97de5');
     client=retainedDigestOwnerClient(db,plan);
   }
   const result = await executeEventOwnerPlan(client, plan);
