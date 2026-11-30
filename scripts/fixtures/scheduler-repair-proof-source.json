@@ -86,7 +86,7 @@
     ]
   },
   "scripts/restore-mutation-gate-tests.mjs": {
-    "current": "d5063a395d95013060fded7bd64eb499c9654112595dc54b00a813b25eb03a0c",
+    "current": "415da1747c8f6108650ec27a1b7e08bc50dd845ac8f01001f896bf41d69b5845",
     "previous": "7ea86d9823b71c31776443cc2a2e7b1412f55297ec2e28dc7a4eaf5a6612d799",
     "changes": [
       {
@@ -132,6 +132,13 @@
         "start": 2832,
         "remove": 2,
         "prior": []
+      },
+      {
+        "start": 1111,
+        "remove": 1,
+        "prior": [
+          "  const context = { database_oid: recorded.databaseOid, backend_pid: 9876, virtual_transaction: \"3/9\", assigned_transaction_id: null,\n"
+        ]
       },
       {
         "start": 3,

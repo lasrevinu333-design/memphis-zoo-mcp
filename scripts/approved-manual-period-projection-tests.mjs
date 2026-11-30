@@ -32,14 +32,41 @@ save('FIXTURE.json',{week,source,ownerConfig:draft.ownerConfig,normal,adjusted,w
 const nativeNormal=run(normal);save('NORMAL_NATIVE.json',nativeNormal);
 assert.equal(nativeNormal.projectionAssignments.length,327);assert.equal(nativeNormal.lunchDocument.loans.length,40);
 for(const loan of nativeNormal.lunchDocument.loans)assert.equal(loan.status,'PLANNED');
+const priorProjection={projectionId:'00000000-0000-4000-8000-000000001003',publicationId:source.version.publicationId,versionId:source.version.id,
+ frameStart:normal.frameStart,frameEnd:normal.frameEnd,lunchDocument:nativeNormal.lunchDocument};
+// An accepted full-day absence may span a day the employee never works.
+// It remains part of the accepted history without creating a dated shift.
+const employee=week.referenceBindings.people[0];
+const offDay=normal.days.find(day=>{
+ const weekday=new Date(day.serviceDate+'T12:00Z').getUTCDay();
+ const approved=week.days.find(row=>row.weekday===weekday);
+ return !approved.employees.some(row=>row.name===employee.approvedName)
+   && !source.version.slotAvailability.some(row=>row.slotId===employee.slotId&&row.dayOfWeek===weekday);
+});
+assert.ok(offDay);
+for(const type of ['pto','daily_absence']){
+ const exception={...acceptedFor(adjusted)[0],type,serviceDate:offDay.serviceDate,payload:{slotId:employee.slotId}};
+ const acceptedExceptions=[exception],original=structuredClone(acceptedExceptions);
+ const project=()=>prepareApprovedManualPeriodProjection({week,source,ownerConfig:draft.ownerConfig,period:normal,acceptedExceptions,priorProjection});
+ const result=project();
+ assert.deepEqual(result.authority.projectionAvailability,nativeNormal.authority.projectionAvailability);
+ assert.deepEqual(result.projectionAssignments,nativeNormal.projectionAssignments);
+ for(const key of ['loans','responsibilities','notification_intents'])assert.deepEqual(result.lunchDocument[key],nativeNormal.lunchDocument[key]);
+ assert.notEqual(result.lunchDocument.base_authority_digest,nativeNormal.lunchDocument.base_authority_digest);
+ assert.equal(result.authority.acceptedExceptionsDigest,digest(original));
+ assert.deepEqual(acceptedExceptions,original);
+ acceptedExceptions.push(structuredClone(exception));
+ assert.throws(project,/duplicate/i);
+ acceptedExceptions.pop();
+ exception.publicationId='00000000-0000-4000-8000-000000009999';
+ assert.throws(project);
+}
 const nativeAbsence=run(adjusted);save('TWO_ABSENCE_NATIVE.json',nativeAbsence);
 const unchanged=rows=>rows.filter(r=>r.service_date!=='2026-11-03');
 assert.deepEqual(unchanged(nativeAbsence.projectionAssignments),unchanged(nativeNormal.projectionAssignments));
 for(const b of nativeAbsence.authority.groupDayBudgets)assert.equal(b.sourceBudget,b.datedBudget);
 assert.equal(nativeAbsence.lunchDocument.loans.length,38);
-const priorProjection={projectionId:'00000000-0000-4000-8000-000000001003',publicationId:source.version.publicationId,versionId:source.version.id,
- frameStart:normal.frameStart,frameEnd:normal.frameEnd,lunchDocument:nativeNormal.lunchDocument},
- retained=prepareApprovedManualPeriodProjection({week,source,ownerConfig:draft.ownerConfig,period:adjusted,
+const retained=prepareApprovedManualPeriodProjection({week,source,ownerConfig:draft.ownerConfig,period:adjusted,
   acceptedExceptions:acceptedFor(adjusted),priorProjection});
 for(const field of ['loans','responsibilities','notification_intents'])assert.deepEqual(
  unchanged(retained.lunchDocument[field]),unchanged(nativeNormal.lunchDocument[field]),'Unchanged days retain actual lunch/notification member identities');
@@ -74,6 +101,6 @@ const wrong=structuredClone(source);wrong.version.assignments[0].includedLocatio
 assert.throws(()=>prepareApprovedManualPeriodProjection({week,source:wrong,ownerConfig:draft.ownerConfig,period:adjusted}));
 assert.equal(digest({week,source,draft,normal,adjusted,withThird,extended}),before);
 const result={status:'PASS',scope:'Native DATA preparation with maintained exact hard-constraint witness and native full-hour lunch derivation; no SQL, deployment or real manager claim',
- normalRows:327,normalLunches:40,adjustedLunches:38,unaffectedSixDaysExact:true,unchangedLunchAndNotificationIdentitiesRetained:true,combinedGroupDayBudgetsConserved:true,
+ acceptedOffDayHistoryAndNormalShifts:true,normalRows:327,normalLunches:40,adjustedLunches:38,unaffectedSixDaysExact:true,unchangedLunchAndNotificationIdentitiesRetained:true,combinedGroupDayBudgetsConserved:true,
  typedFixtureCapacityHasNoEmployeeIdentity:true,all23GroupsThroughConfirmed18:true,baselineAndAcceptedPlansUnchanged:true,
  productionWritten:false};save('RESULT.json',result);console.log(JSON.stringify(result));

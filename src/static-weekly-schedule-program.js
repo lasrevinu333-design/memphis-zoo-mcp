@@ -990,11 +990,14 @@ function activeExceptions(exceptions, serviceDate, version) {
   return accepted.filter((item) => item.type !== "reverse" && !reversed.has(item.id)).sort(exceptionOrderCompare);
 }
 
-function applyException(state, exception) {
+function applyException(state, exception, isApprovedOffDay) {
   const payload = exception.payload || {};
   const slotId = text(payload.slotId || exception.slotId);
   const window = exception.window || payload.window;
   if (["pto", "daily_absence", "partial_absence"].includes(exception.type)) {
+    // The approved manual schedule can confirm an unscheduled employee. Keep the
+    // accepted fact in history and validate it before skipping the availability effect.
+    if (!window && exception.type !== "partial_absence" && !state.availability.has(slotId) && isApprovedOffDay?.(exception)) return;
     const prior = state.availability.get(slotId) || { slotId };
     state.availability.set(slotId, !window ? { ...prior, status: "absent", blockedWindows: [{ start: "00:00", end: "23:59" }] } : { ...prior, blockedWindows: [...array(prior.blockedWindows), normalizeWindow(window, "absence window")] });
     if (!window) state.fullDayAbsenceSlotIds.push(slotId);
@@ -1112,7 +1115,7 @@ function candidateReasons(work, slot, availability, capacity, lockOwner) {
   return failures;
 }
 
-function prepareStaticWeeklyProblem(input, deadline, projection) {
+function prepareStaticWeeklyProblem(input, deadline, projection, isApprovedOffDay) {
   const descriptorFactsOnly = projection === "descriptor";
   if (deadline != null) remainingStaticWeeklyMilliseconds(deadline);
   const serviceDate = assertServiceDate(input.serviceDate);
@@ -1205,7 +1208,7 @@ function prepareStaticWeeklyProblem(input, deadline, projection) {
     let overlays = [];
     try {
       overlays = activeExceptions(exceptions, date, version);
-      overlays.forEach((item) => applyException(state, item));
+      overlays.forEach((item) => applyException(state, item, isApprovedOffDay));
       for (const [slotId, availability] of state.availability) {
         if (Object.hasOwn(availability, 'breakChoice') && (availability.breakChoice !== 'NONE'
           || availability.lunch !== null || slots.find(slot => slot.id === slotId)?.kind !== 'CONTRACTOR_CAPACITY'
@@ -1326,8 +1329,8 @@ function prepareStaticWeeklyProblem(input, deadline, projection) {
   return { ...prepared, preflight: preflight.facts };
 }
 
-export function prepareStaticWeeklySchedulingProblem(input, deadline = null) {
-  return prepareStaticWeeklyProblem(input, deadline, null);
+export function prepareStaticWeeklySchedulingProblem(input, deadline = null, isApprovedOffDay = null) {
+  return prepareStaticWeeklyProblem(input, deadline, null, isApprovedOffDay);
 }
 export function prepareStaticWeeklyHardModelFacts(input) {
   return prepareStaticWeeklyProblem(input, null, "model");

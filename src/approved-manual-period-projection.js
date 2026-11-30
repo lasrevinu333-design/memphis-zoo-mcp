@@ -45,6 +45,26 @@ export function bridgeApprovedManualTypedCapacityForFeasibility({wire,typedFacts
  assert.equal(digest(next.versions[0].assignments),assignmentsBefore);return next;
 }
 
+// A full-day PTO or absence cannot create a shift on a confirmed day off.
+function isApprovedOffDay(week, source, exception) {
+ const slotId=exception.payload.slotId;
+ const weekday=new Date(exception.serviceDate+'T12:00Z').getUTCDay();
+ const version=source.version||source.versions[0];
+ if(version.slotAvailability.some(row=>row.slotId===slotId && row.dayOfWeek===weekday))return false;
+ const person=week.referenceBindings.people.find(row=>row.slotId===slotId);
+ assert.ok(person,'Full-day absence must name an approved employee');
+ const slot=source.slots.find(row=>row.id===slotId);
+ assert.ok(slot);
+ const incumbents=slot.incumbencies.filter(row=>row.effectiveStart<=exception.serviceDate &&
+   (row.effectiveEnd==null || row.effectiveEnd>=exception.serviceDate));
+ assert.equal(incumbents.length,1);
+ assert.equal(incumbents[0].personId,person.employeeId);
+ const day=week.days.find(row=>row.weekday===weekday);
+ assert.ok(day);
+ assert.ok(!day.employees.some(row=>row.name===person.approvedName),'Missing availability for a scheduled employee');
+ return true;
+}
+
 // Lower validated dated DATA into native projection rows and full-hour lunch
 // records. The immutable recurring Source is retained separately, unchanged.
 // This adapter is not a publication command and cannot issue an attestation.
@@ -172,7 +192,7 @@ export function prepareApprovedManualPeriodProjection({week,source,ownerConfig,p
  const loweredWire={...clone(candidate),versions:[clone(candidate.version)],exceptions:clone(typedFacts.legacyExceptions)};delete loweredWire.version;
  for(const row of loweredWire.versions[0].assignments)row.originSlotId=row.ownerSlotId;
  const wire=bridgeApprovedManualTypedCapacityForFeasibility({wire:loweredWire,typedFacts,acceptedExceptions});
- const problem=prepareStaticWeeklySchedulingProblem(wire,deadline);
+ const problem=prepareStaticWeeklySchedulingProblem(wire,deadline,exception=>isApprovedOffDay(week,source,exception));
  assert.ok(!problem.error,JSON.stringify(problem.error));
  const rowOwners=new Map(assignments.map(row=>[`${row.dayOfWeek}:${row.workId}`,row.ownerSlotId])),
   witness=deriveFixedStaticWeeklyOwnershipWitness(problem,{rowOwners,deadline,allowCapacity:true}),
