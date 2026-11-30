@@ -93,6 +93,9 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
+stage=launcher-syntax
+node --check scripts/restore-isolated-event-owner-schema.mjs
+node --check scripts/inspection-digest-predecessor.mjs
 stage=encrypted-scratch
 open_current429_vm_scratch
 work="$RUNNER_TEMP"

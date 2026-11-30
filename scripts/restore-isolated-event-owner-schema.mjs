@@ -1,5 +1,5 @@
-import {retainedDigestOwnerClient} from './retained-pgcrypto-owner.mjs';
 #!/usr/bin/env node
+import {retainedDigestOwnerClient} from './retained-pgcrypto-owner.mjs';
 
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
