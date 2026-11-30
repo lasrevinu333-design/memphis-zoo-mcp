@@ -29,6 +29,10 @@ export function assertBackupCaptureLineage(state,profile,read){
   for(const key of ['production_authorized','candidate_migration_admission','runtime_admission','full_rehearsal_attestation']){assert.equal(capture[key],false);assert.equal(target[key],false);}
   return;
  }
+ // Match each backup with the capture that used it. For the two-archive
+ // 311 profile, the recursive call above verifies the authenticated ancestor.
+ assert.equal(backup.last_verified.workflow_run_id, capture.original_backup_run_id);
+ assert.equal(backup.last_verified.archive_digest, profile.archive_digest);
  if(profile.schema!=='custodial.production-target-schema-profile.source304-sealed.v1'){assert.deepEqual(backup.last_verified.reviewed_target_report,capture.report);return;}
  assert.equal(typeof read,'function');assert.equal(profile.source_migrations,304);
  assert.deepEqual(profile.evidence.find(r=>r.path===PRIOR.path),PRIOR);
