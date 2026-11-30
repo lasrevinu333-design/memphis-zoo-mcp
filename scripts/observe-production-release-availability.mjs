@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import {resolveActiveReleaseSchemaTarget} from './current429-release-binding.mjs';
+import {readMonitoredApplication} from './monitored-application.mjs';
 import {verifyExactPagesAssets} from './verify-exact-pages-assets.mjs';
 import assert from "node:assert/strict";
 import { lstatSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
@@ -11,9 +11,6 @@ import { assertDashboardReleaseCompatibility } from "../src/dashboard-release-co
 import { assertSchedulerObservation,observeReleaseEndpoints,releaseMonitorEndpointPlan } from "./release-monitor-observations.mjs";
 
 const root = realpathSync(resolve(fileURLToPath(new URL("..", import.meta.url))));
-const canonicalInput = JSON.parse(readFileSync(resolve(root, "release/schema-alignment-input.json"), "utf8"));
-const schemaTarget = resolveActiveReleaseSchemaTarget(root);
-const profileSha256 = schemaTarget.profileSha256;
 
 function outsideRoot(path) {
   const value = relative(root, path);
@@ -54,6 +51,8 @@ const report = { schema:'custodial.availability-observation.v1',started_at:new D
   release_target:null,probes:[],integrated_release:'unverified',failed_check:null };
 let check = 'configuration';
 try {
+const {canonicalInput, schemaTarget, applicationFingerprint} = readMonitoredApplication(root, resolve(root, 'monitor-catalog'));
+const profileSha256 = schemaTarget.profileSha256;
 assert.ok(!schemaTarget.forwardPending,'Verified production catalog binding is not yet available');
 const attestation = readReadonlyExternalAttestation(requiredEnv("LIVE_RELEASE_ATTESTATION_INPUT"));
 const schedulerInput = String(process.env.STATIC_WEEKLY_RELEASE_ATTESTATION_INPUT || '').trim();
@@ -92,7 +91,7 @@ assertManifestContract(frontend, canonicalInput);
 assertBackendFrontendIdentity(backend, canonicalInput);
 assertFrontendReleaseDeclaration(frontend);
 assertFrontendReleaseIdentity(deployment, canonicalInput);
-assert.equal(backend.schema?.fingerprint, schemaTarget.canonicalFingerprint, "backend application schema is not the source canonical identity");
+assert.equal(backend.schema?.fingerprint, applicationFingerprint, "backend application schema is not the source canonical identity");
 assert.equal(backend.schema?.deployment_fingerprint, schemaTarget.deploymentFingerprint, "backend raw target is not the closed declared production profile");
 assert.equal(backend.schema?.deployment_profile_sha256, profileSha256, "backend production profile source bytes differ");
 check='observed_production_schema';
@@ -153,7 +152,7 @@ console.log(JSON.stringify({ ok: true, release_id: attestation.release_id, backe
   backend_tree_sha: attestation.backend_tree_sha, backend_evidence_sha256: attestation.backend_evidence_sha256,
   frontend_commit_sha: attestation.frontend_commit_sha, observed_production_schema_fingerprint: observed.fingerprint,
   schema_alignment_mode: schemaAlignment.mode, schema_transition_id: schemaAlignment.transition?.transition_id || null,
-  canonical_application_schema_fingerprint: schemaTarget.canonicalFingerprint,
+  canonical_application_schema_fingerprint: applicationFingerprint,
   expected_deployment_schema_fingerprint: schemaTarget.deploymentFingerprint, production_catalog_profile_sha256: profileSha256,
   backend_health_latency_ms: Math.round(healthProbe.elapsedMs), operational_backlog: health.worker?.backlog || 0 }, null, 2));
 

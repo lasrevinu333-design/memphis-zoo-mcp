@@ -8,6 +8,10 @@ const criticalAssets = [
   'staffing-management.html', 'manager-staffing-runtime.mjs', 'manager-staffing-page.mjs',
   'manager-staffing-actions.mjs', 'operations-dashboard.html', 'operations-dashboard.js',
   'operations-dashboard-data.js', 'operations-dashboard.css', 'ops-viewer.html', 'ops-viewer.js',
+  'dashboard-map.html', 'dashboard-map-page.js', 'dashboard-map-renderer.js',
+  'dashboard-map.css', 'manager-inspections.html', 'manager-inspections.mjs',
+  'manager-inspections.css', 'inspection-history-fields.js', 'memphis-auth.js',
+  'manager-ux.css', 'manager-page-scroll.css', 'trail-terracotta.css',
 ];
 
 export async function verifyExactPagesAssets({releaseUrl, deploymentUrl, commit, expectedDigest, fetchImpl = fetch}) {
