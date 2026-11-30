@@ -1,12 +1,19 @@
 import assert from 'node:assert/strict';
 import {cpSync,existsSync,mkdirSync,mkdtempSync,readFileSync,renameSync,rmSync,symlinkSync,writeFileSync} from 'node:fs';
-import {migrationFixtureTempRoot} from './fixtures/current-migration-source-fixtures.mjs';
+import {tmpdir} from 'node:os';
 import {dirname,resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {verifyCanonical304Predecessors,withSealedCanonical304SourceFixture} from './fixtures/sealed-canonical304-source-fixture.mjs';
 const root=resolve(fileURLToPath(new URL('../',import.meta.url)));
 const {predecessors,refs}=verifyCanonical304Predecessors(root);let checks=1;
-const scratchRoot=resolve(migrationFixtureTempRoot());
+// The source verifier creates two disposable copies of the checked-out tree.
+// Use the Actions work disk when the caller has not selected another TMPDIR.
+if (!process.env.TMPDIR && process.env.GITHUB_ACTIONS === 'true' && process.env.RUNNER_TEMP) {
+ const parent=process.env.RUNNER_TEMP;
+ assert.equal(resolve(parent),parent,'Actions temporary directory must be absolute');
+ process.env.TMPDIR=parent;
+}
+const scratchRoot=resolve(tmpdir());
 const scratch=mkdtempSync(resolve(scratchRoot,'custodial-304-source-hostile-'));
 try{
  const dir='scripts/fixtures/sealed-repair',vendor=dir+'/canonical304-predecessor';mkdirSync(resolve(scratch,dir),{recursive:true});
