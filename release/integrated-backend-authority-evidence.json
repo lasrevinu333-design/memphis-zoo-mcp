@@ -205,7 +205,7 @@
       {
         "path": ".github/workflows/production-backup-migration-rehearsal.yml",
         "mode": "100644",
-        "object_id": "54487dbda56232d7fda6a408be8affff0a23317b"
+        "object_id": "8e9106991b94e3110bdb4d61ae1514fea01c00bf"
       },
       {
         "path": ".github/workflows/production-database-credential-bridge.yml",
@@ -4310,7 +4310,7 @@
       {
         "path": "scripts/ci-workflow-contract-tests.mjs",
         "mode": "100644",
-        "object_id": "9a7b34b96815cb919f1061daf455ab5d35c407c9"
+        "object_id": "c1e4a3e1aeb530e0352d9d0c5a22a7002469041d"
       },
       {
         "path": "scripts/city-work-orders-tests.mjs",
@@ -4605,12 +4605,12 @@
       {
         "path": "scripts/current428-forward-readback-tests.mjs",
         "mode": "100644",
-        "object_id": "9ff33fea487e0d2a535cc65cc63ec6ad7c04e1a6"
+        "object_id": "415c5802c8a03e96c3038a81b0cbd8c3d0b0d40d"
       },
       {
         "path": "scripts/current428-forward-readback.mjs",
         "mode": "100644",
-        "object_id": "164b3b836705670255313c5310556814db230825"
+        "object_id": "b615f406bfbdd3ce389cedc56d00cf09ebd9b556"
       },
       {
         "path": "scripts/current428-rollback-target-tests.mjs",
@@ -4625,7 +4625,7 @@
       {
         "path": "scripts/current429-forward-qualification-source.mjs",
         "mode": "100644",
-        "object_id": "8c0b9beea364e6d31fc28664aa27da2f8bcb3ec3"
+        "object_id": "75f3fc59a464d48a7b249cd6540cd6247ebd3cbf"
       },
       {
         "path": "scripts/current429-forward-readback.mjs",
@@ -4635,7 +4635,7 @@
       {
         "path": "scripts/current429-rehearsal-tests.mjs",
         "mode": "100644",
-        "object_id": "5a8038f7437ce9c2cd854c32d60455d3002bdcaa"
+        "object_id": "5048b82c1730d7e68a77435bde5d813ad4538336"
       },
       {
         "path": "scripts/current429-vm-scratch.sh",
@@ -5700,7 +5700,7 @@
       {
         "path": "scripts/fixtures/current429-commit-receipt-workflow.mjs",
         "mode": "100644",
-        "object_id": "3f8f1e73309567579cc4a78d58a269ea4693861c"
+        "object_id": "c0c655153b3a03f774fa692deea0b7a325c1ac51"
       },
       {
         "path": "scripts/fixtures/custodial-pg-wire-relay.c",
@@ -6180,7 +6180,7 @@
       {
         "path": "scripts/fixtures/rehearsal-shell-source.mjs",
         "mode": "100644",
-        "object_id": "5807c7be4ced1a89d29a60577f853ddec3ed44c0"
+        "object_id": "a69ce84df19ae13d709a27ed6ca853d97cd879d3"
       },
       {
         "path": "scripts/fixtures/release-migration-original23-literal.txt",
@@ -6990,7 +6990,7 @@
       {
         "path": "scripts/immutable-current-absence-order-tests.mjs",
         "mode": "100644",
-        "object_id": "c31359aa8772c870d62d93076fc93911fc01af1b"
+        "object_id": "907065916c2f6a547806fa372ec60d026a6cd2b1"
       },
       {
         "path": "scripts/immutable-current-absence-registry-tests.mjs",
@@ -7175,7 +7175,7 @@
       {
         "path": "scripts/immutable-current429-recurring-receipt-source.mjs",
         "mode": "100644",
-        "object_id": "f6f4eab8d0f3dfd0e0a0730bfeedb1393b094038"
+        "object_id": "c4c28309423f096c8feab8c0192de0876d7d52ce"
       },
       {
         "path": "scripts/immutable-fresh-legacy-completion-check.mjs",
@@ -7200,7 +7200,7 @@
       {
         "path": "scripts/immutable-original-owner-context-tests.mjs",
         "mode": "100644",
-        "object_id": "e40b4b24752bed25b2ceebcba983f958b0ccbd40"
+        "object_id": "89113d091e9173689e213e1fd1c2bb29ac33b516"
       },
       {
         "path": "scripts/immutable-postgres-acl-qualification-tests.mjs",
@@ -7210,7 +7210,7 @@
       {
         "path": "scripts/immutable-private-data-import.mjs",
         "mode": "100644",
-        "object_id": "7e9cdd069304468dc7a7d2a3c6e915dcb4bb3b2a"
+        "object_id": "7c0eea6ab598c00e588d68cac0cb2b44b5830fd3"
       },
       {
         "path": "scripts/immutable-private-domain-source.mjs",
@@ -7260,7 +7260,7 @@
       {
         "path": "scripts/immutable-private-owner-profile.mjs",
         "mode": "100644",
-        "object_id": "511e39953a6378ecb2d0a240e30c222b183447dd"
+        "object_id": "8c7044e036ae205c3b4a7f5bceb07b133f0487f5"
       },
       {
         "path": "scripts/immutable-private-postgres-source.mjs",
@@ -7280,12 +7280,12 @@
       {
         "path": "scripts/immutable-private-source-bootstrap.mjs",
         "mode": "100644",
-        "object_id": "b42485cabcb6afd3e4aca227ef52ed596c88aeda"
+        "object_id": "2ed2182b1952b652eb277d6f4fe327285d6fc9fc"
       },
       {
         "path": "scripts/immutable-private-source-initializer.mjs",
         "mode": "100644",
-        "object_id": "8342c0bd6f84dbf72490669b2e4b9f248e257575"
+        "object_id": "852f2ae3f5fd8de751648e7ac71381184d61e40c"
       },
       {
         "path": "scripts/immutable-private-stage-diagnostic.mjs",
@@ -8655,7 +8655,7 @@
       {
         "path": "scripts/prepare-backup-rehearsal-context.sh",
         "mode": "100644",
-        "object_id": "9caeeadd3bda4b476582ad2f3f27741db4b0ed85"
+        "object_id": "b46cf803000d782a6dc7bc4b4deffdc9f9fe63b7"
       },
       {
         "path": "scripts/prepare-isolated-restore-target.mjs",
@@ -8665,7 +8665,7 @@
       {
         "path": "scripts/private-backup-only-rehearsal-tests.mjs",
         "mode": "100644",
-        "object_id": "762350f2391467eb9cfb7846b334d4faee809cfe"
+        "object_id": "8ce4221e8c200c85d0660bbd34eda50cd7a426ed"
       },
       {
         "path": "scripts/private-catalog-lease-runner-source.mjs",
@@ -8695,7 +8695,7 @@
       {
         "path": "scripts/private-context-cost-source-proof.mjs",
         "mode": "100644",
-        "object_id": "791936d8b894874d1407481e8b541c7dcc67d98d"
+        "object_id": "cf2e9ffbc33edeecb6bda45633415adb81754cd9"
       },
       {
         "path": "scripts/private-context-cost-tests.mjs",
@@ -9315,7 +9315,7 @@
       {
         "path": "scripts/run-official-local-storage-rehearsal.mjs",
         "mode": "100644",
-        "object_id": "2c00a924d27016c7cdcec32ff930246d5c913c27"
+        "object_id": "9ea4fa5d8a4415328a80a994181e8a7a45775a14"
       },
       {
         "path": "scripts/run-private-backup-only-rehearsal.mjs",
@@ -10725,7 +10725,7 @@
       {
         "path": "scripts/unified-backup-ci-source-successor-tests.mjs",
         "mode": "100644",
-        "object_id": "8ee92ec61a62e013e41b45c2fd8c9ef5f79fabb7"
+        "object_id": "ce734da5e1dd8cccab3719bc4fd0196023769152"
       },
       {
         "path": "scripts/verified-visit-completion-integration-tests.mjs",
