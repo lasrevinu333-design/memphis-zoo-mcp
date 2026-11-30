@@ -139,7 +139,7 @@
       {
         "path": ".github/workflows/custodial-production-repair.yml",
         "mode": "100644",
-        "object_id": "f28f270f34dd55ae8b042d570bc944cefb3f36d3"
+        "object_id": "492c2cad2f3543cebaf9a21f68de6ae0bb4a5bd3"
       },
       {
         "path": ".github/workflows/device-credential-foundation.yml",
@@ -154,7 +154,7 @@
       {
         "path": ".github/workflows/foundation-security-gate.yml",
         "mode": "100644",
-        "object_id": "1b385922642fbf795f6ac0a0b0ad09810804c8f4"
+        "object_id": "0e79632fdd814b7e76af87c80280bee5114d1366"
       },
       {
         "path": ".github/workflows/integrated-release-attestation.yml",
@@ -194,7 +194,7 @@
       {
         "path": ".github/workflows/production-backup-migration-rehearsal.yml",
         "mode": "100644",
-        "object_id": "ff21f7319601acf0fd4d2719bc32cb5957cb6ecb"
+        "object_id": "d31ec9d43a719aa0a2b776227495607510a526db"
       },
       {
         "path": ".github/workflows/production-database-credential-bridge.yml",
@@ -2919,7 +2919,7 @@
       {
         "path": "scripts/ci-workflow-contract-tests.mjs",
         "mode": "100644",
-        "object_id": "4a08ed76e98e1be729419d525312635846e7238f"
+        "object_id": "718c630debcf8b6778ab738237152bb83ec5c292"
       },
       {
         "path": "scripts/city-work-orders-tests.mjs",
@@ -3809,7 +3809,7 @@
       {
         "path": "scripts/fixtures/current-application-ci-inputs.mjs",
         "mode": "100644",
-        "object_id": "d5ba7f2ca2a0435afb94dfba8db28892d9a6407e"
+        "object_id": "a7c546c8bcbfc5b0a9b46cd3fa62441bedaa512b"
       },
       {
         "path": "scripts/fixtures/current-departure-source-successor-tests.mjs",
@@ -7029,7 +7029,7 @@
       {
         "path": "scripts/production-release-recorder-database-tests.mjs",
         "mode": "100644",
-        "object_id": "03081289741c1ec28b42a55eece5f3bfa0a607b4"
+        "object_id": "557b789d66aea78c505a8434612ddcd51893e4bb"
       },
       {
         "path": "scripts/production-release-recorder-plan-tests.mjs",
@@ -7339,7 +7339,7 @@
       {
         "path": "scripts/release-migration-target-capture-tests.mjs",
         "mode": "100644",
-        "object_id": "3e1891c1168f807e9b476f70ca068098a0d1d2b4"
+        "object_id": "44103c1b1494f9a871c14dd2193d7ae298299c4a"
       },
       {
         "path": "scripts/release-migration-target-capture.mjs",
@@ -7349,7 +7349,7 @@
       {
         "path": "scripts/release-migration-target-refusal-tests.mjs",
         "mode": "100644",
-        "object_id": "60a7aab13d987dda4fd125851a528e65c769f64f"
+        "object_id": "1a21107c1464f5b750504cf9a86901ab97cb7d72"
       },
       {
         "path": "scripts/release-migration-target-refusal.mjs",
@@ -7485,6 +7485,11 @@
         "path": "scripts/run-release-migration-target-capture.mjs",
         "mode": "100644",
         "object_id": "45ea09a751feb94c8a6de863bfe70587c7a9189c"
+      },
+      {
+        "path": "scripts/run-retained-inspection-target.sh",
+        "mode": "100644",
+        "object_id": "bff76b6c7195d11428c4ca5d8eb94b0d114ceef6"
       },
       {
         "path": "scripts/run-sealed-canonical304-fixture.mjs",
@@ -12967,7 +12972,7 @@
         "object_id": "017e9f51b1e7e62fbf534830224101a49cfde99b"
       }
     ],
-    "authority_path_count": 2569,
+    "authority_path_count": 2570,
     "migration_path_count": 330,
     "generated_evidence_excluded_path": "release/integrated-backend-authority-evidence.json",
     "binding": "The executable cutover gate verifies one external Ed25519-signed release attestation, deterministically enumerates every tracked entry in its exact backend tree, rejects non-regular or symlink authority entries and forbidden index flags, compares every worktree byte sequence and mode with its exact tree blob and mode, and separately verifies this generated evidence file against the signed digest and exact tree blob."
