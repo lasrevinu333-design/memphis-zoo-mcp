@@ -1,6 +1,11 @@
 name: Retained Manager Inspections backup diagnostic
 on:
   workflow_dispatch:
+    inputs:
+      scratch_readback_only:
+        description: Read the VM scratch and Docker status
+        type: boolean
+        default: false
 
 permissions:
   actions: read
@@ -26,11 +31,16 @@ jobs:
           persist-credentials: false
       - name: Verify the retained input
         run: bash scripts/diagnose-retained-inspection-backup.sh --check-input
+      - name: Read scratch conditions
+        run: bash scripts/read-inspection-runner-state.sh
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        if: ${{ !inputs.scratch_readback_only }}
         with:
           node-version: '22.23.4'
       - run: npm ci --ignore-scripts
+        if: ${{ !inputs.scratch_readback_only }}
       - name: Restore privately and measure reconciliation
+        if: ${{ !inputs.scratch_readback_only }}
         env:
           GH_TOKEN: ${{ github.token }}
           BACKUP_ENCRYPTION_PASSPHRASE: ${{ secrets.BACKUP_ENCRYPTION_PASSPHRASE }}
@@ -38,9 +48,9 @@ jobs:
           RESTORE_ARCHIVE_VERIFY_KEY_ID: ${{ vars.BACKUP_MANIFEST_SIGNING_KEY_ID }}
         run: bash scripts/diagnose-retained-inspection-backup.sh
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && !inputs.scratch_readback_only }}
         with:
           name: inspections-diagnostic-${{ github.run_id }}
           path: ${{ runner.temp }}/inspection-diagnostic-${{ github.run_id }}/*.cms
-          if-no-files-found: error
+          if-no-files-found: warn
           retention-days: 7
