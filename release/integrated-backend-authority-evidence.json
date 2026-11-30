@@ -2664,7 +2664,7 @@
       {
         "path": "scripts/approved-manual-period-projection-tests.mjs",
         "mode": "100644",
-        "object_id": "5766437d0b52c95bdfbc99a0e0d3cc1459883c03"
+        "object_id": "b85f0ca1aeb43cf9a02e76dac33897f6f3285051"
       },
       {
         "path": "scripts/approved-manual-period-tests.mjs",
@@ -3819,7 +3819,7 @@
       {
         "path": "scripts/fixtures/current-application-ci-inputs.mjs",
         "mode": "100644",
-        "object_id": "d250eb1816f662301dff106a384719cf63f4ff9d"
+        "object_id": "b5d1de96892082c270b97dfd62d8eca2a2b57530"
       },
       {
         "path": "scripts/fixtures/current-departure-source-successor-tests.mjs",
@@ -4764,7 +4764,7 @@
       {
         "path": "scripts/fixtures/scheduler-runtime-source-successor.mjs",
         "mode": "100644",
-        "object_id": "3318f3526318997cff9b56f28f8baa40759e8d5c"
+        "object_id": "3e46906042c44dbb6efeb640561a49deeb79a7ce"
       },
       {
         "path": "scripts/fixtures/scheduling-current310-http-fixture.mjs",
@@ -4784,7 +4784,7 @@
       {
         "path": "scripts/fixtures/sealed-canonical304-source-fixture.mjs",
         "mode": "100644",
-        "object_id": "715e13e299c6296e6ee778bc0d539467afc75ce2"
+        "object_id": "47d54cf06c94395d096aa8e12c9e456ee9ec47b1"
       },
       {
         "path": "scripts/fixtures/sealed-repair/CANONICAL304_PLAN.json",
@@ -4794,7 +4794,7 @@
       {
         "path": "scripts/fixtures/sealed-repair/CANONICAL304_PREDECESSORS.json",
         "mode": "100644",
-        "object_id": "7e67338c0a837cb8ce35cedbc4b5b9e19b9144e6"
+        "object_id": "2ae7ad02d7f8a385e63ed157ebfc77f867d3cb58"
       },
       {
         "path": "scripts/fixtures/sealed-repair/F01_regression.sql",
@@ -4910,6 +4910,11 @@
         "path": "scripts/fixtures/sealed-repair/canonical304-predecessor/src/approved-manual-device-delivery.js",
         "mode": "100644",
         "object_id": "bb0b0c0cd01bfff38b3bea073cdbee0b211e4927"
+      },
+      {
+        "path": "scripts/fixtures/sealed-repair/canonical304-predecessor/src/approved-manual-period-projection.js",
+        "mode": "100644",
+        "object_id": "66c6d961536d63f653006e90ca2dba2e83feb781"
       },
       {
         "path": "scripts/fixtures/sealed-repair/canonical304-predecessor/src/approved-manual-recurring-period.js",
@@ -7894,7 +7899,7 @@
       {
         "path": "scripts/sealed-canonical304-source-fixture-tests.mjs",
         "mode": "100644",
-        "object_id": "2f6fa4cfd21b182b9763d69ee6bc39b574e563c9"
+        "object_id": "81dceb7e18d3cb0886b2a226bfa6102545ccf7f4"
       },
       {
         "path": "scripts/sealed-repair-canonical-database-tests.mjs",
@@ -9424,7 +9429,7 @@
       {
         "path": "src/approved-manual-period-projection.js",
         "mode": "100644",
-        "object_id": "66c6d961536d63f653006e90ca2dba2e83feb781"
+        "object_id": "130b89938cb85a6ea0991a01a884242985f94205"
       },
       {
         "path": "src/approved-manual-period-worker.js",
@@ -10699,7 +10704,7 @@
       {
         "path": "src/static-weekly-schedule-program.js",
         "mode": "100644",
-        "object_id": "352558a2817baa240c510c59cdd37ee6a4fd7df9"
+        "object_id": "2e9930e4ed557f97c347ac888573350549673782"
       },
       {
         "path": "src/static-weekly-schedule-runtime-policy.js",
@@ -13127,7 +13132,7 @@
         "object_id": "017e9f51b1e7e62fbf534830224101a49cfde99b"
       }
     ],
-    "authority_path_count": 2601,
+    "authority_path_count": 2602,
     "migration_path_count": 330,
     "generated_evidence_excluded_path": "release/integrated-backend-authority-evidence.json",
     "binding": "The executable cutover gate verifies one external Ed25519-signed release attestation, deterministically enumerates every tracked entry in its exact backend tree, rejects non-regular or symlink authority entries and forbidden index flags, compares every worktree byte sequence and mode with its exact tree blob and mode, and separately verifies this generated evidence file against the signed digest and exact tree blob."
