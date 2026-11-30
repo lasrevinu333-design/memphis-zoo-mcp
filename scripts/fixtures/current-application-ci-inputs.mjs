@@ -103,6 +103,15 @@ const historicalInputs = JSON.parse(revisions);
 // Recover a prior wiring input only after identifying the complete reviewed
 // successor. Current checks execute their original, unmodified files.
 export function ingressInputPredecessor(path, source) {
+ if (path === '.github/workflows/production-backup-migration-rehearsal.yml' &&
+     sha(source) === '2a92105df0916ddbbe3cd3e7e8eae18cc5d168477ac05cd638535a9a295dffed') {
+   // Historical caller tests use the exact job before the retained-archive route.
+   // Current workflow and both entry points are checked directly by CI.
+   source = source.slice(0, source.indexOf('\n  retained_inspection_capture:'))
+     .replace('          - retained_input_preflight\n          - retained_reviewed_target_capture\n', '')
+     .replace("    if: github.ref != 'refs/heads/codex/manager-inspections-preflight' && inputs.rehearsal_scope != 'retained_input_preflight' && inputs.rehearsal_scope != 'retained_reviewed_target_capture'\n", '');
+   assert.equal(sha(source), 'e593afe601c677e9bbe7f77d75b5ba9f67cf668691cf194bff667f32e3c0e365');
+ }
  const revision = historicalInputs[path];
  if (!revision || sha(source) !== revision.current_sha256) return source;
  const lines = source.match(/[^\n]*\n|[^\n]+$/g);

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';import fs from 'node:fs';import {join,resolve} from 'node:path';import {tmpdir} from 'node:os';import {createHash} from 'node:crypto';
+import {productionForwardSourceManifest} from './production-forward-source.mjs';
 import {runTargetCaptureStep,writeTargetCaptureRefusal,OCTOBER_RECOVERY_PREDECESSORS,OCTOBER_RECOVERY_SOURCE_SHA256,CURRENT_GRANT_SERIALIZATION_SOURCE_FILE,CURRENT_GRANT_SERIALIZATION_SOURCE_SHA256,CURRENT_GRANT_SERIALIZATION_PREDECESSORS,CURRENT_GRANT_SERIALIZATION_FORWARD_SHA256} from './release-migration-target-refusal.mjs';
 const root=resolve(new URL('..',import.meta.url).pathname);let checks=0;const check=async(name,work)=>{await work();checks++;};
 await check('exact fixed14 identities/hashes derive unchanged canonical57 Source',()=>{const bytes=fs.readFileSync(join(root,'supabase/migrations/20261002120000_october_dated_recovery_inventory_rebind.sql'));assert.equal(createHash('sha256').update(bytes).digest('hex'),OCTOBER_RECOVERY_SOURCE_SHA256);const rows=[...bytes.toString().matchAll(/\('([^']+)','([^']+)','([a-f0-9]{64})','([a-f0-9]{64})'\)/g)].map(m=>({kind:m[1],identity:m[2],captured_digest:m[3],live_digest:m[4]}));assert.deepEqual(OCTOBER_RECOVERY_PREDECESSORS,rows);assert.equal(rows.length,14);});
@@ -8,7 +9,14 @@ await check('exact six87 grant tuples derive unchanged canonical Source, includi
  const block=bytes.toString().split('  for wanted in select * from (values')[1].split('  ) v(identity,old_reset_identity,expected_order,prior_sha256,current_sha256)')[0];
  const rows=[...block.matchAll(/\('([^']+)',\s*'([^']+)',(\d+),\s*'([a-f0-9]{64})',\s*'([a-f0-9]{64})'\)/g)].map(m=>({kind:'grant',identity:m[1],old_reset_identity:m[2],expected_order:Number(m[3]),captured_digest:m[4],live_digest:m[5]}));
  assert.deepEqual(CURRENT_GRANT_SERIALIZATION_PREDECESSORS,rows);assert.equal(rows.length,6);
- assert.equal(CURRENT_GRANT_SERIALIZATION_SOURCE_SHA256,'8d8d60f1b10427f5c184488a9faa5e4f4bbb9ac2f11526ff921bb8c2eac70898');
+ const current = productionForwardSourceManifest(root).migrations.find(row => row.canonical_file === CURRENT_GRANT_SERIALIZATION_SOURCE_FILE);
+ assert.equal(current.canonical_sha256, CURRENT_GRANT_SERIALIZATION_SOURCE_SHA256);
+ assert.equal(current.forward_sha256, CURRENT_GRANT_SERIALIZATION_FORWARD_SHA256);
+ const forward = fs.readFileSync(join(root,current.forward_file));
+ assert.equal(createHash('sha256').update(forward).digest('hex'),current.forward_sha256);
+ const historical = JSON.parse(fs.readFileSync(join(root,'release/production-forward-source/grant-owner-closure-evidence.json')));
+ const prior = historical.changes.find(row => row.file === CURRENT_GRANT_SERIALIZATION_SOURCE_FILE);
+ assert.equal(prior.canonical_sha256,'8d8d60f1b10427f5c184488a9faa5e4f4bbb9ac2f11526ff921bb8c2eac70898');
 });
 function fixture({readFailure=false}={}){let aborted=false;const calls=[];return {calls,abort(){aborted=true;},async query(sql,args){calls.push({sql,args});if(sql==='rollback to savepoint custodial_target_migration_step'){aborted=false;return {rows:[]};}if(aborted)throw Error('25P02 no metadata read before rollback-to-savepoint');if(sql==='savepoint custodial_target_migration_step'||sql==='release savepoint custodial_target_migration_step'||sql.startsWith('set local search_path'))return {rows:[]};if(readFailure){aborted=true;throw Object.assign(Error('UNIT metadata denied'),{code:'42501'});}assert.ok(sql.startsWith('select '),'metadata SELECTs only');assert.ok(Array.isArray(args)&&OCTOBER_RECOVERY_PREDECESSORS.some(x=>args.includes(x.identity)),'fixed14 identities only');return {rows:[{UNIT:'captured metadata'}]};}};}
 const migration={order:57,file:'20261002120000_october_dated_recovery_inventory_rebind.sql',sha256:OCTOBER_RECOVERY_SOURCE_SHA256};
@@ -70,6 +78,28 @@ const work=fs.mkdtempSync(join(tmpdir(),'UNIT-target-refusal-'));try{
  for(const key of ['committed','production_authorized','candidate_migration_admission','runtime_admission','full_rehearsal_attestation'])await check('refusal rejects '+key+' admission',()=>assert.throws(()=>writeTargetCaptureRefusal(join(work,key),{...receipt,[key]:true})));
  await check('unverified whole rollback cannot publish refusal metadata',()=>assert.throws(()=>writeTargetCaptureRefusal(join(work,'bad'),{...receipt,rollback_verified:false})));
  const app=fs.readFileSync(join(root,'scripts/apply-release-migration-plan.mjs'),'utf8'),workflow=fs.readFileSync(join(root,'.github/workflows/production-backup-migration-rehearsal.yml'),'utf8');
- await check('caller publishes separate refusal only after whole rollback and exact source readback',()=>{const a=app.indexOf('if (!targetCapture) {\n    await db.query("rollback").catch'),b=app.indexOf('writeTargetCaptureRefusal(',a);assert.ok(a>0&&b>a);const block=app.slice(a,b);assert.ok(block.includes('await db.query("rollback");'));assert.ok(block.includes('stableJson(sourceLedger.rows)===stableJson(original.ledger)'));assert.ok(block.includes('if(!preserved)throw'));assert.ok(workflow.includes('${{ runner.temp }}/production-migration-target-capture-refusal.json'));});
+ await check('caller publishes separate refusal only after whole rollback and exact source readback',()=>{
+   const branch = app.indexOf('if (targetCapture && captureContext.locked_source) {');
+   const rollback = app.lastIndexOf('await db.query("rollback");',branch);
+   assert.ok(rollback > app.indexOf('if (!transactionStarted) throw error;'));
+   assert.equal(app.slice(rollback,branch).trim(),'await db.query("rollback");');
+   const end = app.indexOf('writeTargetCaptureRefusal(',branch);
+   assert.ok(end > branch);
+   const block = app.slice(branch,end);
+   let cursor = 0;
+   for (const statement of [
+     "await db.query('begin isolation level repeatable read read only')",
+     'captureCatalogFromSnapshot(db)', 'from supabase_migrations.schema_migrations order by version',
+     'fingerprintSchemaCatalog(sourceCatalog).fingerprint===original.fingerprint',
+     'stableJson(catalogCounts(sourceCatalog))===stableJson(original.counts)',
+     'stableJson(sourceLedger.rows)===stableJson(original.ledger)', "await db.query('rollback')",
+     'if(!preserved)throw', 'if(captureContext.refusal)',
+   ]) {
+     const next = block.indexOf(statement,cursor);
+     assert.notEqual(next,-1,statement);
+     cursor = next + statement.length;
+   }
+   assert.ok(workflow.includes('${{ runner.temp }}/production-migration-target-capture-refusal.json'));
+ });
 }finally{fs.rmSync(work,{recursive:true,force:true});}
 console.log(JSON.stringify({status:'PASS_SOURCE_RECORDING_CLIENT_ONLY',checks,actual_SQL:false,genuine_metadata_observed:false,production:false}));

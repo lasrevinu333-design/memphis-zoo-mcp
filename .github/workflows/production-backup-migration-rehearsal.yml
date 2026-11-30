@@ -17,6 +17,8 @@ on:
           - backup_only
           - target_capture
           - reviewed_target_capture
+          - retained_input_preflight
+          - retained_reviewed_target_capture
       reviewed_disposition_sha256:
         description: Exact issued Root nine-discrepancy disposition digest, required only for reviewed_target_capture
         required: false
@@ -39,6 +41,7 @@ concurrency:
 
 jobs:
   rehearse:
+    if: github.ref != 'refs/heads/codex/manager-inspections-preflight' && inputs.rehearsal_scope != 'retained_input_preflight' && inputs.rehearsal_scope != 'retained_reviewed_target_capture'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -388,3 +391,40 @@ jobs:
             ${{ runner.temp }}/production-backup-rehearsal-feedback-replay.json
           if-no-files-found: warn
           retention-days: 30
+
+  retained_inspection_capture:
+    if: >-
+      github.event_name == 'workflow_dispatch' && github.run_attempt == '1' &&
+      github.repository == 'lasrevinu333-design/memphis-zoo-mcp' &&
+      github.ref == 'refs/heads/codex/manager-inspections-preflight' &&
+      github.actor == 'lasrevinu333-design' && github.triggering_actor == github.actor &&
+      inputs.backup_run_id == '41769104306' && !inputs.official_local_storage_provider &&
+      inputs.reviewed_disposition_sha256 == 'fbb35d8a6cd822f7191ad816d04e6392caaa604da44b24385b46f98f15b4fd26' &&
+      (inputs.rehearsal_scope == 'retained_input_preflight' || inputs.rehearsal_scope == 'retained_reviewed_target_capture')
+    runs-on: custodial-foundation-isolated
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '22.23.4'
+      - name: Verify candidate, retained archive tools and private VM input
+        run: bash scripts/run-retained-inspection-target.sh preflight
+      - name: Capture populated target and verify rollback
+        if: inputs.rehearsal_scope == 'retained_reviewed_target_capture'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BACKUP_ENCRYPTION_PASSPHRASE: ${{ secrets.BACKUP_ENCRYPTION_PASSPHRASE }}
+          RESTORE_ARCHIVE_VERIFY_KEY: ${{ secrets.BACKUP_MANIFEST_SIGNING_KEY }}
+          RESTORE_ARCHIVE_VERIFY_KEY_ID: ${{ vars.BACKUP_MANIFEST_SIGNING_KEY_ID }}
+        run: bash scripts/run-retained-inspection-target.sh capture
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: ${{ !cancelled() && inputs.rehearsal_scope == 'retained_reviewed_target_capture' }}
+        with:
+          name: inspections-diagnostic-${{ github.run_id }}
+          path: ${{ runner.temp }}/inspection-diagnostic-${{ github.run_id }}/*.cms
+          if-no-files-found: error
+          retention-days: 7

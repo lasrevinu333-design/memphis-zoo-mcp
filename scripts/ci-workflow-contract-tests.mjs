@@ -1079,8 +1079,36 @@ const productionBackupRehearsal = readFileSync(resolve(workflowDirectory, "produ
 // not as a parser for arbitrary future YAML. Any workflow edit fails before
 // an actual workflow reaches scalar measurement and requires a reviewed pin.
 assert.equal(createHash("sha256").update(productionBackupRehearsal).digest("hex"),
-  "e593afe601c677e9bbe7f77d75b5ba9f67cf668691cf194bff667f32e3c0e365",
+  "2a92105df0916ddbbe3cd3e7e8eae18cc5d168477ac05cd638535a9a295dffed",
   "measure the current workflow with the bound fixture container ID");
+const retainedJob = workflowJobs(productionBackupRehearsal).find(job => job.name === "retained_inspection_capture");
+assert.ok(retainedJob, "retained input must have a distinct private VM job");
+const retainedScript = readFileSync(resolve(root, "scripts/run-retained-inspection-target.sh"), "utf8");
+const retainedEventGuard = retainedScript.match(/--arg action "\$action" '([\s\S]*?)' "\$GITHUB_EVENT_PATH"/);
+assert.ok(retainedEventGuard, "the runner must independently check the original dispatch inputs");
+const reviewedDigest = "fbb35d8a6cd822f7191ad816d04e6392caaa604da44b24385b46f98f15b4fd26";
+const retainedInputs = {backup_run_id:"41769104306", reviewed_disposition_sha256:reviewedDigest,
+  official_local_storage_provider:"false", rehearsal_scope:"retained_input_preflight"};
+for (const [action, changes, allowed] of [
+  ["preflight", {}, true],
+  ["capture", {}, false],
+  ["capture", {rehearsal_scope:"retained_reviewed_target_capture"}, true],
+  ["preflight", {rehearsal_scope:"full_candidate"}, false],
+  ["preflight", {backup_run_id:"1"}, false],
+  ["preflight", {reviewed_disposition_sha256:"unreviewed"}, false],
+  ["preflight", {official_local_storage_provider:"true"}, false],
+]) {
+  const result = spawnSync("jq", ["-e","--arg","backup","41769104306","--arg","digest",reviewedDigest,
+    "--arg","action",action,retainedEventGuard[1]], {
+    input:JSON.stringify({inputs:{...retainedInputs,...changes}}), encoding:"utf8",
+  });
+  assert.equal(result.error, undefined);
+  assert.equal(result.status, allowed ? 0 : 1);
+}
+assert.match(retainedJob.source, /if: inputs.rehearsal_scope == 'retained_reviewed_target_capture'\n        env:\n          GH_TOKEN:/);
+assert.match(retainedScript, /if \[\[ "\$action" == preflight \]\]; then\n  printf [^\n]*\n  exit 0\nfi\n: "\$\{BACKUP_ENCRYPTION_PASSPHRASE:/);
+assert.match(retainedScript, /cd "\$candidate"; env -u GH_TOKEN node scripts\/run-release-migration-target-capture\.mjs/);
+assert.doesNotMatch(retainedScript, /(?:export|env) GITHUB_(?:SHA|REF|WORKFLOW_SHA)=/);
 const originalRehearsalWorkflow = ingressInputPredecessor(".github/workflows/production-backup-migration-rehearsal.yml", productionBackupRehearsal);
 assert.equal(createHash("sha256").update(originalRehearsalWorkflow).digest("hex"),
   "fb21dbdd66438f74d8eb2fc7d53bf6c30a5da7feec0f99b3841f8ef8c892aba5",
