@@ -215,10 +215,17 @@ if(process.argv.includes('--ordinary-native-text-owner-sql')){
     for(let attempt=0;attempt<256&&!zeroSlot;attempt++){
       const observer=new pg.Client({connectionString:String(target)});await observer.connect();
       try{
-        await observer.query('begin');await observer.query('set local search_path=pg_catalog');
+        await observer.query('begin isolation level repeatable read read only');
+        await observer.query('set local search_path=pg_catalog');
+        await observer.query('set local row_security=off');
         const actual=await resolveCronJobDefaultSequence(observer);
         assert.deepEqual(await resolveCronJobDefaultSequence(observer),actual);
         zeroSlot=actual.virtual_transaction.startsWith('0/');
+        if(zeroSlot){
+          const metadata=await captureProductionBackupOriginalMetadata(observer);
+          assert.ok(metadata.relations.some(r=>r.schema_name==='public'&&r.table_name==='unit_records'));
+          assert.equal(metadata.guards[1].owner,'postgres');
+        }
         await observer.query('rollback');
       }finally{await observer.end();}
     }
