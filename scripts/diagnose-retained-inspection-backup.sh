@@ -4,7 +4,8 @@ set -Eeuo pipefail
 umask 077
 export BACKUP_RUN_ID=41769104306
 inbox=/run/custodial-inspection-41769104306
-ciphertext="$inbox/memphis-zoo-backup.tar.gz.enc"
+file_inbox=/run/custodial-file-inbox
+bundle_digest=56d97eb7b443e8625e762588f319bc9ac6a7b551710b45922d9c73e83414b637
 expected_ciphertext=90e04532d936dca07e5624cea9e63a63d4708e1062e4218b47ae2849af16e811
 expected_archive=2dd0146f64d910fca19016c8915467b83f386daa8802daa1a71a4a75ddeef3dc
 producer=745262b3a16bf8cd7aece91f0694fa37bd7eb5d9
@@ -19,20 +20,28 @@ test "$GITHUB_TRIGGERING_ACTOR" = "$GITHUB_ACTOR"
 test "$GITHUB_RUN_ATTEMPT" = 1
 [[ "$GITHUB_RUN_ID" =~ ^[1-9][0-9]*$ ]]
 test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-test "$(findmnt -n -o FSTYPE -T "$inbox")" = tmpfs
-test -d "$inbox" && test ! -L "$inbox" || exit 1
-test "$(stat -c '%U:%G:%a' "$inbox")" = root:runner:750
-test -f "$ciphertext" && test ! -L "$ciphertext" || exit 1
-test "$(stat -c '%U:%G:%a:%h:%s' "$ciphertext")" = root:runner:440:1:15485840
-printf '%s  %s\n' "$expected_ciphertext" "$ciphertext" | sha256sum --check --status
+select_input() {
+  local slot=$1 retained=$2 expected_size=$3 digest=$4
+  local directory=$inbox file=$retained owner=root
+  if [[ -e "$file_inbox/$slot" || -L "$file_inbox/$slot" ]]; then
+    directory=$file_inbox
+    file=$slot
+    owner=custodial-filein
+  fi
+  local input="$directory/$file"
+  [[ -d "$directory" && ! -L "$directory" && -f "$input" && ! -L "$input" ]] || return 1
+  [[ $(findmnt -n -o FSTYPE -T "$directory") == tmpfs ]] || return 1
+  [[ $(stat -c '%U:%G:%a' "$directory") == "$owner:runner:750" ]] || return 1
+  [[ $(stat -c '%U:%G:%a:%h:%s' "$input") == "$owner:runner:440:1:$expected_size" ]] || return 1
+  printf '%s  %s\n' "$digest" "$input" | sha256sum --check --status || return 1
+  printf '%s\n' "$input"
+}
+ciphertext=$(select_input backup.enc memphis-zoo-backup.tar.gz.enc 15485840 "$expected_ciphertext")
 capture_review=fbb35d8a6cd822f7191ad816d04e6392caaa604da44b24385b46f98f15b4fd26
 mode="${INSPECTION_MODE:-target_capture}"
 if [[ "$mode" == reviewed_target_capture ]]; then
   test "${REVIEWED_DISPOSITION_SHA256:-}" = "$capture_review"
-  bundle="$inbox/manager-inspections-e613018.bundle"
-  test -f "$bundle" && test ! -L "$bundle" || exit 1
-  test "$(stat -c '%U:%G:%a:%h:%s' "$bundle")" = root:runner:440:1:5117983
-  printf '%s  %s\n' 56d97eb7b443e8625e762588f319bc9ac6a7b551710b45922d9c73e83414b637 "$bundle" | sha256sum --check --status
+  bundle=$(select_input source.bundle manager-inspections-e613018.bundle 5117983 "$bundle_digest")
 else
   test "$mode" = target_capture
 fi
@@ -82,8 +91,16 @@ work="$RUNNER_TEMP"
 export RESTORE_SOURCE_DIR="$work/production-backup"
 log="$work/diagnostic.log"
 touch "$log"
+# Freeze and recheck the complete bytes inside this run's encrypted scratch.
+# A subsequent upload can atomically replace its slot while the job runs.
+cp -- "$ciphertext" "$work/retained-backup.enc"
+ciphertext="$work/retained-backup.enc"
+printf '%s  %s\n' "$expected_ciphertext" "$ciphertext" | sha256sum --check --status
 if [[ "$mode" == reviewed_target_capture ]]; then
   stage=private-source
+  cp -- "$bundle" "$work/retained-source.bundle"
+  bundle="$work/retained-source.bundle"
+  printf '%s  %s\n' "$bundle_digest" "$bundle" | sha256sum --check --status
   candidate="$work/inspection-candidate"
   git clone --quiet --no-checkout --no-hardlinks --local "$GITHUB_WORKSPACE" "$candidate" >>"$log" 2>&1
   git -C "$candidate" bundle verify "$bundle" >>"$log" 2>&1
@@ -167,6 +184,8 @@ if [[ "$mode" == reviewed_target_capture ]]; then
   unset intent_key
   node scripts/verify-isolated-source-lease-state.mjs >>"$log" 2>&1
   stage=populated-candidate-and-rollback
+  node scripts/inspection-digest-predecessor.mjs >"$work/extension-binding.json" 2>>"$log"
+  seal_report "$work/extension-binding.json" extension-binding.cms
   capture_status=0
   node scripts/capture-staged-inspection-source.mjs "$container" "${address##*:}" >>"$log" 2>&1 || capture_status=$?
   if [[ "$capture_status" != 0 ]]; then
