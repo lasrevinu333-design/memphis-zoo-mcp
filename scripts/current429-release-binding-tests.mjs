@@ -37,6 +37,17 @@ test('exact forward release requires the same rehearsed and applied catalog, led
   const bind=opts=>bindAppliedCurrent429({authorization,applied,candidateCommit,candidateTree,authenticatedRun,...opts});
   const accepted=bind();
   assert.equal(accepted.target_ledger_sha256, target.ledger_sha256);
+  // This receipt was valid for the November 25 archive. A later snapshot of the
+  // same migration ledger still needs its own evidence.
+  const previousRun = '45645963579';
+  const previousArchive = 'f305655a56e2538b41a21293f76750c752ec063196cac452ad11d9fe9865c489';
+  assert.throws(()=>bind({applied:{...applied,backup_run_id:previousRun}}));
+  assert.throws(()=>bind({applied:{...applied,archive_digest:previousArchive}}));
+  assert.throws(()=>bind({authorization:{...authorization,archive_digest:previousArchive}}));
+  assert.throws(()=>bind({
+    authorization:{...authorization,archive_digest:previousArchive},
+    applied:{...applied,backup_run_id:previousRun,archive_digest:previousArchive},
+  }));
   assertBoundCurrent429Ledger(ledger,accepted);
   const other=structuredClone(ledger);
   other[37].statements=['select 2'];
@@ -79,11 +90,12 @@ test('the served Pages release bytes and manager consumers are bound to the same
         ?Buffer.concat([Buffer.from(bytes),Buffer.from('\n')]):bytes,{status:200});
     }});
   const verified=await run();
-  assert.equal(verified.criticalAssetsVerified,14);
+  assert.equal(verified.criticalAssetsVerified,26);
   const alignment=assertSchemaAlignment({backendManifest:{schema:{fingerprint}},
     frontendManifest:verified.frontend,deploymentManifest:verified.deployment});
   assert.equal(alignment.mode,'exact');
-  for(const file of ['frontend-release-manifest.json','phone-assignments.js','manager-staffing-actions.mjs','late-manifest']){
+  for(const file of ['frontend-release-manifest.json','phone-assignments.js','manager-staffing-actions.mjs','manager-inspections.mjs',
+    'inspection-history-fields.js','dashboard-map-page.js','late-manifest']){
     changed=file;reads=0;await assert.rejects(run(),/manifest differs|asset differs|changed during observation/);
   }
 });

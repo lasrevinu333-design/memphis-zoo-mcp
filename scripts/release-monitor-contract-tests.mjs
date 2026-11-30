@@ -17,7 +17,11 @@ const services={backend:{public_url:backend,service_id:'srv-d7fsvg57vvec73bhe2r0
 const split={services};
 const frontendFiles=['start_page1.html','ops-hub.js','phone-assignments.html','phone-assignments.js','staffing-management.html',
   'manager-staffing-runtime.mjs','manager-staffing-page.mjs','manager-staffing-actions.mjs','operations-dashboard.html',
-  'operations-dashboard.js','operations-dashboard-data.js','operations-dashboard.css','ops-viewer.html','ops-viewer.js'];
+  'operations-dashboard.js','operations-dashboard-data.js','operations-dashboard.css','ops-viewer.html','ops-viewer.js',
+  'dashboard-map.html', 'dashboard-map-page.js', 'dashboard-map-renderer.js',
+  'dashboard-map.css', 'manager-inspections.html', 'manager-inspections.mjs',
+  'manager-inspections.css', 'inspection-history-fields.js', 'memphis-auth.js',
+  'manager-ux.css', 'manager-page-scroll.css', 'trail-terracotta.css'];
 const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
 const assets=Object.fromEntries([...frontendFiles,...Array.from({length:50},(_,n)=>'fixture-'+n+'.js')].map(name=>[name,hash(name)]));
 const frontend={frontend_commit_sha_source:'exact-release-pair-input-and-github-pages-deployment-commit',audited_start_commit:commit,asset_hashes_sha256:assets};
