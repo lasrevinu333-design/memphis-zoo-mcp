@@ -10,7 +10,7 @@ import {readVerifiedPrivateImportSource,readVerifiedImmutableBootstrapInventory,
  collectVerifiedRestoreBootstrapRows,postgresJsonTextLineEncoding,postgresTextColumnsLineEncoding} from './disaster-recovery-archive.mjs';
 import {readVerifiedImmutableArchiveOwnerProfile} from './immutable-private-owner-profile.mjs';
 import {loadImmutableCurrentPostgresSource} from './immutable-private-postgres-source.mjs';
-import {current429BackupDigest,readVerifiedCurrent429RecurringReceiptSource} from './immutable-current429-recurring-receipt-source.mjs';
+import {hasCurrent429ReceiptSource,readVerifiedCurrent429RecurringReceiptSource} from './immutable-current429-recurring-receipt-source.mjs';
 import {loadImmutableMessageSourceRecipes} from './immutable-private-message-source.mjs';
 import {loadImmutableDomainSourceRecipes} from './immutable-private-domain-source.mjs';
 
@@ -192,7 +192,7 @@ export async function prepareVerifiedImmutableBootstrapSource(verifiedArchive){
   releaseTable:releaseTable[0],signedRelease:identity.release});
  sourcePhase='SOURCE_RECIPES';
  const ownerProfile=readVerifiedImmutableArchiveOwnerProfile(verifiedArchive);
- const current429=original.sourceBinding.archive_digest===current429BackupDigest;
+ const current429=hasCurrent429ReceiptSource(original.sourceBinding.archive_digest);
  let postgresProgram=null;
  if(ownerProfile.id==='immutable-private-current-postgres')
   postgresProgram=current429?readVerifiedCurrent429RecurringReceiptSource(verifiedArchive):loadImmutableCurrentPostgresSource();

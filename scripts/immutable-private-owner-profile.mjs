@@ -7,7 +7,7 @@ import {readVerifiedPrivateImportSource,readVerifiedImmutableBootstrapInventory,
 import {loadImmutableDomainSourceRecipes} from './immutable-private-domain-source.mjs';
 import {loadImmutableMessageSourceRecipes} from './immutable-private-message-source.mjs';
 import {loadImmutableCurrentPostgresSource} from './immutable-private-postgres-source.mjs';
-import {current429BackupDigest,readVerifiedCurrent429RecurringReceiptSource} from './immutable-current429-recurring-receipt-source.mjs';
+import {hasCurrent429ReceiptSource,readVerifiedCurrent429RecurringReceiptSource} from './immutable-current429-recurring-receipt-source.mjs';
 const profileReads=new WeakMap();
 const sha=s=>createHash('sha256').update(s).digest('hex');
 const guards=[
@@ -54,7 +54,7 @@ export function readVerifiedImmutableArchiveOwnerProfile(verifiedArchive){
  if(record){
   assert.equal(record.sourceBinding,original.sourceBinding);assert.equal(record.inventory,observed.inventory);assert.equal(record.catalog,capture.catalog);
  }else {
-  const current429Program=original.sourceBinding.archive_digest===current429BackupDigest?readVerifiedCurrent429RecurringReceiptSource(verifiedArchive):null;
+  const current429Program=hasCurrent429ReceiptSource(original.sourceBinding.archive_digest)?readVerifiedCurrent429RecurringReceiptSource(verifiedArchive):null;
   record={...inspectOriginalOwnerData({inventory:observed.inventory,catalog:capture.catalog},current429Program),
    sourceBinding:original.sourceBinding,inventory:observed.inventory,catalog:capture.catalog};
  }

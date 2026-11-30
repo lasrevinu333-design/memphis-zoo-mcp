@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { stableJson, stableJsonFileSha256 } from './disaster-recovery-crypto.mjs';
+import {current429BackupDigest, hasCurrent429ReceiptSource} from './immutable-current429-recurring-receipt-source.mjs';
 import { preservedRowsSql } from './current428-forward-readback.mjs';
 import { nativeTextColumnProjection } from './isolated-release-data-preservation.mjs';
 import { quoteIdentifier } from './isolated-event-owner-schema.mjs';
@@ -12,7 +13,7 @@ const source = readFileSync(new URL('./current428-forward-readback.mjs', import.
   .replace(/^export /gm, '');
 const archive = Object.freeze({});
 const digest428 = 'a'.repeat(64);
-const digest429 = 'c'.repeat(64);
+const historical429 = 'f305655a56e2538b41a21293f76750c752ec063196cac452ad11d9fe9865c489';
 const manifestDigest = 'b'.repeat(64);
 const restoreId = '12345678-1234-1234-1234-123456789abc';
 const projectRef = 'rqquvtjdmugpigbndmne';
@@ -95,7 +96,7 @@ function fixture(options = {}) {
   ] };
   const binding = { archive_digest: archiveDigest };
   const ports = new Function('assert', 'createHash', 'pg', 'stableJson', 'stableJsonFileSha256', 'assertVerifiedImmutableBootstrapSource',
-    'readPrivateForwardQualificationSource', 'process', 'CURRENT428_ARCHIVE_DIGEST', 'current429',
+    'readPrivateForwardQualificationSource', 'process', 'CURRENT428_ARCHIVE_DIGEST', 'hasCurrent429ReceiptSource',
     'readVerifiedArchiveSourceBinding', 'readVerifiedRestoreTableSelection', 'nativeTextColumnProjection', 'quoteIdentifier',
     source + '\nreturn { readCurrent428RestoredBaseline, readCurrent428PreservedRows };')(
     assert, createHash, { Client }, stableJson, stableJsonFileSha256,
@@ -111,7 +112,7 @@ function fixture(options = {}) {
         source_ledger_head: ledger.at(-1).version, source_ledger_file_sha256: stableJsonFileSha256(ledger),
         source_inventory: sourceInventory,
       };
-    }, { env: { GITHUB_ACTIONS: 'true', GITHUB_RUN_ID: '5481' } }, digest428, { archiveDigest: digest429 },
+    }, { env: { GITHUB_ACTIONS: 'true', GITHUB_RUN_ID: '5481' } }, digest428, hasCurrent429ReceiptSource,
     original => { assert.equal(original, archive); return binding; },
     (original, scope) => { assert.equal(original, archive); assert.deepEqual(scope, { databaseOnly: true }); return selection; },
     nativeTextColumnProjection, quoteIdentifier);
@@ -131,7 +132,7 @@ function fixture(options = {}) {
 }
 
 test('the verified archive selects the exact recovery definitions for its own baseline', async () => {
-  for (const [archiveDigest, count, otherCount] of [[digest428, 51, 52], [digest429, 52, 51]]) {
+  for (const [archiveDigest, count, otherCount] of [[digest428, 51, 52], [historical429, 52, 51], [current429BackupDigest, 52, 51]]) {
     const result = await fixture({ archiveDigest, recipes: count }).run();
     assert.equal(result.restored_recipes, count);
     await assert.rejects(fixture({ archiveDigest, recipes: otherCount }).run, /Recovery recipe count/);

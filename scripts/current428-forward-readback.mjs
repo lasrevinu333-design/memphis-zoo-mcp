@@ -10,7 +10,8 @@ import { assertVerifiedImmutableBootstrapSource } from './immutable-private-sour
 import { nativeTextColumnProjection } from './isolated-release-data-preservation.mjs';
 import { quoteIdentifier } from './isolated-event-owner-schema.mjs';
 import { CURRENT428_ARCHIVE_DIGEST } from './current428-forward-qualification-source.mjs';
-import { current429, readPrivateForwardQualificationSource } from './current429-forward-qualification-source.mjs';
+import {hasCurrent429ReceiptSource} from './immutable-current429-recurring-receipt-source.mjs';
+import { readPrivateForwardQualificationSource } from './current429-forward-qualification-source.mjs';
 
 const { Client } = pg;
 const originalQuery = Client.prototype.query;
@@ -128,8 +129,8 @@ export async function readCurrent428RecoveryDefinitions({client, archive, bootst
   const { query } = originalReadbackPort(client);
   const recipes = bootstrapSource.recipes;
   const archiveDigest = readVerifiedArchiveSourceBinding(archive).archive_digest;
-  assert.ok([CURRENT428_ARCHIVE_DIGEST, current429.archiveDigest].includes(archiveDigest), 'Unknown readback archive');
-  const expectedRecipes = archiveDigest === current429.archiveDigest ? 52 : 51;
+  assert.ok(archiveDigest === CURRENT428_ARCHIVE_DIGEST || hasCurrent429ReceiptSource(archiveDigest), 'Unknown readback archive');
+  const expectedRecipes = hasCurrent429ReceiptSource(archiveDigest) ? 52 : 51;
   assert.equal(recipes.length, expectedRecipes, 'Recovery recipe count differs from the signed archive profile');
   const restored = state === 'restored';
   const guards = await query(recipeSql, [recipes.map(recipe => recipe.identity)]);
@@ -280,7 +281,7 @@ const preservedProfileSql = nativeProfileSql.replace('pg_current_snapshot()::tex
 // restore leases retire. The migrations verify their inventory changes.
 export async function readCurrent428PreservedRows({ client, archive }) {
   const binding = readVerifiedArchiveSourceBinding(archive);
-  assert.ok([CURRENT428_ARCHIVE_DIGEST,current429.archiveDigest].includes(binding.archive_digest));
+  assert.ok(binding.archive_digest === CURRENT428_ARCHIVE_DIGEST || hasCurrent429ReceiptSource(binding.archive_digest));
   const selection = readVerifiedRestoreTableSelection(archive, {databaseOnly: true});
   const { databaseName, query } = originalReadbackPort(client);
   const profile = one(await query(preservedProfileSql), 'one original preservation profile');

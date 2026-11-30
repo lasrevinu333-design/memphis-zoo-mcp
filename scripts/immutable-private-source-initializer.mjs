@@ -11,7 +11,7 @@ import {prepareVerifiedImmutableBootstrapSource,assertVerifiedImmutableBootstrap
 import {reconcileVerifiedImmutableBootstrapAcls} from './immutable-private-source-acl.mjs';
 import {postgresJsonTextLineEncoding,postgresTextColumnsLineEncoding} from './disaster-recovery-archive.mjs';
 import {restoreCronJobs,verifyRestoredCronJobs,normalizedCronJobs} from './disaster-recovery-cron.mjs';
-import {current429BackupDigest,recurringReceiptIdentity} from './immutable-current429-recurring-receipt-source.mjs';
+import {hasCurrent429ReceiptSource,recurringReceiptIdentity} from './immutable-current429-recurring-receipt-source.mjs';
 
 const Client=pg.Client,nativeQuery=Client.prototype.query,attempted=new WeakSet();
 const sha=value=>createHash('sha256').update(value).digest('hex');
@@ -171,7 +171,7 @@ export async function initializeVerifiedImmutableFreshSource({db,verifiedArchive
  recordImmutableFreshProgress({initializer_stage:initializerStage});
  const acl=await reconcileVerifiedImmutableBootstrapAcls(db,source,verifiedArchive);await readContext();
  const recipeIdentities=Object.freeze(source.recipes.map(recipe=>recipe.identity));
- const current429=source.sourceBinding?.archive_digest===current429BackupDigest;
+ const current429=hasCurrent429ReceiptSource(source.sourceBinding?.archive_digest);
  const recipeCount=ownerProfile.id==='immutable-private-current-postgres'?(current429?52:51):25;
  assert.equal(recipeIdentities.length,recipeCount);assert.equal(new Set(recipeIdentities).size,recipeCount);
  if(ownerProfile.id==='immutable-private-current-postgres'){

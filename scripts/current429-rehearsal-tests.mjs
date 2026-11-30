@@ -18,7 +18,7 @@ import {privateScratchVolumeName,assertPrivateScratchMount} from './run-official
 import {restoreCurrent429ProofBudgets,summarizeCurrentWeekCoverage} from './current428-rollback-target.mjs';
 import {commitPreparedCurrent429,beginCurrent429ApplyTransaction,releaseCurrent429ApplicationLocks,verifySignedCurrent429Receipt} from './apply-current429-forward-plan.mjs';
 import {stableJson,signBinding,releaseMigrationRehearsalAttestationBinding} from './disaster-recovery-crypto.mjs';
-import {compileCurrent429RecurringReceiptSource,readVerifiedCurrent429RecurringReceiptSource,recurringReceiptIdentity} from './immutable-current429-recurring-receipt-source.mjs';
+import {compileCurrent429RecurringReceiptSource,readVerifiedCurrent429RecurringReceiptSource,hasCurrent429ReceiptSource,recurringReceiptIdentity} from './immutable-current429-recurring-receipt-source.mjs';
 import {loadImmutableCurrentPostgresSource} from './immutable-private-postgres-source.mjs';
 
 test('exact source plan binds four migrations to baseline 429',()=>{
@@ -30,6 +30,23 @@ test('exact source plan binds four migrations to baseline 429',()=>{
   assert.throws(()=>readVerifiedCurrent429ForwardQualificationSource({...current429}));
 });
 
+test('the published week backup alone is selected for forward changes',()=>{
+  assert.equal(current429.runId,'46469424669');
+  assert.equal(current429.artifactId,'15403111935');
+  assert.equal(current429.archiveDigest,'14d1aed54b83374d44f9c1a7de758625e0dcb6637be1d3142af04fccbdef7e62');
+  assert.equal(current429.ciphertextSha256,'2d6e5b05de6b5631ca8baf6e78b2621145aa169db9d01fdd007e6f73a860fb78');
+  const shell=readFileSync(new URL('./prepare-backup-rehearsal-context.sh',import.meta.url),'utf8');
+  assert.ok(shell.includes(`test "$BACKUP_RUN_ID" = '${current429.runId}'`));
+  assert.ok(shell.includes(`test "$backup_artifact_id" = '${current429.artifactId}'`));
+  assert.ok(shell.includes(`= '${current429.ciphertextBytes}'`));
+  assert.ok(shell.includes(current429.ciphertextSha256));
+  assert.ok(hasCurrent429ReceiptSource(current429.archiveDigest));
+  const historical='f305655a56e2538b41a21293f76750c752ec063196cac452ad11d9fe9865c489';
+  assert.ok(hasCurrent429ReceiptSource(historical));
+  assert.equal(hasCurrent429ReceiptSource('0'.repeat(64)),false);
+  assert.throws(()=>assertCurrent429ForwardMetadata({sourceBinding:{archive_digest:historical}}),{code:'ERR_ASSERTION'});
+});
+
 test('the Inspections dispatch runs only on the bound VM and never selects production apply',()=>{
   const workflow=readFileSync(new URL('../.github/workflows/production-backup-migration-rehearsal.yml',import.meta.url),'utf8');
   const job=name=>workflow.split('\n  '+name+':\n')[1]?.split(/\n  \w+:\n/)[0];
@@ -37,13 +54,13 @@ test('the Inspections dispatch runs only on the bound VM and never selects produ
   const rehearsal=condition('rehearse'), apply=condition('apply_current429');
   const github={actor:'lasrevinu333-design',triggering_actor:'lasrevinu333-design',
     repository:'lasrevinu333-design/memphis-zoo-mcp',ref:'refs/heads/codex/custodial-429-rehearsal-preparation',run_attempt:'1',sha:'a'.repeat(40)};
-  const inputs={use_secondary_drive_vm:true,rehearsal_scope:'inspection_rollback',backup_run_id:'45645963579',
+  const inputs={use_secondary_drive_vm:true,rehearsal_scope:'inspection_rollback',backup_run_id:current429.runId,
     current429_candidate_commit:github.sha,official_local_storage_provider:true,private_current429_forward_capture:true,
     deploy_current429_if_verified:false,private_current428_forward_capture:false,private_context_cost_diagnostic_only:false};
   const check=(expr,overrides={},context={})=>runInNewContext(expr,{inputs:{...inputs,...overrides},github:{...github,...context},
     needs:{rehearse:{result:'success'},sign_current429_vm:{result:'success'}},cancelled:()=>false},{timeout:250});
   assert.equal(check(rehearsal),true);
-  for(const overrides of [{use_secondary_drive_vm:false},{backup_run_id:'other'},{current429_candidate_commit:'other'},
+  for(const overrides of [{use_secondary_drive_vm:false},{backup_run_id:'other'},{backup_run_id:'45645963579'},{current429_candidate_commit:'other'},
     {official_local_storage_provider:false},{private_current429_forward_capture:false},{private_current428_forward_capture:true},
     {deploy_current429_if_verified:true},{private_context_cost_diagnostic_only:true}])assert.equal(check(rehearsal,overrides),false);
   for(const context of [{repository:'other'},{actor:'other'},{triggering_actor:'other'},{ref:'refs/heads/main'},{run_attempt:'2'}])
@@ -94,7 +111,7 @@ test('backup lookup requires exactly one unexpired artifact across all GitHub CL
   assert.notEqual(select([[live]], 1).status, 0, 'incomplete pagination must fail');
 });
 
-test('backup 45645963579 admission checks the signed v2 migration head field',()=>{
+test('selected week backup admission checks the signed v2 migration head field',()=>{
   const declaration=JSON.parse(readFileSync(new URL('../release/production-backup-source-extension-v2.active.json',import.meta.url),'utf8'));
   const metadata={
     sourceBinding:{archive_digest:current429.archiveDigest,project_ref:declaration.project_ref,source_identity:{

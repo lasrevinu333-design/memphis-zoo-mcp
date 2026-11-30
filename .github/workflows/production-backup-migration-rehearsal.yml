@@ -30,7 +30,7 @@ on:
         default: false
 
       private_current429_forward_capture:
-        description: Verify four exact SQL changes and rollback on signed backup 45645963579
+        description: Verify four exact SQL changes and rollback on signed backup 46469424669
         required: false
         type: boolean
         default: false
@@ -80,7 +80,7 @@ jobs:
       (inputs.use_secondary_drive_vm && github.repository == 'lasrevinu333-design/memphis-zoo-mcp' &&
        github.actor == 'lasrevinu333-design' && github.triggering_actor == github.actor &&
        github.ref == 'refs/heads/codex/custodial-429-rehearsal-preparation' &&
-       github.run_attempt == '1' && inputs.backup_run_id == '45645963579' &&
+       github.run_attempt == '1' && inputs.backup_run_id == '46469424669' &&
        inputs.current429_candidate_commit == github.sha &&
        (inputs.rehearsal_scope == 'backup_only' || (inputs.rehearsal_scope == 'inspection_rollback' && !inputs.deploy_current429_if_verified)) &&
        inputs.official_local_storage_provider && inputs.private_current429_forward_capture &&

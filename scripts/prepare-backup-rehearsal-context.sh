@@ -27,15 +27,16 @@ jq -e --arg repo "$GITHUB_REPOSITORY" --arg run "$BACKUP_RUN_ID" \
   .database_restore_performed == false and .storage_restore_performed == false
 ' "$readback_dir/backup-readback-receipt.json" > /dev/null
 if test "$PRIVATE_CURRENT429_FORWARD_CAPTURE" = true; then
-  test "$BACKUP_RUN_ID" = '45645963579'
+  test "$BACKUP_RUN_ID" = '46469424669'
+  test "$backup_artifact_id" = '15403111935'
   [[ "$CURRENT429_EXPECTED_CANDIDATE" =~ ^[a-f0-9]{40}$ ]]
   test "$CURRENT429_EXPECTED_CANDIDATE" = "$GITHUB_SHA"
   test "$REHEARSAL_SCOPE" = backup_only
   test "$OFFICIAL_LOCAL_STORAGE_PROVIDER" = true
   test "$PRIVATE_CURRENT428_FORWARD_CAPTURE" != true
   test "$PRIVATE_CONTEXT_COST_DIAGNOSTIC_ONLY" != true
-  test "$(stat -c '%s' "$encrypted")" = '96961760'
-  printf '86e4a42617a7da2c9b6b28ef24a8d3cef9e0e64580fba77aa94666effb8cf3db  %s\n' "$encrypted" | sha256sum --check --status
+  test "$(stat -c '%s' "$encrypted")" = '100020256'
+  printf '2d6e5b05de6b5631ca8baf6e78b2621145aa169db9d01fdd007e6f73a860fb78  %s\n' "$encrypted" | sha256sum --check --status
 fi
 if test "$PRIVATE_REHEARSAL_SECONDARY_VM" = true; then
   test "$PRIVATE_CURRENT429_FORWARD_CAPTURE" = true

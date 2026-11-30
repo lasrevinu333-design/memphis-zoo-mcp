@@ -6,9 +6,9 @@ const l=text('./immutable-private-postgres-source.mjs');const a=l.indexOf(' asse
 const loader=new Function('program','assert',l.slice(a,b));
 const i=text('./immutable-private-source-initializer.mjs');const c=i.indexOf(' const recipeIdentities=Object.freeze('),d=i.indexOf(' // One fresh, ordered native catalog read',c);assert.ok(c>0&&d>c);
 const current429BackupDigest='a'.repeat(64),recurringReceiptIdentity='public.unit_recurring_receipt()';
-const initializer=new Function('source','ownerProfile','assert','current429BackupDigest','recurringReceiptIdentity',
+const initializer=new Function('source','ownerProfile','assert','hasCurrent429ReceiptSource','recurringReceiptIdentity',
  i.slice(c,d)+'return recipeIdentities;');
-const invoke=(source,profile)=>initializer(source,profile,assert,current429BackupDigest,recurringReceiptIdentity);
+const invoke=(source,profile)=>initializer(source,profile,assert,digest=>digest===current429BackupDigest,recurringReceiptIdentity);
 const assertion=error=>error?.code==='ERR_ASSERTION';
 const base=[{identity:'public.unit_base_one()'},{identity:'public.unit_base_two()'}];
 const current={id:'immutable-private-current-postgres',actor:'postgres'};

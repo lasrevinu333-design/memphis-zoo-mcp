@@ -1,4 +1,4 @@
-import {withRehearsalContext} from './rehearsal-shell-source.mjs';
+import {beforePublishedWeekBackup,withRehearsalContext} from './rehearsal-shell-source.mjs';
 import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
 
@@ -6,7 +6,7 @@ const sha = text => createHash('sha256').update(text).digest('hex');
 
 // Reverse only the verified addition of the original transaction receipts.
 export function beforeCurrent429CommitReceipts(source) {
-  source = withRehearsalContext(source);
+  source = beforePublishedWeekBackup(withRehearsalContext(source));
   // Compare historical contracts against the exact four-SQL workflow. Current
   // dispatch and signature tests always exercise the actual successor.
   if (sha(source) === 'faa73cf68bd2b2f72487b9bf83fae203841facdf534e85e8a7ffbdfa6e2e794c') {

@@ -53,7 +53,19 @@ export function removeRehearsalRevisions(name,source){
  return source;
 }
 
+// Historical diagnostics compare the complete two source files as originally reviewed.
+const receiptProfileRevisions = new Map([
+  ['scripts/immutable-private-data-import.mjs', ['5e1045e773a3e4fc2006c621a7b78beed8d56e76851c8b282d003fe7a7ef4707', 'e9764220727b1abb2e74d96eea743399b3a6021506f3e76c28f1d1a5146f4a07']],
+  ['scripts/immutable-private-source-initializer.mjs', ['da73d64fc4dccf09ca677e7603392cf468d6a7800e7fedc33c825455f3b3f675', '25135fac8792932e80d6195ebf5c7ec750f1a91c64550ab5fa2d225ca2b465c7']],
+]);
 export function removeCurrent429Qualification(name,source){
+ const receiptProfile=receiptProfileRevisions.get(name);
+ if(receiptProfile && sha(source)===receiptProfile[0]){
+  source=source.replace('import {hasCurrent429ReceiptSource','import {current429BackupDigest')
+   .replaceAll('hasCurrent429ReceiptSource(original.sourceBinding.archive_digest)','original.sourceBinding.archive_digest===current429BackupDigest')
+   .replaceAll('hasCurrent429ReceiptSource(source.sourceBinding?.archive_digest)','source.sourceBinding?.archive_digest===current429BackupDigest');
+  assert.equal(sha(source),receiptProfile[1]);
+ }
  // Older diagnostic fixtures compare complete file bytes. Recognize exactly
  // the two slot-zero parser edits before applying their historical inverses.
  if(name==='scripts/immutable-private-data-import.mjs' && sha(source)==='e9764220727b1abb2e74d96eea743399b3a6021506f3e76c28f1d1a5146f4a07'){
