@@ -34,7 +34,7 @@ try{
 let fixturePath;
 await withSealedCanonical304SourceFixture(root,async(fixture,receipt)=>{
  fixturePath=fixture;assert.equal(receipt.historical_migrations,304);assert.equal(receipt.protected_source_refs,refs.size);
- assert.equal(receipt.genuine_predecessors,66);assert.equal(receipt.current319_or_production_admission,false);checks++;
+ assert.equal(receipt.genuine_predecessors,91);assert.equal(receipt.current319_or_production_admission,false);checks++;
 });
 assert.equal(existsSync(fixturePath),false);checks++;
 await assert.rejects(()=>withSealedCanonical304SourceFixture(root,async fixture=>{
@@ -42,6 +42,6 @@ await assert.rejects(()=>withSealedCanonical304SourceFixture(root,async fixture=
 }),/owned child refused/);checks++;
 assert.equal(existsSync(fixturePath),false);checks++;
 verifyCanonical304Predecessors(root);checks++;
-console.log(JSON.stringify({status:'PASS_EXACT_HISTORICAL304_SOURCE_FIXTURE',checks,genuine_predecessors:66,
+console.log(JSON.stringify({status:'PASS_EXACT_HISTORICAL304_SOURCE_FIXTURE',checks,genuine_predecessors:predecessors.files.length,
  original_plan_refs:refs.size,historical_pins_rewritten:false,actual_SQL:false,current319_or_production_admission:false,
  task_owned_fixtures_removed:true,app_build_install_or_phone:false}));

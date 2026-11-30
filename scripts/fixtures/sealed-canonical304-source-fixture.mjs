@@ -8,7 +8,7 @@ import {dirname,relative,resolve,sep} from 'node:path';
 import {withCurrentMigrationSourceFixture} from './current-migration-source-fixtures.mjs';
 const sha=b=>createHash('sha256').update(b).digest('hex');
 const PLAN_SHA='4d0ce42a8777bb6493e14ed43207cacd03a80463204c3f9e98182d487c7c4c2d';
-const PREDECESSORS_SHA='fb4ce1a406eb82c7cf619d695847aa42505207ff9f64858e8558efdbb2b933f3';
+const PREDECESSORS_SHA='dc349efded6da247919f83025855db49aa385fb876427f950f6e54f619009a41';
 function regular(root,path){
  assert.equal(root,resolve(root));const file=resolve(root,path),rel=relative(root,file);
  assert.ok(rel&&!rel.startsWith('..'+sep)&&!rel.startsWith(sep));
@@ -32,7 +32,7 @@ export function verifyCanonical304Predecessors(root){
  assert.equal(sha(bytes),PREDECESSORS_SHA,'Unknown historical source inventory refused');
  const p=JSON.parse(bytes);assert.equal(p.schema,'custodial.sealed-canonical304-genuine-predecessors.v1');
  assert.equal(p.original_plan_sha256,PLAN_SHA);assert.equal(p.historical_pins_rewritten,false);assert.equal(p.runtime_admission,false);
- assert.equal(p.files.length,66);assert.equal(new Set(p.files.map(r=>r.path)).size,66);
+ assert.equal(p.files.length,91);assert.equal(new Set(p.files.map(r=>r.path)).size,91);
  const refs=rows(plan),base='scripts/fixtures/sealed-repair/canonical304-predecessor',observed=[];
  function walk(dir){for(const name of readdirSync(resolve(root,dir)).sort()){
   const path=dir+'/'+name,st=lstatSync(resolve(root,path));assert.equal(st.isSymbolicLink(),false);
@@ -72,7 +72,7 @@ export async function withSealedCanonical304SourceFixture(root,run){
    const deps=resolve(root,'node_modules');assert.ok(lstatSync(deps).isDirectory()&&!lstatSync(deps).isSymbolicLink());
    assert.equal(existsSync(resolve(fixture,'node_modules')),false);symlinkSync(deps,resolve(fixture,'node_modules'),'dir');
    return await run(fixture,Object.freeze({historical_migrations:304,original_plan_sha256:PLAN_SHA,
-    protected_source_refs:selected.refs.size,genuine_predecessors:66,current319_or_production_admission:false}));
+    protected_source_refs:selected.refs.size,genuine_predecessors:selected.predecessors.files.length,current319_or_production_admission:false}));
   }finally{verifyCanonical304Predecessors(root);}
  });
 }

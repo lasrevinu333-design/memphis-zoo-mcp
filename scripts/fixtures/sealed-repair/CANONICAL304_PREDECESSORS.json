@@ -6,10 +6,40 @@
   "runtime_admission": false,
   "files": [
     {
+      "path": "release/sealed-repair-frontend-source/SOURCE_PAIR.json",
+      "bytes": 1439,
+      "sha256": "89bef8e1cb5df6cb845a6e48ba756e077f8f074b873b1255e43b5c87b59a620b",
+      "git_commit": "8ae6a6254f4b377004f4a30aa77027eb3ba7c395"
+    },
+    {
+      "path": "scripts/broadcast-repair-database-extension.mjs",
+      "bytes": 2559,
+      "sha256": "29ad029bd66404cdb5aa1f9124999e0c2033d282cc37ccb4b3b3a078228d0154",
+      "git_commit": "fdb409868b26dd453136d20e9cb3f742922f14a3"
+    },
+    {
       "path": "scripts/ci-fresh-only-replay.mjs",
       "bytes": 55299,
       "sha256": "62dc50f77de0c723dc3cef14425d95719c7afd3019681bed01022875600d3038",
       "git_commit": "c11b19a432f58fc1aa7a1ec1a603754540483944"
+    },
+    {
+      "path": "scripts/ci-fresh-owned-disk-contract-tests.mjs",
+      "bytes": 15301,
+      "sha256": "3a7caee9127ffa2da977abcd7c392805a42d2df711cb3535df97fad888ce9965",
+      "git_commit": "fdb409868b26dd453136d20e9cb3f742922f14a3"
+    },
+    {
+      "path": "scripts/empty-database-rebuild-check.mjs",
+      "bytes": 122673,
+      "sha256": "68d36f0dfadf6ce807a92af1c162dc03b4f991b04c32ad4b47bbdbac7c45644a",
+      "git_commit": "fdb409868b26dd453136d20e9cb3f742922f14a3"
+    },
+    {
+      "path": "scripts/schema-fingerprint-catalog.mjs",
+      "bytes": 29110,
+      "sha256": "7422da8e984599b622ebb6ff0f5f6edf5906c60524c5f265511b0a19f05b80ad",
+      "git_commit": "fdb409868b26dd453136d20e9cb3f742922f14a3"
     },
     {
       "path": "src/ai/memphis-ai-daily.js",
@@ -22,6 +52,24 @@
       "bytes": 4305,
       "sha256": "96ec7166f24c008ef8457148bc410324375575bafe102cad771ba89978d02639",
       "git_commit": "eb346dd0ac631598c140bd7c4ec417aceaec70ad"
+    },
+    {
+      "path": "src/ai/memphis-ai-ops-schedule.js",
+      "bytes": 7161,
+      "sha256": "ce190680c05e9192c2434b1769e3616199693d200579111da350e968600ac410",
+      "git_commit": "fdb409868b26dd453136d20e9cb3f742922f14a3"
+    },
+    {
+      "path": "src/ai/memphis-ai-thread-context.js",
+      "bytes": 2975,
+      "sha256": "0f78e5f5de843bd1ca85b631a3bada5f5395532496614d20f3f9ee2ef41af6dd",
+      "git_commit": "fdb409868b26dd453136d20e9cb3f742922f14a3"
+    },
+    {
+      "path": "src/ai/memphis-ai-utils.js",
+      "bytes": 4917,
+      "sha256": "871f6a8371f41504708857a0f0b2ba7e41ef3429396dae597dea608f68c14d78",
+      "git_commit": "fdb409868b26dd453136d20e9cb3f742922f14a3"
     },
     {
       "path": "src/ai/memphis-ai-weather.js",
@@ -78,6 +126,18 @@
       "git_commit": "eb346dd0ac631598c140bd7c4ec417aceaec70ad"
     },
     {
+      "path": "src/auth/manager-permissions.js",
+      "bytes": 4038,
+      "sha256": "bba5748f1bc7d55054759b06992926325af06f929b29b6ca7d5234bbe2a9ab23",
+      "git_commit": "fdb409868b26dd453136d20e9cb3f742922f14a3"
+    },
+    {
+      "path": "src/auth/mcp-self-contained-oauth.js",
+      "bytes": 48666,
+      "sha256": "6157e345066cbfb642d15e3d5ea89ec0a655d11d87c30bee579defb5028abbed",
+      "git_commit": "fdb409868b26dd453136d20e9cb3f742922f14a3"
+    },
+    {
       "path": "src/auth/shared-access-auth.js",
       "bytes": 133672,
       "sha256": "f867dd037c326d23b54a6f618317e63607d16b1cca72f7137ddec557d74a429c",
@@ -94,6 +154,12 @@
       "bytes": 35511,
       "sha256": "7766bbbd3ca3567c8322fe133572a9330ec623296858dc0630d62193c434652d",
       "git_commit": "eb346dd0ac631598c140bd7c4ec417aceaec70ad"
+    },
+    {
+      "path": "src/custodial-leadership-pin.js",
+      "bytes": 26863,
+      "sha256": "345c7e1f1517a18380af2749701c86442c20ca29eedfb0ec97d1a257f8cdd7c5",
+      "git_commit": "fdb409868b26dd453136d20e9cb3f742922f14a3"
     },
     {
       "path": "src/custodial-record-operations.mjs",
@@ -144,6 +210,12 @@
       "git_commit": "eb346dd0ac631598c140bd7c4ec417aceaec70ad"
     },
     {
+      "path": "src/gemini-controlled-worker.js",
+      "bytes": 7150,
+      "sha256": "a6d7764bf9b5d6752f826995c7ec90c031b5810e4edcde20db6cec6099714ba7",
+      "git_commit": "fdb409868b26dd453136d20e9cb3f742922f14a3"
+    },
+    {
       "path": "src/github/client.js",
       "bytes": 5322,
       "sha256": "559d1a7acce0ed08aa7c9e2ad850f295af723aa70857de1ab750fd3eee9e205e",
@@ -168,10 +240,28 @@
       "git_commit": "eb346dd0ac631598c140bd7c4ec417aceaec70ad"
     },
     {
+      "path": "src/gps-map-context-route.js",
+      "bytes": 4129,
+      "sha256": "508bf8b50886363233b846c930514bf20ead2b812ea4b14def594b4ac9f555f7",
+      "git_commit": "fdb409868b26dd453136d20e9cb3f742922f14a3"
+    },
+    {
       "path": "src/index.js",
       "bytes": 172533,
       "sha256": "7add9f1beabd92c319390a43c1663fa0b3f7eac3627bb90720598c2d822eef12",
       "git_commit": "1ca1a5f5b1856dc1df91c4fde1f4b706464e12ef"
+    },
+    {
+      "path": "src/manager-notifications.js",
+      "bytes": 32020,
+      "sha256": "23babba7dae1d0cda59b46e49d474d11912684e20da8727268b02df30d0e0a73",
+      "git_commit": "fdb409868b26dd453136d20e9cb3f742922f14a3"
+    },
+    {
+      "path": "src/mcp/github-tools.js",
+      "bytes": 17477,
+      "sha256": "f99bcf8bed3a72f2ae27f672487de00ce0252ec70ec30222f6a9b34bce3b34ac",
+      "git_commit": "fdb409868b26dd453136d20e9cb3f742922f14a3"
     },
     {
       "path": "src/mcp/outlook-event-tools.js",
@@ -282,6 +372,12 @@
       "git_commit": "eb346dd0ac631598c140bd7c4ec417aceaec70ad"
     },
     {
+      "path": "src/operational-analytics-api.js",
+      "bytes": 17369,
+      "sha256": "79960801a1e1512ff308a736367d3b81795dd0d4ad5e98d12fbba95c577c646e",
+      "git_commit": "fdb409868b26dd453136d20e9cb3f742922f14a3"
+    },
+    {
       "path": "src/operations-board.js",
       "bytes": 3558,
       "sha256": "e50304ea440d4ae50580fb561c760c05d5ae295ccc4521169165907722801a95",
@@ -312,10 +408,28 @@
       "git_commit": "eb346dd0ac631598c140bd7c4ec417aceaec70ad"
     },
     {
+      "path": "src/production-release-deployment-recorder.js",
+      "bytes": 6783,
+      "sha256": "c0cc75e1a3cee64d38684133f6a12c5f4f63587e6515610fb5fc8f63be54be4a",
+      "git_commit": "fdb409868b26dd453136d20e9cb3f742922f14a3"
+    },
+    {
+      "path": "src/production-schema-identity.js",
+      "bytes": 1300,
+      "sha256": "d45152bf3fbc9de159667c07fe78d58daeeb10392a5450a98abae7abd1ad9fe5",
+      "git_commit": "fdb409868b26dd453136d20e9cb3f742922f14a3"
+    },
+    {
       "path": "src/release-contract.js",
       "bytes": 6678,
       "sha256": "6bc95c9299b6b92dada00e4d0a0f89546c3247be67f77fffc49bf0f7cee59d1c",
       "git_commit": "eb346dd0ac631598c140bd7c4ec417aceaec70ad"
+    },
+    {
+      "path": "src/release-manifest.js",
+      "bytes": 7210,
+      "sha256": "666e6c0e9cd63c0bb54c7fd4eb85be19a459afd05c72c647a45dc134c0f24847",
+      "git_commit": "fdb409868b26dd453136d20e9cb3f742922f14a3"
     },
     {
       "path": "src/request-json-parser.js",
@@ -342,6 +456,12 @@
       "git_commit": "0e2be8c7211bf194c2e28a508cc915565c69ee07"
     },
     {
+      "path": "src/shared-events-feed.js",
+      "bytes": 9782,
+      "sha256": "b97aebd90f3d9acc720aca9b00ab2ef549d8bcf97929941188dcedbde749dd99",
+      "git_commit": "fdb409868b26dd453136d20e9cb3f742922f14a3"
+    },
+    {
       "path": "src/static-weekly-control-plane-runtime.js",
       "bytes": 47435,
       "sha256": "384693e1730fa0d56e866f0d271f3a334620e38531350551f1087c64a44ff9fb",
@@ -352,6 +472,30 @@
       "bytes": 205520,
       "sha256": "a39127410f02b229cb5d1cd65a42e5fe946548d7dbd58be3eac421c57f20f1a0",
       "git_commit": "59b3f02242db351cf09558bfd3c6ca8f8264389c"
+    },
+    {
+      "path": "src/static-weekly-coverall-access.js",
+      "bytes": 3213,
+      "sha256": "7a68ebd2c78247542abda103f451f43db24e5bfb7410107e9ad2e3cc813dc7c4",
+      "git_commit": "fdb409868b26dd453136d20e9cb3f742922f14a3"
+    },
+    {
+      "path": "src/static-weekly-coverall-print.js",
+      "bytes": 23491,
+      "sha256": "9206d80597aba7aebbeb635d8b47454b85015aa12777db84458626282f1e91fe",
+      "git_commit": "fdb409868b26dd453136d20e9cb3f742922f14a3"
+    },
+    {
+      "path": "src/static-weekly-dated-transition-manager-router.js",
+      "bytes": 2625,
+      "sha256": "b1269c9bb88628f56eac8387b6a37410c10c84b5e101e20be311c40029425237",
+      "git_commit": "fdb409868b26dd453136d20e9cb3f742922f14a3"
+    },
+    {
+      "path": "src/static-weekly-dated-transition-postgres.js",
+      "bytes": 4100,
+      "sha256": "0e34338d502fe036d63384951927083aac123c6d9e919de06d83541a127e80bb",
+      "git_commit": "fdb409868b26dd453136d20e9cb3f742922f14a3"
     },
     {
       "path": "src/static-weekly-manager-operation.js",
@@ -370,6 +514,12 @@
       "bytes": 188145,
       "sha256": "3453b91c048bbc4cc4cf2508fda9032302a5999e53d0a3cbfe03afc2047d5a09",
       "git_commit": "eb346dd0ac631598c140bd7c4ec417aceaec70ad"
+    },
+    {
+      "path": "src/static-weekly-schedule-compiler-runtime.js",
+      "bytes": 34217,
+      "sha256": "dea2750193ebcee43d222bc4e6ee273fab3d3fadd636236f93b3dbc7d7b4f7e2",
+      "git_commit": "fdb409868b26dd453136d20e9cb3f742922f14a3"
     },
     {
       "path": "src/static-weekly-schedule-model.js",
@@ -396,10 +546,10 @@
       "git_commit": "eb346dd0ac631598c140bd7c4ec417aceaec70ad"
     },
     {
-      "path": "release/sealed-repair-frontend-source/SOURCE_PAIR.json",
-      "bytes": 1439,
-      "sha256": "89bef8e1cb5df6cb845a6e48ba756e077f8f074b873b1255e43b5c87b59a620b",
-      "git_commit": "8ae6a6254f4b377004f4a30aa77027eb3ba7c395"
+      "path": "src/supabase/read.js",
+      "bytes": 11583,
+      "sha256": "3f89330cc737efc9164e7807e5a77299c353d56a00efac8468b0b79e64523e08",
+      "git_commit": "fdb409868b26dd453136d20e9cb3f742922f14a3"
     }
   ]
 }
