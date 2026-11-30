@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import {cpSync,existsSync,mkdirSync,mkdtempSync,readFileSync,renameSync,rmSync,symlinkSync,writeFileSync} from 'node:fs';
-import {tmpdir} from 'node:os';
+import {migrationFixtureTempRoot} from './fixtures/current-migration-source-fixtures.mjs';
 import {dirname,resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {verifyCanonical304Predecessors,withSealedCanonical304SourceFixture} from './fixtures/sealed-canonical304-source-fixture.mjs';
 const root=resolve(fileURLToPath(new URL('../',import.meta.url)));
 const {predecessors,refs}=verifyCanonical304Predecessors(root);let checks=1;
-const scratch=mkdtempSync(resolve(tmpdir(),'custodial-304-source-hostile-'));
+const scratchRoot=resolve(migrationFixtureTempRoot());
+const scratch=mkdtempSync(resolve(scratchRoot,'custodial-304-source-hostile-'));
 try{
  const dir='scripts/fixtures/sealed-repair',vendor=dir+'/canonical304-predecessor';mkdirSync(resolve(scratch,dir),{recursive:true});
  for(const file of ['CANONICAL304_PLAN.json','CANONICAL304_PREDECESSORS.json'])cpSync(resolve(root,dir,file),resolve(scratch,dir,file));
@@ -33,7 +34,7 @@ try{
 }finally{rmSync(scratch,{recursive:true});}
 let fixturePath;
 await withSealedCanonical304SourceFixture(root,async(fixture,receipt)=>{
- fixturePath=fixture;assert.equal(receipt.historical_migrations,304);assert.equal(receipt.protected_source_refs,refs.size);
+ fixturePath=fixture;assert.equal(dirname(fixture),scratchRoot);assert.equal(receipt.historical_migrations,304);assert.equal(receipt.protected_source_refs,refs.size);
  assert.equal(receipt.genuine_predecessors,91);assert.equal(receipt.current319_or_production_admission,false);checks++;
 });
 assert.equal(existsSync(fixturePath),false);checks++;

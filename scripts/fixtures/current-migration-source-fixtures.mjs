@@ -56,10 +56,16 @@ if(path==='release/production-forward-source/manifest.json'){
 }
  return value;
 }
+// GitHub supplies RUNNER_TEMP on its work disk. An explicitly selected TMPDIR
+// still takes precedence for the database fixtures and for local callers.
+export function migrationFixtureTempRoot() {
+ const runnerTemp = process.env.GITHUB_ACTIONS === 'true' && process.env.RUNNER_TEMP;
+ return process.env.TMPDIR || runnerTemp || tmpdir();
+}
 export async function withCurrentMigrationSourceFixture(root,count,run){
  root=resolve(root);assert.ok([304,311].includes(count));assert.equal(typeof run,'function');
  verifyCurrentMigrationSourceInventory(root);
- const fixture=mkdtempSync(resolve(tmpdir(),'custodial-source-only-'+count+'-'));
+ const fixture=mkdtempSync(resolve(migrationFixtureTempRoot(),'custodial-source-only-'+count+'-'));
  const identity=lstatSync(fixture);assert.equal(identity.uid,process.getuid());assert.equal(realpathSync(fixture),fixture);
  try{
   const selected=new Set(count===304?document.historical_names:document.current_names);
