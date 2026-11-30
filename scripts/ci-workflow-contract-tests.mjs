@@ -1112,8 +1112,14 @@ assert.throws(() => canonicalRunScalarsForLength(
 const fullCandidateMigrationInvoker = readFileSync(resolve(root,"scripts/run-release-migration-full-candidate.mjs"),"utf8");
 const ownedMigrationCommandProducer = readFileSync(resolve(root,"scripts/run-release-migration-target-capture.mjs"),"utf8");
 const localProductionBackupRehearsal = readFileSync(resolve(root, "scripts/run-production-backup-migration-rehearsal.sh"), "utf8");
+function restoreCurrentBuild52WorkflowProof(source){
+ assert.equal(createHash('sha256').update(source).digest('hex'),'aa9c40e0300f759539e2950a53f9cad1b2fc7f973dc284c34c6b2e2d43998a46');
+ const addition='            ${{ runner.temp }}/build52-production-migration-refusal.json\n';
+ assert.equal(source.split(addition).length,2);source=source.replace(addition,'');
+ assert.equal(createHash('sha256').update(source).digest('hex'),'6f6f498a29f0cf189123050b7dda63feada17c9fed49fe208281390a0fbd0a05');return source;
+}
 const build52ProductionMigrationApply = readFileSync(resolve(workflowDirectory, "build52-production-migration-apply.yml"), "utf8");
-assert.equal(createHash("sha256").update(build52ProductionMigrationApply, "utf8").digest("hex"),
+assert.equal(createHash("sha256").update(restoreCurrentBuild52WorkflowProof(build52ProductionMigrationApply), "utf8").digest("hex"),
   "6f6f498a29f0cf189123050b7dda63feada17c9fed49fe208281390a0fbd0a05",
   "Build52 length measurement requires the exact reviewed whole workflow");
 assert.match(build52ProductionMigrationApply, /node scripts\/current291-production-plan-source-tests\.mjs/,

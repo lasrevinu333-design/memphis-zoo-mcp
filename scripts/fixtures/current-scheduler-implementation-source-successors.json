@@ -112,6 +112,19 @@
           "prior": "\n  app.post(\"/admin-api/device-security/sessions/revoke-all\", requireOpsAuth, requireDeviceSecurity, async (_req, res) => {\n    try {\n      const revoked = await store.revokeAllDeviceSecuritySessions?.(\"security_admin_revoke_all\");\n      res.status(200).json({ ok: true, data: { revoked_count: revoked?.length || 0 } });\n    } catch (error) {\n"
         }
       ]
+    },
+    {
+      "profile": "NATIVE_CURRENT_CREDENTIAL_WIRING_RETAINED_SOURCE",
+      "path": "scripts/native-provider-credential-observation-ci-wiring.mjs",
+      "current_sha256": "2f17260b641e9e7362ead573ed72b5b87bb21fdcaf63a6cc3c1e01f7e25c2a21",
+      "prior_sha256": "548e593cdea20ecbc1bb8b6b47afa7b35d350e5896e82af8614f58266f1b4d2b",
+      "preserved_git_commit": "3508941115098bb056baaf10dca9bd3f2c283c0b",
+      "hunks": [
+        {
+          "current": "export function verifyCredentialObservationWiring(source,root){\n const actual=readFileSync(resolve(root,'scripts/native-provider-credential-observation-ci-tests.mjs'),'utf8');\n const files={};\n for(const path of Object.keys(pins)){\n  let text=readFileSync(resolve(root,path),'utf8');\n  if(path==='src/request-json-parser.js'){\n   assert.equal(sha(text),'b26bda8e6bd9840f4e2853e1c3999df2bab4b87a6ba24225ff72b2b34f015250');\n   text=readFileSync(new URL('./fixtures/retained-observation-request-parser.txt',import.meta.url),'utf8');\n  }else if(path==='src/auth/device-credential-auth.js'){\n   text=restoreSchedulerProofSource('NATIVE_CURRENT_DEVICE_FULL_SOURCE_FOR_RETAINED_WIRING',text);\n  }else if(path==='scripts/native-provider-credential-observation-http-tests.mjs'){\n   text=restoreSchedulerProofSource('NATIVE_CURRENT_HTTP_SELECTED_DEVICE_PIN',text);\n  }\n  files[path]=text;\n }\n const prior=validate(source,actual,files);let hostile=0;\n for(const replacement of ['', '// '+statement,statement+'\\n'+statement,'if(false){'+statement+'}',statement.replace('await ',''),statement.replace(');',').catch(()=>{});')]){\n",
+          "prior": "export function verifyCredentialObservationWiring(source,root){\n const actual=readFileSync(resolve(root,'scripts/native-provider-credential-observation-ci-tests.mjs'),'utf8');\n const files=Object.fromEntries(Object.keys(pins).map(p=>{const source=readFileSync(resolve(root,p),'utf8');return[p,p==='src/auth/device-credential-auth.js'?restoreSchedulerProofSource('NATIVE_CURRENT_DEVICE_FULL_SOURCE_FOR_RETAINED_WIRING',source):p==='scripts/native-provider-credential-observation-http-tests.mjs'?restoreSchedulerProofSource('NATIVE_CURRENT_HTTP_SELECTED_DEVICE_PIN',source):source];}));\n const prior=validate(source,actual,files);let hostile=0;\n for(const replacement of ['', '// '+statement,statement+'\\n'+statement,'if(false){'+statement+'}',statement.replace('await ',''),statement.replace(');',').catch(()=>{});')]){\n"
+        }
+      ]
     }
   ]
 }

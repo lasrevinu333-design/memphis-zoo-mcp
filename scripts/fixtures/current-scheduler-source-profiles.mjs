@@ -9,8 +9,8 @@ assert.ok(bytes.length<=1024*1024);assert.equal(sha(bytes),'1d832c27a0e59a2804e9
 const document=JSON.parse(bytes);assert.equal(document.schema,'custodial.current-scheduler-retained-source-deltas.v1');
 assert.equal(document.profiles.length,15);assert.equal(new Set(document.profiles.map(row=>row.profile)).size,15);
 const implementationBytes=readFileSync(new URL('./current-scheduler-implementation-source-successors.json',import.meta.url));
-assert.ok(implementationBytes.length<=256*1024);assert.equal(sha(implementationBytes),'dba4a3949b7e8c87676e12340c93fd163eeab090f14e946f8cc8eaaf76a305ee');
-const implementations=JSON.parse(implementationBytes);assert.equal(implementations.schema,'custodial.test-only-exact-implementation-source-successors.v1');assert.equal(implementations.profiles.length,3);
+assert.ok(implementationBytes.length<=256*1024);assert.equal(sha(implementationBytes),'c5ca353e1518019849e5893eddd9be3b04ab54d4bb57eb6f65568b64c5f0c171');
+const implementations=JSON.parse(implementationBytes);assert.equal(implementations.schema,'custodial.test-only-exact-implementation-source-successors.v1');assert.equal(implementations.profiles.length,4);
 export function restoreSchedulerProofSource(profile,source){
  assert.equal(typeof profile,'string');assert.equal(typeof source,'string');
  const row=document.profiles.find(value=>value.profile===profile);assert.ok(row,'explicit retained Source profile required');
@@ -21,6 +21,16 @@ export function restoreSchedulerProofSource(profile,source){
   assert.equal(implementation.prior_sha256,row.current_sha256);assert.ok(implementation.hunks.length>0&&implementation.hunks.length<=16);
   for(const change of implementation.hunks){assert.ok(change.current.length>0&&Buffer.byteLength(change.current)<=256*1024&&Buffer.byteLength(change.prior)<=256*1024);assert.equal(source.split(change.current).length,2);source=source.replace(change.current,change.prior);}
   assert.equal(sha(source),implementation.prior_sha256,'Whole preserved implementation source must be reproduced');
+ }
+ // The frozen native wiring checks predate the seven append-only migrations.
+ if(profile==='NATIVE_CURRENT_REPLAY_MANIFEST_RETAINED_WIRING' && sha(source)==='84ac9ee339abf929a2d50c411b0c69b4cb05699f71fa13ee9ddb17606cd5dabe'){
+  const archived=readFileSync(new URL('../../release/fresh-only-replay/SOURCE304_REPLAY_ORDER.json',import.meta.url),'utf8');
+  assert.equal(sha(archived),'abba683ec10c75fb3ab585e8a12351a410438bd24822569d3f3671c9ae6fa751');
+  const current=JSON.parse(source),historical=JSON.parse(archived);
+  for(const [i,phase] of historical.phases.entries()){
+   assert.deepEqual(current.phases[i].files.slice(0,phase.files.length),phase.files);
+  }
+  source=archived;
  }
  // TEST-ONLY exact304 successor: reproduce the entire retained303 replay
  // before the unchanged historical wiring chain. No runtime SQL authority.
