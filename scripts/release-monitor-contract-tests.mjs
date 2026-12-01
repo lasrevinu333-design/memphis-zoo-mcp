@@ -44,11 +44,12 @@ assert.doesNotMatch(JSON.stringify(evidence),/SYNTHETIC-OBSERVER-TOKEN|private e
 
 const readyDependencies = {
   ok: true, database_reachable: true, required_schema_present: true,
-  current429_callers_ready: true, manager_inspection_callers_ready: true, current_week_schedule_ready: true,
+  current429_callers_ready: true, insights_dependencies_ready:true, manager_inspection_callers_ready: true, current_week_schedule_ready: true,
 };
 assert.doesNotThrow(() => assertForwardApplicationReadiness(readyDependencies));
 for (const [field, reason] of [
   ['current429_callers_ready', /Custodial database routines/],
+  ['insights_dependencies_ready', /Insights/],
   ['manager_inspection_callers_ready', /Manager Inspections/],
   ['current_week_schedule_ready', /current Chicago week/],
 ]) {

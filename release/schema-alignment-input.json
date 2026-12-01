@@ -48,9 +48,9 @@
     "plan": {
       "backup_run_id": "46469424669",
       "archive_digest": "14d1aed54b83374d44f9c1a7de758625e0dcb6637be1d3142af04fccbdef7e62",
-      "plan_sha256": "e4c75bc238aaf08c64ac6205bfd2c7910d99e59608b532a1e98e698e0e76ecde",
-      "ledger_count": 433,
-      "ledger_head": "20261126010802"
+      "plan_sha256": "21deea07fe707add8aef055745168ae4fa699bdbfb529655f9e0b2c34b789a98",
+      "ledger_count": 437,
+      "ledger_head": "20261130160100"
     },
     "binding_sha256": null
   }
