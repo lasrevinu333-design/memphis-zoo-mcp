@@ -36,7 +36,9 @@ const schemas = new Map([
   ['history', z.object({ ...historyFilters, limit: z.number().int().min(1).max(500).default(100) }).strict()],
   ['page', z.object({ ...historyFilters, limit: z.number().int().min(1).max(50).default(25),
     cursor: z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z,[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12},(?:true|false)$/).optional() }).strict()],
-  ['detail', z.object({id: uuid, legacy: z.enum(['true','false'])}).strict()],
+  ['detail', z.object({id: uuid, legacy: z.enum(['true','false']),
+    amendment_cursor: z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z,[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/).optional()
+  }).strict().refine(row => row.amendment_cursor === undefined || row.legacy === 'false')],
   ['summary', z.object(historyFilters).strict()],
   ['lookup', z.object({ operation_id: uuid }).strict()],
   ['preview', submission],

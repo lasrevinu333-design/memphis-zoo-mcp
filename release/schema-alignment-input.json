@@ -1,6 +1,6 @@
 {
   "release_id": "release-2026.07.19.custodial-v3.12",
-  "frontend_commit_sha": "e15cb496ebd95e03dc1df0997fe970b22b8aedb3",
+  "frontend_commit_sha": "f5f7c792edb91f593e74d991c72be58e7d8accb9",
   "frontend_commit_state": "final_pair_bound",
   "backend_minimum_version": "release-2026.07.19.custodial-v3.12",
   "api_contract_versions": {
@@ -39,12 +39,12 @@
     "frontend_version": "release-2026.07.19.custodial-v3.12",
     "backend_version": "release-2026.07.19.custodial-v3.12"
   },
-  "frontend_release_manifest_sha256": "4acda93e43996c82d436dc4106f8561b3ee661dcbc40c970dd687d6f03dd7359",
+  "frontend_release_manifest_sha256": "e72e6a6cf38ca4dfb826f84b3c20054656974019f7739b1d173abdba4a0a9a34",
   "current429_deployment": {
     "plan": {
       "backup_run_id": "46469424669",
       "archive_digest": "14d1aed54b83374d44f9c1a7de758625e0dcb6637be1d3142af04fccbdef7e62",
-      "plan_sha256": "21deea07fe707add8aef055745168ae4fa699bdbfb529655f9e0b2c34b789a98",
+      "plan_sha256": "859f1d626d12b86e7aed67305c82f548852e77fd0727367cc3d71ee5f982b75a",
       "ledger_count": 437,
       "ledger_head": "20261130160100"
     },
