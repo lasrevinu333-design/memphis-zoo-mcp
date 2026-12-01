@@ -760,7 +760,7 @@
       {
         "path": "release/monitored-application.json",
         "mode": "100644",
-        "object_id": "1d1e355dd3c4fece060883e17fcfe56e463cf58a"
+        "object_id": "5ecd7e1ae04d2777992433ecf8efaef217c60f0a"
       },
       {
         "path": "release/operational-live-api-receipt.json",
@@ -965,7 +965,7 @@
       {
         "path": "release/schema-alignment-input.json",
         "mode": "100644",
-        "object_id": "a9d53833e1ed846a34ad06a21f58a238a9f8ce0b"
+        "object_id": "0322e636a4c1c0b65b357df9d0f98f57ee057beb"
       },
       {
         "path": "release/target-capture-source/20261021111917_dashboard_application_reader_operational_day_repair.sql",
@@ -1190,7 +1190,7 @@
       {
         "path": "scripts/current429-release-binding.mjs",
         "mode": "100644",
-        "object_id": "0c499e37d42f89a6944f938cd97a5e69d4b0e3fc"
+        "object_id": "31f4b61e8b48f9147e45a85ba49c820eced065c9"
       },
       {
         "path": "scripts/custodial-atomic-commit-database-tests.mjs",
@@ -2250,12 +2250,12 @@
       {
         "path": "scripts/release-monitor-contract-tests.mjs",
         "mode": "100644",
-        "object_id": "afd70e6f3ef95b0ebcba96d1a5162e8b3411167a"
+        "object_id": "820614308a5f60eac1039c57f5a44a8dbeceeb20"
       },
       {
         "path": "scripts/release-monitor-observations.mjs",
         "mode": "100644",
-        "object_id": "488b87cc06c96ca16ce3ce4047ec7989a53a91db"
+        "object_id": "9c654c8f64f0008f95260a997fe58ece5bbb0447"
       },
       {
         "path": "scripts/release-pair-consumer-regression-tests.mjs",
