@@ -37,6 +37,50 @@ returns jsonb language sql stable security invoker set search_path=pg_catalog se
      from page order by stamp,id,legacy limit 1) end)
 $$;
 
+-- The same bounded correction page serves saved receipts and both manager history screens.
+create function custodial_leadership_private.inspection_corrections_page_v1(
+ r custodial_leadership_private.manager_inspection_results, after_time timestamptz, after_id uuid)
+returns jsonb language sql stable security invoker set search_path=pg_catalog set timezone='UTC' as $$
+ with candidates as materialized (
+  select c.* from custodial_leadership_private.manager_inspection_amendments_v1(r) c
+  where after_time is null or (c.created_at,c.correction_id)>(after_time,after_id)
+  order by c.created_at,c.correction_id limit 21
+ ), page as (select * from candidates order by created_at,correction_id limit 20)
+ select jsonb_build_object('amendments',coalesce((select jsonb_agg(jsonb_build_object('correction_id',c.correction_id,'operation_id',c.operation_id,
+    'amended_at',c.created_at,'manager_id',c.corrected_by_manager_id,'manager_name',c.corrected_by_manager_name_snapshot,
+    'reason',c.reason,'fields',c.changed_fields,'message_disposition',
+    case when not exists (select 1 from custodial_leadership_private.manager_inspection_messenger_receipts m where m.inspection_id=r.id) then 'withheld_after_correction' else 'original_message_retained' end)
+  order by c.created_at,c.correction_id) from page c),'[]'::jsonb),
+  'next_amendment_cursor',case when (select count(*) from candidates)>20 then
+    (select to_char(created_at at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"')||','||correction_id::text
+     from page order by created_at desc,correction_id desc limit 1) end)
+$$;
+
+create or replace function custodial_leadership_private.manager_inspection_receipt_v1(r custodial_leadership_private.manager_inspection_results)
+returns jsonb language sql stable security invoker set search_path=pg_catalog set timezone='UTC' as $$
+ select jsonb_build_object('id',r.id,'created_at',r.inspected_at,'inspected_at',r.inspected_at,
+   'location_id',r.location_id,'location_name',r.location_name,
+   'recipient_name',r.source_snapshot->>'employee_name','employee_name',r.source_snapshot->>'employee_name',
+   'cleaned_at',r.source_snapshot->'completed_at','inspector_name',r.inspector_name,'notes',r.location_note,
+   'score',r.score,'location_score',r.score,'score_scale',r.score_scale,
+   'met',r.met,'needs_attention',r.needs_attention,'unverified',r.unverified,'ratings',r.ratings,
+   'rubric_version',r.rubric_version,'message',r.message,'follow_up_required',r.follow_up_required,
+   'amendments',amendments.page->'amendments','next_amendment_cursor',amendments.page->'next_amendment_cursor',
+   'delivery_status',case when r.employee_id is null then 'not_applicable'
+    when delivery.message_id is not null then 'sent_to_messenger'
+    when amendments.page->'amendments'<>'[]'::jsonb then 'withheld_after_correction'
+    else coalesce((
+     select case when j.status='pending' and j.attempts<j.max_attempts then 'queued'
+       when j.status='leased' and j.leased_until is not null
+         and (j.leased_until>statement_timestamp() or j.attempts<j.max_attempts) then 'queued'
+       else 'needs_attention' end
+     from public.operational_notification_jobs j where j.job_key='manager-inspection-feedback:'||r.id::text
+       and j.job_type='manager_inspection_feedback_v1' and j.source_id=r.id),'needs_attention') end)
+ from (select (select m.message_id from custodial_leadership_private.manager_inspection_messenger_receipts m
+   where m.inspection_id=r.id) message_id) delivery
+ cross join lateral (select custodial_leadership_private.inspection_corrections_page_v1(r,null,null) as page) amendments
+$$;
+
 alter function custodial_leadership_private.manager_inspection_operation_v1(jsonb,uuid,text,jsonb)
  rename to manager_inspection_original_operation_v1;
 create function custodial_leadership_private.manager_inspection_operation_v1(actor jsonb, inspector uuid, action text, input jsonb)
@@ -51,9 +95,16 @@ begin
  if jsonb_typeof(input) is distinct from 'object' or octet_length(input::text)>2048
  then raise exception using errcode='22023',message='Invalid inspection history input';end if;
  if action='detail' then
-  if input-array['id','legacy']<>'{}' or (input->>'legacy') not in ('true','false')
+  if input-array['id','legacy','amendment_cursor']<>'{}' or (input->>'legacy') not in ('true','false')
    or input->>'legacy' is null or input->>'id' is null then raise exception using errcode='22023',message='Invalid inspection detail';end if;
-  if (input->>'legacy')::boolean then
+  if input ? 'amendment_cursor' then
+   if input->>'legacy'<>'false' or jsonb_typeof(input->'amendment_cursor') is distinct from 'string'
+    or input->>'amendment_cursor' !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}[.][0-9]{6}Z,[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$'
+   then raise exception using errcode='22023',message='Invalid inspection corrections cursor';end if;
+   select jsonb_build_object('id',n.id,'legacy',false)||custodial_leadership_private.inspection_corrections_page_v1(n,
+    split_part(input->>'amendment_cursor',',',1)::timestamptz,split_part(input->>'amendment_cursor',',',2)::uuid)
+   into item from custodial_leadership_private.manager_inspection_results n where n.id=(input->>'id')::uuid;
+  elsif (input->>'legacy')::boolean then
    select to_jsonb(h)||jsonb_build_object('legacy',true,'score',h.overall_score,'score_scale',100,'location_score',null,
     'inspector_name',h.inspector_name_snapshot,'employee_name',h.employee_name_snapshot,
     'cleaned_at',h.session_ended_at,'ratings',null,'message',null) into item from public.cleaning_inspections h where h.id=(input->>'id')::uuid;
@@ -82,7 +133,8 @@ begin
  then raise exception using errcode='22023',message='Invalid history page';end if;
  return custodial_leadership_private.inspection_page_v1(input);
 end $$;
-revoke all on function custodial_leadership_private.inspection_page_v1(jsonb),
+revoke all on function custodial_leadership_private.inspection_corrections_page_v1(custodial_leadership_private.manager_inspection_results,timestamptz,uuid),
+ custodial_leadership_private.inspection_page_v1(jsonb),
  custodial_leadership_private.manager_inspection_operation_v1(jsonb,uuid,text,jsonb)
  from public,anon,authenticated,service_role,static_weekly_control_plane,static_weekly_release_operator,custodial_application_reader;
 commit;

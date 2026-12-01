@@ -12,17 +12,17 @@ const routines=[
 const views=['public.v_insights_cleaning_session_facts','public.v_insights_cleaning_performance_comparison'];
 
 // After the independently pinned inspection catalog, two migrations add only
-// these relations/routines and replace one private dispatch function.
+// these objects and replace the private dispatcher and its inspection receipt.
 export function checkInsightsCatalogDelta(before,after){
   const privateRelations=new Set(['insights_archive_previews','insights_archived_sessions']);
-  const privateRoutines=new Set(['insights_archive','inspection_page_v1','manager_inspection_original_operation_v1','manager_inspection_operation_v1']);
+  const privateRoutines=new Set(['insights_archive','inspection_page_v1','inspection_corrections_page_v1','manager_inspection_receipt_v1','manager_inspection_original_operation_v1','manager_inspection_operation_v1']);
   const affected=row=>row.schema_name==='custodial_leadership_private'
     ? privateRelations.has(row.table_name)||privateRoutines.has(row.function_name)
     : row.schema_name==='public' && (views.includes('public.'+(row.view_name||row.table_name))
       || ['custodial_named_insights_archive_v1','custodial_leadership_insights_archive_v1'].includes(row.function_name));
   assert.deepEqual(Object.keys(after).sort(),Object.keys(before).sort());
   for(const name of Object.keys(before)){
-    assert.ok(before[name].filter(affected).every(row=>row.function_name==='manager_inspection_operation_v1'),
+    assert.ok(before[name].filter(affected).every(row=>['manager_inspection_operation_v1','manager_inspection_receipt_v1'].includes(row.function_name)),
       'Unexpected existing Insights object in '+name);
     assert.deepEqual(after[name].filter(row=>!affected(row)),before[name].filter(row=>!affected(row)),
       'Unrelated catalog change in '+name);

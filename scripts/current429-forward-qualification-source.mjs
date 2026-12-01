@@ -77,7 +77,7 @@ export function readInspectionRollbackPlan() {
 export function readInspectionReleasePlan() {
   const additions=readPinnedPlan('pending-reviewed-sql',[
     ['20261130160000_insights_selected_test_records.sql','d311aa0457d531e7ffaf9f12e0d0d14ec316129f24c70dcb782775de34c4fca1'],
-    ['20261130160100_manager_inspection_history_pages.sql','ca60ca9351cce47504df80bfb25a18f3d189212b22ca5b4c20a0072b3b5e8df9'],
+    ['20261130160100_manager_inspection_history_pages.sql','7925e48e37df2977fd2fa6d341d90737955042764076c4415804be283207930c'],
   ],435);
   const pending=Object.freeze([...readCurrent429Plan().pending,...readInspectionRollbackPlan().pending,...additions.pending]);
   assert.ok(pending.every((row,i)=>i===0||row.version>pending[i-1].version));
