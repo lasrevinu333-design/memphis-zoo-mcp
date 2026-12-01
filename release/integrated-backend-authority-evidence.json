@@ -205,7 +205,7 @@
       {
         "path": ".github/workflows/production-backup-migration-rehearsal.yml",
         "mode": "100644",
-        "object_id": "8e9106991b94e3110bdb4d61ae1514fea01c00bf"
+        "object_id": "ebd45bdb75e96a9269dfec3b1b42790f500221ef"
       },
       {
         "path": ".github/workflows/production-database-credential-bridge.yml",
@@ -2843,6 +2843,16 @@
         "object_id": "3dcb20dbfa3e020e68521df2af39cf6df1c8ecd3"
       },
       {
+        "path": "release/pending-reviewed-sql/20261130160000_insights_selected_test_records.sql",
+        "mode": "100644",
+        "object_id": "41c3a60a976423b76982e5782fbde44a197889df"
+      },
+      {
+        "path": "release/pending-reviewed-sql/20261130160100_manager_inspection_history_pages.sql",
+        "mode": "100644",
+        "object_id": "f4b8282c26d883f6b6d468c342fcabd6560bbbde"
+      },
+      {
         "path": "release/pending-schema/full-hour-source298.json",
         "mode": "100644",
         "object_id": "85a5e5fabf3d20de26a894cb434174ad9a1cc010"
@@ -3885,7 +3895,7 @@
       {
         "path": "scripts/apply-current429-forward-plan.mjs",
         "mode": "100644",
-        "object_id": "68ec809c8e28ac79cc831f2be4d019dbfcaf0e90"
+        "object_id": "64ec6abee71d76e93bd65bfb2b1395296be3f3f1"
       },
       {
         "path": "scripts/apply-production-restore-reconciliation.mjs",
@@ -4620,12 +4630,12 @@
       {
         "path": "scripts/current428-rollback-target.mjs",
         "mode": "100644",
-        "object_id": "21be453cfc52b863550afafc2d0adb3d4042c6a5"
+        "object_id": "471789913f59eea5722129b6808d38694b4750cb"
       },
       {
         "path": "scripts/current429-forward-qualification-source.mjs",
         "mode": "100644",
-        "object_id": "75f3fc59a464d48a7b249cd6540cd6247ebd3cbf"
+        "object_id": "1a3f5c34d395268284353042aea143108afbcb22"
       },
       {
         "path": "scripts/current429-forward-readback.mjs",
@@ -4635,7 +4645,7 @@
       {
         "path": "scripts/current429-rehearsal-tests.mjs",
         "mode": "100644",
-        "object_id": "68aa2537de78324d59a9ce19000edbe6c2e4707c"
+        "object_id": "63e939c9f460f2dfb617e1e894cd29a5e5e8bfaf"
       },
       {
         "path": "scripts/current429-vm-scratch.sh",
@@ -5700,7 +5710,7 @@
       {
         "path": "scripts/fixtures/current429-commit-receipt-workflow.mjs",
         "mode": "100644",
-        "object_id": "c0c655153b3a03f774fa692deea0b7a325c1ac51"
+        "object_id": "b2e1e79bdc221ce110162781c4b0f5eccb57874d"
       },
       {
         "path": "scripts/fixtures/custodial-pg-wire-relay.c",
@@ -5945,7 +5955,7 @@
       {
         "path": "scripts/fixtures/insights-selected-archive-checks.sql",
         "mode": "100644",
-        "object_id": "7e1799c61d0c18f24b20f9c69a93eb965fc7b285"
+        "object_id": "8475b304c0fdd6f4947d724c3fc451c9379f4f87"
       },
       {
         "path": "scripts/fixtures/local-enrollment-retention-database-regression.sql",
@@ -7315,7 +7325,12 @@
       {
         "path": "scripts/insights-selected-archive-postgres-tests.py",
         "mode": "100644",
-        "object_id": "7145584293f47dbebfbd85296b21c4771c9c677f"
+        "object_id": "0ef8c9cf06120febbfdf6cf7a299a040177f527b"
+      },
+      {
+        "path": "scripts/inspection-release-readback.mjs",
+        "mode": "100644",
+        "object_id": "f6c7313e12d4b0bd68fe32e3f3f978c965e60508"
       },
       {
         "path": "scripts/integrated-backend-authority-contract-tests.mjs",
@@ -10750,7 +10765,7 @@
       {
         "path": "scripts/verify-current429-rehearsal.mjs",
         "mode": "100644",
-        "object_id": "5c267cd5521d9790292338b28a281ce2e51c39f2"
+        "object_id": "a5837acefa6ff73414f48c4b9831033765e9ad8d"
       },
       {
         "path": "scripts/verify-encrypted-backup-readback.py",
@@ -14818,7 +14833,7 @@
         "object_id": "017e9f51b1e7e62fbf534830224101a49cfde99b"
       }
     ],
-    "authority_path_count": 2938,
+    "authority_path_count": 2941,
     "migration_path_count": 322,
     "generated_evidence_excluded_path": "release/integrated-backend-authority-evidence.json",
     "binding": "The executable cutover gate verifies one external Ed25519-signed release attestation, deterministically enumerates every tracked entry in its exact backend tree, rejects non-regular or symlink authority entries and forbidden index flags, compares every worktree byte sequence and mode with its exact tree blob and mode, and separately verifies this generated evidence file against the signed digest and exact tree blob."
