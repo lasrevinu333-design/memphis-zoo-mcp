@@ -8,9 +8,9 @@ import {stableJsonFileSha256} from './disaster-recovery-crypto.mjs';
 export const current429DeploymentPlan = Object.freeze({
   backup_run_id: '46469424669',
   archive_digest: '14d1aed54b83374d44f9c1a7de758625e0dcb6637be1d3142af04fccbdef7e62',
-  plan_sha256: 'e4c75bc238aaf08c64ac6205bfd2c7910d99e59608b532a1e98e698e0e76ecde',
-  ledger_count: 433,
-  ledger_head: '20261126010802',
+  plan_sha256: '21deea07fe707add8aef055745168ae4fa699bdbfb529655f9e0b2c34b789a98',
+  ledger_count: 437,
+  ledger_head: '20261130160100',
 });
 export const current429ReleaseBindingPath = 'release/current429-verified-deployment.json';
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
@@ -42,6 +42,9 @@ export function bindAppliedCurrent429({authorization, applied, candidateCommit, 
   assert.equal(authorization.candidate_tree, candidateTree);
   assert.equal(authorization.plan_sha256, current429DeploymentPlan.plan_sha256);
   assert.equal(authorization.archive_digest, current429DeploymentPlan.archive_digest);
+  assert.equal(target.inspection_release_objects_verified,true);
+  assert.equal(target.inspection_inventory_verified,true);
+  assert.equal(target.original_rows_preserved,true);
   assert.equal(target.checked_routine_and_grant_delta, true);
   assert.equal(target.recovery_inventory_exact, true);
   assert.equal(target.event_guards_preserved, true);

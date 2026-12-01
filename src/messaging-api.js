@@ -890,6 +890,15 @@ export function createMessagingRouter({ runReadOnlySql, runRpc, buildHealthPaylo
     return resolveCanonicalDevice({ runReadOnlySql, deviceIdentifier: normalizedDeviceId });
   }
 
+  function inspectionMessageAudience(viewer,activeMember) {
+    // Coaching belongs to its original conversation and delivery receipt.
+    // Joining a thread later must not disclose an earlier employee's feedback.
+    return `(m.metadata_json->>'source' is distinct from 'manager_inspection_feedback_v1' or
+      (${activeMember} and (m.sender_user_id='${viewer}'::uuid or exists (
+        select 1 from public.msg_receipts audience_receipt where audience_receipt.message_id=m.id
+        and audience_receipt.user_id='${viewer}'::uuid))))`;
+  }
+
   function buildThreadListSql({ viewerUserId = "", deviceIdentifier = "", managerOverview = false }) {
     const viewer = esc(viewerUserId);
     const device = esc(deviceIdentifier);
@@ -926,15 +935,18 @@ export function createMessagingRouter({ runReadOnlySql, runRpc, buildHealthPaylo
           m.thread_id,
           m.id as last_message_id,
           coalesce(m.sent_at, m.created_at) as last_message_at,
-          m.body as last_message_body,
+          case when m.metadata_json->>'source' = 'manager_inspection_feedback_v1'
+            then 'You have a new Memphis message.' else m.body end as last_message_body,
           m.message_type as last_message_type,
           m.metadata_json as last_message_metadata_json,
           sender.display_name as last_sender_name
         from public.msg_messages m
+        join thread_participants audience on audience.thread_id = m.thread_id
         left join public.msg_users sender on sender.id = m.sender_user_id
         left join user_visibility vis on vis.thread_id = m.thread_id
         where m.is_deleted = false
           and coalesce(m.sent_at,m.created_at) > coalesce(vis.hidden_before,'-infinity'::timestamptz)
+          and ${inspectionMessageAudience(viewer,'audience.viewer_is_participant')}
         order by m.thread_id, coalesce(m.sent_at, m.created_at) desc, m.created_at desc, m.id desc
       ),
       unread as (
@@ -948,6 +960,7 @@ export function createMessagingRouter({ runReadOnlySql, runRpc, buildHealthPaylo
           and coalesce(m.sent_at,m.created_at) > coalesce(vis.hidden_before,'-infinity'::timestamptz)
           and m.sender_user_id is distinct from '${viewer}'::uuid
           and r.read_at is null
+          and (m.metadata_json->>'source' is distinct from 'manager_inspection_feedback_v1' or r.user_id is not null)
         group by m.thread_id
       )
       select
@@ -1048,6 +1061,12 @@ export function createMessagingRouter({ runReadOnlySql, runRpc, buildHealthPaylo
     `;
   }
 
+  function messageAudienceSql(viewer, managerOverview) {
+    const activeMember = `exists (select 1 from public.msg_thread_participants tp where tp.thread_id = t.id and tp.user_id = '${viewer}'::uuid and tp.left_at is null)`;
+    const audience=inspectionMessageAudience(viewer,activeMember);
+    return managerOverview ? audience : `(${activeMember} and ${audience})`;
+  }
+
   function buildThreadMessagesSql({ threadId = "", viewerUserId = "", managerOverview = false, before = null, beforeId = null, limit = 100 }) {
     const viewer = esc(viewerUserId);
     const thread = esc(threadId);
@@ -1058,9 +1077,7 @@ export function createMessagingRouter({ runReadOnlySql, runRpc, buildHealthPaylo
         ? `and (coalesce(m.sent_at, m.created_at), m.id) < ('${normalizedBefore}'::timestamptz, '${normalizedBeforeId}'::uuid)`
         : `and coalesce(m.sent_at, m.created_at) < '${normalizedBefore}'::timestamptz`
       : "";
-    const visibilityClause = managerOverview
-      ? "true"
-      : "exists (select 1 from public.msg_thread_participants tp where tp.thread_id = t.id and tp.user_id = '" + viewer + "'::uuid and tp.left_at is null)";
+    const visibilityClause = messageAudienceSql(viewer, managerOverview);
     return `
       select * from (
       select * from (
@@ -1105,9 +1122,7 @@ export function createMessagingRouter({ runReadOnlySql, runRpc, buildHealthPaylo
     const thread = esc(threadId);
     const cursorTime = esc(after);
     const cursorId = esc(afterId);
-    const visibilityClause = managerOverview
-      ? "true"
-      : "exists (select 1 from public.msg_thread_participants tp where tp.thread_id = t.id and tp.user_id = '" + viewer + "'::uuid and tp.left_at is null)";
+    const visibilityClause = messageAudienceSql(viewer, managerOverview);
     return `
       select * from (
       select
