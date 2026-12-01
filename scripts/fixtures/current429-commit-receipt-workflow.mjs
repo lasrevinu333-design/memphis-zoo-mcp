@@ -6,6 +6,22 @@ const sha = text => createHash('sha256').update(text).digest('hex');
 
 // Reverse only the verified addition of the original transaction receipts.
 export function beforeCurrent429CommitReceipts(source) {
+  // Historical source proofs compare the predecessor, current dispatch tests use the live file.
+  if (sha(source) === 'ac69a564eb784e7906483dac904d7a88df2e197753bb1bf469284b681cdd3fb2') {
+    const lines = source.match(/[^\n]*\n|[^\n]+$/g);
+    for (const [offset,count,original] of [
+      [462,1,[]],
+      [459,1,["      - name: Verify signed rehearsal and apply the exact four SQL changes\n"]],
+      [442,1,["      inputs.rehearsal_scope == 'backup_only' && inputs.private_current429_forward_capture && inputs.deploy_current429_if_verified }}\n"]],
+      [416,1,[]],
+      [132,2,["          REHEARSAL_SCOPE: ${{ inputs.rehearsal_scope == 'inspection_rollback' && 'backup_only' || inputs.rehearsal_scope || 'full_candidate' }}\n"]],
+      [85,1,["       (inputs.rehearsal_scope == 'backup_only' || (inputs.rehearsal_scope == 'inspection_rollback' && !inputs.deploy_current429_if_verified)) &&\n"]],
+      [79,1,["      ${{ (!inputs.use_secondary_drive_vm && inputs.rehearsal_scope != 'inspection_rollback') ||\n"]],
+      [18,1,[]],
+    ]) lines.splice(offset,count,...original);
+    source=lines.join('');
+    assert.equal(sha(source),'2a2640306d29468f47a72ae4ad278ef0e6f927be2aabfb3f0196e9ef1222776c');
+  }
   source = beforePublishedWeekBackup(withRehearsalContext(source));
   // Compare historical contracts against the exact four-SQL workflow. Current
   // dispatch and signature tests always exercise the actual successor.

@@ -8,12 +8,14 @@ import pg from 'pg';
 import {writePrivateReceipt,withConnectionDeadline,watchMigrationTransport,prepareOriginalMigrationReceipt,submitOriginalMigrationCommit,observeUnacknowledgedMigration} from './original-release-migration-commit.mjs';
 import {stableJson,stableJsonFileSha256,requireSigningKey,verifyBinding,releaseMigrationRehearsalAttestationBinding} from './disaster-recovery-crypto.mjs';
 import {validateProductionDatabaseUrl,assertProductionDatabaseIdentity} from './production-database-identity.mjs';
-import {captureCatalogFromSnapshot} from './schema-catalog-readonly-client.mjs';
+import {captureCatalogFromSnapshot,CATALOG_RENDERING_SEARCH_PATH} from './schema-catalog-readonly-client.mjs';
 import {fingerprintSchemaCatalog} from './schema-fingerprint-catalog.mjs';
 import {ledgerMetadataDigest} from './backup-ledger-binding-v2.mjs';
 import {NATIVE_TEXT_PRESERVATION_SETTINGS} from './isolated-release-data-preservation.mjs';
-import {current429,readCurrent429Plan} from './current429-forward-qualification-source.mjs';
+import {current429,readCurrent429Plan,readInspectionReleasePlan,readInspectionRollbackPlan} from './current429-forward-qualification-source.mjs';
 import {assertCurrent429CatalogDelta,readCurrent429Registry} from './current429-forward-readback.mjs';
+import {inspectionStages,readInspectionRestoreInventory} from './manager-inspection-rollback-readback.mjs';
+import {checkInspectionReleaseObjects,checkInsightsCatalogDelta} from './inspection-release-readback.mjs';
 import {readCurrentWeek,restoreCurrent429ProofBudgets} from './current428-rollback-target.mjs';
 import {verifyCurrent429Result} from './verify-current429-rehearsal.mjs';
 
@@ -25,8 +27,8 @@ const applicationLocks=['memphis-zoo-application-mutation-admission','memphis-zo
 const publicTableNamesSql=`select format('%I.%I',n.nspname,c.relname) name from pg_class c
   join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relkind in ('r','p') order by n.nspname,c.relname`;
 
-export function verifySignedCurrent429Receipt({receipt,envelope,key,keyId,candidate,tree,runId,attempt,workflowRef,now=Date.now()}){
-  const result=verifyCurrent429Result({receipt,candidate,tree,runId});
+export function verifySignedCurrent429Receipt({receipt,envelope,key,keyId,candidate,tree,runId,attempt,workflowRef,now=Date.now(),integrated=false}){
+  const result=verifyCurrent429Result({receipt,candidate,tree,runId,integrated});
   const proof=envelope?.attestation;
   assert.equal(envelope.format,'memphis-zoo-release-migration-rehearsal-attestation.v1');
   assert.equal(envelope.algorithm,'hmac-sha256');
@@ -135,14 +137,15 @@ async function apply(){
     const tree=git('rev-parse','HEAD^{tree}');
     const folder=resolve(process.env.CURRENT429_SIGNED_REHEARSAL_DIR);
     const rehearsalReceipt=readFileSync(resolve(folder,'production-backup-migration-rehearsal.jsonl'),'utf8');
+    const integrated=process.env.INSPECTION_RELEASE_CAPTURE==='true';
     const target=verifySignedCurrent429Receipt({
-      receipt:rehearsalReceipt,
+      receipt:rehearsalReceipt,integrated,
       envelope:JSON.parse(readFileSync(resolve(folder,'production-backup-migration-rehearsal-attestation.json'),'utf8')),
       key:requireSigningKey(process.env.RELEASE_REHEARSAL_ATTESTATION_VERIFY_KEY,'RELEASE_REHEARSAL_ATTESTATION_VERIFY_KEY'),
       keyId:process.env.RELEASE_REHEARSAL_ATTESTATION_VERIFY_KEY_ID,
       candidate,tree,runId:process.env.GITHUB_RUN_ID,attempt:process.env.GITHUB_RUN_ATTEMPT,workflowRef:process.env.GITHUB_WORKFLOW_REF,
     });
-    const plan=readCurrent429Plan();
+    const plan=integrated?readInspectionReleasePlan():readCurrent429Plan();
     enter('physical_production_identity');
     const {connectionString}=validateProductionDatabaseUrl(process.env.SUPABASE_DB_URL,current429.projectRef);
     const connectionOptions={connectionString,connectionTimeoutMillis:10000,
@@ -186,21 +189,46 @@ async function apply(){
     const weekBefore=await readCurrentWeek(query,{requireVersion2:true});
     assert.equal(weekBefore.coverage.working_coverage,true,'Production Chicago week unavailable before apply');
     const scheduleBefore=await readScheduleDay(query);
-    enter('execute_four_reviewed_migrations');
+    let inspectionInventory,inspectionBaseline;
+    const renderInventory=async (reader,phase)=>{
+      await reader("select pg_catalog.set_config('search_path',$1,true)",[CATALOG_RENDERING_SEARCH_PATH]);
+      return readInspectionRestoreInventory(reader,phase);
+    };
+    enter('execute_reviewed_migrations');
     for(const migration of plan.pending){
       await query(migration.body);
       await restoreCurrent429ProofBudgets(query);
       await query(`insert into supabase_migrations.schema_migrations(version,statements,name,created_by,idempotency_key,rollback)
         values($1,$2::text[],$3,$4,null,null)`,[
-        migration.version,[migration.sql],migration.file.slice(15,-4),'Custodial signed four-migration workflow '+process.env.GITHUB_RUN_ID,
+        migration.version,[migration.sql],migration.file.slice(15,-4),'Custodial signed migration workflow '+process.env.GITHUB_RUN_ID,
       ]);
+      if(integrated && migration.version===readCurrent429Plan().expected_target_ledger_head){
+        const intermediate=await readSnapshot(query,db);
+        assertCurrent429CatalogDelta(before.catalog,intermediate.catalog);
+        assert.equal(intermediate.catalogHash,inspectionStages.sourceCatalog);
+        assert.equal(intermediate.ledgerHash,inspectionStages.sourceLedger);
+        assert.deepEqual(await readCurrent429Registry(query,'after'),registryBefore);
+        inspectionInventory=await renderInventory(query,'before');
+      }
+      if(integrated && migration.version===readInspectionRollbackPlan().expected_target_ledger_head){
+        const intermediate=await readSnapshot(query,db);
+        assert.equal(intermediate.catalogHash,inspectionStages.targetCatalog);
+        inspectionBaseline=intermediate.catalog;
+        assert.equal(intermediate.ledgerHash,inspectionStages.targetLedger);
+      }
     }
     enter('verify_target_before_commit');
     const after=await readSnapshot(query,db);
     verifyTarget(after,target,plan);
     assert.deepEqual(after.ledger.slice(0,current429.sourceCount),before.ledger);
-    assertCurrent429CatalogDelta(before.catalog,after.catalog);
-    assert.deepEqual(await readCurrent429Registry(query,'after'),registryBefore);
+    if(integrated){
+      checkInsightsCatalogDelta(inspectionBaseline,after.catalog);
+      assert.deepEqual(await renderInventory(query,'after'),inspectionInventory);
+      await checkInspectionReleaseObjects(query);
+    }else{
+      assertCurrent429CatalogDelta(before.catalog,after.catalog);
+      assert.deepEqual(await readCurrent429Registry(query,'after'),registryBefore);
+    }
     // The signed rehearsal already executed the exact week reader on both
     // sides of these exact bodies. This transaction has a frozen public
     // snapshot, a pinned source catalog and the same reviewed definition,
@@ -247,7 +275,10 @@ async function apply(){
     transaction=true;
     await configureSnapshot(readbackQuery);
     verifyTarget(await readSnapshot(readbackQuery,{query:readbackQuery}),target,plan);
-    assert.deepEqual(await readCurrent429Registry(readbackQuery,'after'),registryBefore);
+    if(integrated){
+      assert.deepEqual(await renderInventory(readbackQuery,'after'),inspectionInventory);
+      await checkInspectionReleaseObjects(readbackQuery);
+    }else assert.deepEqual(await readCurrent429Registry(readbackQuery,'after'),registryBefore);
     const schedule=await readScheduleDay(readbackQuery);
     const week=await readCurrentWeek(readbackQuery,{requireVersion2:true});
     assert.equal(week.coverage.working_coverage,true,'Production Chicago week unavailable on commit readback');

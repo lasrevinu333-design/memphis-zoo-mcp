@@ -12,7 +12,8 @@ import assert from 'node:assert/strict';
 import {assertCurrent429ForwardMetadata,current429,readCurrent429Plan,readVerifiedCurrent429ForwardQualificationSource} from './current429-forward-qualification-source.mjs';
 import {assertCurrent429CatalogDelta} from './current429-forward-readback.mjs';
 import {inspectionStages,measureInspectionReplayManifest,verifyInspectionRollbackCapture} from './manager-inspection-rollback-readback.mjs';
-import {readInspectionRollbackPlan} from './current429-forward-qualification-source.mjs';
+import {readInspectionRollbackPlan,readInspectionReleasePlan} from './current429-forward-qualification-source.mjs';
+import {checkInsightsCatalogDelta} from './inspection-release-readback.mjs';
 import {verifyCurrent429Result} from './verify-current429-rehearsal.mjs';
 import {parseRehearsalScratchCapacity} from './run-private-backup-only-rehearsal.mjs';
 import {privateScratchVolumeName,assertPrivateScratchMount} from './run-official-local-storage-rehearsal.mjs';
@@ -29,6 +30,15 @@ test('exact source plan binds four migrations to baseline 429',()=>{
   assert.equal(plan.pending.length,4);
   assert.ok(plan.pending.every(item=>item.version>current429.sourceHead&&!/^\s*begin;/i.test(item.body)));
   assert.throws(()=>readVerifiedCurrent429ForwardQualificationSource({...current429}));
+});
+
+test('Insights catalog extension preserves unrelated definitions',()=>{
+  const original={functions:[{schema_name:'public',function_name:'existing',definition:'original'}],tables:[]};
+  const next=structuredClone(original);
+  next.tables.push({schema_name:'custodial_leadership_private',table_name:'insights_archive_previews'});
+  checkInsightsCatalogDelta(original,next);
+  next.functions[0].definition='changed';
+  assert.throws(()=>checkInsightsCatalogDelta(original,next));
 });
 
 test('the published week backup alone is selected for forward changes',()=>{
@@ -68,6 +78,11 @@ test('the Inspections dispatch runs only on the bound VM and never selects produ
     assert.equal(check(rehearsal,{},context),false);
   assert.equal(check(apply),false);
   assert.equal(check(apply,{deploy_current429_if_verified:true}),false);
+  const integrated={rehearsal_scope:'inspection_release',deploy_current429_if_verified:true};
+  assert.equal(check(rehearsal,integrated),true);
+  assert.equal(check(apply,integrated),true);
+  assert.equal(check(apply,{...integrated,deploy_current429_if_verified:false}),false);
+  assert.equal(check(rehearsal,{...integrated,use_secondary_drive_vm:false}),false);
   const four={rehearsal_scope:'backup_only',deploy_current429_if_verified:true};
   assert.equal(check(rehearsal,four),true);
   assert.equal(check(apply,four),true);
@@ -297,6 +312,19 @@ test('signing requires the successful scoped result, checked catalog and verifie
     }};
   const verify=result=>verifyCurrent429Result({receipt:JSON.stringify(result),candidate,tree,runId});
   assert.deepEqual(verify(result),result);
+  const completePlan=readInspectionReleasePlan();
+  assert.equal(completePlan.pending.length,8);assert.equal(completePlan.expected_target_ledger_count,437);
+  const complete=structuredClone(result), application=complete.current429_target_capture;
+  application.plan_sha256=completePlan.plan_sha256;
+  Object.assign(application.target,{ledger_count:437,ledger_head:completePlan.expected_target_ledger_head,
+    inspection_release_objects_verified:true,inspection_inventory_verified:true,original_rows_preserved:true});
+  const verifyIntegrated=value=>verifyCurrent429Result({receipt:JSON.stringify(value),candidate,tree,runId,integrated:true});
+  assert.deepEqual(verifyIntegrated(complete),complete);
+  assert.throws(()=>verifyIntegrated(result));
+  assert.throws(()=>verify(complete));
+  for(const k of ['inspection_release_objects_verified','inspection_inventory_verified','original_rows_preserved']){
+    const stale=structuredClone(complete);delete stale.current429_target_capture.target[k];assert.throws(()=>verifyIntegrated(stale));
+  }
   const receipt=JSON.stringify(result);
   const digest=value=>createHash('sha256').update(value).digest('hex');
   const key=Buffer.alloc(32,0x11),keyId='test1',attempt='1';

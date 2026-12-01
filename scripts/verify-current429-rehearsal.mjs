@@ -7,14 +7,17 @@ import {parseJsonValueStream} from './json-value-stream.mjs';
 import {summarizeCurrentWeekCoverage} from './current428-rollback-target.mjs';
 import {current429,readCurrent429Plan} from './current429-forward-qualification-source.mjs';
 
+import {readInspectionReleasePlan} from './current429-forward-qualification-source.mjs';
+import {verifyInspectionReleaseTarget} from './inspection-release-readback.mjs';
 import {verifyInspectionRollbackCapture} from './manager-inspection-rollback-readback.mjs';
 
 const hash=/^[a-f0-9]{64}$/;
 const commit=/^[a-f0-9]{40}$/;
 
-export function verifyCurrent429Result({receipt, candidate, tree, runId, inspectSuccessor=false}) {
+export function verifyCurrent429Result({receipt, candidate, tree, runId, inspectSuccessor=false, integrated=false}) {
   const result=parseJsonValueStream(receipt,'429 rehearsal receipt').at(-1);
-  const plan=readCurrent429Plan();
+  const plan=integrated?readInspectionReleasePlan():readCurrent429Plan();
+  assert.ok(!(integrated&&inspectSuccessor));
   assert.match(candidate,commit);
   assert.equal(result?.source_commit,candidate);
   assert.match(tree,commit,'A verified candidate Git tree is required');
@@ -67,6 +70,7 @@ export function verifyCurrent429Result({receipt, candidate, tree, runId, inspect
   assert.deepEqual(capture.target.current_chicago_week_coverage,schedule);
   assert.equal(schedule.working_coverage,true,'Usable signed Chicago week required');
   assert.equal(Object.hasOwn(capture,'inspection_successor'),inspectSuccessor,'Rehearsal receipt must match the requested scope');
+  if(integrated)verifyInspectionReleaseTarget(capture.target);
   if(inspectSuccessor)verifyInspectionRollbackCapture(capture);
   assert.match(result.completed_at,/^\d{4}-\d\d-\d\dT/);
   return result;
@@ -79,6 +83,6 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).hr
   assert.equal(candidate,process.env.GITHUB_SHA,'The verifier checkout must match the workflow commit');
   verifyCurrent429Result({receipt:readFileSync(process.env.RELEASE_MIGRATION_REHEARSAL_RECEIPT,'utf8'),
     candidate,tree,runId:process.env.GITHUB_RUN_ID,
-    inspectSuccessor:process.env.INSPECTION_ROLLBACK_CAPTURE==='true'});
+    integrated:process.env.INSPECTION_RELEASE_CAPTURE==='true',inspectSuccessor:process.env.INSPECTION_ROLLBACK_CAPTURE==='true'});
   console.log('Verified rollback receipt for the requested migration scope.');
 }

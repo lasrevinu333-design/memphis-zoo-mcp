@@ -65,13 +65,24 @@ export function readCurrent429Plan() {
   return readPinnedPlan('pending-reviewed-sql',refs,current429.sourceCount);
 }
 
-// These two follow the four-reviewed-SQL target and belong only to the
-// nested rollback check. No production plan reads this directory.
+// The rollback-only scope and the integrated release share these two exact inputs.
 export function readInspectionRollbackPlan() {
   return readPinnedPlan('inspections-rollback-sql',[
     ['20261129170000_manager_inspections.sql','ef086ca41e286c2027fc863f835b4e6f1ac5cb6ae27dd1a5a8e0cffbf6cebe27'],
     ['20261129170100_manager_inspection_feedback.sql','c7bbbe047eb2364a0ada74a50096cb5d7f29401d973cdc18664f64d45ce14249'],
   ],433);
+}
+
+// Production and qualification derive the same ordered, byte-bound eight-migration plan.
+export function readInspectionReleasePlan() {
+  const additions=readPinnedPlan('pending-reviewed-sql',[
+    ['20261130160000_insights_selected_test_records.sql','d311aa0457d531e7ffaf9f12e0d0d14ec316129f24c70dcb782775de34c4fca1'],
+    ['20261130160100_manager_inspection_history_pages.sql','ca60ca9351cce47504df80bfb25a18f3d189212b22ca5b4c20a0072b3b5e8df9'],
+  ],435);
+  const pending=Object.freeze([...readCurrent429Plan().pending,...readInspectionRollbackPlan().pending,...additions.pending]);
+  assert.ok(pending.every((row,i)=>i===0||row.version>pending[i-1].version));
+  return Object.freeze({pending,plan_sha256:sha(JSON.stringify(pending.map(({file,version,sha256})=>[file,version,sha256]))),
+    expected_target_ledger_count:current429.sourceCount+pending.length,expected_target_ledger_head:pending.at(-1).version});
 }
 
 // Check the exact backup pins after authenticating and validating the archive.

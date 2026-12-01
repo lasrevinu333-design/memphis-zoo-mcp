@@ -34,4 +34,25 @@ BEGIN
    AND (SELECT sum(cleaning_count) FROM v_insights_cleaning_performance_comparison)=1,'archived and check-only visits excluded from cleaning totals');
  PERFORM fixture_assert(NOT has_function_privilege('anon','public.custodial_named_insights_archive_v1(uuid,text,text,jsonb)','EXECUTE'),'anonymous archive denied');
 END $$;
+-- Mount the named manager RPC with its real service credential check. The
+-- fixture's synthetic credential and selected session exist only in this DB.
+INSERT INTO public.custodial_backend_execution_config(config_key,execution_secret_digest,enabled)
+ VALUES(true,encode(extensions.digest('synthetic-insights-fixture-secret-only','sha256'),'hex'),true);
+INSERT INTO public.ops_manager_managers(manager_id,display_name,active,is_system_principal,roles)
+ VALUES ('00000000-0000-4000-8000-000000000006','Fixture inspector',true,false,array['OPS_MANAGER']);
+SET ROLE service_role;
+DO $$
+DECLARE m uuid:='00000000-0000-4000-8000-000000000006';
+ secret text:='synthetic-insights-fixture-secret-only'; packet jsonb;
+BEGIN
+ packet:=public.custodial_named_insights_archive_v1(m,secret,'preview',jsonb_build_object(
+  'preview_id',gen_random_uuid(),'reason','Review synthetic session','selections',jsonb_build_array(jsonb_build_object(
+   'session_id','00000000-0000-4000-8000-000000000002','session_uuid','TEST-2'))));
+ ASSERT packet->>'state'='PREVIEW';
+ ASSERT public.custodial_named_insights_archive_v1(m,secret,'status',jsonb_build_object(
+   'preview_id',packet->'preview_id','preview_digest',packet->'preview_digest'))=packet;
+ ASSERT (select count(*) from public.v_insights_cleaning_session_facts)=2;
+ ASSERT (select sum(cleaning_count) from public.v_insights_cleaning_performance_comparison)=1;
+END $$;
+RESET ROLE;
 SELECT 'PASS selected archive, stale or foreign refusal, exact readback, replay and original history';

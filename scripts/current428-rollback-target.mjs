@@ -5,7 +5,7 @@ import { NATIVE_TEXT_PRESERVATION_SETTINGS } from './isolated-release-data-prese
 import { CATALOG_RENDERING_SEARCH_PATH, captureCatalogFromSnapshot } from './schema-catalog-readonly-client.mjs';
 import { fingerprintSchemaCatalog } from './schema-fingerprint-catalog.mjs';
 import { readCurrent428PreservedRows, readCurrent428RecoveryDefinitions } from './current428-forward-readback.mjs';
-import { current429, readPrivateForwardQualificationSource, readInspectionRollbackPlan } from './current429-forward-qualification-source.mjs';
+import { current429, readPrivateForwardQualificationSource, readInspectionRollbackPlan, readInspectionReleasePlan } from './current429-forward-qualification-source.mjs';
 import { assertCurrent429CatalogDelta, readCurrent429Registry } from './current429-forward-readback.mjs';
 import { assertVerifiedImmutableBootstrapSource } from './immutable-private-source-bootstrap.mjs';
 
@@ -18,6 +18,8 @@ const uuid = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/;
 const inventory = 'public.custodial_release_authority_restore_inventory';
 const guard = 'trg_custodial_release_authority_restore_inventory_immutable';
 const ledgerSql = 'select version::text,name::text,statements from supabase_migrations.schema_migrations order by version';
+import {checkInspectionReleaseObjects,checkInsightsCatalogDelta,verifyInspectionReleaseTarget} from './inspection-release-readback.mjs';
+
 const stages = new Set([
   'SIGNED_RECONCILIATION', 'RESTORED_BASELINE', 'NORMALIZE_REGISTRY', 'VERIFY_NORMALIZED_CATALOG',
   'APPLY_FORWARD', 'VERIFY_CURRENT_WEEK', 'VERIFY_TARGET', 'ROLLBACK_READBACK',
@@ -233,7 +235,9 @@ export async function captureCurrent428RollbackTarget({client, archive, bootstra
   const source = readPrivateForwardQualificationSource(archive);
   const is429=source.archive_digest===current429.archiveDigest;
   const inspectSuccessor=process.env.INSPECTION_ROLLBACK_CAPTURE==='true';
-  if(inspectSuccessor){
+  const integrated=process.env.INSPECTION_RELEASE_CAPTURE==='true';
+  assert.ok(!(integrated&&inspectSuccessor));
+  if(inspectSuccessor||integrated){
     assert.ok(is429);
     assert.equal(process.env.PRIVATE_REHEARSAL_SECONDARY_VM,'true');
     assert.equal(process.env.PRIVATE_CURRENT429_FORWARD_CAPTURE,'true');
@@ -430,6 +434,43 @@ export async function captureCurrent428RollbackTarget({client, archive, bootstra
       };
       verifyInspectionRollbackCapture({target,inspection_successor:inspectionSuccessor});
     }
+    if(integrated){
+      stage='INSPECTIONS_FORWARD';
+      const plan=readInspectionReleasePlan();
+      assert.equal(target.catalog.fingerprint,inspectionStages.sourceCatalog);
+      assert.equal(target.ledger_sha256,inspectionStages.sourceLedger);
+      await query("select pg_catalog.set_config('search_path',$1,true)",[CATALOG_RENDERING_SEARCH_PATH]);
+      const inventoryBefore=await readInspectionRestoreInventory(query,'before');
+      let inspectionBaseline;
+      for(const migration of plan.pending.slice(source.pending.length)){
+        await applyMigration(migration);
+        if(migration.version===readInspectionRollbackPlan().expected_target_ledger_head){
+          const measured=await catalog(true);
+          assert.equal(measured.fingerprint,inspectionStages.targetCatalog);
+          inspectionBaseline=measured.snapshot;
+          const staged=(await query(ledgerSql)).rows;
+          assert.equal(stableJsonFileSha256(staged),inspectionStages.targetLedger);
+          measureInspectionReplayManifest(beforeLedger.slice(-17),staged.slice(afterLedger.length));
+        }
+      }
+      stage='INSPECTIONS_TARGET';
+      await query("select pg_catalog.set_config('search_path',$1,true)",[CATALOG_RENDERING_SEARCH_PATH]);
+      assert.deepEqual(await readInspectionRestoreInventory(query,'after'),inventoryBefore);
+      await checkInspectionReleaseObjects(query);
+      const ledger=(await query(ledgerSql)).rows;
+      assert.deepEqual(ledger,beforeLedger.concat(plan.pending.map(({version,file,sql})=>({version,name:file.slice(15,-4),statements:[sql]}))));
+      await context();
+      assert.deepEqual(await data(),initial.data);
+      assert.deepEqual(await readCurrentWeek(query,{requireVersion2:true}),weekAfter);
+      await readReconciliation();
+      const measured=await catalog(true);
+      checkInsightsCatalogDelta(inspectionBaseline,measured.snapshot);
+      delete measured.snapshot;
+      target={...target,ledger_count:ledger.length,ledger_head:ledger.at(-1).version,
+        ledger_sha256:stableJsonFileSha256(ledger),catalog:measured,
+        inspection_release_objects_verified:true,inspection_inventory_verified:true,original_rows_preserved:true};
+      verifyInspectionReleaseTarget(target);
+    }
     source.assertCurrent();
   } catch (error) {
     failure = {error, stage, version};
@@ -463,7 +504,7 @@ export async function captureCurrent428RollbackTarget({client, archive, bootstra
     });
   }
   return Object.freeze({scope: is429?'isolated_current429_rollback_target':'isolated_current428_rollback_target', archive_digest: source.archive_digest,
-    ...(is429?{plan_sha256:source.plan_sha256}:{}),
+    ...(is429?{plan_sha256:integrated?readInspectionReleasePlan().plan_sha256:source.plan_sha256}:{}),
     ...(inspectSuccessor?{inspection_successor:Object.freeze(inspectionSuccessor)}:{}),
     target: Object.freeze(target), application_tables_preserved: initial.data.tables,
     rollback_verified: true, runtime_admission: false, production_written: false});

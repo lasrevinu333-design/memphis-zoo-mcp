@@ -16,6 +16,7 @@ on:
           - full_candidate
           - backup_only
           - inspection_rollback
+          - inspection_release
           - target_capture
           - reviewed_target_capture
       reviewed_disposition_sha256:
@@ -76,13 +77,13 @@ concurrency:
 jobs:
   rehearse:
     if: >-
-      ${{ (!inputs.use_secondary_drive_vm && inputs.rehearsal_scope != 'inspection_rollback') ||
+      ${{ (!inputs.use_secondary_drive_vm && inputs.rehearsal_scope != 'inspection_rollback' && inputs.rehearsal_scope != 'inspection_release') ||
       (inputs.use_secondary_drive_vm && github.repository == 'lasrevinu333-design/memphis-zoo-mcp' &&
        github.actor == 'lasrevinu333-design' && github.triggering_actor == github.actor &&
        github.ref == 'refs/heads/codex/custodial-429-rehearsal-preparation' &&
        github.run_attempt == '1' && inputs.backup_run_id == '46469424669' &&
        inputs.current429_candidate_commit == github.sha &&
-       (inputs.rehearsal_scope == 'backup_only' || (inputs.rehearsal_scope == 'inspection_rollback' && !inputs.deploy_current429_if_verified)) &&
+       (inputs.rehearsal_scope == 'backup_only' || inputs.rehearsal_scope == 'inspection_release' || (inputs.rehearsal_scope == 'inspection_rollback' && !inputs.deploy_current429_if_verified)) &&
        inputs.official_local_storage_provider && inputs.private_current429_forward_capture &&
        !inputs.private_current428_forward_capture && !inputs.private_context_cost_diagnostic_only) }}
     runs-on: ${{ inputs.use_secondary_drive_vm && 'custodial-foundation-isolated' || 'ubuntu-24.04' }}
@@ -129,7 +130,8 @@ jobs:
       - name: Verify, independently restore, and attack the production snapshot
         shell: bash
         env:
-          REHEARSAL_SCOPE: ${{ inputs.rehearsal_scope == 'inspection_rollback' && 'backup_only' || inputs.rehearsal_scope || 'full_candidate' }}
+          REHEARSAL_SCOPE: ${{ (inputs.rehearsal_scope == 'inspection_rollback' || inputs.rehearsal_scope == 'inspection_release') && 'backup_only' || inputs.rehearsal_scope || 'full_candidate' }}
+          INSPECTION_RELEASE_CAPTURE: ${{ inputs.rehearsal_scope == 'inspection_release' }}
           INSPECTION_ROLLBACK_CAPTURE: ${{ inputs.rehearsal_scope == 'inspection_rollback' }}
           OFFICIAL_LOCAL_STORAGE_PROVIDER: ${{ inputs.official_local_storage_provider }}
           PRIVATE_CONTEXT_COST_DIAGNOSTIC_ONLY: ${{ inputs.private_context_cost_diagnostic_only }}
@@ -412,6 +414,7 @@ jobs:
           path: ${{ runner.temp }}/current429-vm-receipt
       - name: Verify the VM receipt and sign on the hosted runner
         env:
+          INSPECTION_RELEASE_CAPTURE: ${{ inputs.rehearsal_scope == 'inspection_release' }}
           INSPECTION_ROLLBACK_CAPTURE: ${{ inputs.rehearsal_scope == 'inspection_rollback' }}
           RELEASE_REHEARSAL_ATTESTATION_SIGNING_KEY: ${{ secrets.RELEASE_REHEARSAL_ATTESTATION_SIGNING_KEY }}
           RELEASE_REHEARSAL_ATTESTATION_SIGNING_KEY_ID: ${{ vars.RELEASE_REHEARSAL_ATTESTATION_SIGNING_KEY_ID }}
@@ -437,7 +440,7 @@ jobs:
     if: >-
       ${{ !cancelled() && needs.rehearse.result == 'success' &&
       (!inputs.use_secondary_drive_vm || needs.sign_current429_vm.result == 'success') &&
-      inputs.rehearsal_scope == 'backup_only' && inputs.private_current429_forward_capture && inputs.deploy_current429_if_verified }}
+      (inputs.rehearsal_scope == 'backup_only' || (inputs.use_secondary_drive_vm && inputs.rehearsal_scope == 'inspection_release')) && inputs.private_current429_forward_capture && inputs.deploy_current429_if_verified }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -454,9 +457,10 @@ jobs:
         with:
           name: production-backup-migration-rehearsal-${{ github.run_id }}
           path: ${{ runner.temp }}/current429-signed-rehearsal
-      - name: Verify signed rehearsal and apply the exact four SQL changes
+      - name: Verify signed rehearsal and apply the selected SQL plan
         shell: bash
         env:
+          INSPECTION_RELEASE_CAPTURE: ${{ inputs.rehearsal_scope == 'inspection_release' }}
           CURRENT429_PRODUCTION_APPLY: ${{ inputs.deploy_current429_if_verified }}
           CURRENT429_EXPECTED_CANDIDATE: ${{ inputs.current429_candidate_commit }}
           CURRENT429_PROJECT_CONFIRMATION: rqquvtjdmugpigbndmne
