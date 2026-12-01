@@ -234,7 +234,13 @@ try {
     assert.equal(jobs.rows[0].n,2);
     await page.goto(origin+'/Engine/operational-insights.html');
     await page.locator('#tab-inspections').click();
-    await page.waitForFunction(()=>document.querySelector('#inspections-list')?.textContent.includes('Wipe the mirror edge'));
+    const details=page.locator('[data-inspection-detail]');
+    await details.first().waitFor();
+    const rowCount=await details.count();assert.ok(rowCount>=3);
+    for(let remaining=rowCount;remaining>0;remaining--){
+      assert.equal(await details.count(),remaining);await details.first().click();
+      await page.waitForFunction(n=>document.querySelectorAll('[data-inspection-detail]').length===n,remaining-1);
+    }
     const summary=await page.locator('#inspection-summary').innerText();
     assert.ok(!/average|mean|out of 10|\/10|%/i.test(summary),summary);
     const history=await page.locator('#inspections-list').textContent();

@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import express from 'express';
+import {createMessagingRouter} from '../../../src/messaging-api.js';
 
 // Exercise the shipped employee bundle with a local transport fixture. Its input
 // comes from the message and recipient receipt written by the real SQL worker.
@@ -33,6 +35,35 @@ export async function verifyEmployeeFeedbackDisplay({ browser, pool, android, pu
     role:'employee', identity_source:'device_assignment', canonical_device_id:device };
   const thread = { thread_id:message.thread_id, thread_title, thread_type, viewer_can_send:true, unread_count:1,
     last_message_body:message.body, last_message_at:message.sent_at, last_sender_name:message.sender_display_name };
+  // Use both real Messenger read modes against the rows the worker wrote.
+  // Only the synthetic principal resolver is supplied by this fixture.
+  const managerId='fb000000-0000-4000-8000-000000000001';
+  let principal=managerId;
+  const endpoint=express();
+  endpoint.use(createMessagingRouter({
+    requireDeviceAccess(req,_res,next){req.memphisAuth={manager_id:managerId,device_id:'fixture-reader',roles:['OPS_MANAGER']};next();},
+    runRpc:async name=>{assert.equal(name,'msg_ensure_ops_manager_user');return {msg_user_id:principal};},
+    runReadOnlySql:async sql=>(await pool.query(sql)).rows,
+  }));
+  const server=await new Promise(resolve=>{const running=endpoint.listen(0,'127.0.0.1',()=>resolve(running));});
+  try{
+    const base='http://127.0.0.1:'+server.address().port;
+    async function read(path){
+      const res=await fetch(base+path);const body=await res.json();assert.equal(res.status,200,JSON.stringify(body));return body.data;
+    }
+    const messages='/thread/'+message.thread_id+'/messages', updates='/thread/'+message.thread_id+'/updates?after=2000-01-01&after_id='+managerId+'&wait_ms=1';
+    for(const member of [false,true]){
+      principal=member?recipient_id:managerId;
+      const list=(await read('/threads')).find(row=>row.thread_id===message.thread_id);
+      assert.ok(list);assert.notEqual(list.last_message_body,expectedBody);
+      if(member)assert.equal(list.last_message_body,'You have a new Memphis message.');
+      else assert.notEqual(list.last_message_id,message.id);
+      for(const path of [messages,updates]){
+        const recorded=(await read(path)).find(row=>row.id===message.id);
+        if(member)assert.equal(recorded?.body,expectedBody);else assert.equal(recorded,undefined);
+      }
+    }
+  }finally{await new Promise(resolve=>server.close(resolve));}
   const context = await browser.newContext({ viewport:{width:390,height:844}, serviceWorkers:'block' });
   try {
     const page = await context.newPage();

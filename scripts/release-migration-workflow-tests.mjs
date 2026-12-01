@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { createHash } from "node:crypto";
 import { assertReleaseWorkflowSource } from "./release-migration-workflow-preflight.mjs";
-import { readMigrationReplayPlan,inspectionReplayManifestSha256 } from "./migration-replay-order.mjs";
+import { readMigrationReplayPlan,inspectionReplayManifestSha256,inspectionReleaseManifestSha256 } from "./migration-replay-order.mjs";
 import { bindExistingPostgresForwardSources } from "./production-forward-source.mjs";
 import { SCHEMA_CATALOG_NAMES, fingerprintSchemaCatalog } from "./schema-fingerprint-catalog.mjs";
 
@@ -20,10 +20,10 @@ if(process.argv.includes('--private-schema-owner-preflight-only')){
 }
 function check(name,action){action();cases.push(name);}
 const captureState=JSON.parse(readFileSync(join(checkout,'release/production-migration-state.json')));
-if(readMigrationReplayPlan(checkout).manifestSha256===inspectionReplayManifestSha256 &&
+if([inspectionReleaseManifestSha256,inspectionReplayManifestSha256].includes(readMigrationReplayPlan(checkout).manifestSha256) &&
    captureState.source_binding.source_replay_manifest_sha256==='84ac9ee339abf929a2d50c411b0c69b4cb05699f71fa13ee9ddb17606cd5dabe'){
  check('candidate with additional SQL rejects the previous signed release target',()=>{
-  assert.throws(()=>assertReleaseWorkflowSource(checkout),/capture covers 311 migrations; the candidate contains 330/);
+  assert.throws(()=>assertReleaseWorkflowSource(checkout),/capture covers 311 migrations; the candidate contains (?:330|332)/);
  });
  const {withCaptured311ReleaseFixture}=await import('./fixtures/captured311-release.mjs');
  await withCaptured311ReleaseFixture(checkout,runCapturedWorkflowTests);

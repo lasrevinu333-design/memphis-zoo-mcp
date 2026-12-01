@@ -24,13 +24,15 @@ const catalog=read('src/completion-taxonomy-v1.json').trim();
 const taxDigest=createHash('sha256').update(catalog).digest('hex');
 const fixtureDb = [
   fixture('schema'),
+  'create table custodial_dr.restore_control(singleton boolean primary key,authority_generation bigint,mutations_paused boolean); insert into custodial_dr.restore_control values(true,1,false);',
+  originalFunction(migration('20260827150000_disaster_recovery_global_mutation_fence'),'custodial_dr.acquire_application_mutation_fence'),
   originalFunction(migration('20261031125902_approved_manual_native_operations'),'public.custodial_action_actor_v1'),
   originalFunction(migration('20261101044239_custodial_cohort_places_feedback'),'custodial_leadership_private.assert_scoped_cohort_actor_v1'),
   originalFunction(migration('20261101034931_custodial_completion_evidence_cohort_read'),'custodial_leadership_private.completion_evidence_v1'),
   originalFunction(migration('20260925015905_oc24_completion_selection_normalization'),'public.custodial_oc24_service_trim'),
   originalFunction(migration('20261003120000_completion_taxonomy_evidence'),'public.custodial_completion_assert_taxonomy'),
   "insert into public.custodial_completion_taxonomy_versions values('COMP011-20261003-v1','"+taxDigest+"',$fixturecatalog$"+catalog+"$fixturecatalog$::jsonb);",
-  migration('20261129170000_manager_inspections'), fixture('seed'),
+  migration('20261129170000_manager_inspections'), migration('20261130160100_manager_inspection_history_pages'), fixture('seed'),
 ].join('\n');
 
 if (process.argv[2]==='--print-bootstrap') {

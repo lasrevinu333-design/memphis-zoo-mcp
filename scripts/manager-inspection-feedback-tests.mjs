@@ -73,6 +73,7 @@ function inspectionMessengerBrowserBootstrap() {
     set check_function_bodies=off;
     ${tableNames.filter(n=>!overlap.has(n)).map(createTable).join('\n')}
     ${sharedDefs.join('\n')}
+    ${read('supabase/migrations/20261122145828_custodial_messenger_direct_open_v82.sql').match(/^alter table public\.msg_thread_visibility add column list_reopened [^;]+;/m)[0]}
     alter table public.employees add column employee_code text;
     update public.employees set employee_code='EMP031' where id=${q(employee)};
     create function custodial_leadership_private.messaging_account_active(uuid,uuid) returns boolean language sql as 'select false';

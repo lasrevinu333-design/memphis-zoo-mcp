@@ -4,6 +4,7 @@ const apiRoutines = [
   'msg_set_memphis_thread_context_for_turn',
   'custodial_manager_inspection_v1',
   'custodial_inspection_feedback_job_v1',
+  'custodial_named_insights_archive_v1',
 ];
 
 // Used by the API dependency probe and the database integration test. This only reads the catalog.
@@ -19,6 +20,18 @@ where has_function_privilege(caller, to_regprocedure(signature), 'EXECUTE')
     where role_name <> caller and has_function_privilege(role_name, to_regprocedure(signature), 'EXECUTE')
   )
 )`;
+
+export const insightsDependencyReadinessSql = `(select
+  (select count(*)=2 from (values
+    ('public.custodial_named_insights_archive_v1(uuid,text,text,jsonb)','service_role'),
+    ('public.custodial_leadership_insights_archive_v1(uuid,uuid,text,text,jsonb)','static_weekly_control_plane')
+  ) f(signature,caller) where has_function_privilege(caller,to_regprocedure(signature),'EXECUTE')
+    and not exists(select from unnest(array['anon','authenticated','custodial_application_reader','static_weekly_release_operator','service_role','static_weekly_control_plane']) r
+      where r<>caller and has_function_privilege(r,to_regprocedure(signature),'EXECUTE')))
+  and (select count(*)=2 from unnest(array['public.v_insights_cleaning_session_facts','public.v_insights_cleaning_performance_comparison']) v
+    where has_table_privilege('service_role',to_regclass(v),'SELECT') and not exists(
+      select from unnest(array['anon','authenticated','custodial_application_reader','static_weekly_release_operator','static_weekly_control_plane']) r
+      where has_table_privilege(r,to_regclass(v),'SELECT'))))`;
 
 // Only the authenticated release monitor runs the operational day reader.
 // Early on Monday the active service day can still be the preceding Sunday.
@@ -53,7 +66,8 @@ export async function releasePostgrestReady({url, key, fetchImpl = fetch}) {
     });
     if (!response.ok) return false;
     const {paths} = await response.json();
-    return apiRoutines.every(name => !!paths?.['/rpc/'+name]?.post);
+    return apiRoutines.every(name => !!paths?.['/rpc/'+name]?.post) &&
+      ['v_insights_cleaning_session_facts','v_insights_cleaning_performance_comparison'].every(name=>!!paths?.['/'+name]?.get);
   } catch {
     return false;
   }

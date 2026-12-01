@@ -44,7 +44,9 @@ export function installManagerInspectionRoutes(app, { requireInspectionManager, 
         if (result.found !== true || !result.receipt?.id) throw fail(503);
       }
       if (action === 'history' && !Array.isArray(result.history)) throw fail(503);
-      const data = action === 'history' ? result.history : action === 'lookup' ? result.receipt : result;
+      if (action === 'page' && (!Array.isArray(result.history) || !Object.hasOwn(result,'next_cursor'))) throw fail(503);
+      if (action === 'detail' && !result.record) throw fail(404);
+      const data = action === 'detail' ? result.record : action === 'history' ? result.history : action === 'lookup' ? result.receipt : result;
       if (input.operation_id && data.id !== input.operation_id.toLowerCase()) throw fail(503);
       if (input.location_score !== undefined &&
           (data.location_score !== input.location_score || data.score !== input.location_score || data.score_scale !== 10)) throw fail(503);
@@ -57,6 +59,8 @@ export function installManagerInspectionRoutes(app, { requireInspectionManager, 
   app.get(base + '/options', handle('options'));
   app.get(base + '/context', handle('context'));
   app.get(base + '/history', handle('history'));
+  app.get(base + '/history/page', handle('page'));
+  app.get(base + '/history/detail', handle('detail'));
   app.get(base + '/summary', handle('summary'));
   app.get(base + '/receipt', handle('lookup'));
   app.post(base + '/preview', handle('preview'));

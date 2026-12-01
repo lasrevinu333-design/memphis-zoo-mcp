@@ -1,10 +1,15 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import {resolve} from 'node:path';
+import {pathToFileURL} from 'node:url';
 import {performance} from 'node:perf_hooks';
 const {default:express}=await import('express');
 const {createMessagingRouter}=await import('../src/messaging-api.js');
 const {createMemphisResponder,assertMemphisReadOnlyOperationalTool}=await import('../src/memphis-ai.js');
-const {createMessageHistory}=await import('../../frontend/mobile/src/chatscope/message-history.mjs');
+const frontend=process.env.CUSTODIAL_FRONTEND_SOURCE
+  ? pathToFileURL(resolve(process.env.CUSTODIAL_FRONTEND_SOURCE)+'/')
+  : new URL('../../frontend/',import.meta.url);
+const {createMessageHistory}=await import(new URL('mobile/src/chatscope/message-history.mjs',frontend));
 const U='10000000-0000-4000-8000-000000000001', T='20000000-0000-4000-8000-000000000001', M='30000000-0000-4000-8000-000000000001';
 const results=[];
 async function check(id,fn){const start=performance.now();try{const details=await fn();results.push({id,status:'PASS',details,ms:performance.now()-start});}catch(e){results.push({id,status:'FAIL',error:e.message,ms:performance.now()-start});}}

@@ -109,6 +109,7 @@ let splitIdentity;
 if (split) {
   assert.equal(health.current429_callers_ready, true);
   assert.equal(health.manager_inspection_callers_ready, true);
+  assert.equal(health.insights_dependencies_ready, true);
   assert.equal(health.current_week_schedule_ready, true, 'Published Schedule is unavailable for the current Chicago week or active service day');
   assert.equal(schedulerReady.data?.initial_fill_ready, true);
   assert.equal(schedulerReady.release_identity?.deployment_fingerprint, schemaTarget.deploymentFingerprint);

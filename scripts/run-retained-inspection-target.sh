@@ -74,9 +74,9 @@ node --input-type=module <<'NODE'
 import assert from 'node:assert/strict';
 import {readTargetCaptureSourceClosure} from './scripts/release-migration-target-capture.mjs';
 const closure = readTargetCaptureSourceClosure(process.cwd());
-assert.equal(closure.canonical_source_count, 330);
-assert.equal(closure.pending.length, 196);
-assert.equal(closure.canonical_replay_manifest_sha256, 'ee444398b9b6600264d123d98a0c95d59b53257074fc2f774ef8da506022e65c');
+assert.equal(closure.canonical_source_count, 332);
+assert.equal(closure.pending.length, 198);
+assert.equal(closure.canonical_replay_manifest_sha256, 'af2fd8c0edea186f609d5629cd4a4fce847b5f3a0bc5af8b4369524a97a0cd14');
 NODE
 test -z "$(git status --porcelain)"
 
@@ -114,7 +114,7 @@ openssl x509 -in scripts/inspection-report-recipient.pem -noout -checkend 3600
 install_deps
 test -z "$(git status --porcelain)"
 if [[ "$action" == preflight ]]; then
-  printf 'Preflight passed. Candidate %s, archive tools %s, backup %s, 330 source files, 196 pending migrations.\n' "$GITHUB_SHA" "$controller" "$BACKUP_RUN_ID"
+  printf 'Preflight passed. Candidate %s, archive tools %s, backup %s, 332 source files, 198 pending migrations.\n' "$GITHUB_SHA" "$controller" "$BACKUP_RUN_ID"
   exit 0
 fi
 : "${BACKUP_ENCRYPTION_PASSPHRASE:?}" "${RESTORE_ARCHIVE_VERIFY_KEY:?}" "${RESTORE_ARCHIVE_VERIFY_KEY_ID:?}"
@@ -255,8 +255,8 @@ if [[ "$capture_status" != 0 ]]; then
 fi
 jq -e --arg commit "$GITHUB_SHA" --arg tree "$(git -C "$candidate" rev-parse 'HEAD^{tree}')" --arg archive "$expected_archive" '
   .candidate_commit == $commit and .candidate_tree == $tree and .archive_digest == $archive and
-  .canonical_source_count == 330 and .canonical_replay_manifest_sha256 == "ee444398b9b6600264d123d98a0c95d59b53257074fc2f774ef8da506022e65c" and
-  .source_ledger_count == 235 and (.applied|length) == 196 and .target_ledger_count == 431 and
+  .canonical_source_count == 332 and .canonical_replay_manifest_sha256 == "af2fd8c0edea186f609d5629cd4a4fce847b5f3a0bc5af8b4369524a97a0cd14" and
+  .source_ledger_count == 235 and (.applied|length) == 198 and .target_ledger_count == 433 and
   .rollback_verified == true and .committed == false and .production_authorized == false and
   .candidate_migration_admission == false and .runtime_admission == false and .full_rehearsal_attestation == false
 ' "$work/production-migration-target-capture.json" >/dev/null

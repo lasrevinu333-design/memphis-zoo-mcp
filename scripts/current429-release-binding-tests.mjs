@@ -11,12 +11,12 @@ import {buildRecordingPlan} from '../src/production-release-deployment-recorder.
 import {assertSchemaAlignment} from '../src/schema-transition.js';
 
 const candidateCommit = 'c'.repeat(40), candidateTree = 'd'.repeat(40);
-const ledger = Array.from({length:433}, (_, i) => ({version:String(i+1).padStart(14,'0'),name:'synthetic',statements:['select 1']}));
+const ledger = Array.from({length:current429DeploymentPlan.ledger_count}, (_, i) => ({version:String(i+1).padStart(14,'0'),name:'synthetic',statements:['select 1']}));
 ledger.at(-1).version = current429DeploymentPlan.ledger_head;
-const target={checked_routine_and_grant_delta:true,recovery_inventory_exact:true,event_guards_preserved:true,
+const target={inspection_release_objects_verified:true,inspection_inventory_verified:true,original_rows_preserved:true,checked_routine_and_grant_delta:true,recovery_inventory_exact:true,event_guards_preserved:true,
   current_chicago_week_coverage:{working_coverage:true},
   catalog:{fingerprint:'a'.repeat(64),counts:{functions:4}},
-  ledger_count:433,ledger_head:ledger.at(-1).version,ledger_sha256:stableJsonFileSha256(ledger)};
+  ledger_count:current429DeploymentPlan.ledger_count,ledger_head:ledger.at(-1).version,ledger_sha256:stableJsonFileSha256(ledger)};
 const authorization={candidate_commit:candidateCommit,candidate_tree:candidateTree,
   archive_digest:current429DeploymentPlan.archive_digest,plan_sha256:current429DeploymentPlan.plan_sha256,
   rollback_verified:true,target};
@@ -134,8 +134,9 @@ test('PostgREST readiness reads the intended project and requires each Custodial
   const key='synthetic-service-role';
   const url='https://rqquvtjdmugpigbndmne.supabase.co';
   const paths=Object.fromEntries(['custodial_feedback_create_current_employee','custodial_assign_employee_device_at_epoch',
-    'msg_set_memphis_thread_context_for_turn','custodial_manager_inspection_v1','custodial_inspection_feedback_job_v1']
+    'msg_set_memphis_thread_context_for_turn','custodial_manager_inspection_v1','custodial_inspection_feedback_job_v1','custodial_named_insights_archive_v1']
     .map(name=>['/rpc/'+name,{post:{}}]));
+  for(const name of ["v_insights_cleaning_session_facts","v_insights_cleaning_performance_comparison"])paths["/"+name]={get:{}};
   let reads=0;
   const fetchImpl=async (target,options)=>{
     reads++;
@@ -154,7 +155,7 @@ test('PostgREST readiness reads the intended project and requires each Custodial
     assert.equal(await releasePostgrestReady({url,key,fetchImpl}),false,route);
     paths[route] = entry;
   }
-  assert.equal(reads,6);
+  assert.equal(reads,1+Object.keys(paths).length);
 });
 
 test('a signed recent Render API readback must match both currently reviewed deployment IDs',async()=>{

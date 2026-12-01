@@ -11,7 +11,7 @@ import { installManagerHeldEventCorrectionRoutes } from "./manager-held-event-co
 import "dotenv/config";
 import { createHash, createHmac, randomUUID, timingSafeEqual } from "crypto";
 import express from "express";
-import { currentWeekScheduleReadinessSql, inspectionCallerReadinessSql, releasePostgrestReady } from "./current429-rpc-readiness.js";
+import { currentWeekScheduleReadinessSql, inspectionCallerReadinessSql, insightsDependencyReadinessSql, releasePostgrestReady } from "./current429-rpc-readiness.js";
 import { setAllowedCorsOrigin, requireHealthDiagnostics, healthResponse, releaseMonitorAuthority, isReleaseMonitorRequest } from "./security-http-boundaries.js";
 import { createGeneralJsonMiddleware, createGeneralUrlencodedMiddleware } from "./request-json-parser.js";
 import { parse as parseAttendanceDocument } from "parse5";
@@ -2638,6 +2638,7 @@ async function serveHealthDependencies(req, res) {
           and not coalesce(has_function_privilege('authenticated',to_regprocedure(signature),'EXECUTE'),false)
         ) as current429_callers,
         ${inspectionCallerReadinessSql} as manager_inspection_callers,
+        ${insightsDependencyReadinessSql} as insights_dependencies,
         ${releaseMonitor ? currentWeekScheduleReadinessSql + ' as current_week_schedule_ready,' : ''}
         (select count(*)::int from public.operational_notification_jobs where status in ('pending','leased')) as notification_backlog,
         (select count(*)::int from public.operational_notification_jobs where status = 'dead') as notification_dead_letters,
@@ -2665,6 +2666,7 @@ async function serveHealthDependencies(req, res) {
       "worker_claim_rpc",
       "current429_callers",
       "manager_inspection_callers",
+      "insights_dependencies",
     ].every((key) => dependencies[key] === true);
     const readAuthorityReady = dependencies.transaction_read_only === true
       && dependencies.dedicated_reader_member === true
@@ -2685,6 +2687,7 @@ async function serveHealthDependencies(req, res) {
       read_authority_ready: readAuthorityReady,
       required_schema_present: requiredSchemaPresent,
       current429_callers_ready: dependencies.current429_callers === true,
+      insights_dependencies_ready: dependencies.insights_dependencies === true,
       manager_inspection_callers_ready: dependencies.manager_inspection_callers === true,
       ...(releaseMonitor ? {current_week_schedule_ready: dependencies.current_week_schedule_ready === true} : {}),
       release_canary: {

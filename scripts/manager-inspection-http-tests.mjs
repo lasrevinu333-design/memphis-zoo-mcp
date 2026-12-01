@@ -86,6 +86,15 @@ test('history returns the existing list envelope and summary accepts the same po
   assert.equal(response.headers.get('cache-control'),'no-store');assert.deepEqual((await response.json()).data,rpcResult);
   assert.equal(calls.at(-1).args.p_action,'summary');
 });
+test('paged history and detail use the authenticated operation and a microsecond cursor',async()=>{
+  const cursor='2026-11-30T09:01:02.345678Z,'+location+',true';
+  rpcResult={history:[{id:key,legacy:false}],next_cursor:null};
+  const page=await send('/history/page?cursor='+encodeURIComponent(cursor)+'&limit=5');
+  assert.deepEqual((await page.json()).data,rpcResult);assert.equal(calls.at(-1).args.p_input.cursor,cursor);
+  assert.equal((await send('/history/page?cursor=invalid')).status,422);
+  rpcResult={record:receipt};assert.deepEqual((await (await send('/history/detail?id='+key+'&legacy=false')).json()).data,receipt);
+  rpcResult={record:null};assert.equal((await send('/history/detail?id='+key+'&legacy=false')).status,404);
+});
 test('private companion validates the same inputs and requires CSRF on preview and save',()=>{
   for(const action of ['inspection_preview','inspection_submit']){
     assert.equal(recordOperationRequiresCsrf(action,body),true);

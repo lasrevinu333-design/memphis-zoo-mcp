@@ -162,3 +162,32 @@ begin
  assert result='{"found":false}';
 end $$;
 rollback;
+
+begin;
+-- Exact keyset ordering across equal timestamps and both inspection generations.
+do $$
+declare packet jsonb; cursor_value text; seen text[]:='{}'; entry jsonb; identity text; pages int:=0; stamp timestamptz:='2026-01-01 00:00:00.123456+00'; expected int;
+begin
+ insert into public.cleaning_inspections(id,inspected_at,location_id,notes)
+ select md5('paging'||i)::uuid,stamp,fixture_inspection_id(21),repeat('long original note ',100)
+ from generate_series(1,601) i;
+ insert into public.cleaning_inspections(id,inspected_at,location_id) select n.id,n.inspected_at,n.location_id
+ from custodial_leadership_private.manager_inspection_results n where n.location_id=fixture_inspection_id(21) limit 1;
+ select count(*) into expected from (
+ select id from public.cleaning_inspections where location_id=fixture_inspection_id(21) union all
+ select id from custodial_leadership_private.manager_inspection_results where location_id=fixture_inspection_id(21)) all_rows;
+ loop
+  packet:=fixture_named('page',jsonb_strip_nulls(jsonb_build_object('location_id',fixture_inspection_id(21),'cursor',cursor_value,'limit',25)));
+  assert octet_length(packet::text)<100000 and jsonb_array_length(packet->'history')<=25;
+  for entry in select * from jsonb_array_elements(packet->'history') loop
+   identity:=(entry->>'id')||':'||(entry->>'legacy');
+   assert not(identity=any(seen)) and not (entry ? 'notes') and entry->>'summary_only'='true';
+   seen:=array_append(seen,identity);
+  end loop;
+  pages:=pages+1;cursor_value:=packet->>'next_cursor';exit when cursor_value is null;assert pages<100;
+ end loop;
+ assert cardinality(seen)=expected and cardinality(seen)>600;
+ packet:=fixture_named('detail',jsonb_build_object('id',md5('paging1')::uuid,'legacy','true'));
+ assert packet#>>'{record,notes}'=repeat('long original note ',100);
+end $$;
+rollback;

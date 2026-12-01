@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import vm from 'node:vm';
-import { currentWeekScheduleReadinessSql, inspectionCallerReadinessSql } from '../src/current429-rpc-readiness.js';
+import { currentWeekScheduleReadinessSql, insightsDependencyReadinessSql, inspectionCallerReadinessSql } from '../src/current429-rpc-readiness.js';
 import {requireHealthDiagnostics,healthResponse,isReleaseMonitorRequest} from '../src/security-http-boundaries.js';
 import { publicOperationsDashboard } from '../src/public-operations-viewer.js';
 import { publicDashboardDetails } from '../src/public-dashboard-details.js';
@@ -24,7 +24,7 @@ function between(start, end) {
   return source.slice(from, to);
 }
 const context = vm.createContext({
-  inspectionCallerReadinessSql, currentWeekScheduleReadinessSql,
+  insightsDependencyReadinessSql,inspectionCallerReadinessSql, currentWeekScheduleReadinessSql,
   createHash, readFileSync, existsSync, readdirSync, dirname, join, relative, fileURLToPath, resolveActiveReleaseSchemaTarget,
   process: { env: { NODE_ENV: 'test', RENDER_GIT_COMMIT: fixtureCommit } },
   console: { error() {} },
@@ -53,7 +53,7 @@ const context = vm.createContext({
       database_reachable: true, transaction_read_only: state.readerReady, dedicated_reader_member: state.readerReady,
       reader_role_restricted: state.readerReady, sessions_table: true, messages_table: true,
       notification_outbox_table: true, message_audit_table: true, exact_finish_rpc: true,
-      manager_messaging_rpc: true, worker_claim_rpc: true, current429_callers: true, manager_inspection_callers: true, notification_backlog: 0,
+      manager_messaging_rpc: true, worker_claim_rpc: true, current429_callers: true, insights_dependencies: true, manager_inspection_callers: true, notification_backlog: 0,
       current_week_schedule_ready: sql.includes('public.custodial_memphis_schedule_day(') ? state.weekReady : undefined,
       notification_dead_letters: 0, expired_worker_leases: 0,
     }];

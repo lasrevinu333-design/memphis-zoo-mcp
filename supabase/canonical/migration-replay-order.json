@@ -1336,6 +1336,14 @@
         {
           "name": "20261129170100_manager_inspection_feedback.sql",
           "sha256": "c7bbbe047eb2364a0ada74a50096cb5d7f29401d973cdc18664f64d45ce14249"
+        },
+        {
+          "name": "20261130160000_insights_selected_test_records.sql",
+          "sha256": "d311aa0457d531e7ffaf9f12e0d0d14ec316129f24c70dcb782775de34c4fca1"
+        },
+        {
+          "name": "20261130160100_manager_inspection_history_pages.sql",
+          "sha256": "ca60ca9351cce47504df80bfb25a18f3d189212b22ca5b4c20a0072b3b5e8df9"
         }
       ]
     }

@@ -1,4 +1,4 @@
-import {readMigrationReplayPlan,inspectionReplayPredecessor,inspectionReplayManifestSha256} from '../migration-replay-order.mjs';
+import {readMigrationReplayPlan,inspectionReplayPredecessor,inspectionReplayManifestSha256,inspectionReleaseManifestSha256} from '../migration-replay-order.mjs';
 import {restoreBasecampCiProofSource} from './basecamp-ci-input-successor.mjs';
 // Exact test-only projection. It does not execute SQL or admit a native release.
 import assert from 'node:assert/strict';
@@ -20,7 +20,7 @@ export function restoreReminderHistoricalSource(path,source){
   source=source.slice(0,index);
   assert.equal(sha(source),'7c7f23e6d3fbfb07b195354e21b61e025889a640465014abf43a9d7c1723ba88');
  }
- if(path==='supabase/canonical/migration-replay-order.json' && sha(source)===inspectionReplayManifestSha256){
+ if(path==='supabase/canonical/migration-replay-order.json' && [inspectionReleaseManifestSha256,inspectionReplayManifestSha256].includes(sha(source))){
   source=inspectionReplayPredecessor(source).predecessor.toString();
  }
  source=restoreBasecampCiProofSource(path,source);
@@ -48,7 +48,7 @@ export function historicalMigrationNames(root,names){
   {path:'supabase/migrations/20261115133604_native_alert_generation_pending.sql',current_sha256:'79dc01a924668455a4438e11fc644a290e7caad8f39bdacf211548b363c99e8b'}];
  for(const row of overlay){const file=resolve(root,row.path);assert.equal(lstatSync(file).isSymbolicLink(),false);assert.equal(sha(readFileSync(file)),row.current_sha256);}
  const manifest=readFileSync(resolve(root,'supabase/canonical/migration-replay-order.json'));
- if(sha(manifest)===inspectionReplayManifestSha256){
+ if([inspectionReleaseManifestSha256,inspectionReplayManifestSha256].includes(sha(manifest))){
   // Verify every candidate SQL hash before selecting the older fixture.
   readMigrationReplayPlan(root);
   const retained=new Set([

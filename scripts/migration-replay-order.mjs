@@ -28,7 +28,7 @@ export function readMigrationReplayPlan(root=process.cwd()){
   ||doc.phases[0]?.kind!=='verified_main_source_prefix'||doc.phases[1]?.kind!=='forward_source_after_prefix'
   ||(paired&&(!COMMIT.test(doc.integration_base_source_commit||'')||doc.phases[2]?.kind!=='paired_native_alert_source_after_current_forward'))
   ||doc.production_execution_authorized!==false)failure('Migration replay manifest has an unsupported scope.');
- const useInstalledOrder=sha(bytes)===inspectionReplayManifestSha256;
+ const useInstalledOrder=[inspectionReplayManifestSha256,inspectionReleaseManifestSha256].includes(sha(bytes));
  const ordered=[],seen=new Set();
  for(const phase of doc.phases){
   if(!Array.isArray(phase.files)||!phase.files.length||phase.files.length>1024)failure('Migration phase is empty or oversized.');let previous='';
@@ -49,12 +49,19 @@ export function migrationReplayNames(root=process.cwd()){return [...readMigratio
 
 // The inspection migrations follow the complete installed 413–429 history. Keep
 // the original 311-file capture independently verifiable, including its bytes.
+export const inspectionReleaseManifestSha256='af2fd8c0edea186f609d5629cd4a4fce847b5f3a0bc5af8b4369524a97a0cd14';
 export const inspectionReplayManifestSha256='ee444398b9b6600264d123d98a0c95d59b53257074fc2f774ef8da506022e65c';
 export function inspectionReplayPredecessor(bytes){
+ let releaseTail=[];
+ if(sha(bytes)===inspectionReleaseManifestSha256){
+  const release=JSON.parse(bytes);
+  releaseTail=release.phases.at(-1).files.splice(-2);
+  bytes=Buffer.from(JSON.stringify(release,null,2)+'\n');
+ }
  if(sha(bytes)!==inspectionReplayManifestSha256)failure('Inspection replay manifest has changed.');
  const manifest=JSON.parse(bytes);
  const append=manifest.phases.at(-1).files.splice(-19);
  const predecessor=Buffer.from(JSON.stringify(manifest,null,2)+'\n');
  if(sha(predecessor)!=='84ac9ee339abf929a2d50c411b0c69b4cb05699f71fa13ee9ddb17606cd5dabe')failure('Inspection replay predecessor differs from the captured source.');
- return {predecessor,append};
+ return {predecessor,append:[...append,...releaseTail]};
 }
