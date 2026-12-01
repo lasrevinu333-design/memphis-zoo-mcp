@@ -93,6 +93,12 @@ test('paged history and detail use the authenticated operation and a microsecond
   assert.deepEqual((await page.json()).data,rpcResult);assert.equal(calls.at(-1).args.p_input.cursor,cursor);
   assert.equal((await send('/history/page?cursor=invalid')).status,422);
   rpcResult={record:receipt};assert.deepEqual((await (await send('/history/detail?id='+key+'&legacy=false')).json()).data,receipt);
+  const amendmentCursor='2026-11-30T09:01:02.345678Z,'+location;
+  const detailUrl='/history/detail?id='+key+'&amendment_cursor='+encodeURIComponent(amendmentCursor);
+  assert.equal((await send(detailUrl+'&legacy=false')).status,200);
+  assert.equal(calls.at(-1).args.p_input.amendment_cursor,amendmentCursor);
+  assert.equal((await send(detailUrl+'&legacy=true')).status,422);
+  assert.equal((await send('/history/detail?id='+key+'&legacy=false&amendment_cursor=invalid')).status,422);
   rpcResult={record:null};assert.equal((await send('/history/detail?id='+key+'&legacy=false')).status,404);
 });
 test('private companion validates the same inputs and requires CSRF on preview and save',()=>{

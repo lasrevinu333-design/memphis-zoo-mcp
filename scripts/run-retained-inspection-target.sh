@@ -76,7 +76,7 @@ import {readTargetCaptureSourceClosure} from './scripts/release-migration-target
 const closure = readTargetCaptureSourceClosure(process.cwd());
 assert.equal(closure.canonical_source_count, 332);
 assert.equal(closure.pending.length, 198);
-assert.equal(closure.canonical_replay_manifest_sha256, 'af2fd8c0edea186f609d5629cd4a4fce847b5f3a0bc5af8b4369524a97a0cd14');
+assert.equal(closure.canonical_replay_manifest_sha256, 'a2bbb2f2a91fd84adfad0e2c0f91714d0626daddeb41404c96720813330538d0');
 NODE
 test -z "$(git status --porcelain)"
 
@@ -255,7 +255,7 @@ if [[ "$capture_status" != 0 ]]; then
 fi
 jq -e --arg commit "$GITHUB_SHA" --arg tree "$(git -C "$candidate" rev-parse 'HEAD^{tree}')" --arg archive "$expected_archive" '
   .candidate_commit == $commit and .candidate_tree == $tree and .archive_digest == $archive and
-  .canonical_source_count == 332 and .canonical_replay_manifest_sha256 == "af2fd8c0edea186f609d5629cd4a4fce847b5f3a0bc5af8b4369524a97a0cd14" and
+  .canonical_source_count == 332 and .canonical_replay_manifest_sha256 == "a2bbb2f2a91fd84adfad0e2c0f91714d0626daddeb41404c96720813330538d0" and
   .source_ledger_count == 235 and (.applied|length) == 198 and .target_ledger_count == 433 and
   .rollback_verified == true and .committed == false and .production_authorized == false and
   .candidate_migration_admission == false and .runtime_admission == false and .full_rehearsal_attestation == false

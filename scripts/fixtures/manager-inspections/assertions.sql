@@ -147,25 +147,6 @@ begin
  update public.custodial_offline_scan_event_evidence set event_payload=jsonb_set(event_payload,'{scanned_at}',to_jsonb(public.custodial_canonical_utc_millis((select ended_at from public.sessions where id=fixture_inspection_id(41))))) where session_id=fixture_inspection_id(41);
  assert fixture_context(21)->>'reason'='attribution_expired';
  assert fixture_named('submit',body)->>'id'=op::text;
- update public.ops_manager_trusted_devices set expires_at=now()-interval '1 hour';
- perform fixture_reject('lookup',jsonb_build_object('operation_id',op),'42501');
- assert not has_function_privilege('anon','public.custodial_manager_inspection_v1(uuid,uuid,text,text,text,text,jsonb)','execute');
- assert not has_table_privilege('service_role','custodial_leadership_private.manager_inspection_results','insert');
-end $$;
-set local role static_weekly_control_plane;
-set local fixture.inspection_bound='yes';
-do $$ declare result jsonb;
-begin
- result:=public.custodial_leadership_inspection_v1(public.fixture_inspection_id(3),public.fixture_inspection_id(12),public.fixture_inspection_id(13)::text,'options','{}');
- assert result->>'current_manager_id'=public.fixture_inspection_id(2)::text;
- result:=public.custodial_leadership_inspection_v1(public.fixture_inspection_id(3),public.fixture_inspection_id(12),public.fixture_inspection_id(13)::text,'lookup',jsonb_build_object('operation_id',public.fixture_inspection_id(71)));
- assert result='{"found":false}';
-end $$;
-rollback;
-
-begin;
--- Exact keyset ordering across equal timestamps and both inspection generations.
-do $$
 declare packet jsonb; cursor_value text; seen text[]:='{}'; entry jsonb; identity text; pages int:=0; stamp timestamptz:='2026-01-01 00:00:00.123456+00'; expected int;
 begin
  insert into public.cleaning_inspections(id,inspected_at,location_id,notes)
@@ -173,6 +154,7 @@ begin
  from generate_series(1,601) i;
  insert into public.cleaning_inspections(id,inspected_at,location_id) select n.id,n.inspected_at,n.location_id
  from custodial_leadership_private.manager_inspection_results n where n.location_id=fixture_inspection_id(21) limit 1;
+ assert found, 'Cross-generation tie requires a current inspection';
  select count(*) into expected from (
  select id from public.cleaning_inspections where location_id=fixture_inspection_id(21) union all
  select id from custodial_leadership_private.manager_inspection_results where location_id=fixture_inspection_id(21)) all_rows;
@@ -189,5 +171,39 @@ begin
  assert cardinality(seen)=expected and cardinality(seen)>600;
  packet:=fixture_named('detail',jsonb_build_object('id',md5('paging1')::uuid,'legacy','true'));
  assert packet#>>'{record,notes}'=repeat('long original note ',100);
+end;
+declare
+ packet jsonb; entry jsonb; after_cursor text; seen uuid[]:='{}'; loops int:=0;
+begin
+ insert into public.custodial_session_corrections(session_id,correction_id,created_at,reason,changed_fields)
+ select fixture_inspection_id(41),md5('inspection-correction'||i)::uuid,statement_timestamp(),repeat('𝄞',1000),array['ended_at']
+ from generate_series(1,303) i;
+ packet:=fixture_named('lookup',jsonb_build_object('operation_id',op))->'receipt';
+ assert jsonb_array_length(packet->'amendments')=20 and packet->>'next_amendment_cursor' is not null;
+ assert octet_length(packet::text)<120000 and packet->>'delivery_status'='sent_to_messenger';
+ loop
+  packet:=fixture_named('detail',jsonb_strip_nulls(jsonb_build_object('id',op,'legacy','false','amendment_cursor',after_cursor)))->'record';
+  assert octet_length(packet::text)<120000 and jsonb_array_length(packet->'amendments') between 1 and 20;
+  for entry in select * from jsonb_array_elements(packet->'amendments') loop
+   assert not ((entry->>'correction_id')::uuid=any(seen)) and entry->>'reason'=repeat('𝄞',1000);
+   seen:=array_append(seen,(entry->>'correction_id')::uuid);
+  end loop;
+  loops:=loops+1; after_cursor:=packet->>'next_amendment_cursor'; exit when after_cursor is null; assert loops<20;
+ end loop;
+ assert cardinality(seen)=303;
+end;
+ update public.ops_manager_trusted_devices set expires_at=now()-interval '1 hour';
+ perform fixture_reject('lookup',jsonb_build_object('operation_id',op),'42501');
+ assert not has_function_privilege('anon','public.custodial_manager_inspection_v1(uuid,uuid,text,text,text,text,jsonb)','execute');
+ assert not has_table_privilege('service_role','custodial_leadership_private.manager_inspection_results','insert');
+end $$;
+set local role static_weekly_control_plane;
+set local fixture.inspection_bound='yes';
+do $$ declare result jsonb;
+begin
+ result:=public.custodial_leadership_inspection_v1(public.fixture_inspection_id(3),public.fixture_inspection_id(12),public.fixture_inspection_id(13)::text,'options','{}');
+ assert result->>'current_manager_id'=public.fixture_inspection_id(2)::text;
+ result:=public.custodial_leadership_inspection_v1(public.fixture_inspection_id(3),public.fixture_inspection_id(12),public.fixture_inspection_id(13)::text,'lookup',jsonb_build_object('operation_id',public.fixture_inspection_id(71)));
+ assert result='{"found":false}';
 end $$;
 rollback;
