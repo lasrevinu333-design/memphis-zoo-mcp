@@ -2850,7 +2850,7 @@
       {
         "path": "release/pending-reviewed-sql/20261130160100_manager_inspection_history_pages.sql",
         "mode": "100644",
-        "object_id": "f4b8282c26d883f6b6d468c342fcabd6560bbbde"
+        "object_id": "4f1715dce751cbd087859cd82b3dbbde1e159069"
       },
       {
         "path": "release/pending-schema/full-hour-source298.json",
@@ -4635,7 +4635,7 @@
       {
         "path": "scripts/current429-forward-qualification-source.mjs",
         "mode": "100644",
-        "object_id": "1a3f5c34d395268284353042aea143108afbcb22"
+        "object_id": "c9be2ba1a8cdfc131e1324d3dff02615cc602b98"
       },
       {
         "path": "scripts/current429-forward-readback.mjs",
@@ -7330,7 +7330,7 @@
       {
         "path": "scripts/inspection-release-readback.mjs",
         "mode": "100644",
-        "object_id": "f6c7313e12d4b0bd68fe32e3f3f978c965e60508"
+        "object_id": "4ede7ba27d1eddf6a91e0128367070c460486450"
       },
       {
         "path": "scripts/integrated-backend-authority-contract-tests.mjs",
