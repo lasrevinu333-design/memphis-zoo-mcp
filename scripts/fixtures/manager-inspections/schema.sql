@@ -13,6 +13,9 @@ do $$ declare name text; begin
 end $$;
 create table public.ops_manager_managers(manager_id uuid primary key,display_name text,active boolean,revoked_at timestamptz,is_system_principal boolean,roles text[],system_key text);
 create table public.ops_manager_trusted_devices(credential_id uuid primary key,manager_id uuid,device_id text,revoked_at timestamptz,created_at timestamptz,expires_at timestamptz,max_access_level text);
+create table public.custodial_place_operational_receipts(operation_id uuid primary key,created_at timestamptz not null);
+create table public.custodial_place_operational_commands(operation_id uuid primary key,preview_id uuid not null);
+create table public.custodial_place_operational_previews(preview_id uuid primary key,effective_start date not null,selection jsonb not null);
 create table public.locations(id uuid primary key,location_name text,form_type text,location_type text,active boolean);
 create table public.employees(id uuid primary key,display_name text,active boolean);
 create table public.sessions(id uuid primary key,session_uuid text unique,location_id uuid references public.locations,employee_id uuid references public.employees,

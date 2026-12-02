@@ -49,7 +49,7 @@ export function migrationReplayNames(root=process.cwd()){return [...readMigratio
 
 // The inspection migrations follow the complete installed 413–429 history. Keep
 // the original 311-file capture independently verifiable, including its bytes.
-export const inspectionReleaseManifestSha256='a2bbb2f2a91fd84adfad0e2c0f91714d0626daddeb41404c96720813330538d0';
+export const inspectionReleaseManifestSha256='f5b2ef5b33367b5260705424ffbc8cc26bda694cdd054a96151a4de11ccc8e25';
 export const inspectionReplayManifestSha256='ee444398b9b6600264d123d98a0c95d59b53257074fc2f774ef8da506022e65c';
 export function inspectionReplayPredecessor(bytes){
  let releaseTail=[];

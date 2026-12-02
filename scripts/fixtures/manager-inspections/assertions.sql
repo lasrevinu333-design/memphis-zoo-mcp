@@ -34,6 +34,27 @@ begin
  body:=jsonb_build_object('operation_id',op,'manager_id',fixture_inspection_id(1),'location_id',fixture_inspection_id(21),
   'binding',ctx->>'binding','location_score',8,'ratings',obs,'location_note','Unrelated private observation');
  preview:=fixture_named('preview',body);
+ -- Effective names may change after a manager has reviewed the message.
+ begin
+  insert into public.custodial_place_operational_previews values(fixture_inspection_id(701),current_date-1,
+    jsonb_build_array(jsonb_build_object('legacy_kind','physical_location','legacy_id',fixture_inspection_id(21),
+    'effective_snapshot',jsonb_build_object('display_name','New approved restroom label'))));
+  insert into public.custodial_place_operational_commands values(fixture_inspection_id(702),fixture_inspection_id(701));
+  insert into public.custodial_place_operational_receipts values(fixture_inspection_id(702),now());
+  assert exists(select 1 from jsonb_array_elements(fixture_named('options','{}')->'locations') x
+    where x->>'id'=fixture_inspection_id(21)::text and x->>'name'='New approved restroom label');
+  assert fixture_context(21)#>>'{location,name}'='New approved restroom label';
+  perform fixture_reject('submit',body,'40001');
+  assert fixture_named('preview',body||jsonb_build_object('binding',fixture_context(21)->>'binding'))->>'message' like '%New approved restroom label%';
+  location_draft:=jsonb_build_object('operation_id',fixture_inspection_id(703),'manager_id',fixture_inspection_id(1),
+    'location_id',fixture_inspection_id(23),'mode','location_only','binding',fixture_context(23)->>'location_binding','ratings','[]'::jsonb,'location_score',6);
+  perform fixture_named('preview',location_draft);
+  update public.locations set location_name='Updated observation label' where id=fixture_inspection_id(23);
+  perform fixture_reject('submit',location_draft,'40001');
+  raise exception using errcode='ZX001',message='Roll back fixture place changes';
+ exception when sqlstate 'ZX001' then null;
+ end;
+
  assert preview->>'score'='8' and preview->>'location_score'='8' and not (preview ? 'employee_score')
    and preview->>'score_scale'='10' and preview->>'rubric_version'='manager-location-10.v1'
    and preview->>'met'='2' and preview->>'needs_attention'='1' and preview->>'unverified'='0'
@@ -79,7 +100,7 @@ begin
  answer:=fixture_named('preview',body||jsonb_build_object('ratings',obs));
  assert answer->>'score'='8' and answer->>'met'='0' and answer->>'needs_attention'='0' and answer->>'unverified'='3';
  answer:=fixture_named('submit',jsonb_build_object('operation_id',fixture_inspection_id(72),'manager_id',fixture_inspection_id(1),
-  'location_id',fixture_inspection_id(23),'mode','location_only','binding',null,'location_score',3,'location_note','','ratings','[]'::jsonb));
+  'location_id',fixture_inspection_id(23),'mode','location_only','binding',fixture_context(23)->>'location_binding','location_score',3,'location_note','','ratings','[]'::jsonb));
  assert answer->>'delivery_status'='not_applicable' and answer->>'score'='3' and answer->>'location_score'='3'
   and answer->>'score_scale'='10' and not (answer ? 'employee_score') and answer->'message'='null'::jsonb;
  assert fixture_named('history',jsonb_build_object('location_id',fixture_inspection_id(23)))#>>'{history,0,score}'='3';
@@ -122,7 +143,7 @@ begin
  update public.custodial_offline_reconciliation_records set original_employee_id=fixture_inspection_id(32) where session_id=fixture_inspection_id(41);
  assert fixture_context(21)->>'reason'='completion_unverified'; update public.custodial_offline_reconciliation_records set original_employee_id=fixture_inspection_id(31) where session_id=fixture_inspection_id(41);
  location_draft:=jsonb_build_object('operation_id',fixture_inspection_id(83),'manager_id',fixture_inspection_id(1),'location_id',fixture_inspection_id(21),
-  'mode','location_only','binding',null,'ratings','[]'::jsonb,'location_score',5);
+  'mode','location_only','binding',fixture_context(21)->>'location_binding','ratings','[]'::jsonb,'location_score',5);
  update public.custodial_offline_reconciliation_records set state='pending' where session_id=fixture_inspection_id(41);
  assert fixture_named('preview',location_draft)->>'delivery_status'='preview';
  update public.custodial_offline_reconciliation_records set state='committed' where session_id=fixture_inspection_id(41);

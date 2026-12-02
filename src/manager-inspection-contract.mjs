@@ -23,7 +23,7 @@ const submission = z.object({
   mode: z.enum(['employee', 'location_only']).optional(),
 }).strict().refine(input => {
   if (input.mode === 'location_only') {
-    return input.binding === null && input.ratings.length === 0;
+    return input.ratings.length === 0;
   }
   return input.binding !== null && input.ratings.length > 0 &&
     new Set(input.ratings.map(row => row.claim_id)).size === input.ratings.length;

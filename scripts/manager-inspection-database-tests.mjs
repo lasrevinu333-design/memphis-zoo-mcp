@@ -24,6 +24,8 @@ const catalog=read('src/completion-taxonomy-v1.json').trim();
 const taxDigest=createHash('sha256').update(catalog).digest('hex');
 const fixtureDb = [
   fixture('schema'),
+  originalFunction(migration('20261003030000_place_operational_name_adoption'),'public.place_operational_accepted_record'),
+  originalFunction(migration('20261003030000_place_operational_name_adoption'),'public.place_operational_location_name'),
   'create table custodial_dr.restore_control(singleton boolean primary key,authority_generation bigint,mutations_paused boolean); insert into custodial_dr.restore_control values(true,1,false);',
   originalFunction(migration('20260827150000_disaster_recovery_global_mutation_fence'),'custodial_dr.acquire_application_mutation_fence'),
   originalFunction(migration('20261031125902_approved_manual_native_operations'),'public.custodial_action_actor_v1'),

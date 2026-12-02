@@ -154,7 +154,7 @@ try {
   assert.ok(message.includes('Dry the mirror.')&&!message.includes('Private location note'));
   const lookup=()=>managerAction('lookup',{operation_id:inspection}).receipt;
   const locationReceipt=managerAction('submit',{operation_id:locationOnly,manager_id:manager,location_id:fixtureId(23),
-    mode:'location_only',binding:null,location_score:4,location_note:'Wet floor',ratings:[]});
+    mode:'location_only',binding:managerAction('context',{location_id:fixtureId(23)}).location_binding,location_score:4,location_note:'Wet floor',ratings:[]});
   check([locationReceipt.location_score,locationReceipt.recipient_name,locationReceipt.message,locationReceipt.delivery_status],
     [4,null,null,'not_applicable'],'unvisited location has a location score and no employee feedback');
   check(sql(`select count(*) from public.operational_notification_jobs where source_id=${q(locationOnly)}`),'0','location-only submission enqueues nothing');
@@ -267,7 +267,7 @@ try {
   check([checkOnly.eligible,checkOnly.latest_check.employee_id],[false,otherEmployee],'only the check visit is attributable');
   const checkOnlyId=randomUUID();
   const checkedLocation=managerAction('submit',{operation_id:checkOnlyId,manager_id:manager,location_id:location,
-    mode:'location_only',binding:null,location_score:3,location_note:'The entrance needs attention.',ratings:[]});
+    mode:'location_only',binding:checkOnly.location_binding,location_score:3,location_note:'The entrance needs attention.',ratings:[]});
   check([checkedLocation.location_score,checkedLocation.recipient_name,checkedLocation.message,checkedLocation.delivery_status],
     [3,null,null,'not_applicable'],'the location score does not become feedback for the checker');
   check(sql(`select count(*) from public.operational_notification_jobs where source_id=${q(checkOnlyId)}`),'0','no feedback job for a check visit');
