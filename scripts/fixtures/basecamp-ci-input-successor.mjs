@@ -12,7 +12,34 @@ const previousPackage='edf046bfee522838fc0d4a48fef82862865debf705e3d96a4d04e89d2
 const currentPackage='08d6de7172c505d5f604f747b8ade0193c2180e4af75fce89b5c21171d234377';
 const workflows={'foundation-security-gate.yml': ['d85836fcc0cefadcd3d22751ba44080a9ef94915ec33b46c1233327f61e8239a', '50ff473e92806741673452014374bfc4b84623ae03dcb09e25d8e3417e7ff774'], 'custodial-production-repair.yml': ['3082d5c835c9b7ef499d69f845d2b87b6abb6864b406e64c8c0410b9d36afa67', '2eab0ed3a7b838b3fa592332cb7738034643b41e2b5048952e3ecce7954c1ea7']};
 const ownedFoundationChanges=[["          ci_sql_parent=\"/mnt/custodial-sql-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}\"\n          test ! -e \"$ci_sql_parent\"\n          stat -c 'CI_SQL_PATH=%n device=%d mount=%m' /mnt /\n          if [ \"$(stat -c %d /mnt)\" = \"$(stat -c %d /)\" ]; then\n            printf '%s\\n' '::error::Foundation database qualification requires an existing secondary disk. This runner exposes /mnt on its root disk; the guarded local fixture remains available. No root-disk or tmpfs fallback is permitted.' >&2\n            exit 1\n          fi\n          if ! command -v bwrap; then\n            sudo apt-get update -qq\n            sudo apt-get install -y --no-install-recommends bubblewrap\n          fi\n          command -v bwrap\n          sudo install -d -m 0700 -o \"$(id -u)\" -g \"$(id -g)\" \"$ci_sql_parent\"\n", ""], ["          python3 scripts/current-owned-sql-ci-entry.py --consumer manager --runtime \"$ci_sql_parent/manager-runtime\" --evidence \"$RUNNER_TEMP/owned-manager-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}\"\n", "          node scripts/manager-scheduler-database-tests.mjs\n"], ["          npm run --silent test:manager-auth\n          node scripts/map-owner-session-http-tests.mjs\n          node scripts/feedback-acknowledgment-auth-tests.mjs\n          node scripts/static-weekly-control-plane-tests.mjs\n          node scripts/static-weekly-control-plane-runtime-tests.mjs\n          python3 scripts/current-owned-sql-ci-entry.py --consumer owner --runtime \"$ci_sql_parent/owner-runtime\" --evidence \"$RUNNER_TEMP/owned-owner-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}\"\n          node scripts/release-attestation-path-tests.mjs\n          npm run --silent test:custodial-employee-phones\n          node scripts/proxy-address-regression-tests.mjs\n", "          npm run --silent test:owner-access\n"], ["          python3 scripts/current-owned-sql-ci-entry.py --consumer read-only --runtime \"$ci_sql_parent/read-only-runtime\" --evidence \"$RUNNER_TEMP/owned-read-only-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}\"\n", "          npm run --silent test:readonly-database-authority\n"]];
+// The package manager changed only cross-spawn's version, URL and integrity.
+const previousLockPin = '0abad3f9217f49630e2fa709f9b5a46e11f4847c944cb3d9b4cdcc30d20e4915  package-lock.json';
+const securityLockPin = 'fbb1ed49e3d2479d8e5012dbe4d7116761b37c30ea85f919bd8978bf80a227d9  package-lock.json';
+const securityWorkflowPins = {
+  "foundation-security-gate.yml": [
+    "97d296e6f962937f3a98a4a80241d216370be19fc3e85e4af6f0bca72e6be0b5",
+    "6ba2f69e2710e76b7cab61673af6b630c79aa3281d9a5b51fe3bfc210bb36ab2"
+  ],
+  "custodial-production-repair.yml": [
+    "34e8ba5c0d2c57ae2d97c592363da0f1985b1378529630f9b07276805da3ae98",
+    "17a9748151f22bc5663c51f939cfe71266e96bb6084b602f93539d2d9da510e6"
+  ]
+};
+export function beforeCrossSpawnUpdate(source, name) {
+  const pair = securityWorkflowPins[name];
+  if (!pair || sha(source) !== pair[0]) return source;
+  assert.equal(source.split(securityLockPin).length, 2);
+  const prior = source.replace(securityLockPin, previousLockPin);
+  assert.equal(sha(prior), pair[1]);
+  return prior;
+}
 export function currentBasecampCiRegressionView(source){
+ const prior = beforeCrossSpawnUpdate(source, 'foundation-security-gate.yml');
+ if (prior !== source) {
+   const historical = currentBasecampCiRegressionView(prior);
+   assert.equal(historical.split(previousLockPin).length, 2);
+   return historical.replace(previousLockPin, securityLockPin);
+ }
  const original=source;
  const currentPin=isManualDeliveryWorkflow(source,'foundation-security-gate.yml');
  source=restoreManualDeliveryWorkflow(source,'foundation-security-gate.yml');
@@ -22,6 +49,7 @@ export function currentBasecampCiRegressionView(source){
  return currentApplicationRegressionView(source,original);
 }
 export function restoreBasecampCiWorkflow(source,name){
+ source = beforeCrossSpawnUpdate(source, name);
  source=restoreDependencyWorkflow(source,name);
  const pair=workflows[name];assert.ok(pair);assert.equal(sha(source),pair[0],'exact Basecamp CI successor workflow');
  const from=currentPackage+'  package.json';assert.equal(source.split(from).length,2);
