@@ -150,7 +150,7 @@
       {
         "path": ".github/workflows/custodial-production-repair.yml",
         "mode": "100644",
-        "object_id": "4fe489906d7297559e1268d1c45b2eae61e1f418"
+        "object_id": "bc5dcd0177ff6decb451dc23615eb69af8888f01"
       },
       {
         "path": ".github/workflows/device-credential-foundation.yml",
@@ -165,7 +165,7 @@
       {
         "path": ".github/workflows/foundation-security-gate.yml",
         "mode": "100644",
-        "object_id": "03be2b62e833361a9d8de704cb92c86094da1ff3"
+        "object_id": "1ca407acd95903142091cbc885de169efa9a6b72"
       },
       {
         "path": ".github/workflows/integrated-release-attestation.yml",
@@ -5270,7 +5270,7 @@
       {
         "path": "scripts/fixtures/basecamp-ci-input-successor.mjs",
         "mode": "100644",
-        "object_id": "91a0d84ece0dec140ef83906e324dd1b4a58dc8f"
+        "object_id": "a5b2759ec995842b628cb10b894a072907974a15"
       },
       {
         "path": "scripts/fixtures/cohort-places-feedback-database-regression.sql",
@@ -6830,7 +6830,7 @@
       {
         "path": "scripts/fixtures/unified-backup-ci-source-successor.mjs",
         "mode": "100644",
-        "object_id": "64bde66da9f0509723df2d4236719fb4db7f7ffb"
+        "object_id": "214428df255b4ba7df358f2bcb4547472a461bca"
       },
       {
         "path": "scripts/fixtures/unified-backup-rehearsal-successors.json",
