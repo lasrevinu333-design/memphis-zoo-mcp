@@ -18,23 +18,38 @@ require_current429_unmounted() {
 }
 
 open_current429_vm_scratch() {
-  test "${RUNNER_ENVIRONMENT:-}" = self-hosted
-  test "${RUNNER_NAME:-}" = custodial-foundation-zorin
-  test "${GITHUB_RUN_ATTEMPT:-}" = 1
-  [[ "${GITHUB_RUN_ID:-}" =~ ^[1-9][0-9]*$ ]]
-  test "$(findmnt -n -o TARGET -T /mnt/actions-runner)" = /mnt
-  test "$(findmnt -n -o SOURCE -T /mnt/actions-runner)" = /dev/vdb1
-  test "$(stat -c %d /mnt/actions-runner)" != "$(stat -c %d /)"
-  test "$(df -B1 --output=avail /mnt/actions-runner | tail -n 1)" -ge 68719476736
-  test -z "$(swapon --noheadings --show=TYPE)"
-  test "$(docker info --format '{{.DockerRootDir}}')" = /mnt/docker
-  containerd config dump | grep -Fx "root = '/var/lib/containerd'" >/dev/null
-  test -z "$(docker ps -q)"
+  local available
+  test "${RUNNER_ENVIRONMENT:-}" = self-hosted &&
+    test "${RUNNER_NAME:-}" = custodial-foundation-zorin &&
+    test "${GITHUB_RUN_ATTEMPT:-}" = 1 &&
+    [[ "${GITHUB_RUN_ID:-}" =~ ^[1-9][0-9]*$ ]] ||
+    { echo 'Unexpected dedicated runner or run identity.' >&2; return 1; }
+  test "$(findmnt -n -o TARGET -T /mnt/actions-runner)" = /mnt &&
+    test "$(findmnt -n -o SOURCE -T /mnt/actions-runner)" = /dev/vdb1 &&
+    test "$(stat -c %d /mnt/actions-runner)" != "$(stat -c %d /)" ||
+    { echo 'Runner workspace is not on the dedicated secondary disk.' >&2; return 1; }
+  available="$(df -B1 --output=avail /mnt/actions-runner | tail -n 1)"
+  if ! test "$available" -ge 68719476736; then
+    printf 'Insufficient VM scratch space: %s bytes available, 68719476736 required.\n' "$available" >&2
+    return 1
+  fi
+  test -z "$(swapon --noheadings --show=TYPE)" ||
+    { echo 'The rehearsal VM has active swap.' >&2; return 1; }
+  test "$(docker info --format '{{.DockerRootDir}}')" = /mnt/docker ||
+    { echo 'Docker is unavailable or its data directory differs from /mnt/docker.' >&2; return 1; }
+  containerd config dump | grep -Fx "root = '/var/lib/containerd'" >/dev/null ||
+    { echo 'The containerd data directory differs from the expected root.' >&2; return 1; }
+  local running
+  running="$(docker ps -q)" || { echo 'Cannot inventory running containers.' >&2; return 1; }
+  test -z "$running" ||
+    { echo 'The VM has a running container. Scratch cannot replace its engine mounts.' >&2; return 1; }
   require_current429_unmounted /mnt/docker || return 1
   require_current429_unmounted /var/lib/containerd || return 1
-  systemctl is-active --quiet docker.service
-  systemctl is-active --quiet docker.socket
-  systemctl is-active --quiet containerd.service
+  local unit
+  for unit in docker.service docker.socket containerd.service; do
+    systemctl is-active --quiet "$unit" ||
+      { printf 'VM service %s is inactive.\n' "$unit" >&2; return 1; }
+  done
   ulimit -c 0
 
   vm_scratch="$(mktemp -d /mnt/actions-runner/.signed-current429."$GITHUB_RUN_ID".XXXXXXXX)"
