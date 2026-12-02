@@ -1784,8 +1784,14 @@ if (dockerContainer) {
         console.log(JSON.stringify({ retained_test_container: freshCustody.name,
           retained_test_container_id: freshContainerCID, retained_test_custody_directory: freshCustody.directory,
           retained_test_database: 'postgres' }));
-      } else if (ownsDockerContainer && keepDatabase && (!freshOnly || freshConstructionCompleted))
+      } else if (ownsDockerContainer && keepDatabase && freshConstructionCompleted) {
+        const owned = freshOwnedIdentity();
+        if (!owned?.State.Running) throw new Error('Constructed fresh fixture absent before retained handoff');
+        console.log(JSON.stringify({ retained_test_container: freshCustody.name, retained_test_container_id: freshContainerCID,
+          retained_owner: freshCustody.owner, custody_directory: freshCustody.directory, retained_test_database: "postgres" }));
+      } else if (ownsDockerContainer && keepDatabase && !freshOnly) {
         console.log(JSON.stringify({ retained_test_container: ordinaryOwnedContainer.name, retained_test_container_id: dockerContainer, retained_test_database: "postgres" }));
+      }
       if (freshInitDirectory) rmSync(freshInitDirectory, { recursive: true });
     }
   }
