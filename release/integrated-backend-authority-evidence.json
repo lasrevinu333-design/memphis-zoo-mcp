@@ -450,7 +450,7 @@
       {
         "path": "package-lock.json",
         "mode": "100644",
-        "object_id": "f8cf990ee4b4d879cb1df201824f544ee1cb4c3e"
+        "object_id": "df320ed6bb79cf4defea21e1c23fb8e62d4de321"
       },
       {
         "path": "package.json",
@@ -2155,7 +2155,7 @@
       {
         "path": "scripts/backup-ledger-binding-v2-tests.mjs",
         "mode": "100644",
-        "object_id": "4dfc2ed602c3187cbacb5666d0dbcdce0f5d2772"
+        "object_id": "8a71399a839f0f358ed7aa44840c8744e33edc99"
       },
       {
         "path": "scripts/backup-ledger-binding-v2.mjs",
