@@ -1,7 +1,7 @@
 {
   "artifact": "integrated-backend-authority-release-evidence.v2",
   "release_id": "release-2026.07.19.custodial-v3.12",
-  "frontend_commit_sha": "f5f7c792edb91f593e74d991c72be58e7d8accb9",
+  "frontend_commit_sha": "8256a5b9926ab4c64ebde9513d2ad2dfdecc5860",
   "frontend_commit_state": "final_pair_bound",
   "schema_fingerprint": "fea262d4eb49204e7c920662cef476c36015c28330435cafd238a358defd79dc",
   "frontend_source_fingerprint": "fea262d4eb49204e7c920662cef476c36015c28330435cafd238a358defd79dc",
@@ -1539,7 +1539,7 @@
       {
         "path": "release/frontend-release-manifest.json",
         "mode": "100644",
-        "object_id": "2ced0d96f254b839964b03ef14b4aba540aa23c6"
+        "object_id": "e0b15b65d5e3b5f8ed782522834f7151c8603abd"
       },
       {
         "path": "release/installed-source/20261006031304_custodial_owner_delegated_actions.sql",
@@ -1949,7 +1949,7 @@
       {
         "path": "release/schema-alignment-input.json",
         "mode": "100644",
-        "object_id": "356f693117e8807b52b1601df352c6642f4a97db"
+        "object_id": "fae8e7f49940d7e5da2b517e17a2a097eab122fa"
       },
       {
         "path": "release/schema-evidence/EIGHT_ACTIVE302_EXACT_CAPTURE_SOURCE_F85E.mjs",
@@ -3209,7 +3209,7 @@
       {
         "path": "scripts/current429-release-binding.mjs",
         "mode": "100644",
-        "object_id": "4979e8acf675a931fb7433c5e2ed4d2f01037f27"
+        "object_id": "3dae95fb0afd866eff42ab5f9b96239b7e69e6da"
       },
       {
         "path": "scripts/custodial-atomic-commit-database-tests.mjs",
@@ -4484,7 +4484,7 @@
       {
         "path": "scripts/fixtures/manager-inspections/assertions.sql",
         "mode": "100644",
-        "object_id": "33d4137b3552b5f59ed277dff0d9dcf3405c3c92"
+        "object_id": "eaf584f47cb20bb0ed735b9172e8fd9e43761e17"
       },
       {
         "path": "scripts/fixtures/manager-inspections/employee-display.mjs",
@@ -4494,7 +4494,7 @@
       {
         "path": "scripts/fixtures/manager-inspections/schema.sql",
         "mode": "100644",
-        "object_id": "d4dd8dbf2082771bec79475ca7a2a03725a5955e"
+        "object_id": "dbbd52aa56cd06a6f1f7d3f82b7f2faeb7b7c3d8"
       },
       {
         "path": "scripts/fixtures/manager-inspections/seed.sql",
@@ -5874,12 +5874,12 @@
       {
         "path": "scripts/manager-inspection-database-tests.mjs",
         "mode": "100644",
-        "object_id": "3e3bebfaa8d0869accc6b83b6ed5dc0ae4016df8"
+        "object_id": "ab968b96475560f7b177f3f504574e354755fcf2"
       },
       {
         "path": "scripts/manager-inspection-feedback-tests.mjs",
         "mode": "100644",
-        "object_id": "b049232817bc3e065d384adbbdcc747023b51692"
+        "object_id": "1f33ae2c64092fd05c07516f5b72a7b7185c3f4e"
       },
       {
         "path": "scripts/manager-inspection-http-tests.mjs",
@@ -6169,7 +6169,7 @@
       {
         "path": "scripts/migration-replay-order.mjs",
         "mode": "100644",
-        "object_id": "ec214799d2f275370b7b3c7dfbc0dfadbd82a450"
+        "object_id": "1b86cbe6c26814b2137d59ed480a52bc2a244cd3"
       },
       {
         "path": "scripts/moxie-decommission-tests.mjs",
@@ -7644,7 +7644,7 @@
       {
         "path": "scripts/run-retained-inspection-target.sh",
         "mode": "100644",
-        "object_id": "39e0a7e764c954cf4ea6c29c647590dddfd9a3c6"
+        "object_id": "80e6562b1f7b8f66eb098f3f7245f3afcf729ea0"
       },
       {
         "path": "scripts/run-retained-release-provenance-tests.mjs",
@@ -9824,7 +9824,7 @@
       {
         "path": "src/manager-inspection-contract.mjs",
         "mode": "100644",
-        "object_id": "70d946b820a4d6be2ffc32e50666f330d26510ef"
+        "object_id": "5d8c824c8ead337958113bbec689ca7338f60620"
       },
       {
         "path": "src/manager-inspection-feedback.js",
@@ -10809,7 +10809,7 @@
       {
         "path": "supabase/canonical/migration-replay-order.json",
         "mode": "100644",
-        "object_id": "0307a36d528d97a47f2809c9d20dd101037d6e8c"
+        "object_id": "c4b53a9b6250d2ed6fd37dce0e1a0b8d599a70c1"
       },
       {
         "path": "supabase/canonical/production-schema-fingerprint-input.json",
@@ -13139,7 +13139,7 @@
       {
         "path": "supabase/migrations/20261130160100_manager_inspection_history_pages.sql",
         "mode": "100644",
-        "object_id": "4f1715dce751cbd087859cd82b3dbbde1e159069"
+        "object_id": "017d713e60a2488e9f9cce042216999ba7853afa"
       },
       {
         "path": "tmp/write_probe.txt",
