@@ -33,10 +33,18 @@ test('exact source plan binds four migrations to baseline 429',()=>{
 });
 
 test('Insights catalog extension preserves unrelated definitions',()=>{
-  const original={functions:[{schema_name:'public',function_name:'existing',definition:'original'}],tables:[]};
+  const context={schema_name:'custodial_leadership_private',function_name:'manager_inspection_context_v1'};
+  const original={functions:[{schema_name:'public',function_name:'existing',definition:'original'},
+    {...context,definition:'old context'}],routine_grants:[{...context,row_hash:'initial grant'}],tables:[]};
   const next=structuredClone(original);
   next.tables.push({schema_name:'custodial_leadership_private',table_name:'insights_archive_previews'});
   checkInsightsCatalogDelta(original,next);
+  next.functions[1].definition='effective place name';
+  checkInsightsCatalogDelta(original,next);
+  const lostContext=structuredClone(next);lostContext.functions.pop();
+  assert.throws(()=>checkInsightsCatalogDelta(original,lostContext));
+  const changedGrant=structuredClone(next);changedGrant.routine_grants[0].row_hash='unexpected grant';
+  assert.throws(()=>checkInsightsCatalogDelta(original,changedGrant));
   next.functions[0].definition='changed';
   assert.throws(()=>checkInsightsCatalogDelta(original,next));
 });

@@ -27,6 +27,7 @@ returns jsonb language sql stable security invoker set search_path=pg_catalog se
    'employee_name',left(coalesce(n.source_snapshot->>'employee_name',h.employee_name_snapshot),256),
    'inspector_name',left(coalesce(n.inspector_name,h.inspector_name_snapshot),256),
    'cleaned_at',coalesce(n.source_snapshot->'completed_at',to_jsonb(h.session_ended_at)),
+   'follow_up_required',coalesce(n.follow_up_required,h.follow_up_required),
    'rubric_version',coalesce(n.rubric_version,h.rubric_version),'location_score',n.score,'score',coalesce(n.score,h.overall_score),
    'score_scale',case when p.legacy then 100 else n.score_scale end) item
   from page p left join public.cleaning_inspections h on p.legacy and h.id=p.id
@@ -133,6 +134,41 @@ begin
  then raise exception using errcode='22023',message='Invalid history page';end if;
  return custodial_leadership_private.inspection_page_v1(input);
 end $$;
+-- Amend the existing private routines after the six qualified migrations.
+do $place_review$
+declare d text; old_text text; new_text text;
+begin
+ d:=pg_get_functiondef('custodial_leadership_private.manager_inspection_context_v1(uuid)'::regprocedure);
+ for old_text,new_text in values
+   ($prior$ select l.id,l.location_name,lower(coalesce(nullif(l.form_type,''),l.location_type)) kind into area$prior$,$next$ select l.id,public.place_operational_location_name(l.id,statement_timestamp()) as location_name,lower(coalesce(nullif(l.form_type,''),l.location_type)) kind into area$next$),
+   ($prior$   if reason is null then binding:=encode(extensions.digest(convert_to(jsonb_build_array(loc,cleaning)::text,'UTF8'),'sha256'),'hex'); end if;$prior$,$next$   if reason is null then binding:=encode(extensions.digest(convert_to(jsonb_build_array(loc,area.location_name,kind,cleaning)::text,'UTF8'),'sha256'),'hex'); end if;$next$),
+   ($prior$  'cleaning',cleaning,'earlier_reports',earlier_reports,'latest_visits',latest_visits,'latest_check',check_visit,'binding',binding,'eligible',reason is null,'reason',reason);$prior$,$next$  'location_binding',encode(extensions.digest(convert_to(jsonb_build_array(loc,area.location_name,kind)::text,'UTF8'),'sha256'),'hex'),
+  'cleaning',cleaning,'earlier_reports',earlier_reports,'latest_visits',latest_visits,'latest_check',check_visit,'binding',binding,'eligible',reason is null,'reason',reason);$next$)
+ loop
+  if strpos(d,old_text)=0 or strpos(substr(d,strpos(d,old_text)+length(old_text)),old_text)>0 then
+   raise exception 'Expected a unique inspection location predecessor in manager_inspection_context_v1(uuid)';
+  end if;
+  d:=replace(d,old_text,new_text);
+ end loop;
+ execute d;
+ d:=pg_get_functiondef('custodial_leadership_private.manager_inspection_original_operation_v1(jsonb,uuid,text,jsonb)'::regprocedure);
+ for old_text,new_text in values
+   ($prior$  select coalesce(jsonb_agg(jsonb_build_object('id',l.id,'name',l.location_name,'kind',lower(coalesce(nullif(l.form_type,''),l.location_type)))
+    order by l.location_name,l.id),'[]') into selector from public.locations l where active and lower(coalesce(nullif(l.form_type,''),l.location_type)) in ('restroom','exhibit');$prior$,$next$  select coalesce(jsonb_agg(jsonb_build_object('id',l.id,'name',label.name,'kind',lower(coalesce(nullif(l.form_type,''),l.location_type)))
+    order by label.name,l.id),'[]') into selector from public.locations l
+    cross join lateral (select public.place_operational_location_name(l.id,statement_timestamp()) as name) label where active and lower(coalesce(nullif(l.form_type,''),l.location_type)) in ('restroom','exhibit');$next$),
+   ($prior$  if input->>'binding' is not null or jsonb_array_length(input->'ratings')<>0 then$prior$,$next$  if input->>'binding' is distinct from ctx->>'location_binding' then
+   raise exception using errcode='40001',message='Inspection location changed; review the current location';end if;
+  if jsonb_array_length(input->'ratings')<>0 then$next$)
+ loop
+  if strpos(d,old_text)=0 or strpos(substr(d,strpos(d,old_text)+length(old_text)),old_text)>0 then
+   raise exception 'Expected a unique inspection location predecessor in manager_inspection_original_operation_v1(jsonb,uuid,text,jsonb)';
+  end if;
+  d:=replace(d,old_text,new_text);
+ end loop;
+ execute d;
+end $place_review$;
+
 revoke all on function custodial_leadership_private.inspection_corrections_page_v1(custodial_leadership_private.manager_inspection_results,timestamptz,uuid),
  custodial_leadership_private.inspection_page_v1(jsonb),
  custodial_leadership_private.manager_inspection_operation_v1(jsonb,uuid,text,jsonb)

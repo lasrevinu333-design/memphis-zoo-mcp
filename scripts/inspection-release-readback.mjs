@@ -24,7 +24,14 @@ export function checkInsightsCatalogDelta(before,after){
   for(const name of Object.keys(before)){
     assert.ok(before[name].filter(affected).every(row=>['manager_inspection_operation_v1','manager_inspection_receipt_v1'].includes(row.function_name)),
       'Unexpected existing Insights object in '+name);
-    assert.deepEqual(after[name].filter(row=>!affected(row)),before[name].filter(row=>!affected(row)),
+    const contextDefinition=row=>name==='functions' && row.schema_name==='custodial_leadership_private' &&
+      row.function_name==='manager_inspection_context_v1';
+    if(name==='functions'){
+      assert.equal(before[name].filter(contextDefinition).length,1);
+      assert.equal(after[name].filter(contextDefinition).length,1);
+    }
+    const unchanged=row=>!affected(row) && !contextDefinition(row);
+    assert.deepEqual(after[name].filter(unchanged),before[name].filter(unchanged),
       'Unrelated catalog change in '+name);
   }
 }
