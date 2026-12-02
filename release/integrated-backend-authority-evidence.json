@@ -608,6 +608,11 @@
         "object_id": "117f5dea558fd391f4871c28106b61d101829a24"
       },
       {
+        "path": "release/disaster-recovery-runtime-contract-437.json",
+        "mode": "100644",
+        "object_id": "45e51917fcb994f038c6cad8ff8d372f2cb1d42f"
+      },
+      {
         "path": "release/disaster-recovery-runtime-contract.json",
         "mode": "100644",
         "object_id": "40c824d5870979e290164fe348e64be3c2b52e98"
@@ -1783,6 +1788,26 @@
         "object_id": "3dcb20dbfa3e020e68521df2af39cf6df1c8ecd3"
       },
       {
+        "path": "release/installed-source/20261129170000_manager_inspections.sql",
+        "mode": "100644",
+        "object_id": "880bcae48eaaeafd8abc4d4b28c450bba253cc16"
+      },
+      {
+        "path": "release/installed-source/20261129170100_manager_inspection_feedback.sql",
+        "mode": "100644",
+        "object_id": "d483630b78236d821d33cefc004ad97e081cabc5"
+      },
+      {
+        "path": "release/installed-source/20261130160000_insights_selected_test_records.sql",
+        "mode": "100644",
+        "object_id": "41c3a60a976423b76982e5782fbde44a197889df"
+      },
+      {
+        "path": "release/installed-source/20261130160100_manager_inspection_history_pages.sql",
+        "mode": "100644",
+        "object_id": "017d713e60a2488e9f9cce042216999ba7853afa"
+      },
+      {
         "path": "release/integrated-backend-authority-input.json",
         "mode": "100644",
         "object_id": "b4c928d84d7c48181224acdbaa86a1d69d0648de"
@@ -2125,17 +2150,17 @@
       {
         "path": "scripts/backup-contract-ci-wiring-tests.mjs",
         "mode": "100644",
-        "object_id": "a6a37f8771c049f1bb3c30804234ab0f7c12aa12"
+        "object_id": "bd38998629b333ebb8a8ace60e880fa61fc97d7f"
       },
       {
         "path": "scripts/backup-ledger-binding-v2-tests.mjs",
         "mode": "100644",
-        "object_id": "4b32e0c13e94f2ef0b026175556f8b49180f4834"
+        "object_id": "4dfc2ed602c3187cbacb5666d0dbcdce0f5d2772"
       },
       {
         "path": "scripts/backup-ledger-binding-v2.mjs",
         "mode": "100644",
-        "object_id": "c61f9caf0b098640e7ee7ba8ffd4205b2ed1917e"
+        "object_id": "d28f4f86e1632204b3b689d5b6bab36f065b0cc8"
       },
       {
         "path": "scripts/backup-private-namespace-compatibility-tests.mjs",
@@ -2280,12 +2305,12 @@
       {
         "path": "scripts/current433-backup-declaration-tests.mjs",
         "mode": "100644",
-        "object_id": "36a059b8dcc7dad2b44c1ddb4c954861632aaa02"
+        "object_id": "3db17d41d92cc3d05a9b9b5ff6f9950e3a7a28f7"
       },
       {
         "path": "scripts/current433-backup-declaration.mjs",
         "mode": "100644",
-        "object_id": "0d4c4777fac8fe53e2c5c2d18d6dacbd25084d1c"
+        "object_id": "693d8f0880d98a405a51a1ef065ba397f9523c39"
       },
       {
         "path": "scripts/custodial-atomic-commit-database-tests.mjs",
@@ -6953,7 +6978,7 @@
         "object_id": "017e9f51b1e7e62fbf534830224101a49cfde99b"
       }
     ],
-    "authority_path_count": 1365,
+    "authority_path_count": 1370,
     "migration_path_count": 294,
     "generated_evidence_excluded_path": "release/integrated-backend-authority-evidence.json",
     "binding": "The executable cutover gate verifies one external Ed25519-signed release attestation, deterministically enumerates every tracked entry in its exact backend tree, rejects non-regular or symlink authority entries and forbidden index flags, compares every worktree byte sequence and mode with its exact tree blob and mode, and separately verifies this generated evidence file against the signed digest and exact tree blob."
