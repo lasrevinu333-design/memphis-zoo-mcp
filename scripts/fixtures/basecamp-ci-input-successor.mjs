@@ -1,4 +1,4 @@
-import {restoreUnifiedQualifiedSource} from './unified-backup-ci-source-successor.mjs';
+import {restoreUnifiedQualifiedSource,beforeCrossSpawnUpdate} from './unified-backup-ci-source-successor.mjs';
 import{restoreResourceObservationWorkflow}from'./resource-observation-r44-source.mjs';
 import{restoreManualDeliveryWorkflow,isManualDeliveryWorkflow,manualDeliveryPackagePins}from'./manual-delivery-ci-input-successor.mjs';
 import {restoreDependencyPackage,restoreDependencyWorkflow} from './dependency-repair-r44-source.mjs';
@@ -13,6 +13,7 @@ const currentPackage='08d6de7172c505d5f604f747b8ade0193c2180e4af75fce89b5c21171d
 const workflows={'foundation-security-gate.yml': ['d85836fcc0cefadcd3d22751ba44080a9ef94915ec33b46c1233327f61e8239a', '50ff473e92806741673452014374bfc4b84623ae03dcb09e25d8e3417e7ff774'], 'custodial-production-repair.yml': ['3082d5c835c9b7ef499d69f845d2b87b6abb6864b406e64c8c0410b9d36afa67', '2eab0ed3a7b838b3fa592332cb7738034643b41e2b5048952e3ecce7954c1ea7']};
 const ownedFoundationChanges=[["          ci_sql_parent=\"/mnt/custodial-sql-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}\"\n          test ! -e \"$ci_sql_parent\"\n          stat -c 'CI_SQL_PATH=%n device=%d mount=%m' /mnt /\n          if [ \"$(stat -c %d /mnt)\" = \"$(stat -c %d /)\" ]; then\n            printf '%s\\n' '::error::Foundation database qualification requires an existing secondary disk. This runner exposes /mnt on its root disk; the guarded local fixture remains available. No root-disk or tmpfs fallback is permitted.' >&2\n            exit 1\n          fi\n          if ! command -v bwrap; then\n            sudo apt-get update -qq\n            sudo apt-get install -y --no-install-recommends bubblewrap\n          fi\n          command -v bwrap\n          sudo install -d -m 0700 -o \"$(id -u)\" -g \"$(id -g)\" \"$ci_sql_parent\"\n", ""], ["          python3 scripts/current-owned-sql-ci-entry.py --consumer manager --runtime \"$ci_sql_parent/manager-runtime\" --evidence \"$RUNNER_TEMP/owned-manager-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}\"\n", "          node scripts/manager-scheduler-database-tests.mjs\n"], ["          npm run --silent test:manager-auth\n          node scripts/map-owner-session-http-tests.mjs\n          node scripts/feedback-acknowledgment-auth-tests.mjs\n          node scripts/static-weekly-control-plane-tests.mjs\n          node scripts/static-weekly-control-plane-runtime-tests.mjs\n          python3 scripts/current-owned-sql-ci-entry.py --consumer owner --runtime \"$ci_sql_parent/owner-runtime\" --evidence \"$RUNNER_TEMP/owned-owner-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}\"\n          node scripts/release-attestation-path-tests.mjs\n          npm run --silent test:custodial-employee-phones\n          node scripts/proxy-address-regression-tests.mjs\n", "          npm run --silent test:owner-access\n"], ["          python3 scripts/current-owned-sql-ci-entry.py --consumer read-only --runtime \"$ci_sql_parent/read-only-runtime\" --evidence \"$RUNNER_TEMP/owned-read-only-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}\"\n", "          npm run --silent test:readonly-database-authority\n"]];
 export function currentBasecampCiRegressionView(source){
+ source = beforeCrossSpawnUpdate(source, 'foundation-security-gate.yml');
  const currentPin=isManualDeliveryWorkflow(source,'foundation-security-gate.yml');
  source=restoreManualDeliveryWorkflow(source,'foundation-security-gate.yml');
  source=restoreResourceObservationWorkflow(source);
@@ -21,6 +22,7 @@ export function currentBasecampCiRegressionView(source){
  return source;
 }
 export function restoreBasecampCiWorkflow(source,name){
+ source = beforeCrossSpawnUpdate(source, name);
  source=restoreDependencyWorkflow(source,name);
  const pair=workflows[name];assert.ok(pair);assert.equal(sha(source),pair[0],'exact Basecamp CI successor workflow');
  const from=currentPackage+'  package.json';assert.equal(source.split(from).length,2);

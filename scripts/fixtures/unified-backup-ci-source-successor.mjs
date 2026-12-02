@@ -11,7 +11,29 @@ assert.equal(doc.historical_pins_rewritten,false);assert.equal(doc.SQL_executed,
 const successors=readFileSync(new URL('./unified-backup-rehearsal-successors.json',import.meta.url));
 assert.equal(sha(successors),'35cd33c8db075fa8c52a955dab31ebf22d670eead1cc8d1b8803de411dddce7c');
 const revisions=JSON.parse(successors);
+// The package manager changed only cross-spawn's version, URL and integrity.
+export const previousLockPin = '0abad3f9217f49630e2fa709f9b5a46e11f4847c944cb3d9b4cdcc30d20e4915  package-lock.json';
+export const securityLockPin = 'fbb1ed49e3d2479d8e5012dbe4d7116761b37c30ea85f919bd8978bf80a227d9  package-lock.json';
+const securityWorkflowPins = {
+  "foundation-security-gate.yml": [
+    "1332cb1c2e31f90073e84358f5c3a90574f6915f3b53fb4d53fb46c6b887feca",
+    "f7c4d2e3a34574fe3de588a98a2aa1286f5432ce35672822308b8779dd270770"
+  ],
+  "custodial-production-repair.yml": [
+    "44cffc98c84fae4a8045378e438cb42ff4e2b28b96616e98553483d7e497d418",
+    "11ceed4359f23c705704c4e7892bc6bf09792ed1891e2b092a0e29a585048f0b"
+  ]
+};
+export function beforeCrossSpawnUpdate(source, name) {
+  const pair = securityWorkflowPins[name];
+  if (!pair || sha(source) !== pair[0]) return source;
+  assert.equal(source.split(securityLockPin).length, 2);
+  const prior = source.replace(securityLockPin, previousLockPin);
+  assert.equal(sha(prior), pair[1]);
+  return prior;
+}
 export function historicalInput(path,source){
+ if (path.startsWith('.github/workflows/')) source=beforeCrossSpawnUpdate(source,path.slice('.github/workflows/'.length));
  if(path==='.github/workflows/production-backup-migration-rehearsal.yml')source=beforeCurrent429CommitReceipts(source);
  const revision=revisions[path];
  if(!revision || sha(source)!==revision.sha256)return source;
