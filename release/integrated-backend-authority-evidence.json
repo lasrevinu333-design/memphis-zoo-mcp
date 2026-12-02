@@ -139,7 +139,7 @@
       {
         "path": ".github/workflows/custodial-production-repair.yml",
         "mode": "100644",
-        "object_id": "492c2cad2f3543cebaf9a21f68de6ae0bb4a5bd3"
+        "object_id": "12e0a88c67e84f869b1e2638223edb5189ba7f67"
       },
       {
         "path": ".github/workflows/device-credential-foundation.yml",
@@ -154,7 +154,7 @@
       {
         "path": ".github/workflows/foundation-security-gate.yml",
         "mode": "100644",
-        "object_id": "c9988a59bdda713e89ae067a53b771fc4a5b593b"
+        "object_id": "10d04d50f30e1c09efd24f50724a84bd15001451"
       },
       {
         "path": ".github/workflows/integrated-release-attestation.yml",
@@ -3779,7 +3779,7 @@
       {
         "path": "scripts/fixtures/basecamp-ci-input-successor.mjs",
         "mode": "100644",
-        "object_id": "8964f95be9c10099a5a6afa5acf41dca03600c4e"
+        "object_id": "bbd078dfed83081b5b381872fab0c98cd815a23b"
       },
       {
         "path": "scripts/fixtures/build52-source311-frontend-release-manifest.json",
@@ -5489,7 +5489,7 @@
       {
         "path": "scripts/foundation-ci-split-layout-tests.mjs",
         "mode": "100644",
-        "object_id": "8090138c0178d22ecd1cee7bfa8f0aea1c41a427"
+        "object_id": "743f94560d0193f39b90d34f2b05aec3a0bf9960"
       },
       {
         "path": "scripts/foundation-ci-split-layout.mjs",
