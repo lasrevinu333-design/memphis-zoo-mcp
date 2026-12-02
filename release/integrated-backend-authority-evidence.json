@@ -2850,7 +2850,7 @@
       {
         "path": "release/pending-reviewed-sql/20261130160100_manager_inspection_history_pages.sql",
         "mode": "100644",
-        "object_id": "4f1715dce751cbd087859cd82b3dbbde1e159069"
+        "object_id": "017d713e60a2488e9f9cce042216999ba7853afa"
       },
       {
         "path": "release/pending-schema/full-hour-source298.json",
@@ -4635,7 +4635,7 @@
       {
         "path": "scripts/current429-forward-qualification-source.mjs",
         "mode": "100644",
-        "object_id": "c9be2ba1a8cdfc131e1324d3dff02615cc602b98"
+        "object_id": "93d43e8ec94cac8becc516824b577e9f3df852bc"
       },
       {
         "path": "scripts/current429-forward-readback.mjs",
@@ -4645,7 +4645,7 @@
       {
         "path": "scripts/current429-rehearsal-tests.mjs",
         "mode": "100644",
-        "object_id": "63e939c9f460f2dfb617e1e894cd29a5e5e8bfaf"
+        "object_id": "2964387fe7248e60038a9118e68e635812587bae"
       },
       {
         "path": "scripts/current429-vm-scratch.sh",
@@ -7330,7 +7330,7 @@
       {
         "path": "scripts/inspection-release-readback.mjs",
         "mode": "100644",
-        "object_id": "4ede7ba27d1eddf6a91e0128367070c460486450"
+        "object_id": "c502d27325e30027917384fb30c5e19c7f7377e3"
       },
       {
         "path": "scripts/integrated-backend-authority-contract-tests.mjs",
