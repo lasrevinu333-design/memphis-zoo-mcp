@@ -1,7 +1,7 @@
 {
   "artifact": "integrated-backend-authority-release-evidence.v2",
   "release_id": "release-2026.07.19.custodial-v3.12",
-  "frontend_commit_sha": "8256a5b9926ab4c64ebde9513d2ad2dfdecc5860",
+  "frontend_commit_sha": "433041beb4411c375a48577e9276a06ce0520fd2",
   "frontend_commit_state": "final_pair_bound",
   "schema_fingerprint": "fea262d4eb49204e7c920662cef476c36015c28330435cafd238a358defd79dc",
   "frontend_source_fingerprint": "fea262d4eb49204e7c920662cef476c36015c28330435cafd238a358defd79dc",
@@ -1514,7 +1514,7 @@
       {
         "path": "release/frontend-release-manifest.json",
         "mode": "100644",
-        "object_id": "e0b15b65d5e3b5f8ed782522834f7151c8603abd"
+        "object_id": "551c474991ab22c623a4a8540304c3197a3cd975"
       },
       {
         "path": "release/installed-source/20261006031304_custodial_owner_delegated_actions.sql",
@@ -1924,7 +1924,7 @@
       {
         "path": "release/schema-alignment-input.json",
         "mode": "100644",
-        "object_id": "34184323c727f6aa0747a0c1c0598951cbc63ed2"
+        "object_id": "8f70752961fa99f4faedcc386701a4c7b3d0d1ce"
       },
       {
         "path": "release/schema-evidence/EIGHT_ACTIVE302_EXACT_CAPTURE_SOURCE_F85E.mjs",
