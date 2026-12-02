@@ -139,7 +139,7 @@
       {
         "path": ".github/workflows/custodial-production-repair.yml",
         "mode": "100644",
-        "object_id": "dc48602a27bccd2351a34d3c1aa562e285f87a0a"
+        "object_id": "2ac338742a96056d54c369a73a19c2e898eb44a8"
       },
       {
         "path": ".github/workflows/device-credential-foundation.yml",
@@ -154,7 +154,7 @@
       {
         "path": ".github/workflows/foundation-security-gate.yml",
         "mode": "100644",
-        "object_id": "b2747053b2b16903d65a754ab0605abe62b613c4"
+        "object_id": "999f9f71b1e0fb64871f5789a27ea60544d5636e"
       },
       {
         "path": ".github/workflows/integrated-release-attestation.yml",
@@ -3779,7 +3779,7 @@
       {
         "path": "scripts/fixtures/current-foundation-source-successor.mjs",
         "mode": "100644",
-        "object_id": "91e4613b10f554c2e04ee82fb19cef71a124951a"
+        "object_id": "dc58b12d1341f91b0558b8c14ee2258d68e4e8a6"
       },
       {
         "path": "scripts/fixtures/current-manager-219-source.mjs",
@@ -4649,12 +4649,12 @@
       {
         "path": "scripts/fixtures/scheduler-repair-proof-source.json",
         "mode": "100644",
-        "object_id": "aa6a5b74ba9c2940a32d5c7b662962e7635fa161"
+        "object_id": "7feb04ca52a553088c2a9e07b834f9f4c1d8cce4"
       },
       {
         "path": "scripts/fixtures/scheduler-repair-proof-source.mjs",
         "mode": "100644",
-        "object_id": "5fe39e09edb99aea048eef4c942c07644f813266"
+        "object_id": "9e21a9b252899a22ba980dd7ad788db3d3cfac4d"
       },
       {
         "path": "scripts/fixtures/scheduler-runtime-source-successor.json",
