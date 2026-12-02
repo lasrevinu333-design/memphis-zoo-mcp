@@ -7,7 +7,7 @@ import {resolve} from 'node:path';
 
 const digest = value => createHash('sha256').update(value).digest('hex');
 const bytes = readFileSync(new URL('./scheduler-repair-proof-source.json', import.meta.url));
-assert.equal(digest(bytes), 'e9f36901bf1c4071b30da488db266cd9add7cf4933389e78b3a85809d64d1394');
+assert.equal(digest(bytes), 'f5181cc0a4f491c009cf7a7f84993727c99cb898ef50493ffcacfc90f27712b9');
 const repairs = JSON.parse(bytes);
 
 export function restoreSchedulerRepairSource(path, source) {

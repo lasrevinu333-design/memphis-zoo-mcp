@@ -1,6 +1,6 @@
 {
   "scripts/fixtures/current-foundation-source-successor.mjs": {
-    "current": "baef36fa15489b61018012b8b8450e436d3bb72c9ea6375fcbdc237545b7d328",
+    "current": "b75fa980470df8eda36feff77e0f7eafca296df42da9856a3a66116b743bd987",
     "previous": "5bae72c4ba761556ff06b177e64bd293affd5fbebe51d8d464e15453c59fdd66",
     "changes": [
       {

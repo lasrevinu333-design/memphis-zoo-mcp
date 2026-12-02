@@ -13,7 +13,7 @@ function restoreBeforeHandoutPackages(source, currentWorkflowDigest) {
  assert.equal(sha(source), currentWorkflowDigest);
  const pins = [
   ['package.json', 'f1a2669ce06eba26e83cb1bedc22035a2eb01bca9d2c8ef7d81f6db7b33b35d4', 'edf046bfee522838fc0d4a48fef82862865debf705e3d96a4d04e89d29506bcc'],
-  ['package-lock.json', '9d10cc8ae1a1116636cbeab604fff8fa925f8f2c04f566b5c006241903fef5d5', 'd8c17d9e50b99b641dfd44722b2f6000d015f702a9c18719813bfaba2b2476f3'],
+  ['package-lock.json', 'dccb8ff4ccb213a124848d49e62365c649daef273867be50255a3612e7d91730', 'd8c17d9e50b99b641dfd44722b2f6000d015f702a9c18719813bfaba2b2476f3'],
  ];
  for (const [path, current, previous] of pins) {
   assert.equal(sha(readFileSync(new URL('../../' + path, import.meta.url))), current);
@@ -24,7 +24,7 @@ function restoreBeforeHandoutPackages(source, currentWorkflowDigest) {
  return source;
 }
 export function restoreCurrentFoundationProof(source){
- source = restoreBeforeHandoutPackages(source, '41d42e4de8a90daffde2ad20c65f4c783228c8a0d2505d181010b1a9b89614d9');
+ source = restoreBeforeHandoutPackages(source, 'f83ed40dd48a3e41667ec8efe5a464ede232b9e6ed2d6c156e830690d53105ca');
  assert.equal(sha(source),'50ff473e92806741673452014374bfc4b84623ae03dcb09e25d8e3417e7ff774');
  for(const[from,to]of [
   ['edf046bfee522838fc0d4a48fef82862865debf705e3d96a4d04e89d29506bcc  package.json','1332a6e1176035f18e283667472e107f57c681da203684c0ba8417158e8423af  package.json'],
@@ -40,7 +40,7 @@ export function currentFoundationReviewedRegressionView(source){
  return source.replace(added,'');
 }
 export function restoreCurrentRepairWorkflowProof(source){
- source = restoreBeforeHandoutPackages(source, 'fb236f2f7e1100ae9a6fd00b48b11933ce6227d8b14391bd3db37f69c4068a3b');
+ source = restoreBeforeHandoutPackages(source, 'ded687e407478a3d95942f6bf7d14159d7862845746bf6576d54b324f2fa7bae');
  assert.equal(sha(source),'2eab0ed3a7b838b3fa592332cb7738034643b41e2b5048952e3ecce7954c1ea7');
  for(const[from,to]of [
   ['edf046bfee522838fc0d4a48fef82862865debf705e3d96a4d04e89d29506bcc  package.json','1332a6e1176035f18e283667472e107f57c681da203684c0ba8417158e8423af  package.json'],
