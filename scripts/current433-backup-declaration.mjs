@@ -10,20 +10,34 @@ const tail=[
  ['20261126010802_msg_set_memphis_thread_context_for_turn.sql','ddf25785324f8c3b2e28d239705e1162e3630d58752f965905d0a1acf9cfbe8a'],
 ];
 const plan='e4c75bc238aaf08c64ac6205bfd2c7910d99e59608b532a1e98e698e0e76ecde';
-export function prepareCurrent433BackupDeclaration({prior, binding, recordedRelease, readSource}) {
+const inspectedTail=[...tail,
+ ['20261129170000_manager_inspections.sql','ef086ca41e286c2027fc863f835b4e6f1ac5cb6ae27dd1a5a8e0cffbf6cebe27'],
+ ['20261129170100_manager_inspection_feedback.sql','c7bbbe047eb2364a0ada74a50096cb5d7f29401d973cdc18664f64d45ce14249'],
+ ['20261130160000_insights_selected_test_records.sql','d311aa0457d531e7ffaf9f12e0d0d14ec316129f24c70dcb782775de34c4fca1'],
+ ['20261130160100_manager_inspection_history_pages.sql','315b1817511a2a1898a2bf89aafcbe743e953eefb7fdb855146c8cb3e7cb740a'],
+];
+const inspectionPlan='7608a0e85ec69508b5ae63477428eba875c88a96d58760a3b67d0f898e5d608a';
+export function prepareCurrent433BackupDeclaration(options){
+  return prepareBackupDeclaration(options,plan,tail);
+}
+export function prepareCurrent437BackupDeclaration(options){
+  assert.equal(sha(options.runtimeContract),'503396d7eb21196870d625fa321d5574e8e0f3b61a4ac1c3a34a691e6184645f','Exact deployed 437 runtime contract required');
+  return prepareBackupDeclaration(options,inspectionPlan,inspectedTail);
+}
+function prepareBackupDeclaration({prior, binding, recordedRelease, readSource},expectedPlan,sources) {
   validateBackupLedgerDeclarationV2(prior);
   assert.equal(prior.activation_status,'active');
   assert.equal(prior.observed_ledger_count,429);
   assert.equal(prior.ledger_sha256,'abc5633aace4c2993ac4acefe61c7f8f56de561a33a15564e382a0a235f6012a');
   assert.equal(binding.schema,'custodial.current429-verified-deployment.v1');
-  assert.equal(binding.plan_sha256,plan);
-  assert.equal(binding.target_ledger_count,433);
-  assert.equal(binding.target_ledger_head,'20261126010802');
+  assert.equal(binding.plan_sha256,expectedPlan);
+  assert.equal(binding.target_ledger_count,prior.observed_ledger_count+sources.length);
+  assert.equal(binding.target_ledger_head,sources.at(-1)[0].slice(0,14));
   assert.match(binding.run_id,/^[1-9][0-9]*$/);
   assert.equal(binding.run_attempt,'1');
   assert.equal(recordedRelease.status,'deployed');
   assert.equal(recordedRelease.migration_head,binding.target_ledger_head);
-  assert.equal(recordedRelease.details_json.current429_plan_sha256,plan);
+  assert.equal(recordedRelease.details_json.current429_plan_sha256,expectedPlan);
   assert.equal(recordedRelease.details_json.current429_apply_run_id,binding.run_id);
   assert.equal(recordedRelease.details_json.production_ledger_sha256,binding.target_ledger_sha256);
   assert.equal(recordedRelease.details_json.observed_production_schema_fingerprint,binding.target_catalog_fingerprint);
@@ -35,7 +49,7 @@ export function prepareCurrent433BackupDeclaration({prior, binding, recordedRele
     assert.match(services[role].service_id,/^srv-[a-z0-9]+$/);
     assert.match(services[role].deployment_id,/^dep-[a-z0-9]+$/);
   }
-  const staged=tail.map(([source_file,sql_sha256])=>{
+  const staged=sources.map(([source_file,sql_sha256])=>{
     assert.equal(sha(readSource(source_file)),sql_sha256,'The exact reviewed SQL archive file is required');
     return {ledger_version:source_file.slice(0,14),ledger_name:source_file.slice(15,-4),
       statement_index:0,source_location:'retained_installed',source_file,sql_sha256};

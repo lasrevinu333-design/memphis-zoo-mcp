@@ -41,7 +41,9 @@ test('source selects only reviewed active v2 and preserves inactive candidate an
  assert.equal(prior429.observed_ledger_count,429);assert.equal(prior429.observed_ledger_head,'20261122145828');
  if(active.observed_ledger_count===429)assert.deepEqual(active,prior429);
  else{
-  assert.equal(active.observed_ledger_count,433);assert.equal(active.observed_ledger_head,'20261126010802');
+  assert.ok([433,437].includes(active.observed_ledger_count));
+  assert.equal(active.observed_ledger_head,active.observed_ledger_count===433?'20261126010802':'20261130160100');
+  if(active.observed_ledger_count===437)assert.equal(read('release/disaster-recovery-runtime-contract.json'),read('release/disaster-recovery-runtime-contract-437.json'));
   assert.deepEqual(active.ledger.slice(0,429),prior429.ledger);
   assert.equal(active.deployed_release.migration_head,active.observed_ledger_head);
  }
