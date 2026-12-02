@@ -52,11 +52,11 @@ const freshReplayWorkflowPaths = new Set([
 // its earlier recorder retains the distinct rehearsal image. Bind the whole
 // reviewed workflow so this exception cannot admit another image caller.
 const mixedFreshRepairWorkflowPath = resolve(workflowDirectory, "custodial-production-repair.yml");
-const mixedFreshRepairWorkflowSha256 = "8002007afbab9259419c7b279764a6a1724189032b133ba138b03f0f3d50de49";
+const mixedFreshRepairWorkflowSha256 = "f6d72bc374479ad8edd0c645a7a7a16dbcc19efd10b62744ac9428bd5f642e69";
 // Foundation provisions the exact manifest-selected fresh fixture image before
 // its existing constructor; the earlier recorder keeps its rehearsal image.
 const mixedFreshFoundationWorkflowPath = resolve(workflowDirectory, "foundation-security-gate.yml");
-const mixedFreshFoundationWorkflowSha256 = "9a600d60fd57a21f1df3db060f05c6f33a2b479f1bf53ca5ed00b346824d3cad";
+const mixedFreshFoundationWorkflowSha256 = "f1d40bac611d380bee6ff338942a155488151f340d28b7631c3c90055a2b3c59";
 const thisContractPath = fileURLToPath(import.meta.url);
 const postgresImagePins = postgresPinSources.flatMap((path) => {
   const pins = [...readFileSync(path, "utf8").matchAll(/(?:public\.ecr\.aws\/|docker\.io\/)?supabase\/postgres@sha256:[0-9a-f]{64}/g)]
