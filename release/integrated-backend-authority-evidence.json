@@ -1949,7 +1949,7 @@
       {
         "path": "release/schema-alignment-input.json",
         "mode": "100644",
-        "object_id": "fae8e7f49940d7e5da2b517e17a2a097eab122fa"
+        "object_id": "34184323c727f6aa0747a0c1c0598951cbc63ed2"
       },
       {
         "path": "release/schema-evidence/EIGHT_ACTIVE302_EXACT_CAPTURE_SOURCE_F85E.mjs",
@@ -3514,7 +3514,7 @@
       {
         "path": "scripts/empty-database-rebuild-check.mjs",
         "mode": "100644",
-        "object_id": "872eab4a587e51712324835da50da2fd2cd560f3"
+        "object_id": "df680bfb14510fe7ab7c503076f95675a32590f1"
       },
       {
         "path": "scripts/event-count-cross-surface-contract-tests.mjs",
