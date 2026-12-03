@@ -1,0 +1,29 @@
+{
+  "format": "custodial.current-finish-verified-codec-inverse.v1",
+  "previousProgramSha256": "2fe7af2fd4e2a0b8d3af73b8a79d76fe277dd277e662a58fa4640ee842907efd",
+  "currentProgramSha256": "ad395a0315f2b0200c58b94e5e78e3a93ab23d39758ac8fdfe481f67ba20ad8f",
+  "previousStatementSha256": "78c74ebd6ec337436cb1adc4802fea377f05522cec88b57af74c08385c1b3ed4",
+  "currentStatementSha256": "d3e5b7eccf5c2f2e392a2b267968c42370d1b1c8eadd7465ce869c2455a74047",
+  "hunks": [
+    {
+      "before": "target_oid oid; staged_count bigint; staged_last bigint; invalid_originals bigint; mismatches bigint;",
+      "after": "target_oid oid; staged_count bigint; staged_last bigint; invalid_originals bigint; mismatches bigint;\n decode_function text; projection_function text;"
+    },
+    {
+      "before": "IF target_oid IS NULL THEN RAISE EXCEPTION 'Immutable ordinary final relation unavailable'; END IF;\n  -- Unique positive",
+      "after": "IF target_oid IS NULL THEN RAISE EXCEPTION 'Immutable ordinary final relation unavailable'; END IF;\n  -- Select the final verifier's codec from the same authenticated member as the set insert.\n  CASE member->>'data_encoding'\n   WHEN 'postgres-text-columns-line.v2' THEN\n    decode_function:='immutable_import_text_record'; projection_function:='immutable_import_text_projection';\n   WHEN 'postgres-json-text-line.v1' THEN\n    decode_function:='immutable_import_decode_record'; projection_function:='immutable_import_row_projection';\n   ELSE RAISE EXCEPTION 'Immutable original codec unsupported';\n  END CASE;\n  -- Unique positive"
+    },
+    {
+      "before": "  EXECUTE format('SELECT count(*),coalesce(max(s.ordinal),0),count(*) FILTER (WHERE s.original_row_sha256 IS DISTINCT FROM encode(extensions.digest(convert_to(s.original_row_utf8,''UTF8''),''sha256''),''hex'') OR convert_to(custodial_dr.immutable_import_row_projection(r),''UTF8'') IS DISTINCT FROM convert_to(s.typed_original_text,''UTF8'')) FROM custodial_dr.immutable_ordinary_import_rows s CROSS JOIN LATERAL custodial_dr.immutable_import_decode_record(null::%s,s.original_row_utf8) r WHERE s.database_oid=$1 AND s.backend_pid=$2 AND s.transaction_id=$3 AND s.table_oid=$4',\n   target_oid::regclass) INTO staged_count,staged_last,invalid_originals USING ctx.database_oid,ctx.backend_pid,ctx.transaction_id,target_oid;",
+      "after": "  EXECUTE format('SELECT count(*),coalesce(max(s.ordinal),0),count(*) FILTER (WHERE s.original_row_sha256 IS DISTINCT FROM encode(extensions.digest(convert_to(s.original_row_utf8,''UTF8''),''sha256''),''hex'') OR convert_to(custodial_dr.%I(r),''UTF8'') IS DISTINCT FROM convert_to(s.typed_original_text,''UTF8'')) FROM custodial_dr.immutable_ordinary_import_rows s CROSS JOIN LATERAL custodial_dr.%I(null::%s,s.original_row_utf8) r WHERE s.database_oid=$1 AND s.backend_pid=$2 AND s.transaction_id=$3 AND s.table_oid=$4',\n   projection_function,decode_function,target_oid::regclass) INTO staged_count,staged_last,invalid_originals USING ctx.database_oid,ctx.backend_pid,ctx.transaction_id,target_oid;"
+    },
+    {
+      "before": "  EXECUTE format('WITH actual AS (SELECT convert_to(custodial_dr.immutable_import_row_projection(r),''UTF8'') AS image FROM ONLY %s r), expected AS (SELECT convert_to(s.typed_original_text,''UTF8'') AS image FROM custodial_dr.immutable_ordinary_import_rows s WHERE s.database_oid=$1 AND s.backend_pid=$2 AND s.transaction_id=$3 AND s.table_oid=$4), mismatch AS ((SELECT image FROM actual EXCEPT ALL SELECT image FROM expected) UNION ALL (SELECT image FROM expected EXCEPT ALL SELECT image FROM actual)) SELECT count(*) FROM mismatch',\n   target_oid::regclass) INTO mismatches USING ctx.database_oid,ctx.backend_pid,ctx.transaction_id,target_oid;",
+      "after": "  EXECUTE format('WITH actual AS (SELECT convert_to(custodial_dr.%I(r),''UTF8'') AS image FROM ONLY %s r), expected AS (SELECT convert_to(s.typed_original_text,''UTF8'') AS image FROM custodial_dr.immutable_ordinary_import_rows s WHERE s.database_oid=$1 AND s.backend_pid=$2 AND s.transaction_id=$3 AND s.table_oid=$4), mismatch AS ((SELECT image FROM actual EXCEPT ALL SELECT image FROM expected) UNION ALL (SELECT image FROM expected EXCEPT ALL SELECT image FROM actual)) SELECT count(*) FROM mismatch',\n   projection_function,target_oid::regclass) INTO mismatches USING ctx.database_oid,ctx.backend_pid,ctx.transaction_id,target_oid;"
+    },
+    {
+      "before": "AND EXISTS(SELECT 1 FROM jsonb_array_elements(ctx.original_manifest->'catalog') v\n    JOIN pg_catalog.pg_class c ON c.oid=s.table_oid\n    JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace",
+      "after": "AND s.table_oid IN (SELECT c.oid FROM pg_catalog.pg_class c\n    JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace\n    CROSS JOIN jsonb_array_elements(ctx.original_manifest->'catalog') v"
+    }
+  ]
+}

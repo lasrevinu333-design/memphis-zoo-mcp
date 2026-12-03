@@ -2,10 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { projectDeferredOriginalIndex, extendCurrentLiveDataSnapshot, extendIndexedOrdinaryStage, extendTypedOrdinarySetInsert, removeCurrentFinishReleaseHistoryCount, removeCurrentLiveDataSnapshot } from './immutable-current-live-data-source.mjs';
+import { removeCurrentFinishCodec, projectDeferredOriginalIndex, extendCurrentLiveDataSnapshot, extendIndexedOrdinaryStage, extendTypedOrdinarySetInsert, removeCurrentFinishReleaseHistoryCount, removeCurrentLiveDataSnapshot } from './immutable-current-live-data-source.mjs';
 
 const latest = JSON.parse(readFileSync(new URL('../proposals/immutable-private-current-postgres-program.json', import.meta.url)));
-const document = projectDeferredOriginalIndex(latest,true)??latest;
+const beforeCodec = removeCurrentFinishCodec(latest);
+const document = projectDeferredOriginalIndex(beforeCodec,true)??beforeCodec;
 const prior = removeCurrentLiveDataSnapshot(document);
 const sql = document.statements[0].sql;
 const predecessor = prior.statements[0].sql;

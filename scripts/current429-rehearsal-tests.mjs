@@ -1,3 +1,4 @@
+import {removeCurrentFinishCodec} from './immutable-current-live-data-source.mjs';
 import test from 'node:test';
 import {createHash} from 'node:crypto';
 import {mkdtempSync,readFileSync,rmSync,writeFileSync} from 'node:fs';
@@ -153,6 +154,11 @@ test('selected week backup admission checks the signed v2 migration head field',
 test('the 429 restore supports exactly the signed recurring receipt callback without changing its normal body',()=>{
   const original=loadImmutableCurrentPostgresSource();
   const extended=compileCurrent429RecurringReceiptSource();
+  const originalProgram=JSON.parse(readFileSync(new URL('../proposals/immutable-private-current-postgres-program.json',import.meta.url)));
+  const priorProgram=removeCurrentFinishCodec(originalProgram);
+  const finish=sql=>sql.match(/CREATE FUNCTION custodial_dr\.finish_immutable_private_import\(\)[\s\S]*?END \$fn\$;/)[0];
+  const priorGuard=extended.statements[0].sql.replace(finish(original.statements[0].sql),()=>finish(priorProgram.statements[0].sql));
+  assert.equal(createHash('sha256').update(priorGuard).digest('hex'),'1cc900f72db4733af64ac51c9d0a83dbed04b5625d3575e37155ac3d80904806');
   extended.assertCurrent();
   assert.throws(()=>readVerifiedCurrent429RecurringReceiptSource({archive_digest:current429.archiveDigest}));
   assert.deepEqual(extended.recipes.slice(0,-1),original.recipes);

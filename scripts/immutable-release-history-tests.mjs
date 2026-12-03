@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import {selectOriginalDeployedReleaseRow} from './immutable-private-source-bootstrap.mjs';
 import {postgresTextColumnsLineEncoding,postgresJsonTextLineEncoding} from './disaster-recovery-archive.mjs';
 import {originalRowsMetadataDiagnostics} from './run-private-backup-only-rehearsal.mjs';
-import {extendCurrentFinishReleaseHistoryCount,removeCurrentFinishReleaseHistoryCount} from './immutable-current-live-data-source.mjs';
+import {extendCurrentFinishCodec,removeCurrentFinishCodec,extendCurrentFinishReleaseHistoryCount,removeCurrentFinishReleaseHistoryCount} from './immutable-current-live-data-source.mjs';
 const columns=[{name:'release_id',data_type:'text'},{name:'status',data_type:'text'},
   {name:'backend_commit',data_type:'text'},{name:'details_json',data_type:'jsonb'},{name:'deployed_at',data_type:'timestamp with time zone'}];
 const signed={release_id:'current',status:'deployed',backend_commit:'a'.repeat(40),details_json:{version:1},deployed_at:'2026-11-11T00:00:00+00:00'};
@@ -38,7 +38,7 @@ test('single-release historical compatibility remains',()=>{
   assert.equal(selectOriginalDeployedReleaseRow(x),x.releaseRows[0]);
 });
 test('the current finish routine uses the signed cardinality while preserving the complete predecessor and all other SQL',()=>{
-  const program=JSON.parse(readFileSync(new URL('../proposals/immutable-private-current-postgres-program.json',import.meta.url),'utf8'));
+  const program=removeCurrentFinishCodec(JSON.parse(readFileSync(new URL('../proposals/immutable-private-current-postgres-program.json',import.meta.url),'utf8')));
   const prior=removeCurrentFinishReleaseHistoryCount(program);
   const finish=sql=>sql.match(/CREATE FUNCTION custodial_dr\.finish_immutable_private_import\(\)[\s\S]*?END \$fn\$;/)[0];
   const oldSql=prior.statements[0].sql,newSql=program.statements[0].sql;
@@ -71,4 +71,22 @@ test('diagnostic reports only authenticated fixed counts and equality booleans',
   const inventory={'inventory/table-catalog.json':JSON.stringify(catalog),'inventory/migration-ledger.json':JSON.stringify([{version:'20261111161430'}])};
   assert.deepEqual(originalRowsMetadataDiagnostics({source,inventory}),{release_manifest_rows:'5',restore_registry_rows:'7701',
     catalog_matches_original_selection:true,ledger_count_matches:true,ledger_head_matches:true});
+});
+
+test('final verification retains the complete authenticated predecessor and every context check',()=>{
+  const current=JSON.parse(readFileSync(new URL('../proposals/immutable-private-current-postgres-program.json',import.meta.url)));
+  const prior=removeCurrentFinishCodec(current);
+  assert.deepEqual(extendCurrentFinishCodec(prior),current);
+  const body=sql=>sql.match(/CREATE FUNCTION custodial_dr\.finish_immutable_private_import\(\)[\s\S]*?END \$fn\$;/)[0];
+  const before=body(prior.statements[0].sql),after=body(current.statements[0].sql);
+  assert.equal(current.statements[0].sql.replace(after,()=>before),prior.statements[0].sql);
+  assert.deepEqual(current.recipes,prior.recipes);
+  assert.deepEqual(current.statements.slice(1),prior.statements.slice(1));
+  for(const marker of ['immutable_import_assert_context()', 'EXCEPT ALL', 'IS DISTINCT FROM','RAISE EXCEPTION']){
+    const delta=marker==='RAISE EXCEPTION'?1:0;
+    assert.equal(after.split(marker).length,before.split(marker).length+delta);
+  }
+  const mutated=structuredClone(current);
+  mutated.statements[0].sql=mutated.statements[0].sql.replace('OR invalid_originals<>0','OR false');
+  assert.throws(()=>removeCurrentFinishCodec(mutated));
 });

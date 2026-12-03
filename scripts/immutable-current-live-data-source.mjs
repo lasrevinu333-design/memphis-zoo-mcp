@@ -32,6 +32,23 @@ const releaseHistoryCountInverse = () => {
   return JSON.parse(bytes);
 };
 
+const finishCodecMarker = "-- Select the final verifier's codec from the same authenticated member as the set insert.";
+const finishCodecInverse = () => {
+  const bytes = readFileSync(new URL('../release/installed-source/20261203_current_finish_verified_codec_inverse.json', import.meta.url));
+  assert.equal(sha256(bytes), 'f6dfe3d267d35009db1ac148838a99f07ad0912c8fd5a8d84c7c887712bbaa5b');
+  return JSON.parse(bytes);
+};
+
+export function extendCurrentFinishCodec(program) {
+  return transform(program, false, finishCodecInverse());
+}
+
+export function removeCurrentFinishCodec(program) {
+  return program.statements[0].sql.includes(finishCodecMarker)
+    ? transform(program, true, finishCodecInverse())
+    : program;
+}
+
 export function projectDeferredOriginalIndex(original, reverse) {
   const last=original.statements.at(-1);
   const from=reverse?'af96769cbf0c77763dad9c514817da663f1453117be8bad79672630d7d805bd0':'5dca4d0a70e3e6e3fef106e3d16407c4fb90c7c1521b6a8e6fb608390f73556e';
@@ -92,7 +109,7 @@ export function removeCurrentFinishReleaseHistoryCount(program) {
 }
 
 export function removeCurrentLiveDataSnapshot(program) {
-  const typed = removeCurrentFinishReleaseHistoryCount(program);
+  const typed = removeCurrentFinishReleaseHistoryCount(removeCurrentFinishCodec(program));
   const indexed = typed.statements[0].sql.includes(typedInsertMarker)
     ? transform(typed, true, typedInsertInverse())
     : typed;

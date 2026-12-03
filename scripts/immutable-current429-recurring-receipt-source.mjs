@@ -83,7 +83,7 @@ export function compileCurrent429RecurringReceiptSource() {
   assert.ok(historical,'Exact indexed deferred-original predecessor required.');
   assert.equal(sha(installRecurring(historical.statements[0].sql)),'01e7514e605d952ca4a42040943829e682351431234a17fba3d980af35985450');
   const installSql=installRecurring(last.sql);
-  assert.equal(sha(guardSql),'1cc900f72db4733af64ac51c9d0a83dbed04b5625d3575e37155ac3d80904806');
+  assert.equal(sha(guardSql),'c0658c7bdc9d895fee58ca97cfe68674f26d81783bdbc288fdc41a373cb15381');
   assert.equal(sha(installSql),'9d510a522289e899f83bad2948da6392cad659704034d712348b3e6b3d4f8460');
   statements[0]=Object.freeze({...first,sql:guardSql,sourceSha256:sha(guardSql)});
   statements[statements.length-1]=Object.freeze({...last,sql:installSql,sourceSha256:sha(installSql)});
