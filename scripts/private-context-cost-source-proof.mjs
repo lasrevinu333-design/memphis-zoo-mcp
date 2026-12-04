@@ -59,6 +59,15 @@ const receiptProfileRevisions = new Map([
   ['scripts/immutable-private-source-initializer.mjs', ['da73d64fc4dccf09ca677e7603392cf468d6a7800e7fedc33c825455f3b3f675', '25135fac8792932e80d6195ebf5c7ec750f1a91c64550ab5fa2d225ca2b465c7']],
 ]);
 export function removeCurrent429Qualification(name,source){
+ if(name==='scripts/immutable-private-data-import.mjs' && sha(source)==='d71814d72e1c69adc89d82591b6e1235b64cc5214fc7a5691877688dea33308a'){
+  const decision="    state.phase=commitAttempted?'COMMIT_OUTCOME_UNKNOWN':'COMMIT_NOT_ADMITTED';\n";
+  const start=source.indexOf('  }catch(cause){\n'+decision);
+  const end=source.indexOf('    // A later ROLLBACK reply',start);
+  assert.ok(start>=0&&end>start);
+  source=source.slice(0,start)+'  }catch{\n'+decision+source.slice(end);
+  source=source.replace(',\n      ...(sqlState?{sql_state:sqlState}:{})});','});');
+  assert.equal(sha(source),receiptProfileRevisions.get(name)[0]);
+ }
  const receiptProfile=receiptProfileRevisions.get(name);
  if(receiptProfile && sha(source)===receiptProfile[0]){
   source=source.replace('import {hasCurrent429ReceiptSource','import {current429BackupDigest')

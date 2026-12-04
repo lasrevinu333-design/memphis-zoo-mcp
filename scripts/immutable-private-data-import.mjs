@@ -935,14 +935,19 @@ export async function commitVerifiedImmutableFreshData(options){
       commit_status:'ACKNOWLEDGED',database_phase_recorded:true,complete_restore:false,
       retry_allowed:false,rerun_import_allowed:false,resume_allowed:false,
       ...(legacyCheck?{legacy_completion_check:legacyCheck}:{})});
-  }catch{
+  }catch(cause){
     state.phase=commitAttempted?'COMMIT_OUTCOME_UNKNOWN':'COMMIT_NOT_ADMITTED';
+    const field=commitAttempted&&cause&&typeof cause==='object'&&!types.isProxy(cause)
+      ?Object.getOwnPropertyDescriptor(cause,'code'):undefined;
+    const sqlState=field&&Object.hasOwn(field,'value')&&typeof field.value==='string'
+      &&/^[0-9A-Z]{5}(?![\s\S])/.test(field.value)?field.value:undefined;
     // A later ROLLBACK reply cannot undo or resolve an earlier lost COMMIT.
     // Recovery uses the exact requested original with the fixed readonly reader,
     // not a public stage receipt, new generation, new import or resend.
     throw Object.assign(new Error(commitAttempted?'IMMUTABLE_PRIVATE_DATA_COMMIT_OUTCOME_UNKNOWN':'IMMUTABLE_PRIVATE_DATA_COMMIT_NOT_ADMITTED'),{
       code:commitAttempted?'IMMUTABLE_PRIVATE_DATA_COMMIT_OUTCOME_UNKNOWN':'IMMUTABLE_PRIVATE_DATA_COMMIT_NOT_ADMITTED',
-      outcome:'UNKNOWN',retry_safe:false,commit_attempted:commitAttempted,...(request?{requested_original:request}:{})});
+      outcome:'UNKNOWN',retry_safe:false,commit_attempted:commitAttempted,...(request?{requested_original:request}:{}),
+      ...(sqlState?{sql_state:sqlState}:{})});
   }
 }
 

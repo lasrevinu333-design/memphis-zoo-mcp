@@ -5,6 +5,7 @@ import {mkdtempSync,readFileSync,rmSync,writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {tmpdir} from 'node:os';
 import {runInNewContext} from 'node:vm';
+import {types,isDeepStrictEqual} from 'node:util';
 import {EventEmitter} from 'node:events';
 import {execFileSync,spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
@@ -156,8 +157,12 @@ test('the 429 restore supports exactly the signed recurring receipt callback wit
   const extended=compileCurrent429RecurringReceiptSource();
   const originalProgram=JSON.parse(readFileSync(new URL('../proposals/immutable-private-current-postgres-program.json',import.meta.url)));
   const priorProgram=removeCurrentFinishCodec(originalProgram);
-  const finish=sql=>sql.match(/CREATE FUNCTION custodial_dr\.finish_immutable_private_import\(\)[\s\S]*?END \$fn\$;/)[0];
-  const priorGuard=extended.statements[0].sql.replace(finish(original.statements[0].sql),()=>finish(priorProgram.statements[0].sql));
+  const guards='$current_original_guard_cohort$',profiles='$current_original_guard_profiles$';
+  const previous=priorProgram.statements[0].sql.split(guards);
+  const current=extended.statements[0].sql.split(guards);
+  assert.equal(previous.length,3);
+  assert.equal(current.length,3);
+  const priorGuard=[previous[0],current[1],previous[2]].join(guards);
   assert.equal(createHash('sha256').update(priorGuard).digest('hex'),'1cc900f72db4733af64ac51c9d0a83dbed04b5625d3575e37155ac3d80904806');
   extended.assertCurrent();
   assert.throws(()=>readVerifiedCurrent429RecurringReceiptSource({archive_digest:current429.archiveDigest}));
@@ -170,7 +175,6 @@ test('the 429 restore supports exactly the signed recurring receipt callback wit
   assert.match(recipe.after,/current_user=session_user AND current_user='postgres'/);
   assert.match(recipe.after,/immutable_import_matches_deferred_original_record\(TG_RELID,NEW\) IS TRUE/);
   const rows=(statement,tag)=>JSON.parse(statement.sql.split(tag)[1]);
-  const guards='$current_original_guard_cohort$',profiles='$current_original_guard_profiles$';
   const admission=rows(extended.statements[0],guards);
   const installation=rows(extended.statements.at(-1),profiles);
   assert.deepEqual(admission.slice(0,-1),rows(original.statements[0],guards));
@@ -181,6 +185,44 @@ test('the 429 restore supports exactly the signed recurring receipt callback wit
     ['custodial_coverall','recurring_materialization_receipts','manual_recurring_delivery_after_receipt',5,'O',true,true,true]);
   assert.deepEqual(installation.at(-1).triggers,[trigger]);
   assert.match(extended.statements.at(-1).sql,/p_table_oid NOT IN\([^\n]+,'custodial_coverall\.recurring_materialization_receipts'::regclass\)/);
+  const finish=extended.statements[0].sql.split('CREATE FUNCTION custodial_dr.finish_immutable_private_import()')[1].split('END $fn$;')[0];
+  const constraints='public.manual_initial_delivery_complete,public.manual_native_delivery_after_lunch,custodial_coverall.manual_recurring_delivery_after_receipt';
+  const finished=finish.indexOf("SET phase='FINISHED'"),drain=finish.indexOf('SET CONSTRAINTS '+constraints+' IMMEDIATE;');
+  assert.ok(finished>=0&&finished<drain);
+  assert.deepEqual(finish.match(/SET CONSTRAINTS [^;]+;/g),['SET CONSTRAINTS '+constraints+' IMMEDIATE;','SET CONSTRAINTS '+constraints+' DEFERRED;']);
+  const matcher=extended.statements.at(-1).sql.split('CREATE FUNCTION custodial_dr.immutable_import_matches_deferred_original_record(')[1].split('END $deferred_original$;')[0];
+  assert.equal(matcher.match(/PERFORM custodial_dr\.immutable_import_owner_fence\(\)/g)?.length,2);
+  assert.equal(matcher.match(/AND c\.backend_pid=pg_backend_pid\(\) AND c\.transaction_id=txid_current\(\) FOR UPDATE/g)?.length,2);
+  assert.match(matcher,/FROM ONLY custodial_coverall\.recurring_materialization_receipts r\s+WHERE r\.operation_id=\(key->>'operation_id'\)::uuid/);
+  assert.match(matcher,/checked IS DISTINCT FROM ctx THEN RAISE EXCEPTION/);
+});
+
+test('an uncertain original restore COMMIT carries only the native SQLSTATE and remains consumed',async()=>{
+  const source=readFileSync(new URL('./immutable-private-data-import.mjs',import.meta.url),'utf8');
+  const body=source.split('export async function commitVerifiedImmutableFreshData(options){')[1].split('\n}\n')[0];
+  assert.ok(body.includes("await Reflect.apply(query,db,['COMMIT'])"));
+  const fail=()=>{throw Error('refused');};
+  const accessor=Object.defineProperty({},'code',{get:()=>assert.fail('read a getter')});
+  const proxy=new Proxy({},{getOwnPropertyDescriptor:()=>assert.fail('inspected a proxy')});
+  for(const [cause,expected] of [[{code:'23503',detail:'private'},'23503'],[{code:'55000'},'55000'],
+    [{code:'P0001\n'},undefined],[{code:'ECONNRESET'},undefined],[accessor,undefined],[proxy,undefined]]){
+    let commits=0;
+    class Client{async query(sql){assert.equal(sql,'COMMIT');commits++;throw cause;}}
+    const db=new Client(),verifiedArchive={},original={sourceBinding:{}},state={verifiedArchive,original,phase:'STAGED',
+      request:{restoreId:'fixture'},imported:{}};
+    const dependencies={Client,types,query:Client.prototype.query,isDeepStrictEqual,fail,closed:x=>x,
+      freshStaged:new WeakMap([[db,state]]),sameFreshNativePort:()=>{},sameSource:()=>{},
+      readVerifiedImmutableFreshRestoreIntent:()=>original,recordVerifiedImmutableFreshDatabaseEvidence:async()=>{},
+      readVerifiedImmutableFreshCommitRecord:async()=>state.imported,witnessKeys:[]};
+    const commit=new Function(...Object.keys(dependencies),'return async function(options){'+body+'\n}')(...Object.values(dependencies));
+    await assert.rejects(()=>commit({db,verifiedArchive}),error=>{
+      assert.equal(error.code,'IMMUTABLE_PRIVATE_DATA_COMMIT_OUTCOME_UNKNOWN');
+      assert.equal(error.retry_safe,false);assert.equal(error.commit_attempted,true);
+      assert.equal(error.sql_state,expected);assert.equal(Object.hasOwn(error,'cause'),false);
+      assert.equal(Object.hasOwn(error,'detail'),false);return true;
+    });
+    await assert.rejects(()=>commit({db,verifiedArchive}),/refused/);assert.equal(commits,1);
+  }
 });
 
 test('only the four exact routine additions and their intended grants may survive in the target',()=>{

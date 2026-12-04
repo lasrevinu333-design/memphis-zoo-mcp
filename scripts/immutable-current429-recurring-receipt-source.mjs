@@ -34,6 +34,80 @@ function appendProfile(sql, delimiter, profile) {
   return [parts[0],JSON.stringify([...entries,profile]),parts[2]].join(delimiter);
 }
 
+function replaceOnce(sql, before, after) {
+  assert.equal(sql.split(before).length,2,'Exact original SQL boundary required');
+  return sql.replace(before,()=>after);
+}
+
+// Deferred callbacks inspect the verified row after the final multiset proof,
+// while the original PREPARING control, target shape and transaction still match.
+function readFinishedContext(target) {
+  assert.ok(['ctx','checked'].includes(target));
+  return `PERFORM custodial_dr.immutable_import_owner_fence();
+ SELECT * INTO STRICT ${target} FROM custodial_dr.immutable_private_import_context c
+  WHERE c.database_oid=(SELECT oid FROM pg_catalog.pg_database WHERE datname=current_database())
+   AND c.backend_pid=pg_backend_pid() AND c.transaction_id=txid_current() FOR UPDATE;
+ SELECT to_jsonb(c) INTO STRICT live_control FROM custodial_dr.restore_control c WHERE singleton FOR UPDATE;
+ IF ${target}.phase IS DISTINCT FROM 'FINISHED' OR ${target}.active_table_oid IS NOT NULL
+  OR ${target}.active_row_sha256 IS NOT NULL OR live_control IS DISTINCT FROM ${target}.original_control
+  OR (live_control->>'mutations_paused')::boolean IS DISTINCT FROM true
+  OR live_control->>'state' IS DISTINCT FROM 'PREPARING'
+  OR custodial_dr.immutable_import_catalog_matches(${target}.target_shape,${target}.catalog_epoch,${target}.expected_live_data) IS NOT TRUE
+  OR ((${target}.original_manifest->>'expires_at')::timestamptz>clock_timestamp()) IS NOT TRUE
+ THEN RAISE EXCEPTION USING ERRCODE='55000',MESSAGE='Exact deferred original context changed'; END IF;`;
+}
+
+function verifyDeferredReceipts(sql) {
+  const ordinary='CREATE FUNCTION custodial_dr.immutable_import_matches_ordinary_record(table_oid oid,new_row anyelement)';
+  const split=sql.split(ordinary);assert.equal(split.length,2);
+  const ordinaryBody=split[1].split('END $fn$;',1)[0];
+  const ordinaryCheck=' PERFORM custodial_dr.immutable_import_assert_context();';
+  const routing=` IF pg_trigger_depth()=1 AND current_user=session_user AND current_user='postgres'
+  AND table_oid IN('public.static_weekly_approved_initial_confirmations'::regclass,
+   'public.weekly_schedule_lunch_documents'::regclass,'custodial_coverall.recurring_materialization_receipts'::regclass)
+  AND EXISTS(SELECT 1 FROM custodial_dr.immutable_private_import_context c
+   WHERE c.database_oid=(SELECT oid FROM pg_catalog.pg_database WHERE datname=current_database())
+    AND c.backend_pid=pg_backend_pid() AND c.transaction_id=txid_current() AND c.phase='FINISHED')
+ THEN RETURN false; END IF;
+`;
+  const routed=replaceOnce(sql,ordinary+ordinaryBody,ordinary+replaceOnce(ordinaryBody,ordinaryCheck,routing+ordinaryCheck));
+  const finish="WHERE database_oid=ctx.database_oid AND backend_pid=ctx.backend_pid AND transaction_id=ctx.transaction_id;\n RETURN jsonb_build_object('database_oid',ctx.database_oid::text,'backend_pid',ctx.backend_pid,'transaction_id',ctx.transaction_id::text,\n   'restore_id',ctx.restore_id,'authority_generation',ctx.authority_generation::text,'archive_digest',ctx.archive_digest,\n   'private_rows',total::text";
+  const set='public.manual_initial_delivery_complete,public.manual_native_delivery_after_lunch,custodial_coverall.manual_recurring_delivery_after_receipt';
+  const drain=` -- Fire precisely the three authenticated application callbacks after verification.
+ -- All other deferrable constraints retain their original COMMIT-time behavior.
+ IF (SELECT count(*) FROM pg_catalog.pg_constraint c JOIN pg_catalog.pg_namespace n ON n.oid=c.connamespace
+     WHERE (n.nspname,c.conname) IN (('public','manual_initial_delivery_complete'),
+       ('public','manual_native_delivery_after_lunch'),('custodial_coverall','manual_recurring_delivery_after_receipt')))<>3
+  OR (SELECT count(*) FROM (VALUES
+    ('public.static_weekly_approved_initial_confirmations'::regclass,'manual_initial_delivery_complete','custodial_coverall.bind_manual_delivery_after_acceptance()'::regprocedure),
+    ('public.weekly_schedule_lunch_documents'::regclass,'manual_native_delivery_after_lunch','custodial_coverall.reconcile_manual_delivery_after_lunch()'::regprocedure),
+    ('custodial_coverall.recurring_materialization_receipts'::regclass,'manual_recurring_delivery_after_receipt','custodial_coverall.reconcile_manual_delivery_after_recurring_receipt()'::regprocedure)
+   ) e(rel,name,fn) JOIN pg_catalog.pg_constraint c ON c.conrelid=e.rel AND c.conname=e.name
+   JOIN pg_catalog.pg_trigger t ON t.tgconstraint=c.oid AND t.tgrelid=e.rel AND t.tgname=e.name AND t.tgfoid=e.fn
+   WHERE c.contype='t' AND c.condeferrable AND c.condeferred AND t.tgdeferrable AND t.tginitdeferred
+    AND t.tgtype=5 AND t.tgenabled='O' AND NOT t.tgisinternal)<>3
+ THEN RAISE EXCEPTION 'Original deferred callback inventory changed'; END IF;
+ SET CONSTRAINTS ${set} IMMEDIATE;
+ SET CONSTRAINTS ${set} DEFERRED;
+`;
+  return replaceOnce(routed,finish,finish.replace(' RETURN jsonb_build_object',drain+' RETURN jsonb_build_object'));
+}
+
+function bindFinishedRows(sql) {
+  let bound=replaceOnce(sql,'original_projection text;key jsonb;','original_projection text;key jsonb;live_control jsonb;');
+  bound=replaceOnce(bound,'ctx:=custodial_dr.immutable_import_assert_context();',readFinishedContext('ctx'));
+  bound=replaceOnce(bound,'checked:=custodial_dr.immutable_import_assert_context();',readFinishedContext('checked'));
+  bound=replaceOnce(bound,'IF matches<>1 THEN RETURN false;END IF;', "IF matches<>1 THEN RAISE EXCEPTION 'Exact deferred original staged row differs';END IF;");
+  bound=replaceOnce(bound,'IF actual_matches<>1 THEN RETURN false;END IF;', "IF actual_matches<>1 THEN RAISE EXCEPTION 'Exact deferred original current row differs';END IF;");
+  const lunch=' ELSE\n  SELECT count(*) INTO actual_matches FROM ONLY public.weekly_schedule_lunch_documents r';
+  const receipt=` ELSIF p_table_oid='custodial_coverall.recurring_materialization_receipts'::regclass THEN
+  SELECT count(*) INTO actual_matches FROM ONLY custodial_coverall.recurring_materialization_receipts r
+   WHERE r.operation_id=(key->>'operation_id')::uuid
+    AND convert_to(custodial_dr.immutable_import_row_projection(r),'UTF8')=convert_to(projection,'UTF8');
+`;
+  return replaceOnce(bound,lunch,receipt+lunch);
+}
+
 export function compileCurrent429RecurringReceiptSource() {
   const program=loadImmutableCurrentPostgresSource();
   const source=readInstalledSource();
@@ -85,8 +159,12 @@ export function compileCurrent429RecurringReceiptSource() {
   const installSql=installRecurring(last.sql);
   assert.equal(sha(guardSql),'c0658c7bdc9d895fee58ca97cfe68674f26d81783bdbc288fdc41a373cb15381');
   assert.equal(sha(installSql),'9d510a522289e899f83bad2948da6392cad659704034d712348b3e6b3d4f8460');
-  statements[0]=Object.freeze({...first,sql:guardSql,sourceSha256:sha(guardSql)});
-  statements[statements.length-1]=Object.freeze({...last,sql:installSql,sourceSha256:sha(installSql)});
+  const verifiedGuardSql=verifyDeferredReceipts(guardSql);
+  const finishedInstallSql=bindFinishedRows(installSql);
+  assert.equal(sha(verifiedGuardSql),'0134d678ce1de71f7e26f630b7222264de0ba7f4485ceefeb1eb688ed0b174a5');
+  assert.equal(sha(finishedInstallSql),'ec9012a6a8eab1330aa7d2686addf95afb70c18cfc6986fe2606da5bd2733256');
+  statements[0]=Object.freeze({...first,sql:verifiedGuardSql,sourceSha256:sha(verifiedGuardSql)});
+  statements[statements.length-1]=Object.freeze({...last,sql:finishedInstallSql,sourceSha256:sha(finishedInstallSql)});
   const assertCurrent=function() {
     assert.equal(arguments.length,0);
     program.assertCurrent();
