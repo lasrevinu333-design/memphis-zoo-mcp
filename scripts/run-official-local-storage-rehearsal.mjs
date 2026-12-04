@@ -399,26 +399,43 @@ const privateRestoreCodes=new Set(['original_restore_intent_capture_invalid','im
   'RESTORE_RETRY_RECONCILIATION_REQUIRED']);
 const privateSourcePhases=new Set(['ARCHIVE_ADMISSION','ORIGINAL_INVENTORY','PROGRAM_SOURCE','ORIGINAL_ROWS','ORIGINAL_RELEASE','SOURCE_RECIPES',
   'ORIGINAL_REGISTRY','SOURCE_STATEMENTS','FINAL_CURRENTNESS','SOURCE_HANDLE','ARCHIVE_CURRENTNESS','PROGRAM_CURRENTNESS','INVENTORY_CURRENTNESS']);
+// Only fixed verifier labels may leave the disposable database. In particular,
+// never retain the driver's message, original rows, identifiers, or SQL.
+const postDatabaseReadFields = {
+  read_phase: ['PRIVATE_ORIGINAL_ADMISSION', 'SOURCE_CURRENTNESS', 'INITIAL_CONTEXT', 'TEXT_HELPER_SOURCE',
+    'PRIVATE_DATA', 'ORDINARY_DATA', 'STORAGE_DATA', 'STORAGE_RESULT', 'FINAL_CONTEXT', 'RESULT'],
+  reader_check_phase: ['INPUT', 'NATIVE_FENCE', 'ORIGINAL_CONTEXT', 'SOURCE_EPOCH', 'CURRENT_CONTROL', 'DATABASE_MARKERS', 'FINAL_FENCE'],
+  storage_check_phase: ['INPUT', 'NATIVE_PORT', 'SOURCE', 'CONTEXT', 'CATALOG', 'ORIGINAL_DATA', 'COMPARE', 'FINAL_CONTEXT', 'RESULT'],
+  storage_context_check: ['TEXT_FIELDS', 'READ_ONLY', 'ISOLATION', 'REPLICATION', 'FIRST_SCHEMA', 'FLOAT_DIGITS',
+    'DATABASE_OID', 'BACKEND_PID', 'TRANSACTION_ID', 'SNAPSHOT', 'PRINCIPAL', 'SAME_CONTEXT'],
+};
 export function privateRestoreStageDiagnostic(phase,event,error=null,freshFields=null){
   const own=key=>{if(!error||typeof error!=='object'||isProxy(error))return undefined;const d=Object.getOwnPropertyDescriptor(error,key);return d&&Object.hasOwn(d,'value')?d.value:undefined;};
   const native=privateRestoreFailureDiagnostic(error,'archive_lifecycle'),sql=privateRestoreFailureDiagnostic({code:own('sql_state')},'archive_lifecycle');
   const common=hostStartupDiagnostic('SELECT_MODE',null,error),code=own('code'),source=own('source_phase');
+  const readback = {};
+  if (phase === 'read_committed_fresh_original_data' && event === 'REFUSED' && code === 'IMMUTABLE_FRESH_POST_DATABASE_READ_UNAVAILABLE') {
+    for (const [key, labels] of Object.entries(postDatabaseReadFields)) {
+      const value = own(key);
+      if (labels.includes(value)) readback[key] = value;
+    }
+  }
   return Object.freeze({schema:'custodial.private-restore-stage.v1',phase:privateRestorePhases.has(phase)?phase:'PRIVATE_RESTORE_FAILURE',
     event:privateRestoreEvents.has(event)?event:'REFUSED',private_payload_exported:false,
     ...(privateRestoreCodes.has(code)?{code}:common.code?{code:common.code}:{}),
     ...(sql.sql_state||native.sql_state?{sql_state:sql.sql_state??native.sql_state}:{}),
     ...(native.node_code?{node_code:native.node_code}:{}),...(privateSourcePhases.has(source)?{source_phase:source}:{} ),
-    ...immutableFreshDiagnosticFields(freshFields??readImmutableFreshFailure(error))});
+    ...readback,...immutableFreshDiagnosticFields(freshFields??readImmutableFreshFailure(error))});
 }
 export function projectPrivateRestoreDiagnostic(value){
   if(!value||typeof value!=='object'||isProxy(value)||Array.isArray(value)||![Object.prototype,null].includes(Object.getPrototypeOf(value)))return null;
   const descriptors=Object.getOwnPropertyDescriptors(value),keys=Reflect.ownKeys(descriptors);
   const allowed=['schema','phase','event','private_payload_exported','code','sql_state','node_code','source_phase','fresh_stage','initializer_stage','initializer_operation','import_operation','import_validation','import_relation_schema','import_native_operation','guard_schema','guard_relation_sha256','guard_trigger_sha256','guard_function_sha256','guard_receipt_checks','source_statement','fresh_refusal','ordinary_mode','ordinary_phase','ordinary_relation_sha256'];
-  if(keys.some(key=>!allowed.includes(key)||!Object.hasOwn(descriptors[key],'value')||descriptors[key].enumerable!==true))return null;
+  if(keys.some(key=>(!allowed.includes(key)&&!Object.hasOwn(postDatabaseReadFields,key))||!Object.hasOwn(descriptors[key],'value')||descriptors[key].enumerable!==true))return null;
   const data=Object.fromEntries(keys.map(key=>[key,descriptors[key].value]));
   if(keys.some(key=>key!=='private_payload_exported'&&typeof data[key]!=='string'))return null;
   if(data.schema!=='custodial.private-restore-stage.v1'||!privateRestorePhases.has(data.phase)||!privateRestoreEvents.has(data.event)||data.private_payload_exported!==false)return null;
-  const projected=privateRestoreStageDiagnostic(data.phase,data.event,{code:data.code??data.node_code??data.sql_state,sql_state:data.sql_state,source_phase:data.source_phase},data);
+  const projected=privateRestoreStageDiagnostic(data.phase,data.event,{...data,code:data.code??data.node_code??data.sql_state},data);
   return stable(data)===stable(projected)?projected:null;
 }
 export function readPrivateRestoreDiagnostics(raw){

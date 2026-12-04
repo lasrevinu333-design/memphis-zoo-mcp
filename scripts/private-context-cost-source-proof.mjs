@@ -59,6 +59,17 @@ const receiptProfileRevisions = new Map([
   ['scripts/immutable-private-source-initializer.mjs', ['da73d64fc4dccf09ca677e7603392cf468d6a7800e7fedc33c825455f3b3f675', '25135fac8792932e80d6195ebf5c7ec750f1a91c64550ab5fa2d225ca2b465c7']],
 ]);
 export function removeCurrent429Qualification(name,source){
+ if(name==='scripts/immutable-private-data-import.mjs' && sha(source)==='e127a750805a9e414c1505d4c3ae34495fa13ec30c46e789ad04cc8bab08b4bc'){
+  const raw=readFileSync(new URL('../release/installed-source/20261204_keyed_readback_source_inverse.json',import.meta.url),'utf8');
+  assert.equal(sha(raw),'f65f3f6d0518a0d6bb021af1d0cd95d390485dc7742e263d5c168748ecd542c2');
+  const inverse=JSON.parse(raw);
+  assert.equal(inverse.source,name);
+  assert.equal(sha(source),inverse.current);
+  for(const {after,before} of inverse.hunks){
+   assert.equal(source.split(after).length,2);source=source.replace(after,()=>before);
+  }
+  assert.equal(sha(source),inverse.previous);
+ }
  if(name==='scripts/immutable-private-data-import.mjs' && sha(source)==='d71814d72e1c69adc89d82591b6e1235b64cc5214fc7a5691877688dea33308a'){
   const decision="    state.phase=commitAttempted?'COMMIT_OUTCOME_UNKNOWN':'COMMIT_NOT_ADMITTED';\n";
   const start=source.indexOf('  }catch(cause){\n'+decision);

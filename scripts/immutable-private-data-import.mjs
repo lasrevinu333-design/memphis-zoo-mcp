@@ -10,7 +10,8 @@ import {readVerifiedPrivateImportSource,openVerifiedRestoreTableData,decodeResto
   createRestoreRowLineBatchDecoder,postgresJsonTextLineEncoding,postgresTextColumnsLineEncoding,readVerifiedImmutableBootstrapInventory,
   assertRestoreRowMutationFidelity,assertVerifiedLegacyRestoreDataCurrent} from './disaster-recovery-archive.mjs';
 import {readVerifiedImmutableArchiveOwnerProfile} from './immutable-private-owner-profile.mjs';
-import {hasCurrent429ReceiptSource} from './immutable-current429-recurring-receipt-source.mjs';
+import {current429BackupDigest,hasCurrent429ReceiptSource} from './immutable-current429-recurring-receipt-source.mjs';
+import {createKeyedRowReadback,trackKeyedWireLines} from './immutable-keyed-row-readback.mjs';
 import {immutableTextCodecSourceHashes} from './immutable-text-codec-profile.mjs';
 import {deriveOriginalAuthEnumDescriptors} from './immutable-original-enum-source.mjs';
 import {splitSchemaStatements} from './isolated-event-owner-schema.mjs';
@@ -2138,8 +2139,9 @@ export async function compareVerifiedImmutablePrivateTableData(options) {
 // Ordinary original DATA only, in the caller's existing read-only snapshot.
 // Source-owned rows require exact authenticated original/program comparison;
 // a Source transformation is never labelled original DATA MATCH.
-// Bounded total support: 4096 declared tables, 65536 rows, 16 MiB source wire,
-// 8 MiB decoded raw JSON. Unsupported shapes/limits are not empty-work proof.
+// The retained whole-archive reader bounds rows and bytes. The signed November
+// 30 original additionally supports bounded primary-key batches for ordinary
+// DATA. Its source-owned transformations keep their whole-table limits.
 export async function compareVerifiedImmutableOrdinaryTableData(options) {
   const sourceVerified='SOURCE_TRANSFORMATION_VERIFIED';
   const bootstrap=new Set(['public.release_deployment_manifest','public.custodial_release_authority_restore_inventory']);
@@ -2338,8 +2340,13 @@ export async function compareVerifiedImmutableOrdinaryTableData(options) {
         ||new Set(table.primary_key).size!==table.primary_key.length
         ||table.primary_key.some(column=>!table.columns.some(c=>c.name===column)))refuse();
     }
+    const largeOriginal = declaredRows > 65536n
+      && original.sourceBinding.archive_digest === current429BackupDigest
+      && ownerProfile.id === 'immutable-private-current-postgres' && ownerProfile.actor === 'postgres'
+      && selected.every(table => table.data_encoding === postgresTextColumnsLineEncoding)
+      && declaredRows <= BigInt(original.sourceBinding.summary.database_row_count);
     if(!selected.some(t=>t.schema_name==='auth')||[...bootstrap].some(id=>!selected.some(t=>`${t.schema_name}.${t.table_name}`===id))
-      ||declaredRows>65536n)refuse();
+      ||(declaredRows>65536n&&!largeOriginal))refuse();
     const enumColumns=[];
     for(const table of selected)for(const column of table.columns){
       if(!column.data_type.startsWith('auth.'))continue;
@@ -2400,13 +2407,23 @@ export async function compareVerifiedImmutableOrdinaryTableData(options) {
       const supported=scopeExact&&actual?.relation_kind==='r'&&actual.persistence==='p'&&actual.is_partition===false
         &&name(actual.owner_name)&&actual.inheritance_count==='0'&&actual.dropped_count==='0'&&actual.supported_io===true
         &&isDeepStrictEqual(actual.columns,table.columns)&&isDeepStrictEqual(actual.primary_key,table.primary_key);
+      const authorityTarget=authorityData&&committedAuthorityTargets.find(row=>row.schema===table.schema_name&&row.table===table.table_name);
+      // Ordinary reads use bounded, disjoint native key ranges. Source-owned
+      // transformations retain their existing whole-table comparisons and bounds.
+      const keyed = largeOriginal && supported && !isBootstrap && !authorityTarget && table.primary_key.length && table.row_count!=='0'
+        ? createKeyedRowReadback(table, read) : null;
+      const withinWireBudget = keyed && trackKeyedWireLines();
+      if (largeOriginal) {
+        encodedBytes = 0;
+        rawBytes = 0;
+      }
       // Read-only composite population keeps ALL supplied generated/identity
       // DATA. No INSERT/default/generated expression is executed or projected
       // away; those exact flags still match the verified column metadata above.
       let guard,decoder,settled,failure,count=0,fileBytes=0;const cleanup=[];
       const observe=chunk=>{
         fileBytes+=chunk.length;encodedBytes+=chunk.length;
-        if(encodedBytes>16777216)guard.destroy(new Error('Ordinary original wire resource bound exceeded'));
+        if(!Number.isSafeInteger(fileBytes)||(keyed ? !withinWireBudget(chunk) : encodedBytes>16777216))guard.destroy(new Error('Ordinary original wire resource bound exceeded'));
       };
       try {
         if(!isDeepStrictEqual(data.table,table))refuse();
@@ -2428,8 +2445,13 @@ export async function compareVerifiedImmutableOrdinaryTableData(options) {
           for(const line of next.value){
             if(BigInt(count)>=BigInt(table.row_count))refuse();
             const raw=decodeRestoreTableRowLine(line,data.table);count++;
-            rawBytes+=Buffer.byteLength(raw,'utf8');if(rawBytes>8388608)refuse();
-            if(supported)originalRows.push(raw);
+            if (keyed) {
+              const pending = keyed.add(raw);
+              if (pending) { await pending; source(); }
+            } else {
+              rawBytes+=Buffer.byteLength(raw,'utf8');if(rawBytes>8388608||count>65536)refuse();
+              if(supported)originalRows.push(raw);
+            }
           }
           source();
         }
@@ -2447,7 +2469,13 @@ export async function compareVerifiedImmutableOrdinaryTableData(options) {
         await check();try{await data.close();}catch(error){cleanup.push(error);}await check();guard?.off('data',observe);
       }
       if(failure||cleanup.length)refuse();
-      const authorityTarget=authorityData&&committedAuthorityTargets.find(row=>row.schema===table.schema_name&&row.table===table.table_name);
+      if (keyed) {
+        const counts = await keyed.finish();
+        await textHelpersCurrent(); source();
+        const matches = counts.missing_rows==='0' && counts.extra_rows==='0';
+        summaries.push(summary(table,matches?'MATCH':'DIFFERENT',String(count),counts));
+        continue;
+      }
       if(authorityTarget){
         if(!supported){summaries.push(summary(table,'UNSUPPORTED',String(count)));continue;}
         // No caller-selected relation/column/expected-row model. All six are

@@ -18,8 +18,53 @@ import {readInspectionRollbackPlan,readInspectionReleasePlan} from './current429
 import {checkInsightsCatalogDelta} from './inspection-release-readback.mjs';
 import {verifyCurrent429Result} from './verify-current429-rehearsal.mjs';
 import {parseRehearsalScratchCapacity} from './run-private-backup-only-rehearsal.mjs';
-import {privateScratchVolumeName,assertPrivateScratchMount} from './run-official-local-storage-rehearsal.mjs';
+import {privateScratchVolumeName,assertPrivateScratchMount,privateRestoreStageDiagnostic,projectPrivateRestoreDiagnostic,privateEvidenceReceipt} from './run-official-local-storage-rehearsal.mjs';
 import {restoreCurrent429ProofBudgets,summarizeCurrentWeekCoverage} from './current428-rollback-target.mjs';
+import {createKeyedRowReadback,trackKeyedWireLines} from './immutable-keyed-row-readback.mjs';
+
+test('large readback retains independent byte, row, range and whole-target checks', async () => {
+  const table = {schema_name:'public',table_name:'rows',columns:[{name:'group'},{name:'id'}],primary_key:['group','id'],row_count:'2049'};
+  const batches = [];
+  const reader = createKeyedRowReadback(table, async (sql,args) => {
+    if (!args) return [{current_rows:'2050'}];
+    assert.match(sql,/except all/);
+    assert.match(sql,/row\(t\."group",t\."id"\)/);
+    batches.push({length:args[0].length,previous:args[1]});
+    const n=String(args[0].length);
+    return [{original_rows:n,source_in_range:true,current_rows:n,missing_rows:'0',extra_rows:'0'}];
+  });
+  for (let i=0;i<2049;i++) { const io=reader.add(String(i)); if(io) await io; }
+  assert.deepEqual(await reader.finish(),{current_rows:'2050',missing_rows:'0',extra_rows:'1'});
+  assert.deepEqual(batches,[{length:2048,previous:undefined},{length:1,previous:'2047'}]);
+  const rejected=createKeyedRowReadback({...table,row_count:'1'},async()=>[{source_in_range:false}]);
+  rejected.add('row');
+  await assert.rejects(rejected.finish(),/ranges overlap/);
+  const bound=trackKeyedWireLines(),half=Buffer.alloc(8*1024*1024,65);
+  assert.equal(bound(half),true);assert.equal(bound(half),true);assert.equal(bound(Buffer.from('x')),false);
+  const valid=trackKeyedWireLines();
+  for(let i=0;i<3;i++){assert.equal(valid(half),true);assert.equal(valid(Buffer.from('\n')),true);}
+});
+
+test('the exported post-commit refusal retains verifier steps without retaining exception data', () => {
+  const phase = 'read_committed_fresh_original_data';
+  const error = Object.assign(new Error('private'), {
+    code: 'IMMUTABLE_FRESH_POST_DATABASE_READ_UNAVAILABLE',
+    read_phase: 'INITIAL_CONTEXT',
+    reader_check_phase: 'SOURCE_EPOCH',
+  });
+  Object.defineProperty(error, 'storage_check_phase', {get() { throw new Error('accessor was called'); }});
+  const record = privateRestoreStageDiagnostic(phase, 'REFUSED', error);
+  const stream = {classification: 'PRIVATE_SUBPROCESS_STREAM_WITHHELD', private_payload_exported: false, restore_diagnostics: [record]};
+  assert.deepEqual(privateEvidenceReceipt('017.stderr', Buffer.from(JSON.stringify(stream))).restore_diagnostics, [record]);
+  assert.equal(record.read_phase, 'INITIAL_CONTEXT');
+  assert.equal(record.reader_check_phase, 'SOURCE_EPOCH');
+  assert.equal(record.storage_check_phase, undefined);
+  assert.equal(record.message, undefined);
+  assert.equal(projectPrivateRestoreDiagnostic({...record, read_phase: 'private text'}), null);
+  assert.equal(projectPrivateRestoreDiagnostic({...record, phase: 'commit_fresh_private_database'}), null);
+  assert.equal(projectPrivateRestoreDiagnostic({...record, event: 'ENTER'}), null);
+  assert.equal(projectPrivateRestoreDiagnostic({...record, code: 'IMMUTABLE_PRIVATE_DATA_COMMIT_OUTCOME_UNKNOWN'}), null);
+});
 import {commitPreparedCurrent429,beginCurrent429ApplyTransaction,releaseCurrent429ApplicationLocks,verifySignedCurrent429Receipt} from './apply-current429-forward-plan.mjs';
 import {stableJson,signBinding,releaseMigrationRehearsalAttestationBinding} from './disaster-recovery-crypto.mjs';
 import {compileCurrent429RecurringReceiptSource,readVerifiedCurrent429RecurringReceiptSource,hasCurrent429ReceiptSource,recurringReceiptIdentity} from './immutable-current429-recurring-receipt-source.mjs';
