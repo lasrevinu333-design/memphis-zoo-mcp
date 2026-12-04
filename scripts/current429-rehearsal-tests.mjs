@@ -167,7 +167,13 @@ test('the 429 restore supports exactly the signed recurring receipt callback wit
   extended.assertCurrent();
   assert.throws(()=>readVerifiedCurrent429RecurringReceiptSource({archive_digest:current429.archiveDigest}));
   assert.deepEqual(extended.recipes.slice(0,-1),original.recipes);
-  assert.deepEqual(extended.statements.slice(1,-1),original.statements.slice(1,-1));
+  assert.deepEqual(extended.statements.slice(1,-2),original.statements.slice(1,-2));
+  const oldMatcher='bab0bb8bce6dc748814e3cdff40df3a90d27adc5ee37f0350bd9486cab58dafa';
+  const newMatcher='867fb19dfa5f70976b0521c73c75bf21ad3f5fca660779b0d4a3976ce26533e6';
+  const push=extended.statements.at(-2);
+  assert.equal(push.sourcePath,'proposals/immutable-original-manager-push-restore.sql');
+  assert.equal(push.sql.split(newMatcher).length,2);
+  assert.equal(push.sql.replace(newMatcher,oldMatcher),original.statements.at(-2).sql);
   const recipe=extended.recipes.at(-1);
   assert.equal(recipe.identity,recurringReceiptIdentity);
   assert.equal(recipe.beforeHash,'d2e502ffaa6767d8bd0f51e64e1998f2fecfa078a4c55538ec6b2fdb2f4708e2');

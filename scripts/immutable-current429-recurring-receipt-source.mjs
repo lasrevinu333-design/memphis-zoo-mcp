@@ -163,7 +163,16 @@ export function compileCurrent429RecurringReceiptSource() {
   const finishedInstallSql=bindFinishedRows(installSql);
   assert.equal(sha(verifiedGuardSql),'0134d678ce1de71f7e26f630b7222264de0ba7f4485ceefeb1eb688ed0b174a5');
   assert.equal(sha(finishedInstallSql),'ec9012a6a8eab1330aa7d2686addf95afb70c18cfc6986fe2606da5bd2733256');
+  // The Manager push installer authenticates the ordinary matcher's pg_proc body.
+  // Keep its exact-body check aligned with the three-callback routing above.
+  const push=statements.at(-2);
+  assert.equal(push.sourcePath,'proposals/immutable-original-manager-push-restore.sql');
+  assert.equal(sha(push.sql),'9cf1d4ba300cd2e4916cfca4baf0ba181ae5439e8f491712f85df4024163c9c2');
+  const ordinaryHash=sql=>sha(sql.split('CREATE FUNCTION custodial_dr.immutable_import_matches_ordinary_record(')[1].split('$fn$')[1]);
+  const pushSql=replaceOnce(push.sql,"='"+ordinaryHash(guardSql)+"'","='"+ordinaryHash(verifiedGuardSql)+"'");
+  assert.equal(sha(pushSql),'686f5c131e57b6571c33388129153bf01d5dac3e920076c9162f77eafc399e8e');
   statements[0]=Object.freeze({...first,sql:verifiedGuardSql,sourceSha256:sha(verifiedGuardSql)});
+  statements[statements.length-2]=Object.freeze({...push,sql:pushSql,sourceSha256:sha(pushSql)});
   statements[statements.length-1]=Object.freeze({...last,sql:finishedInstallSql,sourceSha256:sha(finishedInstallSql)});
   const assertCurrent=function() {
     assert.equal(arguments.length,0);
