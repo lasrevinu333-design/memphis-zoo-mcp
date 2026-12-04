@@ -2768,6 +2768,11 @@
         "object_id": "9852a3ba9178d5032aa5e3fe6076f5338d83a8bb"
       },
       {
+        "path": "release/installed-source/20261204_keyed_readback_source_inverse.json",
+        "mode": "100644",
+        "object_id": "dbac2aad1a55ce44ffdac853d6b2d26f643e141c"
+      },
+      {
         "path": "release/installed-source/current429-rehearsal-inverse.json",
         "mode": "100644",
         "object_id": "a72279428346f2469af94c8dcadc56037ac9f63f"
@@ -4650,7 +4655,7 @@
       {
         "path": "scripts/current429-rehearsal-tests.mjs",
         "mode": "100644",
-        "object_id": "047a5f28e5cd1bf5ea47e1cb3043aa2cbbe079c7"
+        "object_id": "2a310f092aa73f5359febc14c98d0ae6257a67eb"
       },
       {
         "path": "scripts/current429-vm-scratch.sh",
@@ -7198,6 +7203,11 @@
         "object_id": "2c92fea101dcb69e299d0445f4204246c59b9799"
       },
       {
+        "path": "scripts/immutable-keyed-row-readback.mjs",
+        "mode": "100644",
+        "object_id": "8cdccd0021bf527f46f118a303ed6af9d5735aec"
+      },
+      {
         "path": "scripts/immutable-ordinary-progress-source-proof.mjs",
         "mode": "100644",
         "object_id": "17c5b8a3ce611587a2f82253b860408f4a0b8d70"
@@ -7225,7 +7235,7 @@
       {
         "path": "scripts/immutable-private-data-import.mjs",
         "mode": "100644",
-        "object_id": "6f50ca028142e13444fc2e4536b7452fa4cdd860"
+        "object_id": "fca1075d2345177d13202ab9862968d886a19d90"
       },
       {
         "path": "scripts/immutable-private-domain-source.mjs",
@@ -8715,7 +8725,7 @@
       {
         "path": "scripts/private-context-cost-source-proof.mjs",
         "mode": "100644",
-        "object_id": "764e1c1281a11579485f5b81f03a4d740c94aca9"
+        "object_id": "13467346fa4bb44fc0e4e741316e5b6dfceb2c25"
       },
       {
         "path": "scripts/private-context-cost-tests.mjs",
@@ -9335,7 +9345,7 @@
       {
         "path": "scripts/run-official-local-storage-rehearsal.mjs",
         "mode": "100644",
-        "object_id": "9ea4fa5d8a4415328a80a994181e8a7a45775a14"
+        "object_id": "7c07a31fb2a688e97c7460ce5194f53dda8a3fea"
       },
       {
         "path": "scripts/run-private-backup-only-rehearsal.mjs",
@@ -14838,7 +14848,7 @@
         "object_id": "017e9f51b1e7e62fbf534830224101a49cfde99b"
       }
     ],
-    "authority_path_count": 2942,
+    "authority_path_count": 2944,
     "migration_path_count": 322,
     "generated_evidence_excluded_path": "release/integrated-backend-authority-evidence.json",
     "binding": "The executable cutover gate verifies one external Ed25519-signed release attestation, deterministically enumerates every tracked entry in its exact backend tree, rejects non-regular or symlink authority entries and forbidden index flags, compares every worktree byte sequence and mode with its exact tree blob and mode, and separately verifies this generated evidence file against the signed digest and exact tree blob."
