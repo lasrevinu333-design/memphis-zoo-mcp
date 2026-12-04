@@ -4650,7 +4650,7 @@
       {
         "path": "scripts/current429-rehearsal-tests.mjs",
         "mode": "100644",
-        "object_id": "ac093901fa642af0bec93b90975e51fa32031864"
+        "object_id": "047a5f28e5cd1bf5ea47e1cb3043aa2cbbe079c7"
       },
       {
         "path": "scripts/current429-vm-scratch.sh",
@@ -7190,7 +7190,7 @@
       {
         "path": "scripts/immutable-current429-recurring-receipt-source.mjs",
         "mode": "100644",
-        "object_id": "baef14b1ef46c8e42a217b659a85496b80a96b1b"
+        "object_id": "e8708c868d8cc8c675337906b945866af2bffaf3"
       },
       {
         "path": "scripts/immutable-fresh-legacy-completion-check.mjs",
