@@ -4655,7 +4655,7 @@
       {
         "path": "scripts/current429-rehearsal-tests.mjs",
         "mode": "100644",
-        "object_id": "2a310f092aa73f5359febc14c98d0ae6257a67eb"
+        "object_id": "e6b43e231314e14b06d279f5b7c633443392b886"
       },
       {
         "path": "scripts/current429-vm-scratch.sh",
@@ -7193,6 +7193,11 @@
         "object_id": "a707b931a62af16b56c7d5e6944ee67ffa8ddf2d"
       },
       {
+        "path": "scripts/immutable-current429-realtime-types.mjs",
+        "mode": "100644",
+        "object_id": "7da0a6a730a5971d265319fb8a8fd45c7d9b131a"
+      },
+      {
         "path": "scripts/immutable-current429-recurring-receipt-source.mjs",
         "mode": "100644",
         "object_id": "e8708c868d8cc8c675337906b945866af2bffaf3"
@@ -7220,7 +7225,7 @@
       {
         "path": "scripts/immutable-original-enum-source.mjs",
         "mode": "100644",
-        "object_id": "2f258d22836c1da5d5ad1ccbd04e3fe2b2507e55"
+        "object_id": "6e324716b8fa03e938e0f159dd8df35eff2d97fd"
       },
       {
         "path": "scripts/immutable-original-owner-context-tests.mjs",
@@ -8725,7 +8730,7 @@
       {
         "path": "scripts/private-context-cost-source-proof.mjs",
         "mode": "100644",
-        "object_id": "13467346fa4bb44fc0e4e741316e5b6dfceb2c25"
+        "object_id": "7f608456c2a666fa24700b7a3f597b3fbfc64a90"
       },
       {
         "path": "scripts/private-context-cost-tests.mjs",
@@ -9350,7 +9355,7 @@
       {
         "path": "scripts/run-private-backup-only-rehearsal.mjs",
         "mode": "100644",
-        "object_id": "c44e179a4dbf9d98c6b325e0e7c199c11866b93d"
+        "object_id": "efbba7cdedfa3f37f929bba195adc9d982f361e4"
       },
       {
         "path": "scripts/run-production-backup-migration-rehearsal.sh",
@@ -14848,7 +14853,7 @@
         "object_id": "017e9f51b1e7e62fbf534830224101a49cfde99b"
       }
     ],
-    "authority_path_count": 2944,
+    "authority_path_count": 2945,
     "migration_path_count": 322,
     "generated_evidence_excluded_path": "release/integrated-backend-authority-evidence.json",
     "binding": "The executable cutover gate verifies one external Ed25519-signed release attestation, deterministically enumerates every tracked entry in its exact backend tree, rejects non-regular or symlink authority entries and forbidden index flags, compares every worktree byte sequence and mode with its exact tree blob and mode, and separately verifies this generated evidence file against the signed digest and exact tree blob."
