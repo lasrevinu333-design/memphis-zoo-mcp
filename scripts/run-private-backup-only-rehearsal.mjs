@@ -16,6 +16,7 @@ import {captureVerifiedImmutableFreshRestoreIntent} from './immutable-private-fr
 import {loadImmutableDomainSourceRecipes} from './immutable-private-domain-source.mjs';
 import {loadImmutableMessageSourceRecipes} from './immutable-private-message-source.mjs';
 import {prepareVerifiedImmutableBootstrapSource,readVerifiedImmutableBootstrapOwnerProfile} from './immutable-private-source-bootstrap.mjs';
+import {deriveOriginalAuthEnumDescriptors} from './immutable-original-enum-source.mjs';
 import {closeOwnedRelay,storageResult,pinnedPgMemory,privateScratchVolumeName,assertPrivateScratchMount,assertPrivatePgOwnerProfile,assertPrivatePgNetwork,privatePgPortIsolation,resourceProfile,secondaryVmIntentMs} from './run-official-local-storage-rehearsal.mjs';
 import {projectCronSetupFailure} from './seed-isolated-current-postgres-cron.mjs';
 import {withIsolatedCurrentVendorPrivileges,projectIsolatedVendorPrivilegeStatus} from './isolated-current-vendor-privileges.mjs';
@@ -396,6 +397,13 @@ export async function runPrivate(){
     if(current429Capture)readVerifiedCurrent429ForwardQualificationSource(archive);
     sourceMetadata=originalRowsMetadataDiagnostics({source,inventory:readVerifiedImmutableBootstrapInventory(archive).inventory});
     ownerMetadata=originalOwnerMetadataDiagnostics(readVerifiedImmutableBootstrapInventory(archive).inventory);
+    if (current429Capture) {
+      // Use the same authenticated input and parser as the post-COMMIT reader
+      // before allocating a database or spending hours importing its rows.
+      phase='verify_original_type_declarations';
+      deriveOriginalAuthEnumDescriptors(readVerifiedImmutableBootstrapInventory(archive).inventory['inventory/application-schema.sql']);
+      phase='authenticate';
+    }
     // Fail on absent source/ACL/guard recipes before resources are created.
     const bootstrapSource=await prepareVerifiedImmutableBootstrapSource(archive);
     ownerProfile=readVerifiedImmutableBootstrapOwnerProfile(bootstrapSource,archive);

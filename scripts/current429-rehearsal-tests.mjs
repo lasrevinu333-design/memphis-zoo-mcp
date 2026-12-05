@@ -1,4 +1,7 @@
 import {removeCurrentFinishCodec} from './immutable-current-live-data-source.mjs';
+import {deriveOriginalAuthEnumDescriptors} from './immutable-original-enum-source.mjs';
+import {verifyRealtimeTypeDeclarations} from './immutable-current429-realtime-types.mjs';
+import {splitSchemaStatements} from './isolated-event-owner-schema.mjs';
 import test from 'node:test';
 import {createHash} from 'node:crypto';
 import {mkdtempSync,readFileSync,rmSync,writeFileSync} from 'node:fs';
@@ -11,6 +14,7 @@ import {execFileSync,spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {prepareOriginalMigrationReceipt} from './original-release-migration-commit.mjs';
 import assert from 'node:assert/strict';
+
 import {assertCurrent429ForwardMetadata,current429,readCurrent429Plan,readVerifiedCurrent429ForwardQualificationSource} from './current429-forward-qualification-source.mjs';
 import {assertCurrent429CatalogDelta} from './current429-forward-readback.mjs';
 import {inspectionStages,measureInspectionReplayManifest,verifyInspectionRollbackCapture} from './manager-inspection-rollback-readback.mjs';
@@ -21,6 +25,33 @@ import {parseRehearsalScratchCapacity} from './run-private-backup-only-rehearsal
 import {privateScratchVolumeName,assertPrivateScratchMount,privateRestoreStageDiagnostic,projectPrivateRestoreDiagnostic,privateEvidenceReceipt} from './run-official-local-storage-rehearsal.mjs';
 import {restoreCurrent429ProofBudgets,summarizeCurrentWeekCoverage} from './current428-rollback-target.mjs';
 import {createKeyedRowReadback,trackKeyedWireLines} from './immutable-keyed-row-readback.mjs';
+
+test('Realtime types in the full dump are independently checked and confer no Auth type authority', () => {
+  const definitions = [
+    "action AS ENUM ('INSERT','UPDATE','DELETE','TRUNCATE','ERROR')",
+    "equality_op AS ENUM ('eq','neq','lt','lte','gt','gte','in','like','ilike','is','match','imatch','isdistinct')",
+    'user_defined_filter AS (column_name text, op realtime.equality_op, value text, negate boolean)',
+    'wal_column AS (name text, type_name text, type_oid oid, value jsonb, is_pkey boolean, is_selectable boolean)',
+    'wal_rls AS (wal jsonb, is_rls_enabled boolean, subscription_ids uuid[], errors text[])',
+  ];
+  const header = 'CREATE SCHEMA realtime; ALTER SCHEMA realtime OWNER TO supabase_admin;';
+  const dump = [header, ...definitions.map(shape =>
+    'CREATE TYPE realtime.' + shape + '; ALTER TYPE realtime.' + shape.split(' ')[0] + ' OWNER TO supabase_realtime_admin;'
+  )].join('\n');
+  const check = sql => verifyRealtimeTypeDeclarations(splitSchemaStatements(sql).statements);
+  assert.equal(check(dump).size, 12);
+  assert.equal(check('DROP TYPE IF EXISTS realtime.action;\n' + dump).size, 12);
+  for (const invalid of [
+    dump.replace("'TRUNCATE'", "'OTHER'"), dump.replace('type_oid oid', 'type_oid text'),
+    dump.replace('negate boolean', 'negate boolean, extra text'), dump.replace('errors text[]', 'errors text'),
+    dump.replace('OWNER TO supabase_realtime_admin', 'OWNER TO postgres'),
+    dump.replace('ALTER TYPE realtime.action OWNER TO supabase_realtime_admin;', ''),
+    dump + ' CREATE TYPE realtime.extra AS ENUM (\'a\');', dump + ' DROP TYPE realtime.action;',
+    dump + ' ALTER TYPE realtime.action OWNER TO supabase_realtime_admin;',
+    dump.replace(header, '') + header, dump + ' ALTER TYPE realtime.action ADD VALUE \'SAMPLE\';',
+  ]) assert.throws(() => check(invalid));
+  assert.throws(() => deriveOriginalAuthEnumDescriptors(dump), {code:'IMMUTABLE_ORIGINAL_ENUM_SOURCE_UNSUPPORTED'});
+});
 
 test('large readback retains independent byte, row, range and whole-target checks', async () => {
   const table = {schema_name:'public',table_name:'rows',columns:[{name:'group'},{name:'id'}],primary_key:['group','id'],row_count:'2049'};

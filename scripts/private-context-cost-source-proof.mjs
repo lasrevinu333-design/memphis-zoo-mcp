@@ -59,6 +59,12 @@ const receiptProfileRevisions = new Map([
   ['scripts/immutable-private-source-initializer.mjs', ['da73d64fc4dccf09ca677e7603392cf468d6a7800e7fedc33c825455f3b3f675', '25135fac8792932e80d6195ebf5c7ec750f1a91c64550ab5fa2d225ca2b465c7']],
 ]);
 export function removeCurrent429Qualification(name,source){
+ if(name==='scripts/run-private-backup-only-rehearsal.mjs' && sha(source)==='9bd53aed4f151a60000de8d8f480b4273390de543d0e4ee0ff40d109b6d35090'){
+  // Remove only this early source check to compare the reviewed predecessor.
+  const additions=["import {deriveOriginalAuthEnumDescriptors} from './immutable-original-enum-source.mjs';\n","    if (current429Capture) {\n      // Use the same authenticated input and parser as the post-COMMIT reader\n      // before allocating a database or spending hours importing its rows.\n      phase='verify_original_type_declarations';\n      deriveOriginalAuthEnumDescriptors(readVerifiedImmutableBootstrapInventory(archive).inventory['inventory/application-schema.sql']);\n      phase='authenticate';\n    }\n"];
+  for(const addition of additions){assert.equal(source.split(addition).length,2);source=source.replace(addition,'');}
+  assert.equal(sha(source),'93f8bda0c6d63304c8fcb6469b2b7dfbf80aa64406ccdffb5411f3b3f20d3dcb');
+ }
  if(name==='scripts/immutable-private-data-import.mjs' && sha(source)==='e127a750805a9e414c1505d4c3ae34495fa13ec30c46e789ad04cc8bab08b4bc'){
   const raw=readFileSync(new URL('../release/installed-source/20261204_keyed_readback_source_inverse.json',import.meta.url),'utf8');
   assert.equal(sha(raw),'f65f3f6d0518a0d6bb021af1d0cd95d390485dc7742e263d5c168748ecd542c2');
