@@ -4665,7 +4665,7 @@
       {
         "path": "scripts/current429-forward-qualification-source.mjs",
         "mode": "100644",
-        "object_id": "c9ad5d5ad66b03bf9506f918ee32120154d028e3"
+        "object_id": "1c7835ee8a7867d49715b20dd7bb060bc8e62407"
       },
       {
         "path": "scripts/current429-forward-readback.mjs",
@@ -4680,7 +4680,7 @@
       {
         "path": "scripts/current429-rehearsal-tests.mjs",
         "mode": "100644",
-        "object_id": "c3db3da5c72a6b042d5f5d47e4d9cb9bdde1b832"
+        "object_id": "5e0ae94ab67c7afcdbae2a2b3f0fd6664a5cfe01"
       },
       {
         "path": "scripts/current429-vm-scratch.sh",
@@ -7225,7 +7225,7 @@
       {
         "path": "scripts/immutable-current429-realtime-types.mjs",
         "mode": "100644",
-        "object_id": "7da0a6a730a5971d265319fb8a8fd45c7d9b131a"
+        "object_id": "49cd49a2dc993aa231e21f506232c61cec9c41b1"
       },
       {
         "path": "scripts/immutable-current429-recurring-receipt-source.mjs",
@@ -7260,7 +7260,7 @@
       {
         "path": "scripts/immutable-original-enum-source.mjs",
         "mode": "100644",
-        "object_id": "6e324716b8fa03e938e0f159dd8df35eff2d97fd"
+        "object_id": "cacb081cc056fdccf53e276f518e5e8dc65f1944"
       },
       {
         "path": "scripts/immutable-original-owner-context-tests.mjs",
