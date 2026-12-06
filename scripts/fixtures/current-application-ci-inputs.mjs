@@ -120,6 +120,15 @@ const historicalInputs = JSON.parse(revisions);
 // Recover a prior wiring input only after identifying the complete reviewed
 // successor. Current checks execute their original, unmodified files.
 export function ingressInputPredecessor(path, source) {
+ // Only the exact regression that adds the client-close race can project back
+ // to the previous PostgreSQL 17 fixture for historical ingress comparisons.
+ if (path === 'scripts/restore-mutation-gate-tests.mjs' && sha(source) === 'd24f557e80832cdd4d353748c2f5786db801af2243a54be95d6e3b5091b1f084') {
+   const start = source.indexOf('// The peer can disconnect while the lease RPC');
+   const end = source.indexOf('const disconnectCalls = [];', start);
+   assert.ok(start >= 0 && end > start);
+   source = source.slice(0,start) + source.slice(end);
+   assert.equal(sha(source),'7bee3191482b9fa0e06b9928462233bd6056a3c2cce9fb81da41bc3827ef3089');
+ }
  if (path === 'scripts/restore-mutation-gate-tests.mjs' && sha(source) === '7bee3191482b9fa0e06b9928462233bd6056a3c2cce9fb81da41bc3827ef3089') {
    source=source.replace('backend_pid: 9876, virtual_transaction: "0/9"','backend_pid: 9876, virtual_transaction: "3/9"');
    assert.equal(sha(source),'ee13999541ead4829621bda7ac689d6084ecaa13bd2516f7d36daa4a7971ad4c','Exact pre-PostgreSQL 17 fixture required');
