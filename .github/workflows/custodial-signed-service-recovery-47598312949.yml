@@ -1,0 +1,165 @@
+name: Signed service reconciliation for 47598312949
+
+on:
+  push:
+    branches: ['codex/custodial-reconcile-137-47598312949']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: custodial-service-reconciliation-47598312949
+  cancel-in-progress: false
+
+jobs:
+  reconcile:
+    if: >-
+      ${{ github.event.created && github.event_name == 'push' &&
+          github.repository == 'lasrevinu333-design/memphis-zoo-mcp' &&
+          github.actor == 'lasrevinu333-design' && github.triggering_actor == github.actor &&
+          github.ref == 'refs/heads/codex/custodial-reconcile-137-47598312949' && github.run_attempt == '1' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Verify the exact approved recovery tools and repository
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git show -s --format=%P HEAD)" = "d23a4d6f5f329b4b20d601c05973eaf3b5bdae95"
+          test "$(git diff --name-only HEAD^ HEAD)" = ".github/workflows/custodial-signed-service-recovery-47598312949.yml"
+          git diff --exit-code
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: '22.23.4'
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Run the existing signed recovery commands for the verified inventory
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_MIGRATION_DB_URL }}
+          SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+          SUPABASE_DB_CA_CERT_PATH: ${{ github.workspace }}/.github/certs/prod-ca-2021.crt
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'NODE'
+          import assert from "node:assert/strict";
+          import { createHash, randomBytes } from "node:crypto";
+          import { execFileSync } from "node:child_process";
+          import { readFileSync } from "node:fs";
+          import pg from "pg";
+          import { validateProductionDatabaseUrl, assertProductionDatabaseIdentity } from "./scripts/production-database-identity.mjs";
+          import { stableJson, abandonedMutationLeaseReconciliationBinding } from "./scripts/disaster-recovery-crypto.mjs";
+
+          const observed = new Date("2026-12-06T15:26:22.000Z").toISOString();
+          const proof = "1634cd65b36a10b89909ad6b80ccf6b0f06701a5a07764ac071185380c8f5954";
+          const expected = "d5b2d80b19bbbbc3c5bdff9fd206d8df536fbc16cb64a6bda9ce9d06b24e6af2";
+          const hash = value => createHash("sha256").update(value).digest("hex");
+          const actor = process.env.GITHUB_ACTOR;
+          let phase = "verify-identity";
+          const { connectionString, projectRef } = validateProductionDatabaseUrl(process.env.SUPABASE_DB_URL, process.env.SUPABASE_PROJECT_REF);
+          const cert = process.env.SUPABASE_DB_CA_CERT_PATH;
+          const db = new pg.Client({
+            connectionString,
+            ssl: { ca: readFileSync(cert, "utf8"), rejectUnauthorized: true },
+            connectionTimeoutMillis: 12000,
+            statement_timeout: 15000,
+            options: "-c default_transaction_read_only=on",
+            application_name: "custodial-lease-recovery-readback",
+          });
+          const fresh = () => {
+            const age = Date.now() - Date.parse(observed);
+            assert.ok(age >= 0 && age <= 45 * 60000);
+          };
+          function run(action, params) {
+            const output = execFileSync(process.execPath, ["scripts/" + action + "-abandoned-mutation-lease-reconciliation.mjs"], {
+              stdio: ["ignore", "pipe", "pipe"], timeout: 90000,
+              env: { PATH: process.env.PATH, SUPABASE_DB_URL: connectionString,
+                SUPABASE_PROJECT_REF: projectRef, SUPABASE_DB_CA_CERT_PATH: cert, ...params },
+            });
+            return JSON.parse(output);
+          }
+          async function exactRows() {
+            const control = await db.query("with records as (select request_id, authority_generation, service_name, admitted_at, heartbeat_at, expires_at from custodial_dr.application_mutation_leases),keys as (select count(*)::int as total, count(*) filter (where expires_at>clock_timestamp())::int as active, count(distinct request_id) as unique_ids, count(distinct authority_generation)::int as generations,min(authority_generation) as oldest_generation, encode(sha256(convert_to(string_agg(request_id::text||'|'||authority_generation::text||'|'||service_name||'|'||trunc(extract(epoch from admitted_at)*1000000)::bigint::text||'|'||trunc(extract(epoch from heartbeat_at)*1000000)::bigint::text||'|'||trunc(extract(epoch from expires_at)*1000000)::bigint::text,E'\\n' order by request_id),'UTF8')),'hex') as inventory_sha256 from records) select k.*, r.authority_generation as control_generation,r.state, r.mutations_paused, (r.restore_id is null) as vacant_restore_id, (r.target_project_ref is null or r.target_project_ref='rqquvtjdmugpigbndmne') as valid_project, (select count(*) from custodial_dr.application_mutation_lease_reconciliations) as reconciliations from keys k cross join custodial_dr.restore_control r where r.singleton");
+            assert.deepEqual(control.rows, [{total:137,active:0,unique_ids:"137",generations:1,oldest_generation:"0",
+              inventory_sha256:expected,control_generation:"0",state:"READY",mutations_paused:false,
+              vacant_restore_id:true,valid_project:true,reconciliations:"0"}]);
+            const rows = (await db.query("select request_id::text, authority_generation::text,service_name, trunc(extract(epoch from admitted_at)*1000000)::bigint::text as admitted_us,trunc(extract(epoch from heartbeat_at)*1000000)::bigint::text as heartbeat_us, trunc(extract(epoch from expires_at)*1000000)::bigint::text as expires_us from custodial_dr.application_mutation_leases order by request_id")).rows;
+            const digest = hash(rows.map(row => [row.request_id, row.authority_generation, row.service_name,
+              row.admitted_us, row.heartbeat_us, row.expires_us].join("|")).join("\n"));
+            assert.equal(digest, expected);
+            return rows;
+          }
+          try {
+            fresh();
+            assert.equal(actor, "lasrevinu333-design");
+            await db.connect();
+            await assertProductionDatabaseIdentity(db, {migrationAuthority:true});
+            const baseline = await db.query("select count(*)::int as n, max(version) as head from supabase_migrations.schema_migrations");
+            assert.deepEqual(baseline.rows, [{n:429,head:"20261122145828"}]);
+            phase = "check-137-expired";
+            const records = await exactRows();
+            const observations = records.map(row => ({
+              request_id: row.request_id, service_name: row.service_name, owning_process_terminated: true, observed_at: observed,
+              observation: "Render confirms all four prior deployments deactivated. The sole API instance was replaced on Dec 1 at 18:36 UTC after expiry. Evidence sha256=" +
+                proof + " Original admission, heartbeat, expiry in epoch microseconds=" +
+                [row.admitted_us,row.heartbeat_us,row.expires_us].join("/"),
+            }));
+            const key = randomBytes(48).toString("hex");
+            const keyId = "single-use-" + process.env.GITHUB_RUN_ID;
+            phase = "sign";
+            const signed = run("create", {
+              ABANDONED_LEASE_RECONCILIATION_NAMED_ACTOR: actor,
+              ABANDONED_LEASE_RECONCILIATION_SIGNING_KEY: key,
+              ABANDONED_LEASE_RECONCILIATION_SIGNING_KEY_ID: keyId,
+              ABANDONED_LEASE_RECONCILIATION_TTL_MINUTES: "5",
+              ABANDONED_LEASE_RECONCILIATION_EVIDENCE_JSON: JSON.stringify({
+                format:"memphis-zoo.abandoned-mutation-lease-evidence.v1", observations,
+              }),
+            });
+            const intent = signed.intent;
+            const iso = value => new Date(Number(BigInt(value)/1000n)).toISOString();
+            assert.deepEqual(intent.leases, records.map(row => ({
+              request_id:row.request_id, service_name:row.service_name, authority_generation:0,
+              admitted_at:iso(row.admitted_us), heartbeat_at:iso(row.heartbeat_us), expires_at:iso(row.expires_us),
+            })));
+            assert.deepEqual(intent.evidence.observations, observations);
+            assert.equal(intent.control_state, "READY");
+            assert.equal(intent.authority_generation, 0);
+            assert.equal(intent.restore_id, null);
+            assert.equal(intent.actor, actor);
+            const id = intent.reconciliation_id;
+            const intentSha = hash(stableJson(abandonedMutationLeaseReconciliationBinding(intent)));
+            const json = JSON.stringify(signed);
+            assert.ok(Buffer.byteLength(json) < 128000);
+            phase = "confirm-source";
+            await exactRows();
+            fresh();
+            console.log(JSON.stringify({phase, id, intentSha, expected, proof, bytes:Buffer.byteLength(json)}));
+            phase = "apply-existing-signed-procedure";
+            const receipt = run("apply", {
+              ABANDONED_LEASE_RECONCILIATION_CONFIRM_PROJECT_REF:projectRef,
+              ABANDONED_LEASE_RECONCILIATION_APPLY:"true",
+              ABANDONED_LEASE_RECONCILIATION_VERIFY_KEY:key,
+              ABANDONED_LEASE_RECONCILIATION_VERIFY_KEY_ID:keyId,
+              ABANDONED_LEASE_RECONCILIATION_JSON:json,
+            });
+            assert.deepEqual(receipt,{ok:true,idempotent_replay:false,reconciliation_id:id,reconciled_leases:137,control_state_unchanged:"READY"});
+            phase = "verify-preserved-ledger";
+            const ledger = await db.query("select intent_sha256, actor, leases_json, evidence_json from custodial_dr.application_mutation_lease_reconciliations where reconciliation_id=$1 and authority_generation=0 and restore_id is null",[id]);
+            assert.deepEqual(ledger.rows,[{intent_sha256:intentSha, actor, leases_json:intent.leases, evidence_json:intent.evidence}]);
+            const remaining = await db.query("select count(*)::int n from custodial_dr.application_mutation_leases where request_id=any($1::uuid[])",[records.map(row=>row.request_id)]);
+            assert.equal(remaining.rows[0].n,0);
+            const state = await db.query("select state,mutations_paused,authority_generation from custodial_dr.restore_control where singleton");
+            assert.deepEqual(state.rows,[{state:"READY",mutations_paused:false,authority_generation:"0"}]);
+            console.log(JSON.stringify({phase,...receipt,preserved:137,remaining:0,intentSha}));
+          } catch {
+            console.error("Reconciliation stopped at " + phase + ". Check the original ledger read-only before any further action.");
+            process.exitCode = 1;
+          } finally {
+            await db.end().catch(() => {});
+          }
+          NODE
