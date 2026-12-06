@@ -205,7 +205,7 @@
       {
         "path": ".github/workflows/production-backup-migration-rehearsal.yml",
         "mode": "100644",
-        "object_id": "ebd45bdb75e96a9269dfec3b1b42790f500221ef"
+        "object_id": "d706e61fe8fb00b442161af67a207766877ac211"
       },
       {
         "path": ".github/workflows/production-database-credential-bridge.yml",
@@ -2773,6 +2773,11 @@
         "object_id": "dbac2aad1a55ce44ffdac853d6b2d26f643e141c"
       },
       {
+        "path": "release/installed-source/20261205_ordinary_catalog_diagnostic_inverse.json",
+        "mode": "100644",
+        "object_id": "ea3d5a8c496cc2c960f93be1d68d65f2074c35b8"
+      },
+      {
         "path": "release/installed-source/current429-rehearsal-inverse.json",
         "mode": "100644",
         "object_id": "a72279428346f2469af94c8dcadc56037ac9f63f"
@@ -4330,7 +4335,7 @@
       {
         "path": "scripts/ci-workflow-contract-tests.mjs",
         "mode": "100644",
-        "object_id": "d56f7536759f8dd64fba02da2396ea8904eb1119"
+        "object_id": "6b05165c903d351f6654585f0c99152452405033"
       },
       {
         "path": "scripts/city-work-orders-tests.mjs",
@@ -4635,7 +4640,7 @@
       {
         "path": "scripts/current428-rollback-target-tests.mjs",
         "mode": "100644",
-        "object_id": "c362c3f8b2427b96c559948d7844360d1ab5205e"
+        "object_id": "f586a0be6060181568ac6732da85c89ea19143b9"
       },
       {
         "path": "scripts/current428-rollback-target.mjs",
@@ -4653,9 +4658,14 @@
         "object_id": "99321604f7801d2d61445d31fbda629dad86da0d"
       },
       {
+        "path": "scripts/current429-ordinary-catalog-diagnostic.mjs",
+        "mode": "100644",
+        "object_id": "b5c7dfbf362a950c0e04353089d161b51635b4af"
+      },
+      {
         "path": "scripts/current429-rehearsal-tests.mjs",
         "mode": "100644",
-        "object_id": "e6b43e231314e14b06d279f5b7c633443392b886"
+        "object_id": "efec4c2ff8d132f310aa91d7b63d0aa2b2488272"
       },
       {
         "path": "scripts/current429-vm-scratch.sh",
@@ -5283,6 +5293,11 @@
         "object_id": "a5b2759ec995842b628cb10b894a072907974a15"
       },
       {
+        "path": "scripts/fixtures/before-ordinary-catalog-diagnostic.mjs",
+        "mode": "100644",
+        "object_id": "9245f69edf433d27dfcf10124584105a984186ec"
+      },
+      {
         "path": "scripts/fixtures/cohort-places-feedback-database-regression.sql",
         "mode": "100644",
         "object_id": "242958dec473c12a3242974b6c67469a1b894e0b"
@@ -5720,7 +5735,7 @@
       {
         "path": "scripts/fixtures/current429-commit-receipt-workflow.mjs",
         "mode": "100644",
-        "object_id": "465dd6be047a07f8ff5a1184296db35598df1886"
+        "object_id": "d8025b7d25179859d430c3e80984d26b27db3bc6"
       },
       {
         "path": "scripts/fixtures/custodial-pg-wire-relay.c",
@@ -6200,7 +6215,7 @@
       {
         "path": "scripts/fixtures/rehearsal-shell-source.mjs",
         "mode": "100644",
-        "object_id": "d04c8363d3cc0bd5ae16ef40149d496d490866d5"
+        "object_id": "8c14a5c73c70458449f3466be3fa290cce76fb96"
       },
       {
         "path": "scripts/fixtures/release-migration-original23-literal.txt",
@@ -7223,6 +7238,11 @@
         "object_id": "17187fa3cf8732c8e15d538c8ad978f99aba3aa8"
       },
       {
+        "path": "scripts/immutable-ordinary-readback-bounds.mjs",
+        "mode": "100644",
+        "object_id": "e34f99e4fd2b94c6bc0ebec2f80e686dccb5c790"
+      },
+      {
         "path": "scripts/immutable-original-enum-source.mjs",
         "mode": "100644",
         "object_id": "6e324716b8fa03e938e0f159dd8df35eff2d97fd"
@@ -7230,7 +7250,7 @@
       {
         "path": "scripts/immutable-original-owner-context-tests.mjs",
         "mode": "100644",
-        "object_id": "89113d091e9173689e213e1fd1c2bb29ac33b516"
+        "object_id": "636b3d53165af2a5a723dd1b42f5e7d171761af7"
       },
       {
         "path": "scripts/immutable-postgres-acl-qualification-tests.mjs",
@@ -7240,7 +7260,7 @@
       {
         "path": "scripts/immutable-private-data-import.mjs",
         "mode": "100644",
-        "object_id": "fca1075d2345177d13202ab9862968d886a19d90"
+        "object_id": "2dbce352b9787b1a032180fa8f45794a4a3b3cb2"
       },
       {
         "path": "scripts/immutable-private-domain-source.mjs",
@@ -8730,12 +8750,12 @@
       {
         "path": "scripts/private-context-cost-source-proof.mjs",
         "mode": "100644",
-        "object_id": "7f608456c2a666fa24700b7a3f597b3fbfc64a90"
+        "object_id": "0bae354ff149a1f37a02fc2258645f2fcce20213"
       },
       {
         "path": "scripts/private-context-cost-tests.mjs",
         "mode": "100644",
-        "object_id": "61cb73901705d4449ded4a2e62f7c82ca88cec7b"
+        "object_id": "f31ff7558908e959c21d8425793998c1058fe214"
       },
       {
         "path": "scripts/private-restore-function-diagnostic-tests.mjs",
@@ -9355,7 +9375,7 @@
       {
         "path": "scripts/run-private-backup-only-rehearsal.mjs",
         "mode": "100644",
-        "object_id": "efbba7cdedfa3f37f929bba195adc9d982f361e4"
+        "object_id": "537d642474bf3bbeed61ab41bf73799a20c285f8"
       },
       {
         "path": "scripts/run-production-backup-migration-rehearsal.sh",
@@ -10760,7 +10780,7 @@
       {
         "path": "scripts/unified-backup-ci-source-successor-tests.mjs",
         "mode": "100644",
-        "object_id": "cf68321461baca14be2283c1d7a7168f23febb38"
+        "object_id": "1e2e0ed81881caa2b7d884451a43be83112a0936"
       },
       {
         "path": "scripts/verified-visit-completion-integration-tests.mjs",
@@ -14853,7 +14873,7 @@
         "object_id": "017e9f51b1e7e62fbf534830224101a49cfde99b"
       }
     ],
-    "authority_path_count": 2945,
+    "authority_path_count": 2949,
     "migration_path_count": 322,
     "generated_evidence_excluded_path": "release/integrated-backend-authority-evidence.json",
     "binding": "The executable cutover gate verifies one external Ed25519-signed release attestation, deterministically enumerates every tracked entry in its exact backend tree, rejects non-regular or symlink authority entries and forbidden index flags, compares every worktree byte sequence and mode with its exact tree blob and mode, and separately verifies this generated evidence file against the signed digest and exact tree blob."
