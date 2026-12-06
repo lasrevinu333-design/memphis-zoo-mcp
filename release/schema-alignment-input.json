@@ -1,6 +1,6 @@
 {
   "release_id": "release-2026.07.19.custodial-v3.12",
-  "frontend_commit_sha": "0ec81dafeed6859dd70b3f9c3766ba4309afb551",
+  "frontend_commit_sha": "126153c816435220a1e336391141b773d26c4fac",
   "frontend_commit_state": "final_pair_bound",
   "backend_minimum_version": "release-2026.07.19.custodial-v3.12",
   "api_contract_versions": {
@@ -39,7 +39,7 @@
     "frontend_version": "release-2026.07.19.custodial-v3.12",
     "backend_version": "release-2026.07.19.custodial-v3.12"
   },
-  "frontend_release_manifest_sha256": "13998a3c7743e21d060357a13a1ec3aedeb807b8a6cd4f13f5ba045da8ef1b85",
+  "frontend_release_manifest_sha256": "4220189999778bf7de7bdc9a74f4101c52298a0a0a1956765d46e4cd0f1fba61",
   "current429_deployment": {
     "plan": {
       "backup_run_id": "46469424669",
