@@ -47,11 +47,11 @@ const gate = makeRestoreMutationGate({
 const server = http.createServer(async (req, res) => {
   await gate(req, res, () => {
     // This deliberately non-cooperative handler never settles.
+    request.destroy();
   });
 });
 await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
 const request = http.request({ host: "127.0.0.1", port: server.address().port, path: "/", method: "POST" });
 request.on("error", () => {});
-request.on("socket", () => setTimeout(() => request.destroy(), 10));
 request.end("work");
 setTimeout(() => process.exit(99), 2_000).unref();

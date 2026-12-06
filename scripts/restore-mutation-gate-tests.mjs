@@ -2829,6 +2829,54 @@ assert.deepEqual(rpcCalls.map((call) => call.name), [
 ]);
 assert.equal(rpcCalls[0].args.p_service_name, "fixture-service");
 
+// The peer can disconnect while the lease RPC is pending, before the route owns any work.
+{
+  const events = new EventEmitter();
+  const deadline = AbortSignal.timeout(5000);
+  const waitFor = name => once(events, name, { signal: deadline });
+  const admissionCalls = [];
+  const gate = makeRestoreMutationGate({
+    supabase: { async rpc(name, args) {
+      admissionCalls.push({ name, requestId: args.p_request_id });
+      if (name === "custodial_begin_application_mutation_lease") {
+        events.emit("opening");
+        await waitFor("reply");
+        return { data: { mutations_paused: false, authority_generation: 0 }, error: null };
+      }
+      return { data: true, error: null };
+    } },
+  });
+  let ranHandler = false;
+  const endpoint = http.createServer(async (req, res) => {
+    res.once("close", () => events.emit("closed"));
+    await gate(req, res, () => { ranHandler = true; });
+    events.emit("settled");
+  });
+  await new Promise(resolve => endpoint.listen(0, "127.0.0.1", resolve));
+  const client = http.request({ host: "127.0.0.1", port: endpoint.address().port, method: "POST" });
+  client.on("error", error => assert.equal(error.code, "ECONNRESET"));
+  try {
+    const opening = waitFor("opening");
+    client.end("work");
+    await opening;
+    const closed = waitFor("closed");
+    client.destroy();
+    await closed;
+    const settled = waitFor("settled");
+    events.emit("reply");
+    await settled;
+    assert.equal(ranHandler, false);
+    assert.deepEqual(admissionCalls.map(call => call.name), [
+      "custodial_begin_application_mutation_lease", "custodial_release_application_mutation_lease",
+    ]);
+    assert.equal(admissionCalls[0].requestId, admissionCalls[1].requestId);
+  } finally {
+    client.destroy();
+    endpoint.closeAllConnections();
+    await new Promise(resolve => endpoint.close(resolve));
+  }
+}
+
 const disconnectCalls = [];
 const disconnectEvents = new EventEmitter();
 const disconnectDeadline = AbortSignal.timeout(5_000);
