@@ -26,6 +26,7 @@ const fenceSql = readFileSync(new URL("../supabase/migrations/20260827150000_dis
 
 try {
   await admin.connect();
+  await admin.query(readFileSync(new URL("../supabase/canonical/production-source-role-catalog.sql", import.meta.url), "utf8"));
   await admin.query(`create database ${pg.escapeIdentifier(databaseName)} template template0`);
   await setup.connect();
   await setup.query("create schema auth; create schema storage; create table public.fence_fixture(id integer primary key, body text); create table auth.fence_fixture(id integer primary key); create table storage.fence_fixture(id integer primary key)");

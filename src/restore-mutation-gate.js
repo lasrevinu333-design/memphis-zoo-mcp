@@ -204,6 +204,13 @@ export function makeRestoreMutationGate({
         }
         throw error;
       }
+      // A disconnect can precede the close listener while admission is pending.
+      // No route owns work yet, so settle just this newly confirmed lease.
+      if (req.aborted || res.closed || res.destroyed || res.writableEnded) {
+        await releaseMutationLease({ supabase, requestId: leaseId }).catch(() =>
+          logger.error("Failed to release disconnected admission.", { request_id: leaseId, service_name: serviceName }));
+        return;
+      }
       const lease = maintainMutationLease({ supabase, requestId: leaseId, serviceName, heartbeatMilliseconds, logger });
       const abortFromRequest = () => lease.abort(requestSignal?.reason);
       requestSignal?.addEventListener("abort", abortFromRequest, { once: true });

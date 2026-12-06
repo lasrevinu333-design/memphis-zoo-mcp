@@ -24,12 +24,11 @@ if(process.argv.includes('--ordinary-native-text-owner-sql')){
  const {startOwnedRecoveryTestPostgres}=await import('./owned-recovery-test-postgres.mjs');
  const fixture=await startOwnedRecoveryTestPostgres();
  const url=new URL(fixture.adminUrl),admin=new pg.Client({connectionString:String(url)});
- let work;
+ let work, cases = 0;
  try {
  await admin.connect();
  work=mkdtempSync(join(tmpdir(),'UNIT-native-text-owning-'));const key='UNIT-native-text-original-archive-HMAC-20261021',keyId='UNIT-native-text-owner';
  const intentKey='UNIT-native-text-independent-intent-HMAC-20261021',project='abcdefghijklmnopqrst';
- let cases=0;
  await admin.query(readFileSync(new URL('../supabase/canonical/production-source-role-catalog.sql',import.meta.url),'utf8'));
  const fixtureSql=`create schema auth;create schema storage;create schema custodial_release_identity;create schema cron;create schema supabase_migrations;
     create table supabase_migrations.schema_migrations(version text primary key,name text,statements text[]);
@@ -96,8 +95,27 @@ if(process.argv.includes('--ordinary-native-text-owner-sql')){
      await client.query('reset role');await client.query(controlSql.slice(commentStart,commentEnd));
      await client.query('set role postgres');await client.query(controlSql.slice(commentEnd));
    }else await client.query(controlSql);
-   if(profile==='wrong-guard-owner')await client.query('reset role');else await client.query('set role postgres');
-   await client.query(fenceSql);await client.query('reset role');
+   if(profile==='wrong-guard-owner'){
+     await client.query('reset role');
+     await client.query(fenceSql);
+   }else{
+     // Only the image administrator can install event triggers. Keep both
+     // guard functions and all ordinary SQL owned by the application role.
+     const eventBlocks = [...fenceSql.matchAll(/^drop event trigger if exists (\w+);\ncreate event trigger \1\n[^;]+;/gm)];
+     assert.deepEqual(eventBlocks.map(match => match[1]), [
+       'custodial_dr_guard_application_ddl', 'custodial_dr_install_application_mutation_fences',
+     ]);
+     let start = 0;
+     for(const block of eventBlocks){
+       await client.query(fenceSql.slice(start, block.index));
+       await client.query('reset role');
+       await client.query(block[0]);
+       await client.query('set role postgres');
+       start = block.index + block[0].length;
+     }
+     await client.query(fenceSql.slice(start));
+     await client.query('reset role');
+   }
    if(profile==='wrong-dr-owner')await client.query('revoke usage,create on schema custodial_dr from postgres');
    if(profile==='wrong-db-owner')await client.query('revoke create on database '+pg.escapeIdentifier(client.database)+' from postgres');
  }

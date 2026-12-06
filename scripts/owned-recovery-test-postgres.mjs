@@ -17,7 +17,7 @@ export async function startOwnedRecoveryTestPostgres() {
   try {
     const id = await fixture.start(["--pull=never", "--publish", "127.0.0.1::5432",
       "--tmpfs", "/var/lib/postgresql/data:rw,size=1g", "-e", `POSTGRES_PASSWORD=${password}`,
-      image, "-c", "cron.launch_active_jobs=off"]);
+      image, "-c", "listen_addresses=*", "-c", "cron.launch_active_jobs=off"]);
     const { stdout } = await docker(["port", id, "5432/tcp"]);
     const port = /^127\.0\.0\.1:([1-9][0-9]{0,4})$/.exec(stdout.trim())?.[1];
     if (!port) throw new Error("Unexpected PostgreSQL fixture port.");
