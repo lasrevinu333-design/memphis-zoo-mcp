@@ -1,0 +1,16 @@
+{
+  "files": {
+    "scripts/immutable-private-data-import.mjs": {
+      "current_sha256": "77fef76a6c2d59b2195f5ac930e9fc4de01a1189ac943cea15faf42ada692715",
+      "previous_sha256": "55959e213127ddf178afea63ea1ccb1469aaf2d7d59354a88a622c3763664317",
+      "reverse_hunks": [
+        {
+          "start": 180400,
+          "end": 180482,
+          "current": "\n        decoder=createRestoreRowLineBatchDecoder({keyedReadback:Boolean(keyed)});",
+          "previous": "decoder=createRestoreRowLineBatchDecoder();"
+        }
+      ]
+    }
+  }
+}
