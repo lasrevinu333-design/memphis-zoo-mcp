@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {isDeepStrictEqual} from 'node:util';
 
-const sliceBytes = 256 * 1024;
+const sliceBytes = 1024 * 1024;
 const ordinaryWireLimit = 8 * 1024 * 1024;
 const schemas = new Set(['auth','public','custodial_coverall','custodial_employment','custodial_leadership_private']);
 

@@ -7,7 +7,7 @@ import {encodeProductionBackupTextColumnsDataRow} from './production-backup-pg-d
 
 const table = {schema_name:'custodial_coverall',table_name:'activation_packets',primary_key:['packet_id'],
   columns:[{name:'packet_id',data_type:'uuid'}],row_count:'1',data_file:'database/custodial_coverall.activation_packets.jsonl'};
-const raw = '{"body":"'+'x'.repeat(256*1024-10)+'🦒'+String.raw`\t\n\"\\`+'﻿"}';
+const raw = '{"body":"'+'x'.repeat(1024*1024-10)+'🦒'+String.raw`\t\n\"\\`+'﻿"}';
 const wire = Buffer.from(encodeProductionBackupTextColumnsDataRow(raw)+'\n');
 
 function fixture({archive=wire, native=[Buffer.from(raw)], count='1', selection=table, trim=false, stale=false, corrupt=false}={}) {
@@ -22,7 +22,7 @@ function fixture({archive=wire, native=[Buffer.from(raw)], count='1', selection=
     if (!params) return [{count}];
     const [row,start,size]=params;
     assert.match(sql,/from only "custodial_coverall"\."activation_packets" t order by t\."packet_id"/);
-    assert.ok(size<=256*1024);
+    assert.ok(size<=1024*1024);
     return [{size:native[row].length,part:native[row].subarray(start-1,start-1+size-(trim?1:0))}];
   };
   let calls=0;
@@ -32,7 +32,7 @@ function fixture({archive=wire, native=[Buffer.from(raw)], count='1', selection=
 }
 
 test('ordered row comparison uses the producer wire with a four-byte character split across native slices',async()=>{
-  assert.equal(raw.indexOf('🦒'),256*1024-1);
+  assert.equal(raw.indexOf('🦒'),1024*1024-1);
   const f=fixture();
   assert.deepEqual(await f.run(),{current_rows:'1',missing_rows:'0',extra_rows:'0'});
   assert.ok(f.closed());
