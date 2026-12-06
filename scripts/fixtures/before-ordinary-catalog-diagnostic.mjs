@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
-import {compactInspectionWorkflow} from './rehearsal-shell-source.mjs';
+import {beforeDecember7Schedule,compactInspectionWorkflow} from './rehearsal-shell-source.mjs';
 
 const sha=text=>createHash('sha256').update(text).digest('hex');
 const bytes=readFileSync(new URL('../../release/installed-source/20261205_ordinary_catalog_diagnostic_inverse.json',import.meta.url),'utf8');
@@ -15,6 +15,7 @@ assert.equal(sha(batchBytes),'2a5188efd2bea7481c73973ba4799c3d8dbc8d7213dd0d6c52
 const revisions=[JSON.parse(batchBytes).files, JSON.parse(keyedBytes).files, JSON.parse(packetBytes).files, JSON.parse(bytes).files];
 
 export function beforeOrdinaryCatalogDiagnostic(name, source) {
+  if (name==='.github/workflows/production-backup-migration-rehearsal.yml' || name==='scripts/run-official-local-storage-rehearsal.mjs') source=beforeDecember7Schedule(source);
   if(name==='.github/workflows/production-backup-migration-rehearsal.yml' && sha(source)==='b169aa4268b72fddfb6fa51b6f6fccc4817e9dd2276a6e4785f4f6dab4de38bd') source=compactInspectionWorkflow(source);
   for (const files of revisions) {
     const revision=files[name];

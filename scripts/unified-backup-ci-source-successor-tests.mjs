@@ -45,7 +45,7 @@ test('the hosted rehearsal sources the reviewed shell in the same execution cont
   const actual = readFileSync(new URL('.github/workflows/' + name, root), 'utf8');
   const line = '          source scripts/prepare-backup-rehearsal-context.sh';
   assert.equal(actual.split(line).length, 2);
-  assert.equal(sha(withRehearsalContext(actual)), 'b169aa4268b72fddfb6fa51b6f6fccc4817e9dd2276a6e4785f4f6dab4de38bd');
+  assert.equal(sha(withRehearsalContext(actual)), '0fdc8690ae4ee822230aae5aa5389d3adcdae2ac50986787eb447f2c042097f6');
   const predecessor=beforeOrdinaryCatalogDiagnostic('.github/workflows/'+name, actual);
   assert.equal(sha(withRehearsalContext(predecessor)), 'bbb4e0eedfc622c50ebe7251313a89f47e1052776d00b9ab7d1e2f47201674f3');
   const changed = actual.replace(line, '          bash scripts/prepare-backup-rehearsal-context.sh');

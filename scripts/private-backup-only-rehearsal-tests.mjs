@@ -127,7 +127,7 @@ test('the secondary VM verification precedes decryption, with hosted signing and
   const workflow=withRehearsalContext(readFileSync(new URL('../.github/workflows/production-backup-migration-rehearsal.yml',import.meta.url),'utf8'));
   const [vmJob,hostedJobs]=workflow.split('\n  sign_current429_vm:');
   const [signJob,applyJob]=hostedJobs.split('\n  apply_current429:');
-  assert.match(vmJob,/github\.run_attempt == '1' && inputs\.backup_run_id == '46469424669'/);
+  assert.match(vmJob,/github\.run_attempt == '1' && inputs\.backup_run_id == '47698206266'/);
   assert.match(vmJob,/inputs\.current429_candidate_commit == github\.sha/);
   const prepare=vmJob.indexOf('open_current429_vm_scratch');
   assert.ok(prepare>0&&prepare<vmJob.indexOf('openssl enc -d'));

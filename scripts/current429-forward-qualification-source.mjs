@@ -9,10 +9,10 @@ import {readVerifiedCurrent428ForwardQualificationSource} from './current428-for
 import {current429BackupDigest} from './immutable-current429-recurring-receipt-source.mjs';
 
 export const current429 = Object.freeze({
-  runId:'46469424669',
-  artifactId:'15403111935',
-  ciphertextBytes:100020256,
-  ciphertextSha256:'2d6e5b05de6b5631ca8baf6e78b2621145aa169db9d01fdd007e6f73a860fb78',
+  runId:'47698206266',
+  artifactId:'16007906748',
+  ciphertextBytes:104279120,
+  ciphertextSha256:'e1208b6a97d929d51fd3691afa3815c668adbde436bb4eab94a118329278bc6d',
   archiveDigest:current429BackupDigest,
   producerCommit:'75c5ef7badbd4e0298830a53460ec38aaf404c20',
   producerTree:'1b68053e55857f2ea8bc8b3eb04cc6e37f2f71dc',

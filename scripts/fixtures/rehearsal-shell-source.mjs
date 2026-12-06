@@ -6,6 +6,26 @@ import {readFileSync} from 'node:fs';
 const digest = value => createHash('sha256').update(value).digest('hex');
 const include = '          source scripts/prepare-backup-rehearsal-context.sh\n';
 
+// Historical fixtures only. A changed input never projects to an accepted predecessor.
+export function beforeDecember7Schedule(source) {
+  const verified = new Map([
+    ['8a5b5c2a7181a68e9f68c3f3c41e8166f71645f5be9c6da1762cb51789bb7c84','34d54a089eaf87a07c271046a61ff92365c48e336ded53862477c1f6b627958a'],
+    ['e549dcc1117a65a9eb99369fd7ffb726aac9ae5f3449920214a5b0db53d97595','5d17ae4e3935f9bdd509a269c9d4870ee4fa5d3663f922deb41213830c3418cd'],
+    ['0fdc8690ae4ee822230aae5aa5389d3adcdae2ac50986787eb447f2c042097f6','b169aa4268b72fddfb6fa51b6f6fccc4817e9dd2276a6e4785f4f6dab4de38bd'],
+    ['24648b76a5ccbf0f4bf3defe766f858f100d03105fc46001f5fc0183e617d511','a144bf638c794ecd53f318b20513bd52f3b0687b2f40d74b1397427f68353248'],
+  ]);
+  const expected = verified.get(digest(source));
+  if (!expected) return source;
+  const prior = source
+    .replaceAll('47698206266','46469424669')
+    .replaceAll('16007906748','15403111935')
+    .replaceAll('104279120','100020256')
+    .replaceAll('e1208b6a97d929d51fd3691afa3815c668adbde436bb4eab94a118329278bc6d','2d6e5b05de6b5631ca8baf6e78b2621145aa169db9d01fdd007e6f73a860fb78')
+    .replaceAll('fa2f8f53d8535e13c9be82d101a433cc44aaa4e9dcc0c3b49c0ed108fdc7a4ce','14d1aed54b83374d44f9c1a7de758625e0dcb6637be1d3142af04fccbdef7e62');
+  assert.equal(digest(prior), expected, 'exact November 30 predecessor');
+  return prior;
+}
+
 // Each historical workflow expands to its own verified shell.
 const currentWeekShellWorkflows = new Set([
   'b169aa4268b72fddfb6fa51b6f6fccc4817e9dd2276a6e4785f4f6dab4de38bd',
@@ -13,6 +33,7 @@ const currentWeekShellWorkflows = new Set([
   'bbb4e0eedfc622c50ebe7251313a89f47e1052776d00b9ab7d1e2f47201674f3',
 ]);
 const reviewed = new Map([
+  ['8a5b5c2a7181a68e9f68c3f3c41e8166f71645f5be9c6da1762cb51789bb7c84','0fdc8690ae4ee822230aae5aa5389d3adcdae2ac50986787eb447f2c042097f6'],
   ['34d54a089eaf87a07c271046a61ff92365c48e336ded53862477c1f6b627958a','b169aa4268b72fddfb6fa51b6f6fccc4817e9dd2276a6e4785f4f6dab4de38bd'],
   ['ac69a564eb784e7906483dac904d7a88df2e197753bb1bf469284b681cdd3fb2','bbb4e0eedfc622c50ebe7251313a89f47e1052776d00b9ab7d1e2f47201674f3'],
   ['2a2640306d29468f47a72ae4ad278ef0e6f927be2aabfb3f0196e9ef1222776c','3517a8029c3ee070ef81054ffb1a14fc1a7cfecf56edb0027088bb86edad3b7f'],
@@ -43,7 +64,7 @@ export function compactInspectionWorkflow(source) {
     'b169aa4268b72fddfb6fa51b6f6fccc4817e9dd2276a6e4785f4f6dab4de38bd'].includes(expandedDigest)) return source;
   const original = [...reviewed].find(([, expanded]) => expanded === expandedDigest);
   const shell = readFileSync(new URL('../prepare-backup-rehearsal-context.sh', import.meta.url), 'utf8');
-  const indented = shell.replace(/^(.+)$/gm, '          $1');
+  const indented = beforeDecember7Schedule(shell).replace(/^(.+)$/gm, '          $1');
   assert.equal(source.split(indented).length, 2);
   const compact = source.replace(indented, () => include);
   assert.equal(digest(compact), original[0]);
@@ -55,8 +76,11 @@ export function withRehearsalContext(workflow) {
   const expected = reviewed.get(digest(workflow));
   if (!expected) return workflow;
   let shell = readFileSync(new URL('../prepare-backup-rehearsal-context.sh', import.meta.url), 'utf8');
-  assert.equal(digest(shell), '5d17ae4e3935f9bdd509a269c9d4870ee4fa5d3663f922deb41213830c3418cd', 'registered backup verification and cleanup shell');
-  if (!currentWeekShellWorkflows.has(expected)) shell = beforePublishedWeekBackup(shell);
+  assert.equal(digest(shell), 'e549dcc1117a65a9eb99369fd7ffb726aac9ae5f3449920214a5b0db53d97595', 'registered backup verification and cleanup shell');
+  if (expected !== '0fdc8690ae4ee822230aae5aa5389d3adcdae2ac50986787eb447f2c042097f6') {
+    shell = beforeDecember7Schedule(shell);
+    if (!currentWeekShellWorkflows.has(expected)) shell = beforePublishedWeekBackup(shell);
+  }
   assert.equal(workflow.split(include).length, 2);
   const expanded = workflow.replace(include, () => shell.replace(/^(.+)$/gm, '          $1'));
   assert.equal(digest(expanded), expected, 'complete current shell and surrounding workflow');

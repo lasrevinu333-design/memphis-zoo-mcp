@@ -5,10 +5,11 @@ import {readVerifiedArchiveSourceBinding} from './disaster-recovery-archive.mjs'
 import {projectDeferredOriginalIndex} from './immutable-current-live-data-source.mjs';
 import {loadImmutableCurrentPostgresSource} from './immutable-private-postgres-source.mjs';
 
-export const current429BackupDigest='14d1aed54b83374d44f9c1a7de758625e0dcb6637be1d3142af04fccbdef7e62';
+export const current429BackupDigest='fa2f8f53d8535e13c9be82d101a433cc44aaa4e9dcc0c3b49c0ed108fdc7a4ce';
+const november30ArchiveDigest='14d1aed54b83374d44f9c1a7de758625e0dcb6637be1d3142af04fccbdef7e62';
 const november25ArchiveDigest='f305655a56e2538b41a21293f76750c752ec063196cac452ad11d9fe9865c489';
 export function hasCurrent429ReceiptSource(digest) {
-  return digest === current429BackupDigest || digest === november25ArchiveDigest;
+  return digest === current429BackupDigest || digest === november30ArchiveDigest || digest === november25ArchiveDigest;
 }
 export const recurringReceiptIdentity='custodial_coverall.reconcile_manual_delivery_after_recurring_receipt()';
 const table='recurring_materialization_receipts';

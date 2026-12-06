@@ -198,16 +198,19 @@ test('Insights catalog extension preserves unrelated definitions',()=>{
 });
 
 test('the published week backup alone is selected for forward changes',()=>{
-  assert.equal(current429.runId,'46469424669');
-  assert.equal(current429.artifactId,'15403111935');
-  assert.equal(current429.archiveDigest,'14d1aed54b83374d44f9c1a7de758625e0dcb6637be1d3142af04fccbdef7e62');
-  assert.equal(current429.ciphertextSha256,'2d6e5b05de6b5631ca8baf6e78b2621145aa169db9d01fdd007e6f73a860fb78');
+  assert.equal(current429.runId,'47698206266');
+  assert.equal(current429.artifactId,'16007906748');
+  assert.equal(current429.archiveDigest,'fa2f8f53d8535e13c9be82d101a433cc44aaa4e9dcc0c3b49c0ed108fdc7a4ce');
+  assert.equal(current429.ciphertextSha256,'e1208b6a97d929d51fd3691afa3815c668adbde436bb4eab94a118329278bc6d');
   const shell=readFileSync(new URL('./prepare-backup-rehearsal-context.sh',import.meta.url),'utf8');
   assert.ok(shell.includes(`test "$BACKUP_RUN_ID" = '${current429.runId}'`));
   assert.ok(shell.includes(`test "$backup_artifact_id" = '${current429.artifactId}'`));
   assert.ok(shell.includes(`= '${current429.ciphertextBytes}'`));
   assert.ok(shell.includes(current429.ciphertextSha256));
   assert.ok(hasCurrent429ReceiptSource(current429.archiveDigest));
+  const november30='14d1aed54b83374d44f9c1a7de758625e0dcb6637be1d3142af04fccbdef7e62';
+  assert.ok(hasCurrent429ReceiptSource(november30));
+  assert.throws(()=>assertCurrent429ForwardMetadata({sourceBinding:{archive_digest:november30}}),{code:'ERR_ASSERTION'});
   const historical='f305655a56e2538b41a21293f76750c752ec063196cac452ad11d9fe9865c489';
   assert.ok(hasCurrent429ReceiptSource(historical));
   assert.equal(hasCurrent429ReceiptSource('0'.repeat(64)),false);
