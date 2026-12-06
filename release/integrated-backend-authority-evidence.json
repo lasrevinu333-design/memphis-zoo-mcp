@@ -4675,7 +4675,7 @@
       {
         "path": "scripts/current429-rehearsal-tests.mjs",
         "mode": "100644",
-        "object_id": "bac8d86b1e7794533bdf7203e329c1101a9860a2"
+        "object_id": "b7caa187a5a9dc7ecc2a4f1317cd3d55dd805571"
       },
       {
         "path": "scripts/current429-vm-scratch.sh",
@@ -4865,7 +4865,7 @@
       {
         "path": "scripts/disaster-recovery-archive.mjs",
         "mode": "100644",
-        "object_id": "390bc0b02be167d3fa304122166ff480a66dbecb"
+        "object_id": "c0fb7f3cbb4f0d7ef9a1432db4c7f049a9d8b6a8"
       },
       {
         "path": "scripts/disaster-recovery-cron-tests.mjs",
@@ -7235,7 +7235,7 @@
       {
         "path": "scripts/immutable-keyed-row-readback.mjs",
         "mode": "100644",
-        "object_id": "8cdccd0021bf527f46f118a303ed6af9d5735aec"
+        "object_id": "a4634647f3e155dd23805fe3774e250ac609d880"
       },
       {
         "path": "scripts/immutable-ordinary-progress-source-proof.mjs",
@@ -7270,7 +7270,7 @@
       {
         "path": "scripts/immutable-private-data-import.mjs",
         "mode": "100644",
-        "object_id": "b311cebf0b06949a46506232bab8ad8a1ae933c7"
+        "object_id": "a073b66597876cc820f5f1dc3d9e98d55e2c54f3"
       },
       {
         "path": "scripts/immutable-private-domain-source.mjs",
