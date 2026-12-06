@@ -37,17 +37,20 @@ test('exact forward release requires the same rehearsed and applied catalog, led
   const bind=opts=>bindAppliedCurrent429({authorization,applied,candidateCommit,candidateTree,authenticatedRun,...opts});
   const accepted=bind();
   assert.equal(accepted.target_ledger_sha256, target.ledger_sha256);
-  // This receipt was valid for the November 25 archive. A later snapshot of the
-  // same migration ledger still needs its own evidence.
-  const previousRun = '45645963579';
-  const previousArchive = 'f305655a56e2538b41a21293f76750c752ec063196cac452ad11d9fe9865c489';
-  assert.throws(()=>bind({applied:{...applied,backup_run_id:previousRun}}));
-  assert.throws(()=>bind({applied:{...applied,archive_digest:previousArchive}}));
-  assert.throws(()=>bind({authorization:{...authorization,archive_digest:previousArchive}}));
-  assert.throws(()=>bind({
-    authorization:{...authorization,archive_digest:previousArchive},
-    applied:{...applied,backup_run_id:previousRun,archive_digest:previousArchive},
-  }));
+  // The two earlier backups have the same ledger but different dated work.
+  // Neither archive can attest to the current production release.
+  for (const [backup_run_id,archive_digest] of [
+    ['46469424669','14d1aed54b83374d44f9c1a7de758625e0dcb6637be1d3142af04fccbdef7e62'],
+    ['45645963579','f305655a56e2538b41a21293f76750c752ec063196cac452ad11d9fe9865c489'],
+  ]) {
+    assert.throws(()=>bind({applied:{...applied,backup_run_id}}));
+    assert.throws(()=>bind({applied:{...applied,archive_digest}}));
+    assert.throws(()=>bind({authorization:{...authorization,archive_digest}}));
+    assert.throws(()=>bind({
+      authorization:{...authorization,archive_digest},
+      applied:{...applied,backup_run_id,archive_digest},
+    }));
+  }
   assertBoundCurrent429Ledger(ledger,accepted);
   const other=structuredClone(ledger);
   other[37].statements=['select 2'];
