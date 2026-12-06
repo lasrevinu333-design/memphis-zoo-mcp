@@ -6849,12 +6849,12 @@
       {
         "path": "scripts/restore-mutation-gate-terminated-owner-fixture.mjs",
         "mode": "100644",
-        "object_id": "0d3aed290b886cebcf4f4561935c410db5a5ac43"
+        "object_id": "7475378c9cddf21896dadc651365abccca05a2c2"
       },
       {
         "path": "scripts/restore-mutation-gate-tests.mjs",
         "mode": "100644",
-        "object_id": "d7df65e345725de07f974c0f434b8c5016424521"
+        "object_id": "62116e9c97e5c4dc20ce85d767f02baa1e3aa1d6"
       },
       {
         "path": "scripts/restore-unvalidated-checks.mjs",
@@ -9559,7 +9559,7 @@
       {
         "path": "src/restore-mutation-gate.js",
         "mode": "100644",
-        "object_id": "bb82edc54e8f5f872857f4f81f94414afe43b778"
+        "object_id": "38b71665b0524e650c721a08bb7ff7c074abdd79"
       },
       {
         "path": "src/routes/index.js",
