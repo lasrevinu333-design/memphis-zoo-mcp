@@ -2517,7 +2517,8 @@ async function inspectOrdinaryTables(options, catalogOnly) {
       };
       try {
         if(!isDeepStrictEqual(data.table,table))refuse();
-        guard=createRestoreRowUtf8Guard();guard.on('data',observe);decoder=createRestoreRowLineBatchDecoder();
+        guard=createRestoreRowUtf8Guard();guard.on('data',observe);
+        decoder=createRestoreRowLineBatchDecoder({keyedReadback:Boolean(keyed)});
         settled=pipeline(data.stream,guard,decoder);settled.catch(()=>{});
         const iterator=decoder[Symbol.asyncIterator]();
         while(true){

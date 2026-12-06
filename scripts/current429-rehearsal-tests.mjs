@@ -72,6 +72,57 @@ test('Realtime types in the full dump are independently checked and confer no Au
   assert.throws(() => deriveOriginalAuthEnumDescriptors(dump), {code:'IMMUTABLE_ORIGINAL_ENUM_SOURCE_UNSUPPORTED'});
 });
 
+test('keyed verification combines small reads without skipping UTF-8, line endings or EOF', async () => {
+  const {createRestoreRowLineBatchDecoder} = await import('./disaster-recovery-archive.mjs');
+  const {Readable} = await import('node:stream');
+  const {pipeline} = await import('node:stream/promises');
+  async function decode(chunks) {
+    const batches = [];
+    await pipeline(Readable.from(chunks), createRestoreRowLineBatchDecoder({keyedReadback:true}), async stream => {
+      for await (const lines of stream) {
+        assert.ok(Object.isFrozen(lines));
+        batches.push(lines);
+      }
+    });
+    return batches;
+  }
+  const chunks = Array.from(Buffer.from('a\r\nb\n🦒\rc'), byte => Buffer.from([byte]));
+  assert.deepEqual(await decode(chunks), [['a','b','🦒','c']]);
+  const small = Buffer.from('x'.repeat(65535)+'\n');
+  const large = await decode(Array(17).fill(small));
+  assert.deepEqual(large.map(batch=>batch.length), [8,8,1]);
+  assert.ok(large.flat().every(line=>line==='x'.repeat(65535)));
+  await assert.rejects(decode([small,Buffer.from([0xe2,0x82])]),/Truncated UTF-8/);
+  await assert.rejects(decode([small,Buffer.from([0xff])]),/Malformed UTF-8/);
+});
+
+test('the fast comparison requires a full canonical match and falls back on any disagreement', async () => {
+  const table = {schema_name:'public',table_name:'items',data_encoding:'postgres-text-columns-line.v2',
+    columns:[{name:'id',data_type:'integer'},{name:'note',data_type:'text'}],primary_key:['id'],row_count:'16'};
+  const counts = {original_rows:'16',source_in_range:true,current_rows:'16',missing_rows:'0',extra_rows:'0'};
+  async function inspect(shape, canonical) {
+    const methods=[];
+    const reader=createKeyedRowReadback(shape,async (sql,params)=>{
+      if(!params)return [{current_rows:'16'}];
+      assert.match(sql,/except all/);
+      if(sql.includes('as canonical')){
+        methods.push('canonical');
+        assert.deepEqual(params[1],['id','note']);
+        return [{...counts,canonical:true,...canonical}];
+      }
+      methods.push('codec');
+      return [counts];
+    });
+    for(let id=0;id<16;id++)reader.add(JSON.stringify({id:String(id),note:null}));
+    assert.deepEqual(await reader.finish(),{current_rows:'16',missing_rows:'0',extra_rows:'0'});
+    return methods;
+  }
+  assert.deepEqual(await inspect(table,{}),['canonical']);
+  for(const change of [{canonical:false},{source_in_range:false},{missing_rows:'1'},{extra_rows:'1'}])
+    assert.deepEqual(await inspect(table,change),['canonical','codec']);
+  assert.deepEqual(await inspect({...table,columns:[table.columns[0],{name:'note',data_type:'jsonb'}]},{}),['codec']);
+});
+
 test('large readback retains independent byte, row, range and whole-target checks', async () => {
   const table = {schema_name:'public',table_name:'rows',columns:[{name:'group'},{name:'id'}],primary_key:['group','id'],row_count:'2049'};
   const batches = [];

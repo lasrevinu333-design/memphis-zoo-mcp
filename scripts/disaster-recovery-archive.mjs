@@ -1168,12 +1168,20 @@ export function createRestoreRowUtf8Guard() {
 }
 
 // Batch only exact decoded line boundaries; callers retain row/EOF/source
-// validation. One chunk's completed lines share a frozen, dense DATA array.
-export function createRestoreRowLineBatchDecoder() {
+// validation. Only large keyed readback coalesces small chunks. Each input
+// still passes the pinned reader, wire budget and fatal UTF-8 checks first.
+export function createRestoreRowLineBatchDecoder({keyedReadback = false} = {}) {
   const decoder=new TextDecoder("utf-8",{fatal:true,ignoreBOM:true});
   let pending="",skipLf=false;
+  let lines=[], bufferedBytes=0;
+  function takeBatch() {
+    if (!lines.length) return undefined;
+    const batch=Object.freeze(lines);
+    lines=[];
+    bufferedBytes=0;
+    return batch;
+  }
   const split=text=>{
-    const lines=[];
     let start=0;
     if(skipLf && text.length>0){
       if(text.charCodeAt(0)===10)start=1;
@@ -1192,22 +1200,24 @@ export function createRestoreRowLineBatchDecoder() {
       start=i+1;
     }
     pending+=text.slice(start);
-    return lines;
   };
   return new Transform({
     writableObjectMode:false,
     readableObjectMode:true,
+    readableHighWaterMark:keyedReadback ? 1 : 16,
     transform(chunk,_encoding,callback){
       try {
-        const lines=split(decoder.decode(chunk,{stream:true}));
-        callback(null,lines.length>0?Object.freeze(lines):undefined);
+        split(decoder.decode(chunk,{stream:true}));
+        bufferedBytes+=chunk.length;
+        const emit=!keyedReadback || bufferedBytes>=512*1024 || lines.length>=4096;
+        callback(null,emit ? takeBatch() : undefined);
       }catch { callback(new Error("Malformed UTF-8 in original restore row wire.")); }
     },
     flush(callback){
       try {
-        const lines=split(decoder.decode());
+        split(decoder.decode());
         if(pending!==""){lines.push(pending);pending="";}
-        callback(null,lines.length>0?Object.freeze(lines):undefined);
+        callback(null,takeBatch());
       }catch { callback(new Error("Truncated UTF-8 in original restore row wire.")); }
     },
   });

@@ -28,6 +28,55 @@ export function createKeyedRowReadback(table, read) {
     return BigInt(value);
   };
 
+  // Use only the ordinary v2 types with the same native text input and
+  // output in json_populate_record as in the signed codec. The caller has
+  // matched every column, its native I/O and the PK against the catalog.
+  const simple = new Set(['integer', 'bigint', 'uuid', 'text', 'timestamp with time zone']);
+  const direct = table.data_encoding === 'postgres-text-columns-line.v2'
+    && table.columns.every(column => simple.has(column.data_type));
+  const names = table.columns.map(column => column.name);
+  const projectNative = row => {
+    const values = names.map(name => row + '.' + identifier(name) + '::text');
+    return 'pg_catalog.json_object($2::text[],array[' + values.join(',') + ']::text[])::text collate "C"';
+  };
+  async function compareCanonical(first, range) {
+    // Preserve the helper's catalog-backed high/low keys. Never interpolate
+    // type names, raw values or text literals from the archive into SQL.
+    const statement = `with source as materialized (
+      select raw.value, pg_catalog.json_populate_record(null::${target},raw.value::json) as image
+      from pg_catalog.unnest($1::text[]) raw(value)
+    ), bounds as materialized (
+      select ${first ? 'null::' + target : decode('$3::text')} as low,
+        ${decode('($1::text[])[pg_catalog.cardinality($1::text[])]')} as high
+    ), expected as materialized (
+      select s.value as original, ${projectNative('(s.image)')} as value,
+        (${range(rowKey)}) is true as in_range
+      from source s cross join bounds
+    ), actual as materialized (
+      select ${projectNative('t')} as value from only ${target} t cross join bounds where ${range(targetKey)}
+    ), missing as (select value from expected except all select value from actual),
+    extra as (select value from actual except all select value from expected)
+    select (select count(*)::text from expected) as original_rows,
+      (select bool_and(in_range) from expected) as source_in_range,
+      (select count(*)::text from actual) as current_rows,
+      (select count(*)::text from missing) as missing_rows,
+      (select count(*)::text from extra) as extra_rows,
+      (select bool_and(original collate "C" = value) from expected)
+        and pg_catalog.current_setting('TimeZone') = 'UTC'
+        and pg_catalog.current_setting('DateStyle') = 'ISO, YMD'
+        and pg_catalog.current_setting('extra_float_digits') = '3'
+        and pg_catalog.current_setting('IntervalStyle') = 'postgres'
+        and pg_catalog.current_setting('bytea_output') = 'hex' as canonical`;
+    const result = await read(statement, first ? [batch, names] : [batch, names, previous]);
+    assert.equal(result.length, 1);
+    const counts = result[0];
+    // Each original must round-trip byte-for-byte, including all keys and
+    // nulls. Delegate other representations to the original strict codec.
+    if (counts.canonical === true && counts.source_in_range === true
+        && counts.missing_rows === '0' && counts.extra_rows === '0') return result;
+    return null;
+  }
+
   async function flush() {
     if (!batch.length) return;
     const first = previous === null;
@@ -50,7 +99,8 @@ export function createKeyedRowReadback(table, read) {
       (select count(*)::text from actual) as current_rows,
       (select count(*)::text from missing) as missing_rows,
       (select count(*)::text from extra) as extra_rows`;
-    const result = await read(statement, first ? [batch] : [batch, previous]);
+    const canonical = direct && batch.length >= 16 ? await compareCanonical(first, range) : null;
+    const result = canonical ?? await read(statement, first ? [batch] : [batch, previous]);
     assert.equal(result.length, 1);
     const counts = result[0];
     assert.equal(counts.source_in_range, true, 'Original primary-key ranges overlap or are out of order');
