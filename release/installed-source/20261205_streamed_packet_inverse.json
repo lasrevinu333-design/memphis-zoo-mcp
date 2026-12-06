@@ -1,0 +1,28 @@
+{
+  "files": {
+    "scripts/immutable-private-data-import.mjs": {
+      "current_sha256": "1eea2b8694968df5dfc3d2e6146df2fe35a574b6ce9ce50f5073a81e58821677",
+      "previous_sha256": "1ce6a7253856ce324c4ee3376a6771522906764fc404b30b4e2e59dfcc0b344c",
+      "reverse_hunks": [
+        {
+          "start": 1083,
+          "end": 1191,
+          "current": "import {isSingleActivationPacket,verifySinglePacketMember} from './immutable-streamed-packet-readback.mjs';\n",
+          "previous": ""
+        },
+        {
+          "start": 176873,
+          "end": 177234,
+          "current": "        if (keyed && isSingleActivationPacket(table)) {\n          const member = openVerifiedRestoreTableData(verifiedArchive,table.schema_name,table.table_name);\n          catalogIssue = await verifySinglePacketMember(member,table,source);\n        } else {\n          catalogIssue = await measureOriginalComparisonBounds(verifiedArchive,table,keyed);\n        }\n",
+          "previous": "        catalogIssue = await measureOriginalComparisonBounds(verifiedArchive,table,keyed);\n"
+        },
+        {
+          "start": 178647,
+          "end": 178923,
+          "current": "      if (keyed && isSingleActivationPacket(table)) {\n        const counts = await verifySinglePacketMember(data,table,source,read);\n        await textHelpersCurrent(); source();\n        summaries.push(summary(table,'MATCH',table.row_count,counts));\n        continue;\n      }\n",
+          "previous": ""
+        }
+      ]
+    }
+  }
+}

@@ -11,6 +11,7 @@ import {readVerifiedPrivateImportSource,openVerifiedRestoreTableData,decodeResto
   assertRestoreRowMutationFidelity,assertVerifiedLegacyRestoreDataCurrent} from './disaster-recovery-archive.mjs';
 import {readVerifiedImmutableArchiveOwnerProfile} from './immutable-private-owner-profile.mjs';
 import {current429BackupDigest,hasCurrent429ReceiptSource} from './immutable-current429-recurring-receipt-source.mjs';
+import {isSingleActivationPacket,verifySinglePacketMember} from './immutable-streamed-packet-readback.mjs';
 import {measureOriginalComparisonBounds} from './immutable-ordinary-readback-bounds.mjs';
 import {createKeyedRowReadback,trackKeyedWireLines} from './immutable-keyed-row-readback.mjs';
 import {immutableTextCodecSourceHashes} from './immutable-text-codec-profile.mjs';
@@ -2453,7 +2454,12 @@ async function inspectOrdinaryTables(options, catalogOnly) {
         const transformed = bootstrap.has(table.schema_name+'.'+table.table_name)
           || committedAuthorityTargets.some(t=>t.schema===table.schema_name && t.table===table.table_name);
         const keyed = largeOriginal && !transformed && table.primary_key.length>0 && table.row_count!=='0';
-        catalogIssue = await measureOriginalComparisonBounds(verifiedArchive,table,keyed);
+        if (keyed && isSingleActivationPacket(table)) {
+          const member = openVerifiedRestoreTableData(verifiedArchive,table.schema_name,table.table_name);
+          catalogIssue = await verifySinglePacketMember(member,table,source);
+        } else {
+          catalogIssue = await measureOriginalComparisonBounds(verifiedArchive,table,keyed);
+        }
         source();
         if (catalogIssue) {
           relationDigest = createHash('sha256').update(key(table)).digest('hex');
@@ -2477,6 +2483,12 @@ async function inspectOrdinaryTables(options, catalogOnly) {
       // transformations retain their existing whole-table comparisons and bounds.
       const keyed = largeOriginal && supported && !isBootstrap && !authorityTarget && table.primary_key.length && table.row_count!=='0'
         ? createKeyedRowReadback(table, read) : null;
+      if (keyed && isSingleActivationPacket(table)) {
+        const counts = await verifySinglePacketMember(data,table,source,read);
+        await textHelpersCurrent(); source();
+        summaries.push(summary(table,'MATCH',table.row_count,counts));
+        continue;
+      }
       const withinWireBudget = keyed && trackKeyedWireLines();
       if (largeOriginal) {
         encodedBytes = 0;

@@ -1,3 +1,4 @@
+import './immutable-streamed-packet-readback-tests.mjs';
 import {removeCurrentFinishCodec} from './immutable-current-live-data-source.mjs';
 import {deriveOriginalAuthEnumDescriptors} from './immutable-original-enum-source.mjs';
 import {catalogRefusal} from './current429-ordinary-catalog-diagnostic.mjs';
