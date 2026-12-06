@@ -2778,6 +2778,11 @@
         "object_id": "ea3d5a8c496cc2c960f93be1d68d65f2074c35b8"
       },
       {
+        "path": "release/installed-source/20261205_streamed_keyed_inverse.json",
+        "mode": "100644",
+        "object_id": "2288fbdea3537e23fdc9ac66ebf8ada6620719d0"
+      },
+      {
         "path": "release/installed-source/20261205_streamed_packet_inverse.json",
         "mode": "100644",
         "object_id": "45c494490177946c411d1647191a4c83ce01ed00"
@@ -4665,12 +4670,12 @@
       {
         "path": "scripts/current429-ordinary-catalog-diagnostic.mjs",
         "mode": "100644",
-        "object_id": "b5c7dfbf362a950c0e04353089d161b51635b4af"
+        "object_id": "c23db388fef513a709d6894873c1fc77784933eb"
       },
       {
         "path": "scripts/current429-rehearsal-tests.mjs",
         "mode": "100644",
-        "object_id": "69c4bc5536b5b5bc4141707012b4342b6a8df7e4"
+        "object_id": "bac8d86b1e7794533bdf7203e329c1101a9860a2"
       },
       {
         "path": "scripts/current429-vm-scratch.sh",
@@ -5300,7 +5305,7 @@
       {
         "path": "scripts/fixtures/before-ordinary-catalog-diagnostic.mjs",
         "mode": "100644",
-        "object_id": "6e70d2a592fa92cbeff20c8af29a2ce4055fac30"
+        "object_id": "75e44093f4bb2658a14c55104c95ceb184f39109"
       },
       {
         "path": "scripts/fixtures/cohort-places-feedback-database-regression.sql",
@@ -7265,7 +7270,7 @@
       {
         "path": "scripts/immutable-private-data-import.mjs",
         "mode": "100644",
-        "object_id": "4b3339f50376ef9ccd7da20671118a84fb89bcde"
+        "object_id": "b311cebf0b06949a46506232bab8ad8a1ae933c7"
       },
       {
         "path": "scripts/immutable-private-domain-source.mjs",
@@ -7358,14 +7363,14 @@
         "object_id": "ee566b2694e4a20a4f50e2db8c97ec3bfd980bb3"
       },
       {
-        "path": "scripts/immutable-streamed-packet-readback-tests.mjs",
+        "path": "scripts/immutable-streamed-row-readback-tests.mjs",
         "mode": "100644",
-        "object_id": "4e6201ea4c17de3d8f897189457f6482e93c2ae0"
+        "object_id": "0a05b90befa4f399ad82ab82bac34595d7bf1660"
       },
       {
-        "path": "scripts/immutable-streamed-packet-readback.mjs",
+        "path": "scripts/immutable-streamed-row-readback.mjs",
         "mode": "100644",
-        "object_id": "39bbf357246525362d8316b4c8af40ae91ab4262"
+        "object_id": "14ec8cf1d47f55253554feea896ff9ffb20a7be4"
       },
       {
         "path": "scripts/immutable-text-codec-profile.mjs",
@@ -14888,7 +14893,7 @@
         "object_id": "017e9f51b1e7e62fbf534830224101a49cfde99b"
       }
     ],
-    "authority_path_count": 2952,
+    "authority_path_count": 2953,
     "migration_path_count": 322,
     "generated_evidence_excluded_path": "release/integrated-backend-authority-evidence.json",
     "binding": "The executable cutover gate verifies one external Ed25519-signed release attestation, deterministically enumerates every tracked entry in its exact backend tree, rejects non-regular or symlink authority entries and forbidden index flags, compares every worktree byte sequence and mode with its exact tree blob and mode, and separately verifies this generated evidence file against the signed digest and exact tree blob."
