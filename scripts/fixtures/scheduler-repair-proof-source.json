@@ -86,9 +86,14 @@
     ]
   },
   "scripts/restore-mutation-gate-tests.mjs": {
-    "current": "415da1747c8f6108650ec27a1b7e08bc50dd845ac8f01001f896bf41d69b5845",
+    "current": "534ff76da734ecb264ac47db3987f6d4765057ab05301f7b7c28e895e83c61d7",
     "previous": "7ea86d9823b71c31776443cc2a2e7b1412f55297ec2e28dc7a4eaf5a6612d799",
     "changes": [
+      {
+        "start": 2831,
+        "remove": 48,
+        "prior": []
+      },
       {
         "start": 2874,
         "remove": 2,
