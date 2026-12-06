@@ -3389,7 +3389,7 @@
       {
         "path": "scripts/disaster-recovery-archive-tests.mjs",
         "mode": "100644",
-        "object_id": "b4cc1a743bfec7a380e455630b50b08c1fe7cd60"
+        "object_id": "e0d96fba6c69136dd4f74c4c83d7810477569984"
       },
       {
         "path": "scripts/disaster-recovery-archive.mjs",
@@ -3419,7 +3419,7 @@
       {
         "path": "scripts/disaster-recovery-mutation-fence-database-tests.mjs",
         "mode": "100644",
-        "object_id": "38c26ed45cc93dbf9518835b10078645bb962d15"
+        "object_id": "c055e1dd1d3bf2dfb412eeb7b2240019d94e0586"
       },
       {
         "path": "scripts/disaster-recovery-runtime-contract-tests.mjs",
@@ -6949,7 +6949,7 @@
       {
         "path": "scripts/owned-recovery-test-postgres.mjs",
         "mode": "100644",
-        "object_id": "5d2b80c1e6f4f567b4c0de10f4e3939c17fce27b"
+        "object_id": "35e8c3e9f9480c5a84fd37064b8959a2feee9cf1"
       },
       {
         "path": "scripts/owner-actions-database-tests.mjs",
@@ -7579,12 +7579,12 @@
       {
         "path": "scripts/restore-mutation-gate-terminated-owner-fixture.mjs",
         "mode": "100644",
-        "object_id": "0d3aed290b886cebcf4f4561935c410db5a5ac43"
+        "object_id": "7475378c9cddf21896dadc651365abccca05a2c2"
       },
       {
         "path": "scripts/restore-mutation-gate-tests.mjs",
         "mode": "100644",
-        "object_id": "915947a38ff8ca0dcac8c65767d6dcd04649cace"
+        "object_id": "d79d242cdebc7b03a209f9237905e27770d1ed89"
       },
       {
         "path": "scripts/restore-unvalidated-checks.mjs",
@@ -10379,7 +10379,7 @@
       {
         "path": "src/restore-mutation-gate.js",
         "mode": "100644",
-        "object_id": "bb82edc54e8f5f872857f4f81f94414afe43b778"
+        "object_id": "38b71665b0524e650c721a08bb7ff7c074abdd79"
       },
       {
         "path": "src/routes/index.js",
