@@ -16,6 +16,7 @@ on:
           - full_candidate
           - backup_only
           - inspection_rollback
+          - inspection_readback_diagnostic
           - inspection_release
           - target_capture
           - reviewed_target_capture
@@ -77,13 +78,13 @@ concurrency:
 jobs:
   rehearse:
     if: >-
-      ${{ (!inputs.use_secondary_drive_vm && inputs.rehearsal_scope != 'inspection_rollback' && inputs.rehearsal_scope != 'inspection_release') ||
+      ${{ (!inputs.use_secondary_drive_vm && inputs.rehearsal_scope != 'inspection_rollback' && inputs.rehearsal_scope != 'inspection_release' && inputs.rehearsal_scope != 'inspection_readback_diagnostic') ||
       (inputs.use_secondary_drive_vm && github.repository == 'lasrevinu333-design/memphis-zoo-mcp' &&
        github.actor == 'lasrevinu333-design' && github.triggering_actor == github.actor &&
        github.ref == 'refs/heads/codex/custodial-429-rehearsal-preparation' &&
        github.run_attempt == '1' && inputs.backup_run_id == '46469424669' &&
        inputs.current429_candidate_commit == github.sha &&
-       (inputs.rehearsal_scope == 'backup_only' || inputs.rehearsal_scope == 'inspection_release' || (inputs.rehearsal_scope == 'inspection_rollback' && !inputs.deploy_current429_if_verified)) &&
+       (inputs.rehearsal_scope == 'backup_only' || inputs.rehearsal_scope == 'inspection_release' || ((inputs.rehearsal_scope == 'inspection_rollback' || inputs.rehearsal_scope == 'inspection_readback_diagnostic') && !inputs.deploy_current429_if_verified)) &&
        inputs.official_local_storage_provider && inputs.private_current429_forward_capture &&
        !inputs.private_current428_forward_capture && !inputs.private_context_cost_diagnostic_only) }}
     runs-on: ${{ inputs.use_secondary_drive_vm && 'custodial-foundation-isolated' || 'ubuntu-24.04' }}
@@ -130,7 +131,8 @@ jobs:
       - name: Verify, independently restore, and attack the production snapshot
         shell: bash
         env:
-          REHEARSAL_SCOPE: ${{ (inputs.rehearsal_scope == 'inspection_rollback' || inputs.rehearsal_scope == 'inspection_release') && 'backup_only' || inputs.rehearsal_scope || 'full_candidate' }}
+          CURRENT429_ORDINARY_CATALOG_ONLY: ${{ inputs.rehearsal_scope == 'inspection_readback_diagnostic' }}
+          REHEARSAL_SCOPE: ${{ (inputs.rehearsal_scope == 'inspection_rollback' || inputs.rehearsal_scope == 'inspection_release' || inputs.rehearsal_scope == 'inspection_readback_diagnostic') && 'backup_only' || inputs.rehearsal_scope || 'full_candidate' }}
           INSPECTION_RELEASE_CAPTURE: ${{ inputs.rehearsal_scope == 'inspection_release' }}
           INSPECTION_ROLLBACK_CAPTURE: ${{ inputs.rehearsal_scope == 'inspection_rollback' }}
           OFFICIAL_LOCAL_STORAGE_PROVIDER: ${{ inputs.official_local_storage_provider }}
@@ -395,7 +397,7 @@ jobs:
 
   sign_current429_vm:
     needs: rehearse
-    if: inputs.use_secondary_drive_vm
+    if: inputs.use_secondary_drive_vm && inputs.rehearsal_scope != 'inspection_readback_diagnostic'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:

@@ -1,0 +1,21 @@
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {readFileSync} from 'node:fs';
+import {compactInspectionWorkflow} from './rehearsal-shell-source.mjs';
+
+const sha=text=>createHash('sha256').update(text).digest('hex');
+const bytes=readFileSync(new URL('../../release/installed-source/20261205_ordinary_catalog_diagnostic_inverse.json',import.meta.url),'utf8');
+assert.equal(sha(bytes),'0dd084dda37ae2993a3357cd5583770adbbe1a63499f70f8d2ba4b95d5692959');
+const {files}=JSON.parse(bytes);
+
+export function beforeOrdinaryCatalogDiagnostic(name, source) {
+  if(name==='.github/workflows/production-backup-migration-rehearsal.yml' && sha(source)==='b169aa4268b72fddfb6fa51b6f6fccc4817e9dd2276a6e4785f4f6dab4de38bd') source=compactInspectionWorkflow(source);
+  const revision=files[name];
+  if (!revision || sha(source)!==revision.current_sha256) return source;
+  for (const h of [...revision.reverse_hunks].reverse()) {
+    assert.equal(source.slice(h.start,h.end),h.current);
+    source=source.slice(0,h.start)+h.previous+source.slice(h.end);
+  }
+  assert.equal(sha(source),revision.previous_sha256);
+  return source;
+}

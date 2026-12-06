@@ -11,6 +11,7 @@ import {readVerifiedPrivateImportSource,openVerifiedRestoreTableData,decodeResto
   assertRestoreRowMutationFidelity,assertVerifiedLegacyRestoreDataCurrent} from './disaster-recovery-archive.mjs';
 import {readVerifiedImmutableArchiveOwnerProfile} from './immutable-private-owner-profile.mjs';
 import {current429BackupDigest,hasCurrent429ReceiptSource} from './immutable-current429-recurring-receipt-source.mjs';
+import {measureOriginalComparisonBounds} from './immutable-ordinary-readback-bounds.mjs';
 import {createKeyedRowReadback,trackKeyedWireLines} from './immutable-keyed-row-readback.mjs';
 import {immutableTextCodecSourceHashes} from './immutable-text-codec-profile.mjs';
 import {deriveOriginalAuthEnumDescriptors} from './immutable-original-enum-source.mjs';
@@ -2143,6 +2144,17 @@ export async function compareVerifiedImmutablePrivateTableData(options) {
 // 30 original additionally supports bounded primary-key batches for ordinary
 // DATA. Its source-owned transformations keep their whole-table limits.
 export async function compareVerifiedImmutableOrdinaryTableData(options) {
+  return inspectOrdinaryTables(options, false);
+}
+
+// Metadata only. This reader cannot publish a DATA match, acquire the private
+// post-COMMIT ancestry, execute row conversion, or admit a deployment.
+export async function inspectVerifiedImmutableOrdinaryCatalog(options) {
+  return inspectOrdinaryTables(options, true);
+}
+
+async function inspectOrdinaryTables(options, catalogOnly) {
+  let check = 'NATIVE_SOURCE', catalogIssue, relationDigest;
   const sourceVerified='SOURCE_TRANSFORMATION_VERIFIED';
   const bootstrap=new Set(['public.release_deployment_manifest','public.custodial_release_authority_restore_inventory']);
   let selected=[],originalQueryFailure,bootstrapSource;const loans=[];
@@ -2290,11 +2302,13 @@ export async function compareVerifiedImmutableOrdinaryTableData(options) {
     }
     // Retain every declared original in an UNSUPPORTED result even when the
     // new schema/type prerequisite refuses before the first target query.
+    check = 'SOURCE_SELECTION';
     const declared=dense(original.selection.databaseTables).filter(table=>['public','auth','custodial_employment','custodial_coverall','custodial_leadership_private'].includes(table.schema_name));
     selected=declared.slice();
     const inventory=readVerifiedImmutableBootstrapInventory(verifiedArchive);
     if(inventory.sourceBinding!==original.sourceBinding)refuse();
     const enumSchema=inventory.inventory['inventory/application-schema.sql'];
+    check = 'SOURCE_TYPES';
     const originalEnums=deriveOriginalAuthEnumDescriptors(enumSchema);
     const source=()=>{
       native();sameSource(verifiedArchive,original);
@@ -2325,6 +2339,7 @@ export async function compareVerifiedImmutableOrdinaryTableData(options) {
     };
     // Publish no caller-controlled IDs: this list is from the private verified
     // catalog. Retain every declared original, even when its shape is unsupported.
+    check = 'SOURCE_TABLE_SHAPES';
     const keys=new Set();let declaredRows=0n;
     if(!declared.length||declared.length>4096)refuse();
     for(const table of selected){
@@ -2340,6 +2355,7 @@ export async function compareVerifiedImmutableOrdinaryTableData(options) {
         ||new Set(table.primary_key).size!==table.primary_key.length
         ||table.primary_key.some(column=>!table.columns.some(c=>c.name===column)))refuse();
     }
+    check = 'SOURCE_ROW_BUDGET';
     const largeOriginal = declaredRows > 65536n
       && original.sourceBinding.archive_digest === current429BackupDigest
       && ownerProfile.id === 'immutable-private-current-postgres' && ownerProfile.actor === 'postgres'
@@ -2347,6 +2363,7 @@ export async function compareVerifiedImmutableOrdinaryTableData(options) {
       && declaredRows <= BigInt(original.sourceBinding.summary.database_row_count);
     if(!selected.some(t=>t.schema_name==='auth')||[...bootstrap].some(id=>!selected.some(t=>`${t.schema_name}.${t.table_name}`===id))
       ||(declaredRows>65536n&&!largeOriginal))refuse();
+    check = 'SOURCE_ENUM_COLUMNS';
     const enumColumns=[];
     for(const table of selected)for(const column of table.columns){
       if(!column.data_type.startsWith('auth.'))continue;
@@ -2366,6 +2383,14 @@ export async function compareVerifiedImmutableOrdinaryTableData(options) {
       const value=closed(closed(observed[0],['context']).context,['database_oid','database_name','backend_pid','actor','session_actor','control_owner',
         'transaction_id','virtual_xid','snapshot_id','transaction_started_at','read_only','isolation','row_security','search_path','first_schema',
         'timezone','date_style','interval_style','float_digits']);
+      if (catalogOnly) {
+        if (value.actor!==ownerProfile.actor || value.actor!==value.session_actor) catalogIssue='PRINCIPAL';
+        else if (value.control_owner!==value.actor) catalogIssue='RESTORE_CONTROL_OWNER';
+        else if (value.read_only!=='on' || value.isolation!=='repeatable read' || value.row_security!=='off') catalogIssue='TRANSACTION_SETTINGS';
+        else if (!['pg_catalog','pg_catalog, pg_temp'].includes(value.search_path) || value.first_schema!=='pg_catalog') catalogIssue='SEARCH_PATH';
+        else if (!['1','2','3'].includes(value.float_digits)) catalogIssue='FLOAT_DIGITS';
+        if(catalogIssue) refuse();
+      }
       if(!oid(value.database_oid)||!name(value.database_name)||!Number.isInteger(value.backend_pid)||value.backend_pid<=0||value.backend_pid>2147483647
         ||value.actor!==ownerProfile.actor||value.actor!==value.session_actor||value.control_owner!==value.actor
         ||(value.transaction_id!==null&&(!decimal(value.transaction_id)||value.transaction_id==='0'))
@@ -2388,7 +2413,9 @@ export async function compareVerifiedImmutableOrdinaryTableData(options) {
       const values=await read(immutableTextHelperSourceSql);source();
       originalTextHelpers=immutableTextHelperSource(values,originalTextHelpers,verifiedArchive);
     };
+    check = 'CATALOG_QUERY';
     const catalog=await read(catalogSql,enumParameters),byId=new Map();
+    check = 'CATALOG_ROWS';
     for(const row of catalog){
       const c=closed(row,['schema_name','table_name','relation_oid','relation_kind','persistence','is_partition','owner_name',
         'inheritance_count','dropped_count','columns','primary_key','supported_io']);
@@ -2397,6 +2424,46 @@ export async function compareVerifiedImmutableOrdinaryTableData(options) {
     }
     if(new Set(catalog.map(c=>c.relation_oid)).size!==catalog.length)refuse();
     const scopeExact=byId.size===keys.size&&[...keys].every(id=>byId.has(id));
+    function catalogDifference(table, actual) {
+      if (!actual) return 'MISSING_RELATION';
+      if (actual.relation_kind!=='r' || actual.persistence!=='p' || actual.is_partition!==false
+          || !name(actual.owner_name) || actual.inheritance_count!=='0') return 'RELATION_SHAPE';
+      if (actual.dropped_count!=='0') return 'DROPPED_COLUMN';
+      if (actual.supported_io!==true) return 'TYPE_IO';
+      if (!isDeepStrictEqual(actual.columns,table.columns)) return 'COLUMN_LAYOUT';
+      if (!isDeepStrictEqual(actual.primary_key,table.primary_key)) return 'PRIMARY_KEY';
+      return null;
+    }
+    if (catalogOnly) {
+      check = 'CATALOG_SCOPE';
+      if (original.sourceBinding.archive_digest !== current429BackupDigest
+          || ownerProfile.id !== 'immutable-private-current-postgres' || ownerProfile.actor !== 'postgres') refuse();
+      check = 'CATALOG_TABLE_SHAPES';
+      for (const table of selected) {
+        catalogIssue = catalogDifference(table, byId.get(key(table)));
+        if (catalogIssue) {
+          relationDigest = createHash('sha256').update(key(table)).digest('hex');
+          refuse();
+        }
+      }
+      if (!scopeExact) { catalogIssue='EXTRA_RELATION'; refuse(); }
+      check = 'ORIGINAL_MEMBER_BOUNDS';
+      for (const table of selected) {
+        source();
+        const transformed = bootstrap.has(table.schema_name+'.'+table.table_name)
+          || committedAuthorityTargets.some(t=>t.schema===table.schema_name && t.table===table.table_name);
+        const keyed = largeOriginal && !transformed && table.primary_key.length>0 && table.row_count!=='0';
+        catalogIssue = await measureOriginalComparisonBounds(verifiedArchive,table,keyed);
+        source();
+        if (catalogIssue) {
+          relationDigest = createHash('sha256').update(key(table)).digest('hex');
+          refuse();
+        }
+      }
+      await boundary(); source();
+      return Object.freeze({scope:'ORDINARY_CATALOG_ONLY', tables:selected.length, rows_compared:0});
+    }
+    check = 'ORIGINAL_ROWS';
     let encodedBytes=0,rawBytes=0;const summaries=[];
     for(const table of selected){
       await boundary();source();
@@ -2404,9 +2471,7 @@ export async function compareVerifiedImmutableOrdinaryTableData(options) {
       const data=openVerifiedRestoreTableData(verifiedArchive,table.schema_name,table.table_name);
       const originalRows=[];loans.push(originalRows);
       const isBootstrap=bootstrap.has(`${table.schema_name}.${table.table_name}`),actual=byId.get(key(table));
-      const supported=scopeExact&&actual?.relation_kind==='r'&&actual.persistence==='p'&&actual.is_partition===false
-        &&name(actual.owner_name)&&actual.inheritance_count==='0'&&actual.dropped_count==='0'&&actual.supported_io===true
-        &&isDeepStrictEqual(actual.columns,table.columns)&&isDeepStrictEqual(actual.primary_key,table.primary_key);
+      const supported = scopeExact && !catalogDifference(table, actual);
       const authorityTarget=authorityData&&committedAuthorityTargets.find(row=>row.schema===table.schema_name&&row.table===table.table_name);
       // Ordinary reads use bounded, disjoint native key ranges. Source-owned
       // transformations retain their existing whole-table comparisons and bounds.
@@ -2642,6 +2707,13 @@ export async function compareVerifiedImmutableOrdinaryTableData(options) {
     return Object.freeze({state,tables:Object.freeze(summaries)});
   } catch {
     // No raw row/SQL/session detail or missing-as-empty proof is exposed.
+    if(catalogOnly) {
+      throw Object.assign(new Error('Ordinary catalog admission refused.'),{
+        code:'ORDINARY_CATALOG_ADMISSION_REFUSED', check,
+        ...(catalogIssue ? {catalog_issue:catalogIssue} : {}), ...(relationDigest ? {relation_sha256:relationDigest} : {}),
+        ...(originalQueryFailure?.sql_state ? {sql_state:originalQueryFailure.sql_state} : {})
+      });
+    }
     if(originalQueryFailure?.sql_state)throw originalQueryFailure;
     return unknown();
   } finally {for(const rows of loans)rows.length=0;} // Strings are not claimed wipeable.

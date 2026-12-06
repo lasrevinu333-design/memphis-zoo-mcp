@@ -299,8 +299,15 @@ function comparatorFixture(profile,kind,mode,xid){
   readVerifiedImmutableBootstrapInventory:()=>({sourceBinding,inventory:{'inventory/application-schema.sql':'UNIT_SCHEMA'}}),
   deriveOriginalAuthEnumDescriptors:()=>[],committedAuthorityDataReads:new WeakMap(),committedAuthorityOrdinaryReads:new WeakSet(),
   postgresJsonTextLineEncoding:'UNIT_V1',postgresTextColumnsLineEncoding:'UNIT_V2'};
+ let body=code.slice(start,end).replace('export async function','async function');
+ if(body.includes('return inspectOrdinaryTables(options, false);')){
+  const reader=code.indexOf('async function inspectOrdinaryTables(options, catalogOnly) {',end);
+  const finish=code.indexOf('\n}\n',reader);
+  assert.ok(reader>end&&finish>reader);
+  body+='\n'+code.slice(reader,finish+2);
+ }
  const fn=new Function(...Object.keys(deps),'const Client=pg.Client,query=Client.prototype.query;\n'+
-  code.slice(start,end).replace('export async function','async function')+'\nreturn '+name+';')(...Object.values(deps));
+  body+'\nreturn '+name+';')(...Object.values(deps));
  return {run:()=>fn({db:new RecordingClient(),verifiedArchive:archive}),calls:()=>calls};
 }
 for(const kind of ['private','ordinary'])test(kind+' readback accepts PostgreSQL process slot zero and refuses invalid transaction IDs',async()=>{

@@ -8,10 +8,12 @@ const include = '          source scripts/prepare-backup-rehearsal-context.sh\n'
 
 // Each historical workflow expands to its own verified shell.
 const currentWeekShellWorkflows = new Set([
+  'b169aa4268b72fddfb6fa51b6f6fccc4817e9dd2276a6e4785f4f6dab4de38bd',
   '3517a8029c3ee070ef81054ffb1a14fc1a7cfecf56edb0027088bb86edad3b7f',
   'bbb4e0eedfc622c50ebe7251313a89f47e1052776d00b9ab7d1e2f47201674f3',
 ]);
 const reviewed = new Map([
+  ['34d54a089eaf87a07c271046a61ff92365c48e336ded53862477c1f6b627958a','b169aa4268b72fddfb6fa51b6f6fccc4817e9dd2276a6e4785f4f6dab4de38bd'],
   ['ac69a564eb784e7906483dac904d7a88df2e197753bb1bf469284b681cdd3fb2','bbb4e0eedfc622c50ebe7251313a89f47e1052776d00b9ab7d1e2f47201674f3'],
   ['2a2640306d29468f47a72ae4ad278ef0e6f927be2aabfb3f0196e9ef1222776c','3517a8029c3ee070ef81054ffb1a14fc1a7cfecf56edb0027088bb86edad3b7f'],
   ['b85c0df99b6b402585d4ed7228030a53d12ddac4314a876104fa51662d4cdad3','2c766a3d081399c9fd53004838f083c9ed987663fc7e050f44d332dc19639d47'],
@@ -36,12 +38,15 @@ export function beforePublishedWeekBackup(source) {
 
 // Historical contracts consume both the checked-in workflow and its static shell expansion.
 export function compactInspectionWorkflow(source) {
-  if (digest(source) !== 'bbb4e0eedfc622c50ebe7251313a89f47e1052776d00b9ab7d1e2f47201674f3') return source;
+  const expandedDigest = digest(source);
+  if (!['bbb4e0eedfc622c50ebe7251313a89f47e1052776d00b9ab7d1e2f47201674f3',
+    'b169aa4268b72fddfb6fa51b6f6fccc4817e9dd2276a6e4785f4f6dab4de38bd'].includes(expandedDigest)) return source;
+  const original = [...reviewed].find(([, expanded]) => expanded === expandedDigest);
   const shell = readFileSync(new URL('../prepare-backup-rehearsal-context.sh', import.meta.url), 'utf8');
   const indented = shell.replace(/^(.+)$/gm, '          $1');
   assert.equal(source.split(indented).length, 2);
   const compact = source.replace(indented, () => include);
-  assert.equal(digest(compact), 'ac69a564eb784e7906483dac904d7a88df2e197753bb1bf469284b681cdd3fb2');
+  assert.equal(digest(compact), original[0]);
   return compact;
 }
 

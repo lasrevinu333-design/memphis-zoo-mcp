@@ -1,3 +1,4 @@
+import {beforeOrdinaryCatalogDiagnostic} from './before-ordinary-catalog-diagnostic.mjs';
 import {beforePublishedWeekBackup,compactInspectionWorkflow,withRehearsalContext} from './rehearsal-shell-source.mjs';
 import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
@@ -6,6 +7,7 @@ const sha = text => createHash('sha256').update(text).digest('hex');
 
 // Reverse only the verified addition of the original transaction receipts.
 export function beforeCurrent429CommitReceipts(source) {
+  source = beforeOrdinaryCatalogDiagnostic('.github/workflows/production-backup-migration-rehearsal.yml',source);
   source = compactInspectionWorkflow(source);
   // Historical source proofs compare the predecessor, current dispatch tests use the live file.
   if (sha(source) === 'ac69a564eb784e7906483dac904d7a88df2e197753bb1bf469284b681cdd3fb2') {

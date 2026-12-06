@@ -1,3 +1,4 @@
+import {beforeOrdinaryCatalogDiagnostic} from './fixtures/before-ordinary-catalog-diagnostic.mjs';
 import {withRehearsalContext} from './fixtures/rehearsal-shell-source.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -44,7 +45,9 @@ test('the hosted rehearsal sources the reviewed shell in the same execution cont
   const actual = readFileSync(new URL('.github/workflows/' + name, root), 'utf8');
   const line = '          source scripts/prepare-backup-rehearsal-context.sh';
   assert.equal(actual.split(line).length, 2);
-  assert.equal(sha(withRehearsalContext(actual)), 'bbb4e0eedfc622c50ebe7251313a89f47e1052776d00b9ab7d1e2f47201674f3');
+  assert.equal(sha(withRehearsalContext(actual)), 'b169aa4268b72fddfb6fa51b6f6fccc4817e9dd2276a6e4785f4f6dab4de38bd');
+  const predecessor=beforeOrdinaryCatalogDiagnostic('.github/workflows/'+name, actual);
+  assert.equal(sha(withRehearsalContext(predecessor)), 'bbb4e0eedfc622c50ebe7251313a89f47e1052776d00b9ab7d1e2f47201674f3');
   const changed = actual.replace(line, '          bash scripts/prepare-backup-rehearsal-context.sh');
   assert.equal(withRehearsalContext(changed), changed);
   const reviewed = document.workflows.find(row => row.name === name);

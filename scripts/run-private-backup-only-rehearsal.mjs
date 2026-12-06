@@ -16,6 +16,7 @@ import {captureVerifiedImmutableFreshRestoreIntent} from './immutable-private-fr
 import {loadImmutableDomainSourceRecipes} from './immutable-private-domain-source.mjs';
 import {loadImmutableMessageSourceRecipes} from './immutable-private-message-source.mjs';
 import {prepareVerifiedImmutableBootstrapSource,readVerifiedImmutableBootstrapOwnerProfile} from './immutable-private-source-bootstrap.mjs';
+import {catalogRefusal,checkIsolatedOrdinaryCatalog} from './current429-ordinary-catalog-diagnostic.mjs';
 import {deriveOriginalAuthEnumDescriptors} from './immutable-original-enum-source.mjs';
 import {closeOwnedRelay,storageResult,pinnedPgMemory,privateScratchVolumeName,assertPrivateScratchMount,assertPrivatePgOwnerProfile,assertPrivatePgNetwork,privatePgPortIsolation,resourceProfile,secondaryVmIntentMs} from './run-official-local-storage-rehearsal.mjs';
 import {projectCronSetupFailure} from './seed-isolated-current-postgres-cron.mjs';
@@ -287,6 +288,11 @@ export async function runPrivate(){
   assert.match(process.env.BACKUP_RUN_ID||'',/^[1-9][0-9]*$/);
   const tmp=realpathSync(process.env.RUNNER_TEMP);
   const secondaryVm=process.env.PRIVATE_REHEARSAL_SECONDARY_VM==='true';
+  const catalogFlag=process.env.CURRENT429_ORDINARY_CATALOG_ONLY;
+  assert.ok(catalogFlag===undefined || catalogFlag==='false' || catalogFlag==='true');
+  const catalogOnly=catalogFlag==='true';
+  let ordinaryCatalog=null;
+  if(catalogOnly) assert.ok(secondaryVm && current429Capture && !current428Capture && !contextDiagnosticOnly);
   if(secondaryVm){
     assert.equal(current429Capture,true);
     assert.equal(process.env.RUNNER_ENVIRONMENT,'self-hosted');
@@ -541,6 +547,14 @@ export async function runPrivate(){
     }
     phase='private_original_restore_and_storage';await verifyTarget();
     const restoreOriginal=async()=>{
+      if(catalogOnly){
+        phase='check_original_ordinary_catalog';
+        try{
+          ordinaryCatalog=await checkIsolatedOrdinaryCatalog({connectionString:secretEnv.SUPABASE_DB_URL,
+            verifiedArchive:archive,runId:process.env.GITHUB_RUN_ID,verifyTarget});
+        }catch(error){ordinaryCatalog=catalogRefusal(error);throw error;}
+        return null;
+      }
       if(contextDiagnosticOnly){
         phase='private_current_context_cost_only';await verifyTarget();
         contextCost=projectPrivateContextCost(JSON.parse(await run(process.execPath,['scripts/private-context-cost-diagnostic.mjs'],{env:secretEnv,timeout:300000})));
@@ -582,7 +596,7 @@ export async function runPrivate(){
       }finally{await reader.end();}
       await verifyTarget();
     }
-    if(current428Capture||current429Capture){
+    if(!catalogOnly&&(current428Capture||current429Capture)){
       phase=current429Capture?'current429_signed_isolated_reconciliation':'current428_signed_isolated_reconciliation';
       assert.ok(current428Baseline);
       assert.equal(result.resume_eligible,true);
@@ -671,9 +685,10 @@ export async function runPrivate(){
     try{archive?.cleanup();rmSync(owned,{recursive:true,force:true});}catch(e){failure??=e;}
     clearTimeout(cancelTimer);process.off('SIGTERM',stop);process.off('SIGINT',stop);
     const receipt={schema:'custodial.private-backup-only-rehearsal.v1',ok:!failure&&!stopping,
-      scope:contextDiagnosticOnly?'context_cost_only':'backup_only',context_cost_diagnostic_only:contextDiagnosticOnly,context_cost:contextCost,context_cost_failure:contextCostFailure,backup_run_id:process.env.BACKUP_RUN_ID,qualification_run_id:process.env.GITHUB_RUN_ID,
+      scope:catalogOnly?'ordinary_catalog_only':contextDiagnosticOnly?'context_cost_only':'backup_only',
+      ...(catalogOnly?{ordinary_catalog:ordinaryCatalog}:{}),context_cost_diagnostic_only:contextDiagnosticOnly,context_cost:contextCost,context_cost_failure:contextCostFailure,backup_run_id:process.env.BACKUP_RUN_ID,qualification_run_id:process.env.GITHUB_RUN_ID,
       archive_digest:source?.sourceBinding.archive_digest??null,
-      disposable_database_restore_outcome:contextDiagnosticOnly?'NOT_ATTEMPTED':result?'RESULT_RETURNED':'NOT_ESTABLISHED',production_restore_performed:false,
+      disposable_database_restore_outcome:catalogOnly||contextDiagnosticOnly?'NOT_ATTEMPTED':result?'RESULT_RETURNED':'NOT_ESTABLISHED',production_restore_performed:false,
       production_provider_verified:false,forward_migrations_applied:false,runtime_admission:false,
       mutations_resumed:false,cleanup_checked:relayClosed&&pgAbsent&&networkAbsent&&scratchAbsent,
       ...(scratch?{scratch:{...scratch,volume_removed:scratchAbsent}}:{}),

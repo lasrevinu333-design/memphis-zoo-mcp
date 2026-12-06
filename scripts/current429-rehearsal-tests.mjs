@@ -1,5 +1,7 @@
 import {removeCurrentFinishCodec} from './immutable-current-live-data-source.mjs';
 import {deriveOriginalAuthEnumDescriptors} from './immutable-original-enum-source.mjs';
+import {catalogRefusal} from './current429-ordinary-catalog-diagnostic.mjs';
+import {inspectVerifiedImmutableOrdinaryCatalog} from './immutable-private-data-import.mjs';
 import {verifyRealtimeTypeDeclarations} from './immutable-current429-realtime-types.mjs';
 import {splitSchemaStatements} from './isolated-event-owner-schema.mjs';
 import test from 'node:test';
@@ -25,6 +27,17 @@ import {parseRehearsalScratchCapacity} from './run-private-backup-only-rehearsal
 import {privateScratchVolumeName,assertPrivateScratchMount,privateRestoreStageDiagnostic,projectPrivateRestoreDiagnostic,privateEvidenceReceipt} from './run-official-local-storage-rehearsal.mjs';
 import {restoreCurrent429ProofBudgets,summarizeCurrentWeekCoverage} from './current428-rollback-target.mjs';
 import {createKeyedRowReadback,trackKeyedWireLines} from './immutable-keyed-row-readback.mjs';
+
+test('ordinary catalog diagnostic exposes only fixed metadata and needs a native connection',async()=>{
+  const failure=await inspectVerifiedImmutableOrdinaryCatalog({db:{},verifiedArchive:{}}).then(()=>assert.fail('Unexpected success'),error=>error);
+  assert.deepEqual(catalogRefusal(failure),{check:'NATIVE_SOURCE'});
+  const safe={code:'ORDINARY_CATALOG_ADMISSION_REFUSED',check:'CATALOG_TABLE_SHAPES',catalog_issue:'PRIMARY_KEY',relation_sha256:'a'.repeat(64)};
+  assert.deepEqual(catalogRefusal({...safe,sql_state:'secret',query:'private'}),{check:safe.check,catalog_issue:safe.catalog_issue,relation_sha256:safe.relation_sha256});
+  assert.equal(catalogRefusal({...safe,check:'private'}),null);
+  assert.deepEqual(catalogRefusal({...safe,relation_sha256:'a'.repeat(64)+'\n'}),{check:safe.check,catalog_issue:safe.catalog_issue});
+  assert.equal(catalogRefusal(new Proxy({}, {get(){throw Error('private');}})),null);
+  assert.equal(catalogRefusal({get code(){throw Error('private');}}),null);
+});
 
 test('Realtime types in the full dump are independently checked and confer no Auth type authority', () => {
   const definitions = [
@@ -169,6 +182,14 @@ test('the Inspections dispatch runs only on the bound VM and never selects produ
   assert.equal(check(apply,integrated),true);
   assert.equal(check(apply,{...integrated,deploy_current429_if_verified:false}),false);
   assert.equal(check(rehearsal,{...integrated,use_secondary_drive_vm:false}),false);
+  const diagnostic={rehearsal_scope:'inspection_readback_diagnostic',deploy_current429_if_verified:false};
+  const sign=job('sign_current429_vm').match(/    if: ([^\n]+)/)[1];
+  assert.equal(check(rehearsal,diagnostic),true);
+  assert.equal(check(rehearsal,{...diagnostic,deploy_current429_if_verified:true}),false);
+  assert.equal(check(rehearsal,{...diagnostic,use_secondary_drive_vm:false}),false);
+  assert.equal(check(sign,diagnostic),false);
+  assert.equal(check(sign,integrated),true);
+  assert.equal(check(apply,diagnostic),false);
   const four={rehearsal_scope:'backup_only',deploy_current429_if_verified:true};
   assert.equal(check(rehearsal,four),true);
   assert.equal(check(apply,four),true);

@@ -1094,8 +1094,8 @@ assert.equal(createHash("sha256").update(reviewedBackupRehearsal.replace(cohortT
   "43e9f0ea8ba13aafdea4008ea49166e5f845760535b6c169d2492e39fbf52196",
   "the complete reviewed workflow predecessor must survive the one source-test addition");
 assert.equal(createHash("sha256").update(productionBackupRehearsal).digest("hex"),
-  "bbb4e0eedfc622c50ebe7251313a89f47e1052776d00b9ab7d1e2f47201674f3",
-  "expand the complete current shell with portable pagination and the Inspections release scope");
+  "b169aa4268b72fddfb6fa51b6f6fccc4817e9dd2276a6e4785f4f6dab4de38bd",
+  "expand the complete current shell with the isolated readback diagnostic and Inspections release scopes");
 assert.equal(createHash("sha256").update(historicalInput(".github/workflows/production-backup-migration-rehearsal.yml", productionBackupRehearsal)).digest("hex"),
   "27e22cc6d0e01ceff0952be23f399549e531c558c8c771a68bfeac4a1a2b5439",
   "rehearsal length measurement requires the exact Main F08 caller candidate workflow");

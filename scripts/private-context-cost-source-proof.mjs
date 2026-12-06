@@ -1,3 +1,4 @@
+import {beforeOrdinaryCatalogDiagnostic} from './fixtures/before-ordinary-catalog-diagnostic.mjs';
 import {beforeCurrent429CommitReceipts} from './fixtures/current429-commit-receipt-workflow.mjs';
 // Complete byte inverse for a finite diagnostic. No target or effect port.
 import assert from 'node:assert/strict';
@@ -59,6 +60,7 @@ const receiptProfileRevisions = new Map([
   ['scripts/immutable-private-source-initializer.mjs', ['da73d64fc4dccf09ca677e7603392cf468d6a7800e7fedc33c825455f3b3f675', '25135fac8792932e80d6195ebf5c7ec750f1a91c64550ab5fa2d225ca2b465c7']],
 ]);
 export function removeCurrent429Qualification(name,source){
+ source=beforeOrdinaryCatalogDiagnostic(name,source);
  if(name==='scripts/run-private-backup-only-rehearsal.mjs' && sha(source)==='9bd53aed4f151a60000de8d8f480b4273390de543d0e4ee0ff40d109b6d35090'){
   // Remove only this early source check to compare the reviewed predecessor.
   const additions=["import {deriveOriginalAuthEnumDescriptors} from './immutable-original-enum-source.mjs';\n","    if (current429Capture) {\n      // Use the same authenticated input and parser as the post-COMMIT reader\n      // before allocating a database or spending hours importing its rows.\n      phase='verify_original_type_declarations';\n      deriveOriginalAuthEnumDescriptors(readVerifiedImmutableBootstrapInventory(archive).inventory['inventory/application-schema.sql']);\n      phase='authenticate';\n    }\n"];

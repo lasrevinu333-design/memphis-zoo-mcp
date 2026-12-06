@@ -267,16 +267,17 @@ test('mid-batch SQL refusal and changed data take the same rollback and independ
 
 test('the existing disposable runner uses the original signed reconciler once, only for an exact empty discrepancy set', async () => {
   const runner = readFileSync(new URL('./run-private-backup-only-rehearsal.mjs', import.meta.url), 'utf8');
-  const from = runner.indexOf("    if(current428Capture||current429Capture){");
+  const from = runner.indexOf("    if(!catalogOnly&&(current428Capture||current429Capture)){");
   const to = runner.indexOf("    phase='verified_waiting_cleanup';", from);
   assert.ok(from > 0 && to > from);
   const body = new Function('ports', `const { assert, pg, source, secretEnv, baseEnv, run, verifyTarget,
    current428Baseline, result, randomBytes, process, archive, bootstrapSource,
    captureCurrent428RollbackTarget }=ports;
+   const catalogOnly=ports.catalogOnly===true;
    let current428Capture=true, current429Capture=false, current428Target=null, isolatedReconciliation=null, phase;
    return async()=>{${runner.slice(from,to)}return {current428Target,isolatedReconciliation,phase};};`);
   const commit = 'c'.repeat(40), tree = 'd'.repeat(40);
-  for (const scenario of ['verified', 'open', 'manifest changed']) {
+  for (const scenario of ['verified', 'open', 'manifest changed', 'catalog diagnostic']) {
     const calls = [];
     const opened = scenario === 'open' ? [{ category:'storage_state' }] : [];
     const run = async (command, args, options) => {
@@ -293,7 +294,7 @@ test('the existing disposable runner uses the original signed reconciler once, o
       assert.equal(JSON.parse(options.env.RESTORE_RECONCILIATION_JSON).intent.restore_id, restoreId);
       return JSON.stringify(reconciliation);
     };
-    const execute = body({
+    const execute = body({catalogOnly:scenario==='catalog diagnostic',
       assert, pg: { Client: class { async connect() {} async end() { calls.push('close'); } } },
       source: {sourceBinding: {project_ref:'fixture-project'}}, secretEnv:{SUPABASE_DB_URL:'postgresql://fixture-loopback'},
       baseEnv: {}, run, verifyTarget: async () => true,
@@ -305,7 +306,12 @@ test('the existing disposable runner uses the original signed reconciler once, o
         return {rollback_verified:true};
       },
     });
-    if (scenario === 'verified') {
+    if (scenario === 'catalog diagnostic') {
+      const receipt=await execute();
+      assert.equal(receipt.current428Target,null);
+      assert.equal(receipt.isolatedReconciliation,null);
+      assert.deepEqual(calls,[]);
+    } else if (scenario === 'verified') {
       const receipt = await execute();
       assert.deepEqual(receipt.current428Target, {rollback_verified:true,candidate_commit:commit,candidate_tree:tree});
       assert.deepEqual(calls.slice(-4), [
