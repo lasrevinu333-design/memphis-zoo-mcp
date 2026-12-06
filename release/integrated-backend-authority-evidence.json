@@ -965,7 +965,7 @@
       {
         "path": "release/schema-alignment-input.json",
         "mode": "100644",
-        "object_id": "58abe7117963113ea061b33b79c4d77283abd4ce"
+        "object_id": "a11eddda413a8536977fb5bc3b013b38ed53c925"
       },
       {
         "path": "release/target-capture-source/20261021111917_dashboard_application_reader_operational_day_repair.sql",
@@ -1190,7 +1190,7 @@
       {
         "path": "scripts/current429-release-binding.mjs",
         "mode": "100644",
-        "object_id": "3dae95fb0afd866eff42ab5f9b96239b7e69e6da"
+        "object_id": "9a56208e428cde7104bebb988cd246fd80785cfa"
       },
       {
         "path": "scripts/custodial-atomic-commit-database-tests.mjs",
