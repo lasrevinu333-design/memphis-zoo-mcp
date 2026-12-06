@@ -3,10 +3,13 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createGeminiControlledRepairWorker } from "../src/gemini-controlled-worker.js";
+import { productionBackupDataSchemas, productionBackupSnapshotStatements } from "./production-backup-pg-dump-command.mjs";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const backup = read("scripts/production-backup.mjs");
 const backupPgDumpCommand = read("scripts/production-backup-pg-dump-command.mjs");
+const storageCapture = read("scripts/backup-storage-object.mjs");
+const archive = read("scripts/disaster-recovery-archive.mjs");
 const restore = read("scripts/production-restore.mjs");
 const restoreUnvalidatedChecks = read("scripts/restore-unvalidated-checks.mjs");
 const restoreIntent = read("scripts/create-production-restore-intent.mjs");
@@ -18,12 +21,18 @@ const gemini = read("src/gemini-console-api.js");
 const index = read("src/index.js");
 const workflow = read(".github/workflows/production-disaster-recovery-backup.yml");
 
-assert.match(backup, /repeatable read read only deferrable/i);
+assert.deepEqual(productionBackupSnapshotStatements, [
+  "begin isolation level repeatable read read only deferrable",
+  "set local row_security = off",
+]);
+assert.match(backup, /for \(const statement of productionBackupSnapshotStatements\) await client\.query\(statement\)/);
 assert.match(backup, /txid_current_snapshot/);
 assert.match(recoveryCrypto, /value instanceof Date/);
-assert.match(backup, /schemas = \["public", "auth", "storage"\]/);
-assert.match(backup, /storage\/v1\/object\/authenticated/);
-assert.match(backup, /storageOwnerPrincipalId\(item\.row\)/,
+assert.deepEqual(productionBackupDataSchemas, ["public", "auth", "storage", "custodial_release_identity"]);
+assert.match(backup, /schemas\s*=\s*requireProductionBackupDataScope\(/);
+assert.match(backup, /await captureBackupStorageObject\(\{ projectRef, object, secret, outputPath \}\)/);
+assert.match(storageCapture, /storage\/v1\/object\/authenticated/);
+assert.match(backup, /const row = JSON\.parse\(item\.row\);[^\n]*\n\s*storageOwnerPrincipalId\(row\)/,
   "backup must reject ambiguous owner_id and legacy owner columns before signing the Storage archive");
 assert.match(backup, /storageObjectArchivePath\(object\.bucket_id, object\.name\)/,
   "backup and restore admission must share the deterministic Storage object archive path");
@@ -65,7 +74,9 @@ assert.doesNotMatch(restoreIntent, /memphis-zoo-disaster-recovery\.v3/,
 assert.ok(restoreIntent.indexOf("materializeVerifiedArchive({") < restoreIntent.indexOf("new Client("),
   "archive authentication and v4 schema admission must complete before target database connection");
 assert.match(restore, /migration_ledger_sha256/);
-assert.match(restore, /databaseOnly \? \["storage"\]/);
+assert.match(restore, /readVerifiedRestoreTableSelection\(verifiedArchive, \{databaseOnly\}\)/);
+assert.match(archive, /catalog\.filter\(table=>table\.schema_name !== "storage" \|\| databaseOnly\)/);
+assert.match(archive, /storageTables: Object\.freeze\(catalog\.filter\(table=>table\.schema_name === "storage"\)\)/);
 assert.match(backup, /BACKUP_MANIFEST_SIGNING_KEY/);
 assert.match(restore, /archive_signature_verified/);
 assert.match(restore, /RESTORE_INTENT_VERIFY_KEY/);
