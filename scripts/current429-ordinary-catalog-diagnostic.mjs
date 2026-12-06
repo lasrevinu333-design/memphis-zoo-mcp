@@ -7,12 +7,28 @@ const phases = new Set(['NATIVE_SOURCE','SOURCE_SELECTION','SOURCE_TYPES','SOURC
   'SOURCE_ENUM_COLUMNS','CATALOG_QUERY','CATALOG_ROWS','CATALOG_SCOPE','CATALOG_TABLE_SHAPES','ORIGINAL_MEMBER_BOUNDS']);
 const issues = new Set(['MISSING_RELATION','RELATION_SHAPE','DROPPED_COLUMN','TYPE_IO','COLUMN_LAYOUT','PRIMARY_KEY','EXTRA_RELATION','PRINCIPAL','RESTORE_CONTROL_OWNER','TRANSACTION_SETTINGS','SEARCH_PATH','FLOAT_DIGITS','WIRE_BOUND','DECODED_BOUND','ROW_BOUND']);
 
+function boundedMemberFailures(members) {
+  if (isProxy(members) || !Array.isArray(members) || members.length===0 || members.length>4096) return null;
+  const safe=[];
+  for (let i=0; i<members.length; i++) {
+    const entry=Object.getOwnPropertyDescriptor(members,i)?.value;
+    if (!entry || typeof entry!=='object' || isProxy(entry)) return null;
+    const issue=Object.getOwnPropertyDescriptor(entry,'issue')?.value;
+    const relation=Object.getOwnPropertyDescriptor(entry,'relation')?.value;
+    if (!['WIRE_BOUND','DECODED_BOUND','ROW_BOUND'].includes(issue) ||
+        typeof relation!=='string' || !/^[a-f0-9]{64}(?![\s\S])/.test(relation)) return null;
+    safe.push({issue,relation});
+  }
+  return safe;
+}
+
 export function catalogRefusal(error) {
   if (!error || typeof error !== 'object' || isProxy(error)) return null;
   const field = name => Object.getOwnPropertyDescriptor(error,name)?.value;
   const check = field('check'), issue = field('catalog_issue'), digest = field('relation_sha256'), state = field('sql_state');
   if (field('code') !== 'ORDINARY_CATALOG_ADMISSION_REFUSED' || !phases.has(check)) return null;
-  return {check, ...(issues.has(issue) ? {catalog_issue:issue} : {}),
+  const bounds=check==='ORIGINAL_MEMBER_BOUNDS' && boundedMemberFailures(field('member_bounds'));
+  return {check, ...(bounds ? {member_bounds:bounds} : {}), ...(issues.has(issue) ? {catalog_issue:issue} : {}),
     ...(typeof digest==='string' && /^[a-f0-9]{64}(?![\s\S])/.test(digest) ? {relation_sha256:digest} : {}),
     ...(typeof state==='string' && /^[A-Z0-9]{5}(?![\s\S])/.test(state) ? {sql_state:state} : {})};
 }

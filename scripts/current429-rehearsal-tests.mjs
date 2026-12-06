@@ -1,4 +1,4 @@
-import './immutable-streamed-packet-readback-tests.mjs';
+import './immutable-streamed-row-readback-tests.mjs';
 import {removeCurrentFinishCodec} from './immutable-current-live-data-source.mjs';
 import {deriveOriginalAuthEnumDescriptors} from './immutable-original-enum-source.mjs';
 import {catalogRefusal} from './current429-ordinary-catalog-diagnostic.mjs';
@@ -36,6 +36,11 @@ test('ordinary catalog diagnostic exposes only fixed metadata and needs a native
   assert.deepEqual(catalogRefusal({...safe,sql_state:'secret',query:'private'}),{check:safe.check,catalog_issue:safe.catalog_issue,relation_sha256:safe.relation_sha256});
   assert.equal(catalogRefusal({...safe,check:'private'}),null);
   assert.deepEqual(catalogRefusal({...safe,relation_sha256:'a'.repeat(64)+'\n'}),{check:safe.check,catalog_issue:safe.catalog_issue});
+  const bounds={check:'ORIGINAL_MEMBER_BOUNDS',code:safe.code};
+  const entry={relation:'b'.repeat(64),issue:'WIRE_BOUND'};
+  assert.deepEqual(catalogRefusal({...bounds,member_bounds:[{...entry,payload:'private'}]}),
+    {check:bounds.check,member_bounds:[entry]});
+  assert.deepEqual(catalogRefusal({...bounds,member_bounds:[{get issue(){throw Error('private');}}]}),{check:bounds.check});
   assert.equal(catalogRefusal(new Proxy({}, {get(){throw Error('private');}})),null);
   assert.equal(catalogRefusal({get code(){throw Error('private');}}),null);
 });

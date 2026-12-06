@@ -8,7 +8,9 @@ const bytes=readFileSync(new URL('../../release/installed-source/20261205_ordina
 assert.equal(sha(bytes),'0dd084dda37ae2993a3357cd5583770adbbe1a63499f70f8d2ba4b95d5692959');
 const packetBytes=readFileSync(new URL('../../release/installed-source/20261205_streamed_packet_inverse.json',import.meta.url),'utf8');
 assert.equal(sha(packetBytes),'ae60620035b2da6baa28f5e7a19c76735e8915b2b485034f227ee082e4d94bfb');
-const revisions=[JSON.parse(packetBytes).files, JSON.parse(bytes).files];
+const keyedBytes=readFileSync(new URL('../../release/installed-source/20261205_streamed_keyed_inverse.json',import.meta.url),'utf8');
+assert.equal(sha(keyedBytes),'57fbf3881c96cb5a723dab4360b1e6b86eea8c08dbbea09031ff297130262853');
+const revisions=[JSON.parse(keyedBytes).files, JSON.parse(packetBytes).files, JSON.parse(bytes).files];
 
 export function beforeOrdinaryCatalogDiagnostic(name, source) {
   if(name==='.github/workflows/production-backup-migration-rehearsal.yml' && sha(source)==='b169aa4268b72fddfb6fa51b6f6fccc4817e9dd2276a6e4785f4f6dab4de38bd') source=compactInspectionWorkflow(source);

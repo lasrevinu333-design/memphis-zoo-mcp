@@ -11,7 +11,7 @@ import {readVerifiedPrivateImportSource,openVerifiedRestoreTableData,decodeResto
   assertRestoreRowMutationFidelity,assertVerifiedLegacyRestoreDataCurrent} from './disaster-recovery-archive.mjs';
 import {readVerifiedImmutableArchiveOwnerProfile} from './immutable-private-owner-profile.mjs';
 import {current429BackupDigest,hasCurrent429ReceiptSource} from './immutable-current429-recurring-receipt-source.mjs';
-import {isSingleActivationPacket,verifySinglePacketMember} from './immutable-streamed-packet-readback.mjs';
+import {inspectKeyedMemberWire} from './immutable-streamed-row-readback.mjs';
 import {measureOriginalComparisonBounds} from './immutable-ordinary-readback-bounds.mjs';
 import {createKeyedRowReadback,trackKeyedWireLines} from './immutable-keyed-row-readback.mjs';
 import {immutableTextCodecSourceHashes} from './immutable-text-codec-profile.mjs';
@@ -2156,6 +2156,7 @@ export async function inspectVerifiedImmutableOrdinaryCatalog(options) {
 
 async function inspectOrdinaryTables(options, catalogOnly) {
   let check = 'NATIVE_SOURCE', catalogIssue, relationDigest;
+  const memberBounds = [];
   const sourceVerified='SOURCE_TRANSFORMATION_VERIFIED';
   const bootstrap=new Set(['public.release_deployment_manifest','public.custodial_release_authority_restore_inventory']);
   let selected=[],originalQueryFailure,bootstrapSource;const loans=[];
@@ -2435,6 +2436,12 @@ async function inspectOrdinaryTables(options, catalogOnly) {
       if (!isDeepStrictEqual(actual.primary_key,table.primary_key)) return 'PRIMARY_KEY';
       return null;
     }
+    const needsStreamedComparison = async(table) => {
+      const member = openVerifiedRestoreTableData(verifiedArchive,table.schema_name,table.table_name);
+      const scan = await inspectKeyedMemberWire(member,table,source);
+      source();
+      return scan.oversized;
+    };
     if (catalogOnly) {
       check = 'CATALOG_SCOPE';
       if (original.sourceBinding.archive_digest !== current429BackupDigest
@@ -2449,32 +2456,36 @@ async function inspectOrdinaryTables(options, catalogOnly) {
       }
       if (!scopeExact) { catalogIssue='EXTRA_RELATION'; refuse(); }
       check = 'ORIGINAL_MEMBER_BOUNDS';
+      let streamedTables=0, largestStreamedTableRows=0n;
       for (const table of selected) {
         source();
         const transformed = bootstrap.has(table.schema_name+'.'+table.table_name)
           || committedAuthorityTargets.some(t=>t.schema===table.schema_name && t.table===table.table_name);
         const keyed = largeOriginal && !transformed && table.primary_key.length>0 && table.row_count!=='0';
-        if (keyed && isSingleActivationPacket(table)) {
-          const member = openVerifiedRestoreTableData(verifiedArchive,table.schema_name,table.table_name);
-          catalogIssue = await verifySinglePacketMember(member,table,source);
-        } else {
-          catalogIssue = await measureOriginalComparisonBounds(verifiedArchive,table,keyed);
+        const streamed = keyed && await needsStreamedComparison(table);
+        if (streamed) {
+          streamedTables++;
+          const count=BigInt(table.row_count);
+          if (count>largestStreamedTableRows) largestStreamedTableRows=count;
         }
+        const issue = streamed ? null : await measureOriginalComparisonBounds(verifiedArchive,table,keyed);
         source();
-        if (catalogIssue) {
-          relationDigest = createHash('sha256').update(key(table)).digest('hex');
-          refuse();
-        }
+        if (issue) memberBounds.push({issue, relation:createHash('sha256').update(key(table)).digest('hex')});
+      }
+      if (memberBounds.length) {
+        catalogIssue=memberBounds[0].issue;
+        relationDigest=memberBounds[0].relation;
+        refuse();
       }
       await boundary(); source();
-      return Object.freeze({scope:'ORDINARY_CATALOG_ONLY', tables:selected.length, rows_compared:0});
+      return Object.freeze({scope:'ORDINARY_CATALOG_ONLY', tables:selected.length, rows_compared:0,
+        streamed_tables:streamedTables, largest_streamed_table_rows:String(largestStreamedTableRows)});
     }
     check = 'ORIGINAL_ROWS';
     let encodedBytes=0,rawBytes=0;const summaries=[];
     for(const table of selected){
       await boundary();source();
       if(table.data_encoding===postgresTextColumnsLineEncoding&&table.row_count!=='0'){await textHelpersCurrent();source();}
-      const data=openVerifiedRestoreTableData(verifiedArchive,table.schema_name,table.table_name);
       const originalRows=[];loans.push(originalRows);
       const isBootstrap=bootstrap.has(`${table.schema_name}.${table.table_name}`),actual=byId.get(key(table));
       const supported = scopeExact && !catalogDifference(table, actual);
@@ -2483,8 +2494,10 @@ async function inspectOrdinaryTables(options, catalogOnly) {
       // transformations retain their existing whole-table comparisons and bounds.
       const keyed = largeOriginal && supported && !isBootstrap && !authorityTarget && table.primary_key.length && table.row_count!=='0'
         ? createKeyedRowReadback(table, read) : null;
-      if (keyed && isSingleActivationPacket(table)) {
-        const counts = await verifySinglePacketMember(data,table,source,read);
+      const streamed = keyed && await needsStreamedComparison(table);
+      const data=openVerifiedRestoreTableData(verifiedArchive,table.schema_name,table.table_name);
+      if (streamed) {
+        const counts = await inspectKeyedMemberWire(data,table,source,read);
         await textHelpersCurrent(); source();
         summaries.push(summary(table,'MATCH',table.row_count,counts));
         continue;
@@ -2723,6 +2736,7 @@ async function inspectOrdinaryTables(options, catalogOnly) {
       throw Object.assign(new Error('Ordinary catalog admission refused.'),{
         code:'ORDINARY_CATALOG_ADMISSION_REFUSED', check,
         ...(catalogIssue ? {catalog_issue:catalogIssue} : {}), ...(relationDigest ? {relation_sha256:relationDigest} : {}),
+        ...(memberBounds.length ? {member_bounds:memberBounds} : {}),
         ...(originalQueryFailure?.sql_state ? {sql_state:originalQueryFailure.sql_state} : {})
       });
     }

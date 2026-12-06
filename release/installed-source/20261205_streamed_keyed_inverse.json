@@ -1,0 +1,76 @@
+{
+  "files": {
+    "scripts/immutable-private-data-import.mjs": {
+      "current_sha256": "55959e213127ddf178afea63ea1ccb1469aaf2d7d59354a88a622c3763664317",
+      "previous_sha256": "1eea2b8694968df5dfc3d2e6146df2fe35a574b6ce9ce50f5073a81e58821677",
+      "reverse_hunks": [
+        {
+          "start": 1083,
+          "end": 1161,
+          "current": "import {inspectKeyedMemberWire} from './immutable-streamed-row-readback.mjs';\n",
+          "previous": "import {isSingleActivationPacket,verifySinglePacketMember} from './immutable-streamed-packet-readback.mjs';\n"
+        },
+        {
+          "start": 153913,
+          "end": 153940,
+          "current": "  const memberBounds = [];\n",
+          "previous": ""
+        },
+        {
+          "start": 175866,
+          "end": 176145,
+          "current": "    const needsStreamedComparison = async(table) => {\n      const member = openVerifiedRestoreTableData(verifiedArchive,table.schema_name,table.table_name);\n      const scan = await inspectKeyedMemberWire(member,table,source);\n      source();\n      return scan.oversized;\n    };\n",
+          "previous": ""
+        },
+        {
+          "start": 176795,
+          "end": 176852,
+          "current": "      let streamedTables=0, largestStreamedTableRows=0n;\n",
+          "previous": ""
+        },
+        {
+          "start": 177206,
+          "end": 177455,
+          "current": "        const streamed = keyed && await needsStreamedComparison(table);\n        if (streamed) {\n          streamedTables++;\n          const count=BigInt(table.row_count);\n          if (count>largestStreamedTableRows) largestStreamedTableRows=count;\n",
+          "previous": "        if (keyed && isSingleActivationPacket(table)) {\n          const member = openVerifiedRestoreTableData(verifiedArchive,table.schema_name,table.table_name);\n          catalogIssue = await verifySinglePacketMember(member,table,source);\n        } else {\n          catalogIssue = await measureOriginalComparisonBounds(verifiedArchive,table,keyed);\n"
+        },
+        {
+          "start": 177465,
+          "end": 177573,
+          "current": "        const issue = streamed ? null : await measureOriginalComparisonBounds(verifiedArchive,table,keyed);\n",
+          "previous": ""
+        },
+        {
+          "start": 177591,
+          "end": 177854,
+          "current": "        if (issue) memberBounds.push({issue, relation:createHash('sha256').update(key(table)).digest('hex')});\n      }\n      if (memberBounds.length) {\n        catalogIssue=memberBounds[0].issue;\n        relationDigest=memberBounds[0].relation;\n        refuse();\n",
+          "previous": "        if (catalogIssue) {\n          relationDigest = createHash('sha256').update(key(table)).digest('hex');\n          refuse();\n        }\n"
+        },
+        {
+          "start": 177896,
+          "end": 178100,
+          "current": "      return Object.freeze({scope:'ORDINARY_CATALOG_ONLY', tables:selected.length, rows_compared:0,\n        streamed_tables:streamedTables, largest_streamed_table_rows:String(largestStreamedTableRows)});\n",
+          "previous": "      return Object.freeze({scope:'ORDINARY_CATALOG_ONLY', tables:selected.length, rows_compared:0});\n"
+        },
+        {
+          "start": 178381,
+          "end": 178381,
+          "current": "",
+          "previous": "      const data=openVerifiedRestoreTableData(verifiedArchive,table.schema_name,table.table_name);\n"
+        },
+        {
+          "start": 179112,
+          "end": 179380,
+          "current": "      const streamed = keyed && await needsStreamedComparison(table);\n      const data=openVerifiedRestoreTableData(verifiedArchive,table.schema_name,table.table_name);\n      if (streamed) {\n        const counts = await inspectKeyedMemberWire(data,table,source,read);\n",
+          "previous": "      if (keyed && isSingleActivationPacket(table)) {\n        const counts = await verifySinglePacketMember(data,table,source,read);\n"
+        },
+        {
+          "start": 197342,
+          "end": 197412,
+          "current": "        ...(memberBounds.length ? {member_bounds:memberBounds} : {}),\n",
+          "previous": ""
+        }
+      ]
+    }
+  }
+}
