@@ -1,10 +1,17 @@
 import assert from 'node:assert/strict';
 import {splitSchemaStatements} from './isolated-event-owner-schema.mjs';
 
-// The full November 30 pg_dump contains Realtime's native types alongside
+// The authenticated pg_dump contains Realtime's native types alongside
 // the Auth and Storage definitions. These declarations describe no backed-up
 // ordinary column. Validate their complete definitions and owners as DATA.
-export const current429ApplicationSchemaSha256 = '892604621863b4c54baa6c35ab4cf2ff3255c46f7731c80f005d2f32a7750ecd';
+export const current429ApplicationSchemaSha256 = 'be768a41fb0e9cf3f0ed2fb43e7b1140230d8229dab17f1cb58c0180cdaa2660';
+const november30ApplicationSchemaSha256 = '892604621863b4c54baa6c35ab4cf2ff3255c46f7731c80f005d2f32a7750ecd';
+
+// Historical restore readers still require the preceding dump. The forward
+// release selects only the current archive and its matching schema digest.
+export function hasSignedRealtimeSchema(digest) {
+  return digest === current429ApplicationSchemaSha256 || digest === november30ApplicationSchemaSha256;
+}
 
 const shapes = {
   action: "ENUM ('INSERT','UPDATE','DELETE','TRUNCATE','ERROR')",

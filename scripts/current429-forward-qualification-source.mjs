@@ -6,6 +6,7 @@ import {readVerifiedMigrationTargetCaptureSource,readVerifiedArchiveSourceBindin
 import {readVerifiedImmutableArchiveOwnerProfile} from './immutable-private-owner-profile.mjs';
 import {splitSchemaStatements} from './isolated-event-owner-schema.mjs';
 import {readVerifiedCurrent428ForwardQualificationSource} from './current428-forward-qualification-source.mjs';
+import {current429ApplicationSchemaSha256} from './immutable-current429-realtime-types.mjs';
 import {current429BackupDigest} from './immutable-current429-recurring-receipt-source.mjs';
 
 export const current429 = Object.freeze({
@@ -89,6 +90,7 @@ export function readInspectionReleasePlan() {
 export function assertCurrent429ForwardMetadata({sourceBinding:s,binding}) {
   assert.equal(s.archive_digest,current429.archiveDigest);
   assert.equal(s.project_ref,current429.projectRef);
+  assert.equal(s.source_identity.application_schema_sha256,current429ApplicationSchemaSha256);
   assert.equal(s.source_identity.backup_tool_commit,current429.producerCommit);
   assert.equal(s.source_identity.backup_tool_tree,current429.producerTree);
   assert.equal(s.source_identity.migration_ledger_sha256,current429.sourceLedgerSha256);

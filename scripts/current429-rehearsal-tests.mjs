@@ -3,7 +3,7 @@ import {removeCurrentFinishCodec} from './immutable-current-live-data-source.mjs
 import {deriveOriginalAuthEnumDescriptors} from './immutable-original-enum-source.mjs';
 import {catalogRefusal} from './current429-ordinary-catalog-diagnostic.mjs';
 import {inspectVerifiedImmutableOrdinaryCatalog} from './immutable-private-data-import.mjs';
-import {verifyRealtimeTypeDeclarations} from './immutable-current429-realtime-types.mjs';
+import {current429ApplicationSchemaSha256,hasSignedRealtimeSchema,verifyRealtimeTypeDeclarations} from './immutable-current429-realtime-types.mjs';
 import {splitSchemaStatements} from './isolated-event-owner-schema.mjs';
 import test from 'node:test';
 import {createHash} from 'node:crypto';
@@ -43,6 +43,16 @@ test('ordinary catalog diagnostic exposes only fixed metadata and needs a native
   assert.deepEqual(catalogRefusal({...bounds,member_bounds:[{get issue(){throw Error('private');}}]}),{check:bounds.check});
   assert.equal(catalogRefusal(new Proxy({}, {get(){throw Error('private');}})),null);
   assert.equal(catalogRefusal({get code(){throw Error('private');}}),null);
+});
+
+test('only the verified December 6 dump is current and the prior signed schema remains readable', () => {
+  const december = 'be768a41fb0e9cf3f0ed2fb43e7b1140230d8229dab17f1cb58c0180cdaa2660';
+  const november = '892604621863b4c54baa6c35ab4cf2ff3255c46f7731c80f005d2f32a7750ecd';
+  assert.equal(current429ApplicationSchemaSha256, december);
+  assert.equal(hasSignedRealtimeSchema(december), true);
+  assert.equal(hasSignedRealtimeSchema(november), true);
+  for (const other of [null, undefined, december+'\n', december.slice(0,-1), december.toUpperCase(), '0'.repeat(64)])
+    assert.equal(hasSignedRealtimeSchema(other), false);
 });
 
 test('Realtime types in the full dump are independently checked and confer no Auth type authority', () => {
@@ -299,12 +309,16 @@ test('selected week backup admission checks the signed v2 migration head field',
   const metadata={
     sourceBinding:{archive_digest:current429.archiveDigest,project_ref:declaration.project_ref,source_identity:{
       backup_tool_commit:current429.producerCommit,backup_tool_tree:current429.producerTree,
+      application_schema_sha256:current429ApplicationSchemaSha256,
       migration_ledger_sha256:current429.sourceLedgerSha256,
     }},
     binding:{captured_migration_head:declaration.observed_ledger_head,captured_ledger_count:declaration.observed_ledger_count,
       ledger_sha256:declaration.ledger_sha256,catalog_fingerprint:declaration.observed_catalog_fingerprint},
   };
   assert.doesNotThrow(()=>assertCurrent429ForwardMetadata(metadata));
+  for (const application_schema_sha256 of [undefined, '892604621863b4c54baa6c35ab4cf2ff3255c46f7731c80f005d2f32a7750ecd'])
+    assert.throws(()=>assertCurrent429ForwardMetadata({...metadata,sourceBinding:{...metadata.sourceBinding,
+      source_identity:{...metadata.sourceBinding.source_identity,application_schema_sha256}}}));
   assert.throws(()=>assertCurrent429ForwardMetadata({...metadata,binding:{...metadata.binding,
     captured_migration_head:'20261115162648',captured_ledger_head:current429.sourceHead}}));
 });

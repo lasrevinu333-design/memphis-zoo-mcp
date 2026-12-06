@@ -2,7 +2,7 @@
 // parser grants nothing; only the comparator supplies private archive bytes.
 import {createHash} from 'node:crypto';
 import {splitSchemaStatements} from './isolated-event-owner-schema.mjs';
-import {current429ApplicationSchemaSha256,verifyRealtimeTypeDeclarations} from './immutable-current429-realtime-types.mjs';
+import {hasSignedRealtimeSchema,verifyRealtimeTypeDeclarations} from './immutable-current429-realtime-types.mjs';
 
 const unavailable=()=>{throw Object.assign(new Error('Original enum Source is unsupported.'),{
   code:'IMMUTABLE_ORIGINAL_ENUM_SOURCE_UNSUPPORTED',
@@ -25,15 +25,15 @@ function reader(tokens){
 // original owner, CREATE TYPE auth.<id> AS ENUM (standard quoted labels), and
 // one explicit ALTER TYPE OWNER per definition. No names/labels are invented.
 // The sole official Storage buckettype declaration is separately validated and
-// omitted from this AUTH-only result. The exact November 30 original also
-// carries a closed set of independent signed Realtime declarations.
+// omitted from this AUTH-only result. The exact signed originals also
+// carry a closed set of independent signed Realtime declarations.
 export function deriveOriginalAuthEnumDescriptors(schemaSql){
   if(arguments.length!==1||typeof schemaSql!=='string'||!schemaSql.length
     ||Buffer.byteLength(schemaSql,'utf8')>32*1024*1024||schemaSql.includes('\0')
     ||Buffer.from(schemaSql,'utf8').toString('utf8')!==schemaSql)unavailable();
   try {
     const {statements}=splitSchemaStatements(schemaSql),enums=new Map();
-    const realtime = createHash('sha256').update(schemaSql).digest('hex') === current429ApplicationSchemaSha256
+    const realtime = hasSignedRealtimeSchema(createHash('sha256').update(schemaSql).digest('hex'))
       ? verifyRealtimeTypeDeclarations(statements) : null;
     let strings=false,stringDeclarations=0,schemaCreated=false,schemaOwner=null;
     let storageSchemaCreated=false,storageSchemaOwner=null,storageBucketEnum=null;
