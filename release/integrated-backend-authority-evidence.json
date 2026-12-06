@@ -4649,12 +4649,12 @@
       {
         "path": "scripts/fixtures/scheduler-repair-proof-source.json",
         "mode": "100644",
-        "object_id": "7feb04ca52a553088c2a9e07b834f9f4c1d8cce4"
+        "object_id": "5b5dc5e12f705e34eccf4dd8c1daa7911684233e"
       },
       {
         "path": "scripts/fixtures/scheduler-repair-proof-source.mjs",
         "mode": "100644",
-        "object_id": "9e21a9b252899a22ba980dd7ad788db3d3cfac4d"
+        "object_id": "81f9769cdd63ca6792dde97641543180b8ff9465"
       },
       {
         "path": "scripts/fixtures/scheduler-runtime-source-successor.json",
