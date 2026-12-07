@@ -39,11 +39,31 @@ const finishCodecInverse = () => {
   return JSON.parse(bytes);
 };
 
+const scalarCodecMarker = "-- Canonical scalar SQL is derived only from the locked relation's own attributes.";
+const scalarCodecInverse = () => {
+  const bytes = readFileSync(new URL('../release/installed-source/20261207_current_scalar_codec_inverse.json', import.meta.url));
+  assert.equal(sha256(bytes), '2f82bec72e6730f8a3a885b223deb905de714db33a2175e9a4f15bfc05628dc9');
+  const proof = JSON.parse(bytes);
+  assert.equal(proof.format, 'custodial.current-scalar-codec-inverse.v1');
+  return proof;
+};
+
+export function extendCurrentScalarCodec(program) {
+  return transform(program, false, scalarCodecInverse());
+}
+
+export function removeCurrentScalarCodec(program) {
+  return program.statements[0].sql.includes(scalarCodecMarker)
+    ? transform(program, true, scalarCodecInverse())
+    : program;
+}
+
 export function extendCurrentFinishCodec(program) {
   return transform(program, false, finishCodecInverse());
 }
 
 export function removeCurrentFinishCodec(program) {
+  program = removeCurrentScalarCodec(program);
   return program.statements[0].sql.includes(finishCodecMarker)
     ? transform(program, true, finishCodecInverse())
     : program;

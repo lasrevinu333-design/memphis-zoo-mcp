@@ -5,7 +5,7 @@ import {dirname} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {createHash} from 'node:crypto';
 const path=fileURLToPath(new URL('../proposals/immutable-private-current-postgres-program.json',import.meta.url));
-const pin='1a8d0fa880541a23bb093d4ecd47b40f4b9ca339063ffa90e421599cb0f7d4f4',size=831620;
+const pin='293066fa5a723776f34d2e89466f4207e3e7ebe36f8e3b7bf1f6677c52f944af',size=848338;
 const sha=s=>createHash('sha256').update(s).digest('hex');
 const identity=s=>[s.dev,s.ino,s.mode,s.uid,s.gid,s.nlink,s.size,s.mtimeNs,s.ctimeNs];
 function snapshot(pathname=path,expectedPin=pin,expectedSize=size){

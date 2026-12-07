@@ -158,11 +158,11 @@ export function compileCurrent429RecurringReceiptSource() {
   assert.ok(historical,'Exact indexed deferred-original predecessor required.');
   assert.equal(sha(installRecurring(historical.statements[0].sql)),'01e7514e605d952ca4a42040943829e682351431234a17fba3d980af35985450');
   const installSql=installRecurring(last.sql);
-  assert.equal(sha(guardSql),'c0658c7bdc9d895fee58ca97cfe68674f26d81783bdbc288fdc41a373cb15381');
+  assert.equal(sha(guardSql),'eca560db2a3e5aa3037c81d279e4e3fe90fa1904f0a6429562f3489988204bec');
   assert.equal(sha(installSql),'9d510a522289e899f83bad2948da6392cad659704034d712348b3e6b3d4f8460');
   const verifiedGuardSql=verifyDeferredReceipts(guardSql);
   const finishedInstallSql=bindFinishedRows(installSql);
-  assert.equal(sha(verifiedGuardSql),'0134d678ce1de71f7e26f630b7222264de0ba7f4485ceefeb1eb688ed0b174a5');
+  assert.equal(sha(verifiedGuardSql),'134407f558ccba32438572f9be659c0ef31962b89dd9fb9d8fcde46d92424d91');
   assert.equal(sha(finishedInstallSql),'ec9012a6a8eab1330aa7d2686addf95afb70c18cfc6986fe2606da5bd2733256');
   // The Manager push installer authenticates the ordinary matcher's pg_proc body.
   // Keep its exact-body check aligned with the three-callback routing above.

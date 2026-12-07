@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import {selectOriginalDeployedReleaseRow} from './immutable-private-source-bootstrap.mjs';
 import {postgresTextColumnsLineEncoding,postgresJsonTextLineEncoding} from './disaster-recovery-archive.mjs';
 import {originalRowsMetadataDiagnostics} from './run-private-backup-only-rehearsal.mjs';
-import {extendCurrentFinishCodec,removeCurrentFinishCodec,extendCurrentFinishReleaseHistoryCount,removeCurrentFinishReleaseHistoryCount} from './immutable-current-live-data-source.mjs';
+import {extendCurrentScalarCodec,removeCurrentScalarCodec,extendCurrentFinishCodec,removeCurrentFinishCodec,extendCurrentFinishReleaseHistoryCount,removeCurrentFinishReleaseHistoryCount} from './immutable-current-live-data-source.mjs';
 const columns=[{name:'release_id',data_type:'text'},{name:'status',data_type:'text'},
   {name:'backend_commit',data_type:'text'},{name:'details_json',data_type:'jsonb'},{name:'deployed_at',data_type:'timestamp with time zone'}];
 const signed={release_id:'current',status:'deployed',backend_commit:'a'.repeat(40),details_json:{version:1},deployed_at:'2026-11-11T00:00:00+00:00'};
@@ -74,7 +74,7 @@ test('diagnostic reports only authenticated fixed counts and equality booleans',
 });
 
 test('final verification retains the complete authenticated predecessor and every context check',()=>{
-  const current=JSON.parse(readFileSync(new URL('../proposals/immutable-private-current-postgres-program.json',import.meta.url)));
+  const current=removeCurrentScalarCodec(JSON.parse(readFileSync(new URL('../proposals/immutable-private-current-postgres-program.json',import.meta.url))));
   const prior=removeCurrentFinishCodec(current);
   assert.deepEqual(extendCurrentFinishCodec(prior),current);
   const body=sql=>sql.match(/CREATE FUNCTION custodial_dr\.finish_immutable_private_import\(\)[\s\S]*?END \$fn\$;/)[0];
@@ -89,4 +89,26 @@ test('final verification retains the complete authenticated predecessor and ever
   const mutated=structuredClone(current);
   mutated.statements[0].sql=mutated.statements[0].sql.replace('OR invalid_originals<>0','OR false');
   assert.throws(()=>removeCurrentFinishCodec(mutated));
+});
+
+test('canonical request context optimization preserves exact ordinary guards, multiset checks and predecessor',()=>{
+  const current=JSON.parse(readFileSync(new URL('../proposals/immutable-private-current-postgres-program.json',import.meta.url)));
+  const prior=removeCurrentScalarCodec(current);
+  assert.deepEqual(extendCurrentScalarCodec(prior),current);
+  assert.deepEqual(prior.statements.slice(1),current.statements.slice(1));
+  assert.deepEqual(prior.recipes,current.recipes);
+  const id=sql=>sql.replace(/CREATE FUNCTION custodial_dr\.(?:stage_immutable_ordinary_rows|insert_staged_immutable_ordinary_table|finish_immutable_private_import)\([\s\S]*?END \$fn\$;/g,'');
+  const before=prior.statements[0].sql,after=current.statements[0].sql;
+  assert.equal(id(after),id(before));
+  for(const term of ['immutable_import_assert_context()', 'EXCEPT ALL','OVERRIDING SYSTEM VALUE','original_row_sha256 IS DISTINCT FROM','RAISE EXCEPTION']){
+    assert.equal(after.split(term).length,before.split(term).length,term);
+  }
+  for(const term of ["member->>'schema_name'='custodial_leadership_private' AND member->>'table_name'='request_contexts'",
+    "current_setting('server_encoding')='UTF8'","AND a.atttypmod=-1 AND a.attndims=0","AND NOT c.relhasrules",
+    'ELSE custodial_dr.immutable_import_text_record(null::%1$s,','scalar_ok:=false;']){
+    assert.equal(after.split(term).length,4,term);
+  }
+  const changed=structuredClone(current);
+  changed.statements[0].sql=after.replace('scalar_ok:=false;', 'scalar_ok:=true;');
+  assert.throws(()=>removeCurrentScalarCodec(changed));
 });
