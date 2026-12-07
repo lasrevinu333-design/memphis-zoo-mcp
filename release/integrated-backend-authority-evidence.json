@@ -2798,6 +2798,11 @@
         "object_id": "3fc979b4a221084d8b53b6e93f8fb32fc8268d21"
       },
       {
+        "path": "release/installed-source/20261207_secondary_vm_proof_budget_inverse.json",
+        "mode": "100644",
+        "object_id": "e405ce00dbb82a5638f3115afada671d676b88a5"
+      },
+      {
         "path": "release/installed-source/current429-rehearsal-inverse.json",
         "mode": "100644",
         "object_id": "a72279428346f2469af94c8dcadc56037ac9f63f"
@@ -5315,7 +5320,7 @@
       {
         "path": "scripts/fixtures/before-ordinary-catalog-diagnostic.mjs",
         "mode": "100644",
-        "object_id": "a30c4ad9cf98fdb4ede317ba07a2436e51da6406"
+        "object_id": "22c743dfd952cc7be160d45d7d49a4937eac998e"
       },
       {
         "path": "scripts/fixtures/cohort-places-feedback-database-regression.sql",
@@ -14918,7 +14923,7 @@
         "object_id": "017e9f51b1e7e62fbf534830224101a49cfde99b"
       }
     ],
-    "authority_path_count": 2958,
+    "authority_path_count": 2959,
     "migration_path_count": 322,
     "generated_evidence_excluded_path": "release/integrated-backend-authority-evidence.json",
     "binding": "The executable cutover gate verifies one external Ed25519-signed release attestation, deterministically enumerates every tracked entry in its exact backend tree, rejects non-regular or symlink authority entries and forbidden index flags, compares every worktree byte sequence and mode with its exact tree blob and mode, and separately verifies this generated evidence file against the signed digest and exact tree blob."
