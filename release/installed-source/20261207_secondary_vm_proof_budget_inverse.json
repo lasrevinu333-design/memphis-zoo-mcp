@@ -1,0 +1,23 @@
+{
+  "format": "custodial.secondary-vm-proof-budget-inverse.v1",
+  "files": {
+    "scripts/run-private-backup-only-rehearsal.mjs": {
+      "current_sha256": "861f054a52fa6bafbca16d94a9bf1ceae17ee2c508766c43152885bfd4fad585",
+      "previous_sha256": "5ab7048069f15a9b40225c0a662717cd35c3b0f007171e13bcd5150cf31e6750",
+      "reverse_hunks": [
+        {
+          "start": 2864,
+          "end": 3001,
+          "current": "import {captureCurrent428RollbackTarget,current428CaptureRefusal,restoreCurrent429ProofBudgets} from './current428-rollback-target.mjs';\n",
+          "previous": "import {captureCurrent428RollbackTarget,current428CaptureRefusal} from './current428-rollback-target.mjs';\n"
+        },
+        {
+          "start": 46503,
+          "end": 46748,
+          "current": "        // The encrypted VM computes the same large ordered table hashes here as\n        // during rollback. Keep both proof reads within the same local limits.\n        if(secondaryVm)await restoreCurrent429ProofBudgets(sql=>reader.query(sql));\n",
+          "previous": ""
+        }
+      ]
+    }
+  }
+}

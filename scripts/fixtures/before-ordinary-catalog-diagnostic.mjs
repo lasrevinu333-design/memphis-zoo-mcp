@@ -12,7 +12,9 @@ const keyedBytes=readFileSync(new URL('../../release/installed-source/20261205_s
 assert.equal(sha(keyedBytes),'57fbf3881c96cb5a723dab4360b1e6b86eea8c08dbbea09031ff297130262853');
 const batchBytes=readFileSync(new URL('../../release/installed-source/20261206_keyed_readback_batch_inverse.json',import.meta.url),'utf8');
 assert.equal(sha(batchBytes),'2a5188efd2bea7481c73973ba4799c3d8dbc8d7213dd0d6c523446505af74186');
-const revisions=[JSON.parse(batchBytes).files, JSON.parse(keyedBytes).files, JSON.parse(packetBytes).files, JSON.parse(bytes).files];
+const budgetBytes=readFileSync(new URL('../../release/installed-source/20261207_secondary_vm_proof_budget_inverse.json',import.meta.url),'utf8');
+assert.equal(sha(budgetBytes),'bc0a93c8b265e3d26b4f8e1cecc47e3a2bc9269746408f5e1f245e5164d81ab5');
+const revisions=[JSON.parse(budgetBytes).files, JSON.parse(batchBytes).files, JSON.parse(keyedBytes).files, JSON.parse(packetBytes).files, JSON.parse(bytes).files];
 
 export function beforeOrdinaryCatalogDiagnostic(name, source) {
   if (name==='.github/workflows/production-backup-migration-rehearsal.yml' || name==='scripts/run-official-local-storage-rehearsal.mjs') source=beforeDecember7Schedule(source);
