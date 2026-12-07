@@ -7,6 +7,7 @@ import {packageVerifiedBackup,requireOriginalStorageSize} from "./production-bac
 import { createInterface } from "node:readline";
 import { pipeline } from "node:stream/promises";
 import pg from "pg";
+import { configureRestoreDisconnectCheck } from "./restore-disconnect-check.mjs";
 import { validateProductionDatabaseUrl, assertProductionDatabaseIdentity } from "./production-database-identity.mjs";
 import {privateRestoreFailureDiagnostic,privateRestoreStageDiagnostic} from "./run-official-local-storage-rehearsal.mjs";
 import { verifyRestoredLeadershipGeneration } from "./leadership-restore-generation.mjs";
@@ -804,6 +805,7 @@ async function observeFreshOriginalCommit() {
   const cleanupErrors = [];
   try {
     await reader.connect();
+    await configureRestoreDisconnectCheck(reader);
     readTransactionAttempted = true;
     await reader.query("begin isolation level repeatable read read only");
     observation = await readVerifiedImmutableFreshDatabaseCommitOutcome({db:reader,request:freshOriginalRequest});
@@ -828,7 +830,9 @@ async function observeFreshOriginalAuthorityCommit(){
   const reader=new Client(restoreClientOptions);let observation,failed=false,failure,attempted=false;
   const cleanup=[];
   try{
-    await reader.connect();attempted=true;
+    await reader.connect();
+    await configureRestoreDisconnectCheck(reader);
+    attempted=true;
     await reader.query('begin isolation level repeatable read read only');
     await reader.query('set local search_path = pg_catalog, pg_temp');
     observation=await readVerifiedImmutableFreshAuthorityCommitOutcome({db:reader,request:freshAuthorityOriginalRequest});
@@ -1270,6 +1274,7 @@ async function continueRestoreAfterDatabase({databaseEvidence,immutablePrivateDa
 try {
   privateRestorePhase('CONNECT_NATIVE_CLIENT');
   await db.connect();
+  if (databaseOnly) await configureRestoreDisconnectCheck(db);
   if (!databaseOnly) await assertProductionDatabaseIdentity(db, { migrationAuthority: true });
   privateRestorePhase('ACQUIRE_RESTORE_SESSION_LOCK');
   await db.query("select pg_advisory_lock(hashtextextended('memphis-zoo-production-restore',0))");
