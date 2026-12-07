@@ -8755,7 +8755,7 @@
       {
         "path": "scripts/private-backup-only-rehearsal-tests.mjs",
         "mode": "100644",
-        "object_id": "63004b658f27e7323e9b3b829fac71999cf80b18"
+        "object_id": "b83f7384a65fc701bd9f90874de66c24d8fda702"
       },
       {
         "path": "scripts/private-catalog-lease-runner-source.mjs",
@@ -9420,7 +9420,7 @@
       {
         "path": "scripts/run-private-backup-only-rehearsal.mjs",
         "mode": "100644",
-        "object_id": "537d642474bf3bbeed61ab41bf73799a20c285f8"
+        "object_id": "56592dc1d53fa0c338246487cf2450cdf515c94f"
       },
       {
         "path": "scripts/run-production-backup-migration-rehearsal.sh",
