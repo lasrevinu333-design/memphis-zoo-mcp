@@ -785,7 +785,7 @@
       {
         "path": "package.json",
         "mode": "100644",
-        "object_id": "c9ee08f743cd34eb7a228eb89e0e2d0a1eec87d8"
+        "object_id": "ac6eda642b90ccf0b3ceb3ef1a23c9ff60e84f08"
       },
       {
         "path": "proposals/approved-manual-coverall-management.sql",
@@ -965,7 +965,7 @@
       {
         "path": "proposals/immutable-private-current-postgres-program.json",
         "mode": "100644",
-        "object_id": "8f0e119b5d658dab88568497b8f0b40290eb0ec5"
+        "object_id": "b11b69eced0186da0dfcb182dee5f70a8bc9ad20"
       },
       {
         "path": "proposals/immutable-private-owner-context.sql",
@@ -2793,6 +2793,11 @@
         "object_id": "f06892abd308a037c3fe3ed6f75f3bf3dd77e5ee"
       },
       {
+        "path": "release/installed-source/20261207_current_scalar_codec_inverse.json",
+        "mode": "100644",
+        "object_id": "3fc979b4a221084d8b53b6e93f8fb32fc8268d21"
+      },
+      {
         "path": "release/installed-source/current429-rehearsal-inverse.json",
         "mode": "100644",
         "object_id": "a72279428346f2469af94c8dcadc56037ac9f63f"
@@ -4275,7 +4280,7 @@
       {
         "path": "scripts/build-immutable-postgres-program.mjs",
         "mode": "100644",
-        "object_id": "704652fd5a0c17327ff5cd896571eb9f8441b29a"
+        "object_id": "b7e5c18638e39f10d09eba318989b8b50019c4dc"
       },
       {
         "path": "scripts/build52-release-recovery-binding-database-tests.mjs",
@@ -7150,7 +7155,7 @@
       {
         "path": "scripts/immutable-current-live-data-source.mjs",
         "mode": "100644",
-        "object_id": "81f70ec3fc41be6cf4ce31c7a08bcdb103498fe1"
+        "object_id": "7df0e0263651f0a4cf15e781a2ece1d451d0d4db"
       },
       {
         "path": "scripts/immutable-current-live-data-tests.mjs",
@@ -7230,7 +7235,7 @@
       {
         "path": "scripts/immutable-current429-recurring-receipt-source.mjs",
         "mode": "100644",
-        "object_id": "38d5044b0fc6aaf635d9743fb55fa32c1d632d23"
+        "object_id": "0e3c763842073f51895ec6a26042473299e04de5"
       },
       {
         "path": "scripts/immutable-fresh-legacy-completion-check.mjs",
@@ -7330,7 +7335,7 @@
       {
         "path": "scripts/immutable-private-postgres-source.mjs",
         "mode": "100644",
-        "object_id": "10a2430e16604c6873d2b40c9d57185415e8cb07"
+        "object_id": "11c6a5d985236883f6dde37e60caacf234e30135"
       },
       {
         "path": "scripts/immutable-private-source-acl.mjs",
@@ -7360,7 +7365,12 @@
       {
         "path": "scripts/immutable-release-history-tests.mjs",
         "mode": "100644",
-        "object_id": "ebadc22eac83ef8f9f91525df015623ad2a0ad2b"
+        "object_id": "3f292cbbe6c190ba40bf77235bbf20159b1ddb78"
+      },
+      {
+        "path": "scripts/immutable-request-contexts-pg-tests.py",
+        "mode": "100644",
+        "object_id": "80277c75a858453f86b2c0d0783a642ae2aa4ccc"
       },
       {
         "path": "scripts/immutable-source-cache-tests.mjs",
@@ -8985,7 +8995,7 @@
       {
         "path": "scripts/production-restore.mjs",
         "mode": "100644",
-        "object_id": "6646783c809e0975c8353b0495f53ce84e859dfc"
+        "object_id": "697786e65f497b5262d259c2fe8a577cd3afe262"
       },
       {
         "path": "scripts/production-runtime-contract-tests.mjs",
@@ -9331,6 +9341,16 @@
         "path": "scripts/resolve-isolated-restore-rehearsal.mjs",
         "mode": "100644",
         "object_id": "8a7bc9dcb2c648752d30fcab70e57fc316c6dc4f"
+      },
+      {
+        "path": "scripts/restore-disconnect-check-tests.mjs",
+        "mode": "100644",
+        "object_id": "682024dafc7fee11982f4e39bffbf165c16ca280"
+      },
+      {
+        "path": "scripts/restore-disconnect-check.mjs",
+        "mode": "100644",
+        "object_id": "8ec4a386bb561acb772aaa8844403b3a985b63bd"
       },
       {
         "path": "scripts/restore-generation-repair-database-extension.mjs",
@@ -14898,7 +14918,7 @@
         "object_id": "017e9f51b1e7e62fbf534830224101a49cfde99b"
       }
     ],
-    "authority_path_count": 2954,
+    "authority_path_count": 2958,
     "migration_path_count": 322,
     "generated_evidence_excluded_path": "release/integrated-backend-authority-evidence.json",
     "binding": "The executable cutover gate verifies one external Ed25519-signed release attestation, deterministically enumerates every tracked entry in its exact backend tree, rejects non-regular or symlink authority entries and forbidden index flags, compares every worktree byte sequence and mode with its exact tree blob and mode, and separately verifies this generated evidence file against the signed digest and exact tree blob."
