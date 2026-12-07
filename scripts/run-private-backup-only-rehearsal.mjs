@@ -28,7 +28,7 @@ import {CURRENT428_ARCHIVE_DIGEST} from './current428-forward-qualification-sour
 import {current429,readVerifiedCurrent429ForwardQualificationSource} from './current429-forward-qualification-source.mjs';
 import {readCurrent428PreservedRows,readCurrent428RestoredBaseline} from './current428-forward-readback.mjs';
 import {NATIVE_TEXT_PRESERVATION_SETTINGS} from './isolated-release-data-preservation.mjs';
-import {captureCurrent428RollbackTarget,current428CaptureRefusal} from './current428-rollback-target.mjs';
+import {captureCurrent428RollbackTarget,current428CaptureRefusal,restoreCurrent429ProofBudgets} from './current428-rollback-target.mjs';
 
 const privateRestoreWorkTimeoutMs=1900000; // Same existing child-process ceiling; no shorter quiet-socket cutoff.
 export const PG_IMAGE='supabase/postgres@sha256:fbf77524fc188126c1775fd2d2e54040bde295438a3e6f07936f3c39e6f688ed';
@@ -590,6 +590,9 @@ export async function runPrivate(){
         for(const [setting,value] of NATIVE_TEXT_PRESERVATION_SETTINGS)
           await reader.query('select set_config($1,$2,true)',[setting,value]);
         const baseline=await readCurrent428RestoredBaseline({client:reader,archive,bootstrapSource,restore:result});
+        // The encrypted VM computes the same large ordered table hashes here as
+        // during rollback. Keep both proof reads within the same local limits.
+        if(secondaryVm)await restoreCurrent429ProofBudgets(sql=>reader.query(sql));
         const originalRows=await readCurrent428PreservedRows({client:reader,archive});
         assert.equal((await reader.query('rollback')).command,'ROLLBACK');
         current428Baseline={...baseline,application_data_tables:originalRows.tables,application_data_sha256:originalRows.rows_sha256};

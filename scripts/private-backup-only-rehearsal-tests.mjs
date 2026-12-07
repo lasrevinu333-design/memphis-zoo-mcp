@@ -269,6 +269,27 @@ test('Storage gate retains the host deadline through the secondary VM import and
   assert.match(gate,/const deadline=storageGateDeadline\(input\);/);
   assert.doesNotMatch(gate,/resourceProfile\(input\.source_profile\)/);
 });
+test('only the secondary VM uses rollback proof limits for its isolated table comparison',async()=>{
+  const {restoreCurrent429ProofBudgets}=await import('./current428-rollback-target.mjs');
+  const source=readFileSync(new URL('./run-private-backup-only-rehearsal.mjs',import.meta.url),'utf8');
+  const start=source.indexOf('        const baseline=await readCurrent428RestoredBaseline(');
+  const end=source.indexOf("        assert.equal((await reader.query('rollback')).command",start);
+  assert.ok(start>source.indexOf("await reader.query('begin isolation level serializable read only')")&&end>start);
+  assert.match(source.slice(source.lastIndexOf('const reader=new pg.Client',start),start),/statement_timeout:60000/);
+  const body=source.slice(start,end);
+  const run=new Function('reader','secondaryVm','restoreCurrent429ProofBudgets','readCurrent428RestoredBaseline',
+    'readCurrent428PreservedRows','archive','bootstrapSource','result','return (async()=>{'+body+'})()');
+  for(const vm of [true,false]){
+    const calls=[];
+    const reader={query:async sql=>{calls.push(sql);}};
+    const archive={};
+    await run(reader,vm,restoreCurrent429ProofBudgets,async()=>{calls.push('baseline');},async input=>{
+      assert.equal(input.client,reader);assert.equal(input.archive,archive);calls.push('compare');
+    },archive,{},{});
+    assert.deepEqual(calls,vm?['baseline',"set local lock_timeout='5s'","set local statement_timeout='180s'",'compare']:['baseline','compare']);
+    await assert.rejects(run(reader,vm,restoreCurrent429ProofBudgets,async()=>{},async()=>{throw Error('comparison refused');},archive,{},{}),/comparison refused/);
+  }
+});
 test('private Docker ownership is tied to source profile and rejects missing or mixed labels',()=>{
   assert.equal(assertPrivatePgOwnerProfile(pg(),identity.ownerProfile),true);
   for(const mutate of [
