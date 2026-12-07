@@ -13,7 +13,7 @@ import {PG_IMAGE,privatePostgresProcessDiagnostic,selectPrivateProfile,freshInte
 import {stageOwnedStorageWorker,verifyOwnedDiagnosticBinding,storageWorkerActor,assertPrivatePgOwnerProfile,assertPinnedPgResources,pinnedPgMemory,pinnedPgRestoreMemory,privatePgPortIsolation,resourceProfile,assertPrivatePgNetwork,assertPrivateNetworkMembers,privateRestoreFailureDiagnostic,privateRestoreStreamDiagnostic,privateRestoreStageDiagnostic,projectPrivateRestoreDiagnostic,readPrivateRestoreDiagnostics,exactPrivateRestoreInvocation,privateEvidenceFile,privateEvidenceReceipt,safeStartupFailure,hostMemoryAvailability,hostStartupDiagnostic,hostStageDiagnostic,nativeClientFailureGuard,withOwnedNativeClient,ownedHostStartupRecorder,selectedMode,STORAGE_CREDENTIAL_NONSECRET_SQL,stable,IMAGE} from './run-official-local-storage-rehearsal.mjs';
 import {captureVerifiedOriginalRestoreIntent} from './disaster-recovery-crypto.mjs';
 import {captureVerifiedImmutableFreshRestoreIntent} from './immutable-private-fresh-restore-intent.mjs';
-import {diskScratchArchiveDigest,secondaryVmIntentMs} from './run-official-local-storage-rehearsal.mjs';
+import {diskScratchArchiveDigest,secondaryVmIntentMs,storageGateDeadline} from './run-official-local-storage-rehearsal.mjs';
 const key='offline-fixture-independent-intent-key-32bytes',keyId='fixture';
 const binding={archive_digest:'a'.repeat(64),source_identity_sha256:'b'.repeat(64),project_ref:'a'.repeat(20),
   source_identity:{migration_head:'20261111161430',release:{release_id:'original-release',backend_commit:'c'.repeat(40),
@@ -242,6 +242,32 @@ test('Storage worker exact owner contracts reject relabeling and arbitrary role 
     ['immutable-private-fresh-postgres',legacy],['immutable-private-fresh-postgres',{...current,actor:'supabase_admin'}],
     ['immutable-private-fresh-postgres',{...current,extra:true}],['caller-profile',current],['immutable-private-fresh-postgres',undefined],
   ])assert.throws(()=>storageWorkerActor(profile,owner));
+});
+test('Storage gate retains the host deadline through the secondary VM import and readbacks',()=>{
+  const start=Date.parse('2026-12-07T00:00:00.000Z'),hour=3600000;
+  const time=ms=>new Date(start+ms).toISOString();
+  const input={source_profile:'immutable-private-fresh-postgres',secondary_vm:true,work_deadline_ms:start+18*hour,
+    intent:{archive_digest:diskScratchArchiveDigest,approved_at:time(0),expires_at:time(secondaryVmIntentMs)}};
+  for(const elapsed of [1000,5.5*hour,10*hour,18*hour-1])
+    assert.equal(storageGateDeadline(input,start+elapsed),input.work_deadline_ms);
+  assert.throws(()=>storageGateDeadline(input,input.work_deadline_ms));
+  for(const drift of [{secondary_vm:undefined},{secondary_vm:'true'},{secondary_vm:false},
+    {source_profile:'immutable-private-fresh-supabase-admin'},{work_deadline_ms:start+18*hour+1},
+    {work_deadline_ms:NaN},{intent:{...input.intent,archive_digest:'0'.repeat(64)}},
+    {intent:{...input.intent,expires_at:time(6*hour)}}])assert.throws(()=>storageGateDeadline({...input,...drift},start));
+  for(const profile of ['native-text-v4-fresh-supabase-admin','immutable-private-fresh-supabase-admin','immutable-private-fresh-postgres']){
+    const work=resourceProfile(profile).work_ms;
+    const ordinary={source_profile:profile,secondary_vm:false,work_deadline_ms:start+work,
+      intent:{approved_at:time(0),expires_at:time(6*hour)}};
+    assert.equal(storageGateDeadline(ordinary,start+1),start+work);
+    assert.equal(storageGateDeadline({...ordinary,intent:{...ordinary.intent,expires_at:time(5000)}},start+1),start+5000);
+    assert.throws(()=>storageGateDeadline({...ordinary,work_deadline_ms:start+work+1},start));
+  }
+  const source=readFileSync(new URL('./run-official-local-storage-rehearsal.mjs',import.meta.url),'utf8');
+  assert.match(source,/const input=\{secondary_vm:secondaryVm,work_deadline_ms:deadline,/);
+  const gate=source.slice(source.indexOf('async function containerGate(){'),source.indexOf('async function host(){'));
+  assert.match(gate,/const deadline=storageGateDeadline\(input\);/);
+  assert.doesNotMatch(gate,/resourceProfile\(input\.source_profile\)/);
 });
 test('private Docker ownership is tied to source profile and rejects missing or mixed labels',()=>{
   assert.equal(assertPrivatePgOwnerProfile(pg(),identity.ownerProfile),true);

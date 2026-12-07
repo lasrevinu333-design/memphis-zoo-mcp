@@ -616,6 +616,19 @@ export async function uploadArchivedStorageObject({ object, bytes, backend, loca
     object.contentType, object.cacheControl, undefined, bytes.length);
 }
 
+// The host owns the deadline. The read-only worker must neither shorten
+// the authenticated secondary VM budget to 5h30 nor renew it at startup.
+export function storageGateDeadline(input,now=Date.now()){
+  const {source_profile:profile,secondary_vm:secondaryVm,work_deadline_ms:deadline,intent}=input;
+  insist(typeof secondaryVm==='boolean','Closed Storage gate mode required.');
+  const approved=Date.parse(intent.approved_at),expires=Date.parse(intent.expires_at);
+  if(secondaryVm)insist(intent.archive_digest===diskScratchArchiveDigest && expires-approved===secondaryVmIntentMs,
+    'Secondary Storage gate requires the authorized signed archive and intent.');
+  const workMs=resourceProfile(profile,secondaryVm).work_ms;
+  insist(Number.isSafeInteger(deadline) && approved<=now && now<expires && now<deadline && deadline<=now+workMs,
+    'Storage gate requires the unexpired bounded host deadline.');
+  return Math.min(deadline,expires);
+}
 async function containerGate(){
   const input=JSON.parse(readFileSync('/custody/input.json','utf8'));verifyOwnedDiagnosticBinding(input);let phase='connect_gate';
   const require=createRequire('/app/package.json'),{Client}=require('pg');
@@ -624,7 +637,7 @@ async function containerGate(){
   let gateChild=null;const nativeGuard=nativeClientFailureGuard(()=>{if(gateChild)gateChild.kill('SIGTERM');});
   try{
   await withOwnedNativeClient(Client,{connectionString:process.env.CUSTODIAL_GATE_DATABASE_URL,application_name:'owned-storage-pre-server',connectionTimeoutMillis:5000,query_timeout:10000},nativeGuard,new Set(),async db=>{
-    const deadline=Date.now()+resourceProfile(input.source_profile).work_ms;
+    const deadline=storageGateDeadline(input);
     for(;;){
       insist(Date.now()<deadline,'Pre-server original boundary deadline exceeded.');
       const context=await db.query(`select current_database() database_name,(select oid::text from pg_database where datname=current_database()) database_oid,
@@ -731,7 +744,8 @@ async function host(){
     const audit=resolve(custody,'provider-audit');mkdirSync(audit,{mode:0o700});
     const objects = await stageArchivedStorageObjects({inventory, objectsRows, readBlob: id => api.readVerifiedStorageUploadBlob(archive, id), mount});
     mark('BIND_WORKER_INPUT');const worker=stageOwnedStorageWorker(mount);
-    const input={diagnostic_helper_sha256:worker.diagnostic_helper_sha256,diagnostic_helper_bytes:worker.diagnostic_helper_bytes,source_profile:a.source_profile,...(a.owner_profile?{owner_profile:a.owner_profile}:{}),database:{database_name:id.database_name,database_oid:id.database_oid,database_owner:id.database_owner,session_user:id.session_user,current_user:id.current_user},intent,migration_count:migrationCount,migrations_sha256:migrationsHash,objects};
+    const input={secondary_vm:secondaryVm,work_deadline_ms:deadline,
+      diagnostic_helper_sha256:worker.diagnostic_helper_sha256,diagnostic_helper_bytes:worker.diagnostic_helper_bytes,source_profile:a.source_profile,...(a.owner_profile?{owner_profile:a.owner_profile}:{}),database:{database_name:id.database_name,database_oid:id.database_oid,database_owner:id.database_owner,session_user:id.session_user,current_user:id.current_user},intent,migration_count:migrationCount,migrations_sha256:migrationsHash,objects};
     durable(resolve(custody,'WORKER_INPUT_REDACTED.json'),{input_sha256:hash(stable(input)),...worker,
       original_intent_sha256:hash(stable(original)),archive_digest:s.archive_digest,database_oid:id.database_oid,migrations_full_tuple_sha256:migrationsHash,
       objects:objects.map(o=>({sha256:o.sha256,size_bytes:o.size_bytes,version_sha256:hash(String(o.version))})),secrets_retained:false});
