@@ -215,7 +215,7 @@
       {
         "path": ".github/workflows/production-disaster-recovery-backup.yml",
         "mode": "100644",
-        "object_id": "b202af9de9eb7be3927e9300f3a5ae21260736c2"
+        "object_id": "ce2442627afac82cca6becf480af34636d2f0a41"
       },
       {
         "path": ".github/workflows/production-release-deployment-record.yml",
@@ -2746,6 +2746,11 @@
         "path": "scripts/temporary-repair-payload-retirement-tests.mjs",
         "mode": "100644",
         "object_id": "45c70b2fef9aedd041db4b87ef209845ca8e5e10"
+      },
+      {
+        "path": "scripts/test-backup-artifact-wait.py",
+        "mode": "100644",
+        "object_id": "e840a3bc979ed563675c7f2b6587cfefa307d67b"
       },
       {
         "path": "scripts/thursday-notification-presentation-tests.mjs",
@@ -5743,7 +5748,7 @@
         "object_id": "017e9f51b1e7e62fbf534830224101a49cfde99b"
       }
     ],
-    "authority_path_count": 1123,
+    "authority_path_count": 1124,
     "migration_path_count": 294,
     "generated_evidence_excluded_path": "release/integrated-backend-authority-evidence.json",
     "binding": "The executable cutover gate verifies one external Ed25519-signed release attestation, deterministically enumerates every tracked entry in its exact backend tree, rejects non-regular or symlink authority entries and forbidden index flags, compares every worktree byte sequence and mode with its exact tree blob and mode, and separately verifies this generated evidence file against the signed digest and exact tree blob."
