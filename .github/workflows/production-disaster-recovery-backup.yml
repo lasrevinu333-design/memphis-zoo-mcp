@@ -94,6 +94,52 @@ jobs:
           retention-days: 14
           if-no-files-found: error
       # Success requires fresh bytes downloaded from the exact upload, never local plaintext.
+      # The upload can be listed before GitHub serves its ZIP. Keep readback
+      # on the original upload, with all download and signature checks below.
+      - name: Wait for the exact encrypted artifact to become readable
+        timeout-minutes: 4
+        shell: python
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT_ID: ${{ steps.encrypted_upload.outputs.artifact-id }}
+        run: |
+          import json, os, re, time
+          from urllib.error import HTTPError
+          from urllib.request import Request, urlopen
+
+          run, artifact = os.environ["GITHUB_RUN_ID"], os.environ["ARTIFACT_ID"]
+          if not all(re.fullmatch(r"[1-9][0-9]*", value) for value in (run, artifact)):
+              raise SystemExit("Invalid backup run or artifact ID")
+          base = "https://api.github.com/repos/" + os.environ["GITHUB_REPOSITORY"] + "/actions/"
+          def fetch(path, headers=None):
+              req = Request(base + path, headers=headers or {})
+              # The signed ZIP redirect must never receive the Actions token.
+              req.add_unredirected_header("Authorization", "Bearer " + os.environ["GH_TOKEN"])
+              return urlopen(req, timeout=12)
+
+          for delay in (0, 2, 4, 8, 16, 30):
+              if delay:
+                  time.sleep(delay)
+              try:
+                  with fetch(f"runs/{run}/artifacts?per_page=100") as response:
+                      items = json.load(response)["artifacts"]
+                  hits = [row for row in items if row["id"] == int(artifact)]
+                  if not hits:
+                      continue
+                  if (len(hits) != 1 or hits[0]["workflow_run"]["id"] != int(run)
+                          or hits[0]["name"] != "memphis-zoo-disaster-recovery-" + run
+                          or hits[0]["expired"] is not False):
+                      raise SystemExit("Unexpected backup artifact identity or expiration")
+                  with fetch(f"artifacts/{artifact}/zip", {"Range": "bytes=0-1"}) as response:
+                      if response.status not in (200, 206) or response.read(2) != b"PK":
+                          raise SystemExit("Invalid backup ZIP response")
+                  break
+              except HTTPError as error:
+                  error.close()
+                  if error.code != 404:
+                      raise SystemExit(f"Artifact lookup failed with HTTP {error.code}") from None
+          else:
+              raise SystemExit("Exact encrypted artifact did not become readable in time")
       - name: Download exact just-uploaded encrypted artifact
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
