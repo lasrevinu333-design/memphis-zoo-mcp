@@ -165,7 +165,7 @@
       {
         "path": ".github/workflows/expire-leadership-contexts.yml",
         "mode": "100644",
-        "object_id": "34ae7e03e9c8d0bc2e76bb1f17f68bf539507165"
+        "object_id": "38b87e0ef54adf09997ac151a0e46f144fbfd387"
       },
       {
         "path": ".github/workflows/foundation-security-gate.yml",
@@ -1385,7 +1385,7 @@
       {
         "path": "scripts/expire-leadership-contexts-tests.mjs",
         "mode": "100644",
-        "object_id": "9103e7c2c7cc3a9565a0447d19dac68914e6ad83"
+        "object_id": "931a5796e014a876e475c56c06920375d843531e"
       },
       {
         "path": "scripts/expire-leadership-contexts.mjs",
