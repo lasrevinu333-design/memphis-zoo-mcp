@@ -3792,6 +3792,11 @@
         "object_id": "ab33f089961d98e26478800bcff29ffd26389207"
       },
       {
+        "path": "scripts/fixtures/canonical304-calendar-successor.mjs",
+        "mode": "100644",
+        "object_id": "35ecfa9be5c76d2ff2126db0da9d034122fec192"
+      },
+      {
         "path": "scripts/fixtures/captured311-release.mjs",
         "mode": "100644",
         "object_id": "a18346a8aaa41a43b373dd8a1199441b1c9cd457"
@@ -4789,7 +4794,7 @@
       {
         "path": "scripts/fixtures/sealed-canonical304-source-fixture.mjs",
         "mode": "100644",
-        "object_id": "47d54cf06c94395d096aa8e12c9e456ee9ec47b1"
+        "object_id": "2cd422b15342daf34a670d8b903ee35c95c2d9df"
       },
       {
         "path": "scripts/fixtures/sealed-repair/CANONICAL304_PLAN.json",
@@ -4799,7 +4804,7 @@
       {
         "path": "scripts/fixtures/sealed-repair/CANONICAL304_PREDECESSORS.json",
         "mode": "100644",
-        "object_id": "2ae7ad02d7f8a385e63ed157ebfc77f867d3cb58"
+        "object_id": "2bf0dcd6f8c072edf57cccf107b661da7206b702"
       },
       {
         "path": "scripts/fixtures/sealed-repair/F01_regression.sql",
@@ -5210,6 +5215,11 @@
         "path": "scripts/fixtures/sealed-repair/canonical304-predecessor/src/request-json-parser.js",
         "mode": "100644",
         "object_id": "b8ecad586175133864cb94bc76641a6a4dd30386"
+      },
+      {
+        "path": "scripts/fixtures/sealed-repair/canonical304-predecessor/src/restore-mutation-gate.js",
+        "mode": "100644",
+        "object_id": "bb82edc54e8f5f872857f4f81f94414afe43b778"
       },
       {
         "path": "scripts/fixtures/sealed-repair/canonical304-predecessor/src/same-original-recovery-native-challenge-composition.js",
@@ -5962,9 +5972,19 @@
         "object_id": "eb3b2fbfe67f2fe65e3b197ba80f9653430fd289"
       },
       {
+        "path": "scripts/manual-period-repair-calendar-extension.mjs",
+        "mode": "100644",
+        "object_id": "4c230ed500251f9876b2cf0235af55d6a571609d"
+      },
+      {
         "path": "scripts/manual-period-repair-database-extension.mjs",
         "mode": "100644",
         "object_id": "55924867de9c12b84d75c36449b9c8bd93358703"
+      },
+      {
+        "path": "scripts/manual-period-staffing-history-tests.mjs",
+        "mode": "100644",
+        "object_id": "8619d44f9d527e320de44f136bb2ec6bf219be15"
       },
       {
         "path": "scripts/manual-repeat-memory-database-extension.mjs",
@@ -7654,7 +7674,7 @@
       {
         "path": "scripts/run-sealed-canonical304-fixture.mjs",
         "mode": "100644",
-        "object_id": "9ad0f39cfe8d8fde0e119e80d4d8710e3901d2a8"
+        "object_id": "fd7e899e47c0777c8321da572a441dd9099b70ac"
       },
       {
         "path": "scripts/run-sealed-legacy-scheduler-database-tests.mjs",
@@ -7904,7 +7924,7 @@
       {
         "path": "scripts/sealed-canonical304-source-fixture-tests.mjs",
         "mode": "100644",
-        "object_id": "81dceb7e18d3cb0886b2a226bfa6102545ccf7f4"
+        "object_id": "b9b2120db26dad62db956975ccfa2e4c7ad2ab43"
       },
       {
         "path": "scripts/sealed-repair-canonical-database-tests.mjs",
@@ -13147,7 +13167,7 @@
         "object_id": "017e9f51b1e7e62fbf534830224101a49cfde99b"
       }
     ],
-    "authority_path_count": 2605,
+    "authority_path_count": 2609,
     "migration_path_count": 332,
     "generated_evidence_excluded_path": "release/integrated-backend-authority-evidence.json",
     "binding": "The executable cutover gate verifies one external Ed25519-signed release attestation, deterministically enumerates every tracked entry in its exact backend tree, rejects non-regular or symlink authority entries and forbidden index flags, compares every worktree byte sequence and mode with its exact tree blob and mode, and separately verifies this generated evidence file against the signed digest and exact tree blob."
