@@ -30,5 +30,5 @@ jobs:
         env:
           REVIEWED_WORKFLOW: ${{ github.workflow_ref }}
           SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
-          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_MIGRATION_DB_URL }}
         run: node scripts/expire-leadership-contexts.mjs

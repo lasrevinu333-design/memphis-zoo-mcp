@@ -33,3 +33,11 @@ test('bounded and repeatable',async()=>{
   const f=fixture({removed:10000});assert.deepEqual(await expire(f),{state:'batch-limit',removed:60000});assert.equal(f.calls.filter(q=>q==='commit').length,6);
   assert.deepEqual(await expire(fixture()),{removed:0,state:'complete'});
 });
+test('the read-only backup login is never used to remove expired rows',async()=>{
+  const {readFileSync}=await import('node:fs');
+  const source=readFileSync(new URL('../.github/workflows/expire-leadership-contexts.yml',import.meta.url),'utf8');
+  assert.ok(source.includes('SUPABASE_DB_URL: ${{ secrets.SUPABASE_MIGRATION_DB_URL }}'));
+  assert.ok(!source.includes('secrets.SUPABASE_DB_URL'));
+  assert.deepEqual([...source.matchAll(/secrets\.([A-Z_]+)/g)].map(m=>m[1]).sort(),['SUPABASE_MIGRATION_DB_URL','SUPABASE_PROJECT_REF']);
+  assert.ok(source.includes('persist-credentials: false') && source.includes('npm ci --ignore-scripts'));
+});
