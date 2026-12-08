@@ -163,6 +163,11 @@
         "object_id": "2fb13f3defe00fda855aff5d733111b2b2b62600"
       },
       {
+        "path": ".github/workflows/expire-leadership-contexts.yml",
+        "mode": "100644",
+        "object_id": "38b87e0ef54adf09997ac151a0e46f144fbfd387"
+      },
+      {
         "path": ".github/workflows/foundation-security-gate.yml",
         "mode": "100644",
         "object_id": "2446b3b80503e6fa196a5b588e91ac6748694040"
@@ -1401,6 +1406,16 @@
         "path": "scripts/events-parser-tests.mjs",
         "mode": "100644",
         "object_id": "8a172c9b6127ceff8dd238ca845ad0218e4e6b4e"
+      },
+      {
+        "path": "scripts/expire-leadership-contexts-tests.mjs",
+        "mode": "100644",
+        "object_id": "931a5796e014a876e475c56c06920375d843531e"
+      },
+      {
+        "path": "scripts/expire-leadership-contexts.mjs",
+        "mode": "100644",
+        "object_id": "90f5e202e81c27df96f49665d2cf2bdbbfafa25c"
       },
       {
         "path": "scripts/export-isolated-pre-reconcile-metadata-tests.mjs",
@@ -5788,7 +5803,7 @@
         "object_id": "017e9f51b1e7e62fbf534830224101a49cfde99b"
       }
     ],
-    "authority_path_count": 1132,
+    "authority_path_count": 1135,
     "migration_path_count": 294,
     "generated_evidence_excluded_path": "release/integrated-backend-authority-evidence.json",
     "binding": "The executable cutover gate verifies one external Ed25519-signed release attestation, deterministically enumerates every tracked entry in its exact backend tree, rejects non-regular or symlink authority entries and forbidden index flags, compares every worktree byte sequence and mode with its exact tree blob and mode, and separately verifies this generated evidence file against the signed digest and exact tree blob."
