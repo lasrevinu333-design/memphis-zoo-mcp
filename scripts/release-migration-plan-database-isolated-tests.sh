@@ -77,13 +77,32 @@ elif test "$current_target_route_status" -eq 4; then
   printf '{"source_only_current_captured_target":true,"SQL_execution":false,"historical23_database_scenarios":"NOT_RUN","production_authorized":false}\n'
   exit 0
 elif test "$current_target_route_status" -eq 5; then
-  exec env -i PATH=/usr/bin:/bin LANG=C LC_ALL=C TZ=UTC TMPDIR="${TMPDIR:-/tmp}" \
-    "$node_source" --max-old-space-size=128 scripts/inspection-release-plan-source-tests.mjs
+  # Keep the exact original 23-migration SQL regression mandatory. The
+  # current checkout can never stand in for its 130-migration starting point.
+  project_root="$(mktemp -d "${TMPDIR:-/tmp}/mz-releaseplan-23.XXXXXXXX")"
+  owned_source_identity="$(stat -c '%d:%i:%u' "$project_root")"
+  cleanup_historical_source() {
+    env -i PATH=/usr/bin:/bin "$node_source" --input-type=module -e '
+      import assert from "node:assert/strict";
+      import {lstatSync,realpathSync,rmSync} from "node:fs";
+      const [path,expected]=process.argv.slice(1),s=lstatSync(path);
+      assert.equal(realpathSync(path),path);
+      assert.ok(s.isDirectory() && s.uid===process.getuid());
+      assert.equal([s.dev,s.ino,s.uid].join(":"),expected);
+      rmSync(path,{recursive:true});
+    ' "$project_root" "$owned_source_identity"
+  }
+  trap cleanup_historical_source EXIT
+  env -i PATH=/usr/bin:/bin LANG=C LC_ALL=C TZ=UTC TMPDIR="${TMPDIR:-/tmp}" \
+    "$node_source" --max-old-space-size=128 scripts/inspection-release-plan-source-tests.mjs "$project_root"
 elif test "$current_target_route_status" -ne 3; then
   echo "Current release target shape is invalid; refusing both qualification routes." >&2
   exit "$current_target_route_status"
 fi
 
+# Keep container cleanup independent of any outer source cleanup.
+(
+cd "$project_root"
 owner_token="$(node -e "process.stdout.write(require('node:crypto').randomBytes(16).toString('hex'))")"
 container="mz_schema_rebuild_releaseplan_${owner_token}"
 image_id="$(docker image inspect --format '{{.Id}}' "$image")"
@@ -206,3 +225,8 @@ docker exec -w /workspace \
 
 cleanup
 printf '{"ok":true,"isolated_release_migration_plan_database":true}\n'
+)
+if test "$current_target_route_status" -eq 5; then
+  env -i PATH=/usr/bin:/bin LANG=C LC_ALL=C TZ=UTC \
+    "$node_source" --max-old-space-size=128 scripts/inspection-release-readback-tests.mjs
+fi

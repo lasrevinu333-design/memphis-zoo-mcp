@@ -1,5 +1,4 @@
-// Source-only Foundation check for the reviewed Inspections release. The
-// historical SQL profile and the signed deployment have separate authorities.
+// Check historical and current source inventories before the owned SQL suite.
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
@@ -9,9 +8,10 @@ import {resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {inspectionReleaseManifestSha256,inspectionReplayPredecessor,readMigrationReplayPlan} from './migration-replay-order.mjs';
 import {assertCapturedTargetCatalog,assertReleaseWorkflowSource} from './release-migration-workflow-preflight.mjs';
-import {resolveActiveReleaseSchemaTarget} from './current429-release-binding.mjs';
+import {readTargetCaptureSourceClosure,assertTargetCapturePendingPlan} from './release-migration-target-capture.mjs';
+import {stageHistoricalReleasePlan} from './fixtures/stage-historical-release-plan.mjs';
 
-assert.equal(process.argv.length,2);
+assert.equal(process.argv.length,3);
 const root=resolve(fileURLToPath(new URL('..',import.meta.url)));
 assert.equal(process.cwd(),root);
 const digest=bytes=>createHash('sha256').update(bytes).digest('hex');
@@ -43,19 +43,11 @@ assert.equal(receipts[0].full_rehearsal,false);
 assert.deepEqual(receipts[1],{scope:'sealed_historical_Build52_profile',current_checkout_apply_authorized:false});
 console.log(JSON.stringify({historical_source_verified:311,current_source_rejected_old_capture:true,production_authorized:false}));
 
-// The release binder verifies the original signed artifacts and commits the
-// exact digest. Require its validated readback from this dispatch only.
-const target=resolveActiveReleaseSchemaTarget(root);
-assert.ok(target.forward && target.profileQualification==='SIGNED_CURRENT429_POST_APPLY_READBACK',
- 'The signed 437-migration deployment readback is required before Foundation qualification');
-const expected={
- run_id:'47949463259',run_attempt:'1',backup_run_id:'47698206266',
- candidate_commit:'7db666a020e129f1e36c3f7731544c4d61de8652',
- candidate_tree:'72d5e3fbae5702c0c5b425c173d264c13edc3810',
- target_ledger_count:437,target_ledger_head:'20261130160100',
-};
-for(const [key,value] of Object.entries(expected)){
- assert.equal(target.forward[key],value,'Deployment readback does not match the reviewed dispatch: '+key);
-}
-console.log(JSON.stringify({status:'PASS_INSPECTIONS_RELEASE_SOURCE_ONLY',historical_source:311,current_source:332,
- signed_ledger_count:target.forward.target_ledger_count,SQL_execution:false,production_authorized:false}));
+const closure=readTargetCaptureSourceClosure(root);
+assert.equal(closure.canonical_source_count,332);
+assert.equal(closure.pending.length,198);
+assert.equal(state.pending_migrations.length,177);
+assertTargetCapturePendingPlan(closure.pending,state.pending_migrations,closure);
+const selected=stageHistoricalReleasePlan(root,process.argv[2]);
+console.log(JSON.stringify({status:'HISTORICAL_SQL_INPUTS_SELECTED',...selected,
+ current_source_files:332,current_pending:198,SQL_execution:false,production_authorized:false}));
