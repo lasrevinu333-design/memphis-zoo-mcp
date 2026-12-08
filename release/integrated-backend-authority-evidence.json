@@ -965,7 +965,7 @@
       {
         "path": "proposals/immutable-private-current-postgres-program.json",
         "mode": "100644",
-        "object_id": "769b2587f17a4e20bf1a9d4fbc0f6d20f52a0fe4"
+        "object_id": "d321d90a1b0121c8ed52cbadc01bd6c7f10da463"
       },
       {
         "path": "proposals/immutable-private-owner-context.sql",
@@ -2808,6 +2808,11 @@
         "object_id": "3fc979b4a221084d8b53b6e93f8fb32fc8268d21"
       },
       {
+        "path": "release/installed-source/20261207_direct_catalog_guard_inverse.json",
+        "mode": "100644",
+        "object_id": "fc4ad7eec975bf3144e5ccdeeb32dcff1c1b85bb"
+      },
+      {
         "path": "release/installed-source/20261207_secondary_vm_proof_budget_inverse.json",
         "mode": "100644",
         "object_id": "e405ce00dbb82a5638f3115afada671d676b88a5"
@@ -4295,7 +4300,7 @@
       {
         "path": "scripts/build-immutable-postgres-program.mjs",
         "mode": "100644",
-        "object_id": "0ed54c52145ef9e978a636be0272bc92dcc6e645"
+        "object_id": "588be5910cb8e3ac1da172a6d7fc19b2bf986b15"
       },
       {
         "path": "scripts/build52-release-recovery-binding-database-tests.mjs",
@@ -7058,6 +7063,11 @@
         "object_id": "3387851c1f5edd355c99e5bc32c42c8189ceb008"
       },
       {
+        "path": "scripts/immutable-catalog-guard-source.mjs",
+        "mode": "100644",
+        "object_id": "fbd2892c808714ece3989e4497e2f2ca9e5dab73"
+      },
+      {
         "path": "scripts/immutable-context-batch-source.mjs",
         "mode": "100644",
         "object_id": "9a94904dabe60a3cd477571d5c542539f3903e3f"
@@ -7090,7 +7100,7 @@
       {
         "path": "scripts/immutable-current-bounded-stage-tests.mjs",
         "mode": "100644",
-        "object_id": "b780d39e9e5a7abca562bfb0655f1d0e51002922"
+        "object_id": "a3791d8fd625d5eb07cff6d554ff1f050c69f041"
       },
       {
         "path": "scripts/immutable-current-catalog-stability-source.mjs",
@@ -7175,7 +7185,7 @@
       {
         "path": "scripts/immutable-current-live-data-source.mjs",
         "mode": "100644",
-        "object_id": "f2b5df13e8f486600ae1543ff8e05d8f90e81989"
+        "object_id": "bb15351a712550a10aa9f70ba5e0e9096679106e"
       },
       {
         "path": "scripts/immutable-current-live-data-tests.mjs",
@@ -7255,7 +7265,7 @@
       {
         "path": "scripts/immutable-current429-recurring-receipt-source.mjs",
         "mode": "100644",
-        "object_id": "4f786dd5bfefa17831ce609dfc6abdd197c9399c"
+        "object_id": "2ed444d2df0822ed45b3f493ca44cc72155189a1"
       },
       {
         "path": "scripts/immutable-fresh-legacy-completion-check.mjs",
@@ -7355,7 +7365,7 @@
       {
         "path": "scripts/immutable-private-postgres-source.mjs",
         "mode": "100644",
-        "object_id": "b1b44a0ff84681eefd7e5a1ed913f6fb73af0a32"
+        "object_id": "f5282923cbbf9e8225fc7e995fa2e9cfed85761c"
       },
       {
         "path": "scripts/immutable-private-source-acl.mjs",
@@ -7385,12 +7395,12 @@
       {
         "path": "scripts/immutable-release-history-tests.mjs",
         "mode": "100644",
-        "object_id": "7fd4d4e89be72febe33703f14a18dba105667d3b"
+        "object_id": "ecc687672ae8c8f1439fa9edff9e39600c542aa1"
       },
       {
         "path": "scripts/immutable-request-contexts-pg-tests.py",
         "mode": "100644",
-        "object_id": "7ac707f30ec3ca881ba5c5fc4f6524b9e074b423"
+        "object_id": "2624d1f606888d203dc79d5a4acad0bce5067047"
       },
       {
         "path": "scripts/immutable-source-cache-tests.mjs",
@@ -14938,7 +14948,7 @@
         "object_id": "017e9f51b1e7e62fbf534830224101a49cfde99b"
       }
     ],
-    "authority_path_count": 2962,
+    "authority_path_count": 2964,
     "migration_path_count": 322,
     "generated_evidence_excluded_path": "release/integrated-backend-authority-evidence.json",
     "binding": "The executable cutover gate verifies one external Ed25519-signed release attestation, deterministically enumerates every tracked entry in its exact backend tree, rejects non-regular or symlink authority entries and forbidden index flags, compares every worktree byte sequence and mode with its exact tree blob and mode, and separately verifies this generated evidence file against the signed digest and exact tree blob."
