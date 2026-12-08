@@ -726,3 +726,25 @@ test('an acknowledged 429 COMMIT does not open an observer',async()=>{
  const db={query:async(sql)=>{assert.equal(sql,'commit');return {command:'COMMIT'};}};
  assert.deepEqual(await commitPreparedCurrent429({db,createObserver:()=>assert.fail('unexpected observer')}),{acknowledged:true,readback:null});
 });
+
+import {compileReinstatedCompletionAuthority} from './immutable-current429-check-evidence.mjs';
+import {restoreCheckEvidence as checkedCompletionEvidence} from './restore-unvalidated-checks.mjs';
+test('the disposable 429 authority requires the exact reinstated legacy check at snapshot and historical readback',()=>{
+  const before=compileCurrent429RecurringReceiptSource().statements[9];
+  const after=compileReinstatedCompletionAuthority(before);
+  const check={schema_name:'public',table_name:'completion_responses',constraint_name:'completion_responses_client_completion_id_uuid',
+    definition:"CHECK (client_completion_id IS NULL OR client_completion_id ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'::text) NOT VALID",constraint_comment:null};
+  const proof=checkedCompletionEvidence([check]);
+  assert.equal(after.sourceSha256,'60410f9839ecb201fda0e59be4f13164d96cd926a8e568e77db786ea30d0b981');
+  assert.equal(createHash('sha256').update(after.sql).digest('hex'),after.sourceSha256);
+  assert.equal(after.sql.split(proof.sha256).length,2);
+  assert.equal(after.sql.split(JSON.stringify(proof.constraints)).length,2);
+  assert.equal(after.sql.split("current_setting('cron.launch_active_jobs',true)='off'").length,4);
+  assert.equal(after.sql.split('pg_catalog.obj_description(verified_catalog.oid,').length,3);
+  assert.ok(after.sql.includes("(recorded_source-'recovery_inventory') IS DISTINCT FROM fresh_source"));
+  assert.ok(after.sql.includes('manifest.database_evidence IS DISTINCT FROM expected_database'));
+  assert.ok(after.sql.includes('event.evidence_json IS DISTINCT FROM expected_event'));
+  assert.ok(Object.isFrozen(after));
+  for(const bad of [after,{...before,sql:before.sql+' '},{...before,sourcePath:'different'},{...before,sourceSha256:after.sourceSha256}])
+    assert.throws(()=>compileReinstatedCompletionAuthority(bad));
+});

@@ -414,6 +414,28 @@ export function privateRestoreStageDiagnostic(phase,event,error=null,freshFields
   const native=privateRestoreFailureDiagnostic(error,'archive_lifecycle'),sql=privateRestoreFailureDiagnostic({code:own('sql_state')},'archive_lifecycle');
   const common=hostStartupDiagnostic('SELECT_MODE',null,error),code=own('code'),source=own('source_phase');
   const readback = {};
+  // Preserve only the importer's preclassified label across both redactions.
+  // No driver messages, identifiers, SQL or recovery authority cross this boundary.
+  if (phase === 'reconcile_committed_fresh_original_authority' && event === 'REFUSED'
+      && code === 'IMMUTABLE_FRESH_AUTHORITY_OUTCOME_UNKNOWN' && own('sql_state') === '55000') {
+    const refusal = own('authority_refusal');
+    if ([
+      'Original authority mutation witness differs','Original authority attempt unavailable or consumed',
+      'Original authority owner transaction unavailable','Original authority fixed target unavailable',
+      'Original authority reviewed application guard unavailable','Original authority fixed columns unavailable',
+      'Original authority ancestry is ambiguous','Original authority committed ancestry differs',
+      'Original authority sealed Source differs','Original authority Source inventory differs',
+      'Original authority private originals differ','Original authority DATABASE evidence differs',
+      'Original authority expired during validation','Original authority DATA selector unavailable',
+      'Original authority DATA relation unavailable','Original authority Source changed before DATA comparison',
+      'Original authority current DATA differs','Original authority Source changed after DATA comparison',
+      'Original authority pre-effect context changed','Original authority arm differs',
+      'Original authority effect count differs','Original authority post-effect context changed',
+      'Original authority close-statement differs','Original authority final context changed',
+      'Original authority active statement differs',
+      'Immutable import original global fence unavailable',
+    ].includes(refusal)) readback.authority_refusal = refusal;
+  }
   if (phase === 'read_committed_fresh_original_data' && event === 'REFUSED' && code === 'IMMUTABLE_FRESH_POST_DATABASE_READ_UNAVAILABLE') {
     for (const [key, labels] of Object.entries(postDatabaseReadFields)) {
       const value = own(key);
@@ -430,7 +452,7 @@ export function privateRestoreStageDiagnostic(phase,event,error=null,freshFields
 export function projectPrivateRestoreDiagnostic(value){
   if(!value||typeof value!=='object'||isProxy(value)||Array.isArray(value)||![Object.prototype,null].includes(Object.getPrototypeOf(value)))return null;
   const descriptors=Object.getOwnPropertyDescriptors(value),keys=Reflect.ownKeys(descriptors);
-  const allowed=['schema','phase','event','private_payload_exported','code','sql_state','node_code','source_phase','fresh_stage','initializer_stage','initializer_operation','import_operation','import_validation','import_relation_schema','import_native_operation','guard_schema','guard_relation_sha256','guard_trigger_sha256','guard_function_sha256','guard_receipt_checks','source_statement','fresh_refusal','ordinary_mode','ordinary_phase','ordinary_relation_sha256'];
+  const allowed=['schema','phase','event','private_payload_exported','code','sql_state','node_code','source_phase','authority_refusal','fresh_stage','initializer_stage','initializer_operation','import_operation','import_validation','import_relation_schema','import_native_operation','guard_schema','guard_relation_sha256','guard_trigger_sha256','guard_function_sha256','guard_receipt_checks','source_statement','fresh_refusal','ordinary_mode','ordinary_phase','ordinary_relation_sha256'];
   if(keys.some(key=>(!allowed.includes(key)&&!Object.hasOwn(postDatabaseReadFields,key))||!Object.hasOwn(descriptors[key],'value')||descriptors[key].enumerable!==true))return null;
   const data=Object.fromEntries(keys.map(key=>[key,descriptors[key].value]));
   if(keys.some(key=>key!=='private_payload_exported'&&typeof data[key]!=='string'))return null;

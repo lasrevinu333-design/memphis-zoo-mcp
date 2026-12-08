@@ -8,6 +8,16 @@ const include = '          source scripts/prepare-backup-rehearsal-context.sh\n'
 
 // Project only the four reviewed, byte-exact inputs into their December 6 fixtures.
 export function beforeContextCleanupBackup(source) {
+  // Undo only the complete reviewed authority diagnostic before the existing
+  // backup projection. Altered vocabulary, context or bytes never project.
+  if (digest(source) === 'e6e841dc3e225e38ab060d680fd9aacbb9d2e29f30f9e06f906a4d509c8aaf79') {
+    const start = source.indexOf("  // Preserve only the importer's preclassified label");
+    const end = source.indexOf("  if (phase === 'read_committed_fresh_original_data'", start);
+    assert.ok(start >= 0 && end > start);
+    source = (source.slice(0, start) + source.slice(end))
+      .replace("'source_phase','authority_refusal','fresh_stage'", "'source_phase','fresh_stage'");
+    assert.equal(digest(source), '3d9fea70a4570eaf676155805d16eb7e33439727962778f40b6e5f0260ee05d1', 'exact pre-diagnostic Storage runner');
+  }
   const verified = new Map([
     ['c7dcbc826aaff196b5b2c9f5bd0e71789cd0440146f6896b63d7ead994fb6d9d','8a5b5c2a7181a68e9f68c3f3c41e8166f71645f5be9c6da1762cb51789bb7c84'],
     ['e43097df944196dcf2704b3a27dd73cc8261b69c86b362a2bb6fd1f7b3f9a711','e549dcc1117a65a9eb99369fd7ffb726aac9ae5f3449920214a5b0db53d97595'],

@@ -1073,3 +1073,45 @@ test('bounded substage checkpoints survive both privacy layers without changing 
  const helper=removeOrdinaryProgressObservations('immutable-private-stage-diagnostic.mjs',readFileSync(new URL('./immutable-private-stage-diagnostic.mjs',import.meta.url),'utf8'));
  assert.equal(hash(helper.slice(0,helper.indexOf('\n// Bounded observational checkpoints'))),'bffc1c516cbd8e22fc3527f01a509251ecaeb0b4372977546c1466852730bc8f');
 });
+
+test('only the exact 55000 authority reconciliation refusal labels survive both private stderr projections',()=>{
+  const phase='reconcile_committed_fresh_original_authority',code='IMMUTABLE_FRESH_AUTHORITY_OUTCOME_UNKNOWN';
+  const source=readFileSync(new URL('./immutable-private-data-import.mjs',import.meta.url),'utf8');
+  const block=source.split('export async function reconcileCommittedImmutableFreshAuthority(options){')[1]
+    .split('const refusals=[')[1].split('];')[0];
+  const labels=[...block.matchAll(/'([^']+)'/g)].map(m=>m[1]);
+  assert.equal(labels.length,26);
+  assert.equal(createHash('sha256').update(JSON.stringify(labels)).digest('hex'),
+    'd93ae4078610cf1cda5f212cddfa942f7e909e71dd866843a416a7f53debb275');
+  const payload=privateSentinels.join('\n');
+  const error={code,sql_state:'55000',message:payload,stack:payload,detail:payload,query:payload};
+  const records=labels.map(authority_refusal=>{
+    const record=privateRestoreStageDiagnostic(phase,'REFUSED',{...error,authority_refusal});
+    assert.deepEqual(record,{schema:'custodial.private-restore-stage.v1',phase,event:'REFUSED',
+      private_payload_exported:false,code,sql_state:'55000',authority_refusal});
+    return record;
+  });
+  const raw=Buffer.from([payload,...records.map(record=>JSON.stringify(record)),''].join('\n'));
+  const first=privateRestoreStreamDiagnostic(raw,true);
+  assert.deepEqual(first.restore_diagnostics,records);
+  const delivered=privateEvidenceReceipt('017.stderr',Buffer.from(JSON.stringify(first)));
+  assert.deepEqual(delivered.restore_diagnostics,records);
+  assertNoPrivate(first);assertNoPrivate(delivered);
+  for(const invalid of [{phase:'read_committed_fresh_original_authority'}, {phase:'restore_storage'},
+    {event:'ENTER'}, {code:'IMMUTABLE_FRESH_AUTHORITY_COMMIT_OUTCOME_UNKNOWN'}, {code:'55000'},
+    {sql_state:'42501'}, {sql_state:55000}, {sql_state:undefined}, {authority_refusal:payload},
+    {authority_refusal:labels[0]+' '}, {authority_refusal:labels[0]+'\n'}, {authority_refusal:[labels[0]]}]){
+    const tampered={...records[0],...invalid};
+    assert.equal(projectPrivateRestoreDiagnostic(tampered),null);
+    const projected=privateRestoreStageDiagnostic(tampered.phase,tampered.event,tampered);
+    assert.equal(Object.hasOwn(projected,'authority_refusal'),false);
+    const second=privateEvidenceReceipt('017.stderr',Buffer.from(JSON.stringify({...first,restore_diagnostics:[tampered]})));
+    assert.equal(Object.hasOwn(second,'restore_diagnostics'),false);
+  }
+  assert.equal(Object.hasOwn(privateRestoreStageDiagnostic(phase,'REFUSED',{...error,message:labels[0]}),'authority_refusal'),false);
+  let traps=0;
+  const accessor=Object.defineProperty({...error},'authority_refusal',{get(){traps++;throw Error(payload);},enumerable:true});
+  const hostile=new Proxy({...error,authority_refusal:labels[0]},{getOwnPropertyDescriptor(){traps++;throw Error(payload);}});
+  for(const value of [accessor,hostile])assert.equal(Object.hasOwn(privateRestoreStageDiagnostic(phase,'REFUSED',value),'authority_refusal'),false);
+  assert.equal(traps,0);
+});

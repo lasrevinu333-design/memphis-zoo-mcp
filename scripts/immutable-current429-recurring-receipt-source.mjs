@@ -1,3 +1,4 @@
+import {compileReinstatedCompletionAuthority} from './immutable-current429-check-evidence.mjs';
 import {removeCatalogGuard} from './immutable-catalog-guard-source.mjs';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
@@ -199,6 +200,13 @@ export function compileCurrent429RecurringReceiptSource() {
 }
 
 export function readVerifiedCurrent429RecurringReceiptSource(archive) {
-  assert.ok(hasCurrent429ReceiptSource(readVerifiedArchiveSourceBinding(archive).archive_digest));
-  return compileCurrent429RecurringReceiptSource();
+  const binding=readVerifiedArchiveSourceBinding(archive);
+  assert.ok(hasCurrent429ReceiptSource(binding.archive_digest));
+  const program=compileCurrent429RecurringReceiptSource();
+  if(binding.archive_digest!==current429BackupDigest)return program;
+  const statements=[...program.statements];
+  statements[9]=compileReinstatedCompletionAuthority(statements[9]);
+  program.assertCurrent();
+  assert.equal(readVerifiedArchiveSourceBinding(archive),binding);
+  return Object.freeze({...program,statements:Object.freeze(statements)});
 }
