@@ -165,7 +165,7 @@
       {
         "path": ".github/workflows/expire-leadership-contexts.yml",
         "mode": "100644",
-        "object_id": "60c81e0c9a0e8f21b90f5867402354ca6c936268"
+        "object_id": "a98cf4f901a2b198e5f56a1fd32f09781a2e7a40"
       },
       {
         "path": ".github/workflows/foundation-security-gate.yml",
