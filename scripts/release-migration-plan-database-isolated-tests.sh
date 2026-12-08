@@ -32,7 +32,7 @@ env -i PATH=/usr/bin:/bin LANG=C LC_ALL=C TZ=UTC "$node_source" --max-old-space-
   import {readFileSync} from "node:fs";
   import {assertCapturedTargetCatalog, assertReleaseWorkflowSource} from "./scripts/release-migration-workflow-preflight.mjs";
   const state = JSON.parse(readFileSync("release/production-migration-state.json", "utf8"));
-  const {readMigrationReplayPlan} = await import("./scripts/migration-replay-order.mjs");
+  const {readMigrationReplayPlan,inspectionReleaseManifestSha256} = await import("./scripts/migration-replay-order.mjs");
   const plan = readMigrationReplayPlan(process.cwd());
   const keys = ["canonical_source_schema_fingerprint", "expected_catalog_counts",
     "production_ledger_count", "public_function_count"];
@@ -44,6 +44,9 @@ env -i PATH=/usr/bin:/bin LANG=C LC_ALL=C TZ=UTC "$node_source" --max-old-space-
     process.exit(0);
   }
   assertCapturedTargetCatalog(state.target);
+  // Only the reviewed Inspections manifest has a separate signed forward
+  // deployment and a retained, deliberately non-applicable Build52 capture.
+  if (plan.manifestSha256 === inspectionReleaseManifestSha256) process.exit(5);
   assertReleaseWorkflowSource(process.cwd());
   if ([301,302,303].includes(plan.files.length)) {
     const {assertTargetCapturePreservationPlan}=await import("./scripts/release-migration-target-capture.mjs");
@@ -73,6 +76,9 @@ elif test "$current_target_route_status" -eq 4; then
     scripts/release-migration-plan-database-tests.mjs --current-captured-target-source-only
   printf '{"source_only_current_captured_target":true,"SQL_execution":false,"historical23_database_scenarios":"NOT_RUN","production_authorized":false}\n'
   exit 0
+elif test "$current_target_route_status" -eq 5; then
+  exec env -i PATH=/usr/bin:/bin LANG=C LC_ALL=C TZ=UTC TMPDIR="${TMPDIR:-/tmp}" \
+    "$node_source" --max-old-space-size=128 scripts/inspection-release-plan-source-tests.mjs
 elif test "$current_target_route_status" -ne 3; then
   echo "Current release target shape is invalid; refusing both qualification routes." >&2
   exit "$current_target_route_status"
