@@ -444,6 +444,12 @@
       "git_commit": "eb346dd0ac631598c140bd7c4ec417aceaec70ad"
     },
     {
+      "path": "src/restore-mutation-gate.js",
+      "sha256": "0d19264405e08b25588a07a83221e42712d7b6a9fc8b98a1096a039237de4304",
+      "bytes": 14693,
+      "git_commit": "7854a220ce29befbc5bd163315ba208af217738e"
+    },
+    {
       "path": "src/same-original-recovery-native-challenge-composition.js",
       "bytes": 5264,
       "sha256": "39ebb1dec559c27e00a8ffb4b03275d3daf96d5edbf95c699a9199ca6f0a441f",

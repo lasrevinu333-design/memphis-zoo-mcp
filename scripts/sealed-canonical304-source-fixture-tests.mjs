@@ -3,6 +3,8 @@ import {cpSync,existsSync,mkdirSync,mkdtempSync,readFileSync,renameSync,rmSync,s
 import {tmpdir} from 'node:os';
 import {dirname,resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {execFileSync} from 'node:child_process';
+import {prepareCanonical304CalendarSuccessor} from './fixtures/canonical304-calendar-successor.mjs';
 import {verifyCanonical304Predecessors,withSealedCanonical304SourceFixture} from './fixtures/sealed-canonical304-source-fixture.mjs';
 const root=resolve(fileURLToPath(new URL('../',import.meta.url)));
 const {predecessors,refs}=verifyCanonical304Predecessors(root);let checks=1;
@@ -42,7 +44,34 @@ try{
 let fixturePath;
 await withSealedCanonical304SourceFixture(root,async(fixture,receipt)=>{
  fixturePath=fixture;assert.equal(dirname(fixture),scratchRoot);assert.equal(receipt.historical_migrations,304);assert.equal(receipt.protected_source_refs,refs.size);
- assert.equal(receipt.genuine_predecessors,92);assert.equal(receipt.current319_or_production_admission,false);checks++;
+ assert.equal(receipt.genuine_predecessors,93);assert.equal(receipt.current319_or_production_admission,false);checks++;
+ const original=resolve(fixture,'scripts/fixtures/sealed-repair/CANONICAL304_PLAN.json');
+ const archived=JSON.parse(readFileSync(original));
+ const modulePath=resolve(fixture,'scripts/manual-period-repair-calendar-extension.mjs');
+ const bytes=readFileSync(modulePath);
+ try{
+  writeFileSync(modulePath,Buffer.concat([bytes,Buffer.from(' ')]));
+  assert.throws(()=>prepareCanonical304CalendarSuccessor(fixture),/Unexpected canonical304 calendar input/);checks++;
+ }finally{writeFileSync(modulePath,bytes);}
+ const selected=prepareCanonical304CalendarSuccessor(fixture);
+ const plan=JSON.parse(readFileSync(resolve(fixture,selected.plan.path)));
+ const originalDriver=readFileSync(resolve(fixture,'scripts/sealed-repair-canonical-database-tests.mjs'),'utf8');
+ assert.equal(readFileSync(selected.driver,'utf8'),originalDriver.replace('CANONICAL304_PLAN.json','CANONICAL304_CALENDAR_PLAN.json'));
+ assert.deepEqual(plan.protectedSources.slice(0,archived.protectedSources.length),archived.protectedSources);
+ assert.equal(plan.protectedSources.length,archived.protectedSources.length+3);
+ assert.deepEqual(plan.modules,archived.modules.map(row=>row.id==='manual_period'?{...row,...selected.extension}:row));
+ assert.deepEqual({...plan,modules:archived.modules,protectedSources:archived.protectedSources},archived);
+ assert.deepEqual(JSON.parse(readFileSync(original)),archived);checks++;
+ assert.throws(()=>prepareCanonical304CalendarSuccessor(fixture),{code:'EEXIST'});checks++;
+ execFileSync(process.execPath,['--check',selected.driver],{cwd:fixture});
+ execFileSync(process.execPath,['--test','scripts/manual-period-staffing-history-tests.mjs'],{cwd:fixture});checks++;
+ for(const path of [original,selected.driver,modulePath,resolve(fixture,selected.plan.path)]){
+  const retained=readFileSync(path);
+  try{writeFileSync(path,Buffer.concat([retained,Buffer.from(' ')]));
+   assert.throws(selected.verify,/Unexpected canonical304 calendar input/);checks++;
+  }finally{writeFileSync(path,retained);}
+ }
+ selected.verify();checks++;
 });
 assert.equal(existsSync(fixturePath),false);checks++;
 await assert.rejects(()=>withSealedCanonical304SourceFixture(root,async fixture=>{
