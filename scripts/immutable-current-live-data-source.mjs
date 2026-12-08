@@ -1,4 +1,4 @@
-import {removeCatalogGuard} from './immutable-catalog-guard-source.mjs';
+import {removeCatalogGuard,removeContextLookup} from './immutable-catalog-guard-source.mjs';
 import assert from 'node:assert/strict';
 import {removeContextBatch} from './immutable-context-batch-source.mjs';
 import { createHash } from 'node:crypto';
@@ -57,7 +57,9 @@ export function extendCurrentScalarCodec(program) {
 export function removeCurrentScalarCodec(program) {
   if (program.statements[0].sql.includes('-- Keep each authenticated yield intact. Only request_contexts may collect')) {
     const withIndex = projectDeferredOriginalIndex(program, false);
-    const indexed = withIndex ?? program;
+    const complete = withIndex ?? program;
+    const indexed = complete.statements[0].sql.includes('ORDER BY transaction_id DESC LIMIT CASE WHEN EXISTS(')
+      ? removeContextLookup(complete) : complete;
     const staged = indexed.statements[0].sql.includes('-- No caller-provided lock proof or cross-command cache.')
       ? removeCatalogGuard(indexed) : indexed;
     const predecessor = removeContextBatch(staged);

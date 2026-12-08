@@ -1,4 +1,4 @@
-import {extendCatalogGuard} from './immutable-catalog-guard-source.mjs';
+import {extendCatalogGuard,extendContextLookup} from './immutable-catalog-guard-source.mjs';
 import {extendContextBatch} from './immutable-context-batch-source.mjs';
 import {extendCurrentScalarCodec,extendCurrentFinishCodec,projectDeferredOriginalIndex,extendCurrentLiveDataSnapshot,extendIndexedOrdinaryStage,extendTypedOrdinarySetInsert,extendCurrentFinishReleaseHistoryCount} from './immutable-current-live-data-source.mjs';
 import {extendCurrentCyclicCohorts} from './immutable-current-cyclic-cohort-source.mjs';
@@ -136,7 +136,7 @@ assert.ok(historical,'Expected the exact current deferred-row index.');
 const indexed=extendIndexedOrdinaryStage(extendCurrentLiveDataSnapshot(extendCurrentCatalogStability(extendCurrentBoundedOrdinaryStage(extendCurrentCyclicCohorts(historical)))));
 const compiled=projectDeferredOriginalIndex(extendCurrentFinishReleaseHistoryCount(extendTypedOrdinarySetInsert(indexed)),false);
 assert.ok(compiled,'The deferred-row index must be restored to the final program.');
-const output=JSON.stringify(extendCatalogGuard(extendContextBatch(extendCurrentScalarCodec(extendCurrentFinishCodec(compiled)))),null,2)+'\n';
+const output=JSON.stringify(extendContextLookup(extendCatalogGuard(extendContextBatch(extendCurrentScalarCodec(extendCurrentFinishCodec(compiled))))),null,2)+'\n';
 if(process.argv.includes('--check'))assert.equal(readFileSync('proposals/immutable-private-current-postgres-program.json','utf8'),output);
 else writeFileSync('proposals/immutable-private-current-postgres-program.json',output,{flag:'wx'});
 console.log(JSON.stringify({ok:true,sha256:sha(output),bytes:Buffer.byteLength(output),recipes:compiled.recipes.length,statements:compiled.statements.length}));

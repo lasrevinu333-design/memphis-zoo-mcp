@@ -12,13 +12,24 @@ candidatefile=d/'proposals/immutable-private-current-postgres-program.json'
 invfile=d/'release/installed-source/20261207_current_scalar_codec_inverse.json'
 candidate=json.loads(candidatefile.read_bytes())
 inverse=json.loads(invfile.read_bytes())
-assert sha(candidatefile.read_bytes())=='827f5d5b83bec950a7a65fedb05cb5a3746491fa3c7a40c20ffc97b93045890c'
+assert sha(candidatefile.read_bytes())=='182e83ddb0565c4637dc039cae1ae64187b189cf2962c6e5afffff0d1d16476b'
+lookupbytes=(d/'release/installed-source/20261208_context_lookup_inverse.json').read_bytes()
+assert sha(lookupbytes)=='3d9d438f3077f2889b7cb20aa14f8c9f20105c4f55525e8fc1094e533cc9541a'
+lookupproof=json.loads(lookupbytes)
+current=candidate['statements'][0]['sql']
+assert sha(current)==candidate['statements'][0]['sourceSha256']==lookupproof['currentSha256']
+catalog=current
+for h in reversed(lookupproof['hunks']):
+ assert catalog.count(h['after'])==1
+ catalog=catalog.replace(h['after'],h['before'])
+assert sha(catalog)==lookupproof['previousSha256']
+candidate['statements'][0].update(sql=catalog,sourceSha256=sha(catalog))
+assert sha(serial(candidate))=='827f5d5b83bec950a7a65fedb05cb5a3746491fa3c7a40c20ffc97b93045890c'
 guardbytes=(d/'release/installed-source/20261207_direct_catalog_guard_inverse.json').read_bytes()
 assert sha(guardbytes)=='63133f5d94faab43a0333baeeb444ab17a4c36513fc7f7afe8756d433781f016'
 guardproof=json.loads(guardbytes)
-current=candidate['statements'][0]['sql']
-assert sha(current)==candidate['statements'][0]['sourceSha256']==guardproof['currentSha256']
-staged=current
+assert sha(catalog)==candidate['statements'][0]['sourceSha256']==guardproof['currentSha256']
+staged=catalog
 for part in reversed(guardproof['hunks']):
  assert staged.count(part['after'])==1
  staged=staged.replace(part['after'],part['before'])
@@ -90,12 +101,17 @@ insert into public.inputs select row_number() over(order by backend_pid,transact
 """+part(old,'CREATE TABLE custodial_dr.immutable_private_import_context(','CREATE FUNCTION custodial_dr.begin_immutable_private_import(')+"""
 revoke all on function custodial_dr.immutable_import_context_source_immutable() from public;
 create trigger custodial_disaster_restore_mutation_fence before insert or update or delete or truncate on custodial_leadership_private.request_contexts for each statement execute function custodial_dr.guard_application_mutation();
-"""+part(old,'CREATE FUNCTION custodial_dr.immutable_import_text_projection(', 'CREATE FUNCTION custodial_dr.immutable_import_matches_ordinary_staged(')+part(current,'CREATE FUNCTION custodial_dr.immutable_import_lock_catalogs()', 'DO $catalog_acl$')
+"""+part(old,'CREATE FUNCTION custodial_dr.immutable_import_text_projection(', 'CREATE FUNCTION custodial_dr.immutable_import_matches_ordinary_staged(')+part(catalog,'CREATE FUNCTION custodial_dr.immutable_import_lock_catalogs()', 'DO $catalog_acl$')
 # Container is new and tmpfs-only. The fixture's synthetic context is created
 # for this transaction, from the actual locked catalog, inventory and control.
 def experiment(label,sql,n,variant,challenge,stride=128):
  assert stride==128 or (stride==1024 and sql==current and variant=='canonical')
  defs=''.join(fn(sql,name) for name in ['stage_immutable_ordinary_rows','insert_staged_immutable_ordinary_table','finish_immutable_private_import'])
+ if sql==current:
+  # Exercise each changed function in its native owner/lock/codec context.
+  defs=''.join(fn(sql,name,end).replace('CREATE FUNCTION ','CREATE OR REPLACE FUNCTION ',1) for name,end in [
+   ('immutable_import_assert_context','END $fn$;'),('immutable_import_row_encoding','END $fn$;'),
+   ('immutable_import_catalog_matches','END $catalog$;')])+defs
  pre='begin;\n'+defs
  if variant=='settings':pre+="set local timezone='America/Chicago';\n"
  if variant=='typmod':pre+="alter table custodial_leadership_private.request_contexts alter column created_at type timestamptz(6);\n"
@@ -239,5 +255,5 @@ if p.returncode:raise SystemExit(p.stderr[:3500])
 results=[json.loads(s) for s in p.stdout.splitlines() if s.strip()]
 assert len(results)==8
 assert results[-1]['label']=='new_grouped' and results[-1]['steps']==2 and results[-1]['bad_rows']==15
-receipt={'scope':'Synthetic PG17 tmpfs test. Actual immutable functions for staging, set insert, finish, context, catalog and owner. Synthetic manifest, target, fixtures and application trigger. No archive, live data, VM, signature or release acceptance.','program_sha256':sha(candidatefile.read_bytes()),'inverse_sha256':sha(invfile.read_bytes()),'batch_inverse_sha256':sha(batchbytes),'rows_and_witnesses_match':True,'results':results}
+receipt={'scope':'Synthetic PG17 tmpfs test. Actual immutable functions for staging, set insert, finish, context, catalog and owner. Synthetic manifest, target, fixtures and application trigger. No archive, live data, VM, signature or release acceptance.','program_sha256':sha(candidatefile.read_bytes()),'inverse_sha256':sha(invfile.read_bytes()),'batch_inverse_sha256':sha(batchbytes),'lookup_inverse_sha256':sha(lookupbytes),'rows_and_witnesses_match':True,'results':results}
 print(serial(receipt))

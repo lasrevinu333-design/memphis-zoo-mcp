@@ -1,4 +1,4 @@
-import {removeCatalogGuard} from './immutable-catalog-guard-source.mjs';
+import {removeCatalogGuard,removeContextLookup} from './immutable-catalog-guard-source.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -94,7 +94,7 @@ test('final verification retains the complete authenticated predecessor and ever
 });
 
 test('canonical request context optimization preserves exact ordinary guards, multiset checks and predecessor',()=>{
-  const current=removeContextBatch(removeCatalogGuard(JSON.parse(readFileSync(new URL('../proposals/immutable-private-current-postgres-program.json',import.meta.url)))));
+  const current=removeContextBatch(removeCatalogGuard(removeContextLookup(JSON.parse(readFileSync(new URL('../proposals/immutable-private-current-postgres-program.json',import.meta.url))))));
   const prior=removeCurrentScalarCodec(current);
   assert.deepEqual(extendCurrentScalarCodec(prior),current);
   assert.deepEqual(prior.statements.slice(1),current.statements.slice(1));

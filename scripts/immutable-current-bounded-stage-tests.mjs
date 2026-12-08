@@ -1,4 +1,4 @@
-import {removeCatalogGuard,extendCatalogGuard} from './immutable-catalog-guard-source.mjs';
+import {removeCatalogGuard,extendCatalogGuard,removeContextLookup,extendContextLookup} from './immutable-catalog-guard-source.mjs';
 import test from 'node:test';
 import {extendContextBatch,removeContextBatch,removeContextBatchConsumer} from './immutable-context-batch-source.mjs';
 import assert from 'node:assert/strict';
@@ -223,7 +223,7 @@ test('noncanonical owner, encoding or business trigger never gains the grouped p
  }
 });
 
-const completeProgram=program;
+const completeProgram=removeContextLookup(program);
 test('batch inverse recovers all original SQL, consumer and unaffected program bytes',()=>{
  const program=removeCatalogGuard(completeProgram);
  const prior=removeContextBatch(program);
@@ -250,6 +250,7 @@ test('batch inverse recovers all original SQL, consumer and unaffected program b
 });
 
 test('the guard successor changes one verifier and reconstitutes its exact predecessor',()=>{
+ const program=completeProgram;
  const base=removeCatalogGuard(program);
  assert.deepEqual(extendCatalogGuard(base),program);
  assert.deepEqual(base.recipes,program.recipes);
@@ -266,4 +267,51 @@ test('the guard successor changes one verifier and reconstitutes its exact prede
  assert.throws(()=>removeCatalogGuard(base));
  assert.throws(()=>extendCatalogGuard(program));
  assert.throws(()=>removeCatalogGuard(program,'injected'));
+});
+
+test('context lookup verifies the complete predecessor and changes only three exact reads',()=>{
+ const base=removeContextLookup(program);
+ assert.equal(sha(JSON.stringify(base,null,2)+'\n'),'827f5d5b83bec950a7a65fedb05cb5a3746491fa3c7a40c20ffc97b93045890c');
+ assert.deepEqual(extendContextLookup(base),program);
+ assert.deepEqual(program.recipes,base.recipes);
+ assert.deepEqual(program.statements.slice(1),base.statements.slice(1));
+ const current=program.statements[0].sql;
+ const prior=base.statements[0].sql;
+ const proof=JSON.parse(readFileSync(new URL('../release/installed-source/20261208_context_lookup_inverse.json',import.meta.url)));
+ assert.equal(proof.hunks.length,3);
+ let projected=current;
+ for(const [idx,name] of ['immutable_import_assert_context','immutable_import_catalog_matches','immutable_import_row_encoding'].entries()){
+  const {before,after}=proof.hunks[idx];
+  const start=current.indexOf('CREATE FUNCTION custodial_dr.'+name+'(');
+  const stop=current.indexOf(name==='immutable_import_catalog_matches'?'END $catalog$;':'END $fn$;',start);
+  assert.ok(start>0&&stop>start&&current.slice(start,stop+15).includes(after));
+  assert.ok(after.includes('ORDER BY transaction_id DESC LIMIT CASE WHEN EXISTS('));
+  assert.ok(after.includes('i.indisprimary AND i.indisunique AND i.indisvalid AND i.indisready AND i.indislive AND i.indimmediate'));
+  assert.ok(after.includes("i.indpred IS NULL AND i.indexprs IS NULL AND i.indnkeyatts=3 AND i.indkey::text='1 2 3'"));
+  assert.ok(after.includes("k.relkind='r' AND NOT k.relhassubclass"));
+  assert.ok(after.includes("=ARRAY['database_oid','backend_pid','transaction_id']"));
+  assert.ok(after.includes('THEN 1 ELSE NULL END'));
+  assert.equal(projected.split(after).length,2);
+  projected=projected.replace(after,()=>before);
+ }
+ assert.equal(projected,prior);
+ const [lock,inventory,codec]=proof.hunks.map(h=>h.after);
+ for (const sql of [lock,codec]){
+  assert.ok(sql.includes('database_oid=(SELECT oid FROM pg_catalog.pg_database WHERE datname=current_database())'));
+  assert.ok(sql.includes('backend_pid=pg_backend_pid() AND transaction_id BETWEEN txid_current() AND txid_current()'));
+ }
+ assert.ok(lock.includes('SELECT * INTO STRICT ctx')&&lock.endsWith(' FOR UPDATE;'));
+ assert.ok(inventory.includes('database_oid=current_db_oid AND backend_pid=current_pid AND transaction_id BETWEEN current_xid AND current_xid'));
+ assert.ok(inventory.includes("count(*),pg_catalog.jsonb_agg(c.expected_live_data->'recovery_inventory')"));
+ assert.ok(codec.includes('INTO STRICT encoding')&&codec.includes("jsonb_array_elements(ctx.original_manifest->'catalog')"));
+ assert.ok(codec.includes("v->>'schema_name'=n.nspname AND v->>'table_name'=c.relname"));
+ for(const tag of ['i.indisvalid','AND NOT k.relhassubclass','THEN 1 ELSE NULL END','BETWEEN txid_current() AND txid_current()', 'BETWEEN current_xid AND current_xid','ORDER BY transaction_id DESC LIMIT CASE']){
+  const changed=structuredClone(program), first=changed.statements[0];
+  first.sql=first.sql.replace(tag,'false');assert.notEqual(first.sql,current);
+  first.sourceSha256=sha(first.sql);assert.throws(()=>removeContextLookup(changed));
+ }
+ assert.throws(()=>extendContextLookup(program));
+ assert.throws(()=>removeContextLookup(base));
+ assert.throws(()=>removeContextLookup(program,'injected'));
+ assert.throws(()=>extendContextLookup(base,'injected'));
 });

@@ -1,5 +1,5 @@
-import {compileReinstatedCompletionAuthority} from './immutable-current429-check-evidence.mjs';
 import {removeCatalogGuard} from './immutable-catalog-guard-source.mjs';
+import {removeContextLookup} from './immutable-catalog-guard-source.mjs';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
@@ -8,6 +8,7 @@ import {removeContextBatch} from './immutable-context-batch-source.mjs';
 import {projectDeferredOriginalIndex} from './immutable-current-live-data-source.mjs';
 import {loadImmutableCurrentPostgresSource} from './immutable-private-postgres-source.mjs';
 
+import {compileReinstatedCompletionAuthority} from './immutable-current429-check-evidence.mjs';
 export const current429BackupDigest='b9af0fe84aea83d1e9143198ee4f0ed00f8c58a338121297ca013fd74ea9191f';
 const december6ArchiveDigest='fa2f8f53d8535e13c9be82d101a433cc44aaa4e9dcc0c3b49c0ed108fdc7a4ce';
 const november30ArchiveDigest='14d1aed54b83374d44f9c1a7de758625e0dcb6637be1d3142af04fccbdef7e62';
@@ -149,12 +150,14 @@ export function compileCurrent429RecurringReceiptSource() {
   // Bind both the whole previous program and the exact new staging restriction.
   // The recurring callback, guard profile, and finished-row proof stay identical.
   const {assertCurrent:checkProgram,...sourceProgram}=program;
-  const batchProgram=removeCatalogGuard(sourceProgram);
+  const catalogProgram=removeContextLookup(sourceProgram);
+  const batchProgram=removeCatalogGuard(catalogProgram);
   const previousFirst=removeContextBatch(batchProgram).statements[0];
   const appendGuard=sql=>appendProfile(sql,'$current_original_guard_cohort$',{
     identity:recipe.identity,definition_sha256:recipe.afterHash,security_definer:true,registry_identity:null,...metadata,
   });
-  const guardSql=appendGuard(first.sql);
+  const lookupSql=appendGuard(first.sql);
+  const guardSql=appendGuard(catalogProgram.statements[0].sql);
   const batchGuardSql=appendGuard(batchProgram.statements[0].sql);
   const previousGuardSql=appendGuard(previousFirst.sql);
   const tableCheck="'public.weekly_schedule_lunch_documents'::regclass)";
@@ -174,9 +177,11 @@ export function compileCurrent429RecurringReceiptSource() {
   assert.equal(sha(batchGuardSql),'51b8eb524631c006927ee465235c2194184ac5540a30e5bebaec64ba2aa70b1d');
   assert.equal(sha(previousGuardSql),'eca560db2a3e5aa3037c81d279e4e3fe90fa1904f0a6429562f3489988204bec');
   assert.equal(sha(installSql),'9d510a522289e899f83bad2948da6392cad659704034d712348b3e6b3d4f8460');
-  const verifiedGuardSql=verifyDeferredReceipts(guardSql);
+  assert.equal(sha(lookupSql),'f28214695f5e6c2fcd5c2fc4e3e3cd7229b5cfc234c66a1de402060c11147a7d');
+  const verifiedGuardSql=verifyDeferredReceipts(lookupSql);
   const finishedInstallSql=bindFinishedRows(installSql);
-  assert.equal(sha(verifiedGuardSql),'5693ac31253a7818e25ee62e3a354084a21892a7cb1d05734af63176c0499e24');
+  assert.equal(sha(verifiedGuardSql),'7b4d443049f1c5ff0aa83dfbe79e5ec7eb6f713475acc087a110adefabf59e9d');
+  assert.equal(sha(verifyDeferredReceipts(guardSql)),'5693ac31253a7818e25ee62e3a354084a21892a7cb1d05734af63176c0499e24');
   assert.equal(sha(verifyDeferredReceipts(batchGuardSql)),'edbcaa28d740b7293e9be02a3ea214e792c116d5b2f78ea851b814066ee3ce61');
   assert.equal(sha(verifyDeferredReceipts(previousGuardSql)),'134407f558ccba32438572f9be659c0ef31962b89dd9fb9d8fcde46d92424d91');
   assert.equal(sha(finishedInstallSql),'ec9012a6a8eab1330aa7d2686addf95afb70c18cfc6986fe2606da5bd2733256');
