@@ -80,21 +80,29 @@ export async function expire(client) {
   return {removed,state:'batch-limit'};
 }
 
+let stage='workflow';
 async function mainRun() {
-  checkOrigin(process.env);
+  checkOrigin({...process.env,GITHUB_WORKFLOW_REF:process.env.REVIEWED_WORKFLOW});
+  stage='validate-database-url';
   const {connectionString}=validateProductionDatabaseUrl(process.env.SUPABASE_DB_URL,process.env.SUPABASE_PROJECT_REF);
+  stage='load-certificate';
   const client=new pg.Client({connectionString,application_name:'custodial-expired-contexts',
     connectionTimeoutMillis:10000,ssl:{ca:readFileSync(new URL('../.github/certs/prod-ca-2021.crt',import.meta.url),'utf8'),rejectUnauthorized:true}});
   client.on('error',()=>{process.exitCode=1;});
   try {
+    stage='connect';
     await client.connect();
+    stage='identity';
     await assertProductionDatabaseIdentity(client);
+    stage='expire';
     console.log(JSON.stringify(await expire(client)));
   } finally {await client.end();}
 }
 if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href)
   mainRun().catch(error=>{
     const state=/^[0-9A-Z]{5}$/.test(error?.code)?error.code:'guard-or-connection';
-    console.error('Expired-context operation stopped',state);
+    const reasons=['direct/session port','project reference','production database host','database username','session-pooler username','URL parameter','select the postgres database','malformed','physical-cluster identity'];
+    const reason=reasons.find(s=>String(error?.message).includes(s))??'unclassified';
+    console.error('Expired-context operation stopped',stage,state,reason);
     process.exitCode=1;
   });

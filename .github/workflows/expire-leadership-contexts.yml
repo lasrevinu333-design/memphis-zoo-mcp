@@ -28,6 +28,7 @@ jobs:
       - run: node --test scripts/expire-leadership-contexts-tests.mjs
       - name: Remove expired contexts from the verified production database
         env:
+          REVIEWED_WORKFLOW: ${{ github.workflow_ref }}
           SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
         run: node scripts/expire-leadership-contexts.mjs
