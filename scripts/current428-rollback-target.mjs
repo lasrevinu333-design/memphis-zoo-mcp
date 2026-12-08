@@ -482,6 +482,8 @@ export async function captureCurrent428RollbackTarget({client, archive, bootstra
     try {
       await query('begin isolation level serializable read only');
       await context();
+      // ROLLBACK discarded the previous transaction's local proof limits.
+      if(is429 && process.env.PRIVATE_REHEARSAL_SECONDARY_VM==='true') await restoreCurrent429ProofBudgets(query);
       await readReconciliation();
       const rows = (await query(ledgerSql)).rows;
       assert.equal(stableJsonFileSha256(rows), source.source_ledger_file_sha256);

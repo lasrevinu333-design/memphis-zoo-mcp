@@ -1,7 +1,7 @@
 import './immutable-streamed-row-readback-tests.mjs';
 import {removeCurrentFinishCodec} from './immutable-current-live-data-source.mjs';
 import {deriveOriginalAuthEnumDescriptors} from './immutable-original-enum-source.mjs';
-import {catalogRefusal} from './current429-ordinary-catalog-diagnostic.mjs';
+import {catalogRefusal,ordinaryCatalogWorkload} from './current429-ordinary-catalog-diagnostic.mjs';
 import {inspectVerifiedImmutableOrdinaryCatalog} from './immutable-private-data-import.mjs';
 import {current429ApplicationSchemaSha256,hasSignedRealtimeSchema,verifyRealtimeTypeDeclarations} from './immutable-current429-realtime-types.mjs';
 import {splitSchemaStatements} from './isolated-event-owner-schema.mjs';
@@ -29,6 +29,31 @@ import {privateScratchVolumeName,assertPrivateScratchMount,privateRestoreStageDi
 import {restoreCurrent429ProofBudgets,summarizeCurrentWeekCoverage} from './current428-rollback-target.mjs';
 import {createKeyedRowReadback,trackKeyedWireLines} from './immutable-keyed-row-readback.mjs';
 
+test('catalog workload reports three exact source counts without granting restore admission',()=>{
+  const row=(schema_name,table_name,row_count)=>({schema_name,table_name,row_count,data_file:'private file',payload:'private row'});
+  const rows=[row('custodial_leadership_private','request_contexts','0'),
+    row('public','daily_schedule_assignments','10'),row('public','msg_message_audit','11'),
+    row('public','msg_receipts','12'),row('public','msg_messages','13'),
+    row('auth','other','9007199254740993'),row('storage','bucket','1')];
+  const measured=ordinaryCatalogWorkload(rows,6);
+  assert.deepEqual(measured,{ordinary_source_rows:'9007199254741039',request_context_rows:'0',four_guarded_table_rows:'46'});
+  assert.equal(Object.isFrozen(measured),true);
+  const withContext=[{...rows[0],row_count:'1931072'},...rows.slice(1)];
+  assert.deepEqual(ordinaryCatalogWorkload(withContext,6),{...measured,ordinary_source_rows:'9007199256672111',request_context_rows:'1931072'});
+  assert.throws(()=>ordinaryCatalogWorkload(rows,7));
+  assert.throws(()=>ordinaryCatalogWorkload(rows.slice(1),5));
+  assert.throws(()=>ordinaryCatalogWorkload(rows.filter((_,i)=>i!==2),5));
+  assert.throws(()=>ordinaryCatalogWorkload([...rows,rows[0]],7));
+  for (const row_count of ['01','9223372036854775808','1\n','1.0','-1',null,0,undefined]) {
+    assert.throws(()=>ordinaryCatalogWorkload([{...rows[0],row_count},...rows.slice(1)],6));
+  }
+  let inspected=false;
+  const getter={...rows[0],get row_count(){inspected=true;return '0';}};
+  assert.throws(()=>ordinaryCatalogWorkload([getter,...rows.slice(1)],6));
+  assert.throws(()=>ordinaryCatalogWorkload(new Proxy(rows,{get(){inspected=true;}}),6));
+  assert.equal(inspected,false);
+});
+
 test('ordinary catalog diagnostic exposes only fixed metadata and needs a native connection',async()=>{
   const failure=await inspectVerifiedImmutableOrdinaryCatalog({db:{},verifiedArchive:{}}).then(()=>assert.fail('Unexpected success'),error=>error);
   assert.deepEqual(catalogRefusal(failure),{check:'NATIVE_SOURCE'});
@@ -45,11 +70,13 @@ test('ordinary catalog diagnostic exposes only fixed metadata and needs a native
   assert.equal(catalogRefusal({get code(){throw Error('private');}}),null);
 });
 
-test('only the verified December 6 dump is current and the prior signed schema remains readable', () => {
-  const december = 'be768a41fb0e9cf3f0ed2fb43e7b1140230d8229dab17f1cb58c0180cdaa2660';
+test('only the fresh December 7 Chicago dump is current and both earlier signed schemas remain readable', () => {
+  const december = 'b293878781943e6f93b7b6fb5a985e487a7ed860007f5e53fe41bc146edae015';
+  const december6 = 'be768a41fb0e9cf3f0ed2fb43e7b1140230d8229dab17f1cb58c0180cdaa2660';
   const november = '892604621863b4c54baa6c35ab4cf2ff3255c46f7731c80f005d2f32a7750ecd';
   assert.equal(current429ApplicationSchemaSha256, december);
   assert.equal(hasSignedRealtimeSchema(december), true);
+  assert.equal(hasSignedRealtimeSchema(december6), true);
   assert.equal(hasSignedRealtimeSchema(november), true);
   for (const other of [null, undefined, december+'\n', december.slice(0,-1), december.toUpperCase(), '0'.repeat(64)])
     assert.equal(hasSignedRealtimeSchema(other), false);
@@ -208,16 +235,20 @@ test('Insights catalog extension preserves unrelated definitions',()=>{
 });
 
 test('the published week backup alone is selected for forward changes',()=>{
-  assert.equal(current429.runId,'47698206266');
-  assert.equal(current429.artifactId,'16007906748');
-  assert.equal(current429.archiveDigest,'fa2f8f53d8535e13c9be82d101a433cc44aaa4e9dcc0c3b49c0ed108fdc7a4ce');
-  assert.equal(current429.ciphertextSha256,'e1208b6a97d929d51fd3691afa3815c668adbde436bb4eab94a118329278bc6d');
+  assert.equal(current429.runId,'47982306332');
+  assert.equal(current429.ciphertextBytes,38588288);
+  assert.equal(current429.artifactId,'16132563680');
+  assert.equal(current429.archiveDigest,'b9af0fe84aea83d1e9143198ee4f0ed00f8c58a338121297ca013fd74ea9191f');
+  assert.equal(current429.ciphertextSha256,'fec2f0a353584fd4d1a2125620aa2d743f968e10e7e23b18421aa2ee73a0032d');
   const shell=readFileSync(new URL('./prepare-backup-rehearsal-context.sh',import.meta.url),'utf8');
   assert.ok(shell.includes(`test "$BACKUP_RUN_ID" = '${current429.runId}'`));
   assert.ok(shell.includes(`test "$backup_artifact_id" = '${current429.artifactId}'`));
   assert.ok(shell.includes(`= '${current429.ciphertextBytes}'`));
   assert.ok(shell.includes(current429.ciphertextSha256));
   assert.ok(hasCurrent429ReceiptSource(current429.archiveDigest));
+  const december6='fa2f8f53d8535e13c9be82d101a433cc44aaa4e9dcc0c3b49c0ed108fdc7a4ce';
+  assert.ok(hasCurrent429ReceiptSource(december6));
+  assert.throws(()=>assertCurrent429ForwardMetadata({sourceBinding:{archive_digest:december6}}),{code:'ERR_ASSERTION'});
   const november30='14d1aed54b83374d44f9c1a7de758625e0dcb6637be1d3142af04fccbdef7e62';
   assert.ok(hasCurrent429ReceiptSource(november30));
   assert.throws(()=>assertCurrent429ForwardMetadata({sourceBinding:{archive_digest:november30}}),{code:'ERR_ASSERTION'});
@@ -316,7 +347,7 @@ test('selected week backup admission checks the signed v2 migration head field',
       ledger_sha256:declaration.ledger_sha256,catalog_fingerprint:declaration.observed_catalog_fingerprint},
   };
   assert.doesNotThrow(()=>assertCurrent429ForwardMetadata(metadata));
-  for (const application_schema_sha256 of [undefined, '892604621863b4c54baa6c35ab4cf2ff3255c46f7731c80f005d2f32a7750ecd'])
+  for (const application_schema_sha256 of [undefined, 'be768a41fb0e9cf3f0ed2fb43e7b1140230d8229dab17f1cb58c0180cdaa2660', '892604621863b4c54baa6c35ab4cf2ff3255c46f7731c80f005d2f32a7750ecd'])
     assert.throws(()=>assertCurrent429ForwardMetadata({...metadata,sourceBinding:{...metadata.sourceBinding,
       source_identity:{...metadata.sourceBinding.source_identity,application_schema_sha256}}}));
   assert.throws(()=>assertCurrent429ForwardMetadata({...metadata,binding:{...metadata.binding,

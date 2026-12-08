@@ -6,8 +6,29 @@ import {readFileSync} from 'node:fs';
 const digest = value => createHash('sha256').update(value).digest('hex');
 const include = '          source scripts/prepare-backup-rehearsal-context.sh\n';
 
+// Project only the four reviewed, byte-exact inputs into their December 6 fixtures.
+export function beforeContextCleanupBackup(source) {
+  const verified = new Map([
+    ['c7dcbc826aaff196b5b2c9f5bd0e71789cd0440146f6896b63d7ead994fb6d9d','8a5b5c2a7181a68e9f68c3f3c41e8166f71645f5be9c6da1762cb51789bb7c84'],
+    ['e43097df944196dcf2704b3a27dd73cc8261b69c86b362a2bb6fd1f7b3f9a711','e549dcc1117a65a9eb99369fd7ffb726aac9ae5f3449920214a5b0db53d97595'],
+    ['9a513d5b4f187b3d6a37dd66408f22fec7e21c021d6699b852510e5a67af3b26','0fdc8690ae4ee822230aae5aa5389d3adcdae2ac50986787eb447f2c042097f6'],
+    ['3d9fea70a4570eaf676155805d16eb7e33439727962778f40b6e5f0260ee05d1','056d5577f49af25e04061a2b3e577398200ab36763ac9e542058ce8bde4bb2b3'],
+  ]);
+  const expected = verified.get(digest(source));
+  if (!expected) return source;
+  const prior = source
+    .replaceAll('47982306332','47698206266')
+    .replaceAll('16132563680','16007906748')
+    .replaceAll('38588288','104279120')
+    .replaceAll('fec2f0a353584fd4d1a2125620aa2d743f968e10e7e23b18421aa2ee73a0032d','e1208b6a97d929d51fd3691afa3815c668adbde436bb4eab94a118329278bc6d')
+    .replaceAll('b9af0fe84aea83d1e9143198ee4f0ed00f8c58a338121297ca013fd74ea9191f','fa2f8f53d8535e13c9be82d101a433cc44aaa4e9dcc0c3b49c0ed108fdc7a4ce');
+  assert.equal(digest(prior), expected, 'exact December 6 predecessor');
+  return prior;
+}
+
 // Historical fixtures only. A changed input never projects to an accepted predecessor.
 export function beforeDecember7Schedule(source) {
+  source = beforeContextCleanupBackup(source);
   const verified = new Map([
     ['8a5b5c2a7181a68e9f68c3f3c41e8166f71645f5be9c6da1762cb51789bb7c84','34d54a089eaf87a07c271046a61ff92365c48e336ded53862477c1f6b627958a'],
     ['e549dcc1117a65a9eb99369fd7ffb726aac9ae5f3449920214a5b0db53d97595','5d17ae4e3935f9bdd509a269c9d4870ee4fa5d3663f922deb41213830c3418cd'],
@@ -33,6 +54,7 @@ const currentWeekShellWorkflows = new Set([
   'bbb4e0eedfc622c50ebe7251313a89f47e1052776d00b9ab7d1e2f47201674f3',
 ]);
 const reviewed = new Map([
+  ['c7dcbc826aaff196b5b2c9f5bd0e71789cd0440146f6896b63d7ead994fb6d9d','9a513d5b4f187b3d6a37dd66408f22fec7e21c021d6699b852510e5a67af3b26'],
   ['8a5b5c2a7181a68e9f68c3f3c41e8166f71645f5be9c6da1762cb51789bb7c84','0fdc8690ae4ee822230aae5aa5389d3adcdae2ac50986787eb447f2c042097f6'],
   ['34d54a089eaf87a07c271046a61ff92365c48e336ded53862477c1f6b627958a','b169aa4268b72fddfb6fa51b6f6fccc4817e9dd2276a6e4785f4f6dab4de38bd'],
   ['ac69a564eb784e7906483dac904d7a88df2e197753bb1bf469284b681cdd3fb2','bbb4e0eedfc622c50ebe7251313a89f47e1052776d00b9ab7d1e2f47201674f3'],
@@ -76,8 +98,9 @@ export function withRehearsalContext(workflow) {
   const expected = reviewed.get(digest(workflow));
   if (!expected) return workflow;
   let shell = readFileSync(new URL('../prepare-backup-rehearsal-context.sh', import.meta.url), 'utf8');
-  assert.equal(digest(shell), 'e549dcc1117a65a9eb99369fd7ffb726aac9ae5f3449920214a5b0db53d97595', 'registered backup verification and cleanup shell');
-  if (expected !== '0fdc8690ae4ee822230aae5aa5389d3adcdae2ac50986787eb447f2c042097f6') {
+  assert.equal(digest(shell), 'e43097df944196dcf2704b3a27dd73cc8261b69c86b362a2bb6fd1f7b3f9a711', 'registered backup verification and cleanup shell');
+  if (expected !== '9a513d5b4f187b3d6a37dd66408f22fec7e21c021d6699b852510e5a67af3b26') shell = beforeContextCleanupBackup(shell);
+  if (expected !== '9a513d5b4f187b3d6a37dd66408f22fec7e21c021d6699b852510e5a67af3b26' && expected !== '0fdc8690ae4ee822230aae5aa5389d3adcdae2ac50986787eb447f2c042097f6') {
     shell = beforeDecember7Schedule(shell);
     if (!currentWeekShellWorkflows.has(expected)) shell = beforePublishedWeekBackup(shell);
   }

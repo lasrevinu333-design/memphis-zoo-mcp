@@ -10,10 +10,10 @@ import {current429ApplicationSchemaSha256} from './immutable-current429-realtime
 import {current429BackupDigest} from './immutable-current429-recurring-receipt-source.mjs';
 
 export const current429 = Object.freeze({
-  runId:'47698206266',
-  artifactId:'16007906748',
-  ciphertextBytes:104279120,
-  ciphertextSha256:'e1208b6a97d929d51fd3691afa3815c668adbde436bb4eab94a118329278bc6d',
+  runId:'47982306332',
+  artifactId:'16132563680',
+  ciphertextBytes:38588288,
+  ciphertextSha256:'fec2f0a353584fd4d1a2125620aa2d743f968e10e7e23b18421aa2ee73a0032d',
   archiveDigest:current429BackupDigest,
   producerCommit:'75c5ef7badbd4e0298830a53460ec38aaf404c20',
   producerTree:'1b68053e55857f2ea8bc8b3eb04cc6e37f2f71dc',

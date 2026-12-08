@@ -1,5 +1,5 @@
 import {beforeOrdinaryCatalogDiagnostic} from './fixtures/before-ordinary-catalog-diagnostic.mjs';
-import {withRehearsalContext} from './fixtures/rehearsal-shell-source.mjs';
+import {beforeContextCleanupBackup,withRehearsalContext} from './fixtures/rehearsal-shell-source.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -45,7 +45,7 @@ test('the hosted rehearsal sources the reviewed shell in the same execution cont
   const actual = readFileSync(new URL('.github/workflows/' + name, root), 'utf8');
   const line = '          source scripts/prepare-backup-rehearsal-context.sh';
   assert.equal(actual.split(line).length, 2);
-  assert.equal(sha(withRehearsalContext(actual)), '0fdc8690ae4ee822230aae5aa5389d3adcdae2ac50986787eb447f2c042097f6');
+  assert.equal(sha(withRehearsalContext(actual)), '9a513d5b4f187b3d6a37dd66408f22fec7e21c021d6699b852510e5a67af3b26');
   const predecessor=beforeOrdinaryCatalogDiagnostic('.github/workflows/'+name, actual);
   assert.equal(sha(withRehearsalContext(predecessor)), 'bbb4e0eedfc622c50ebe7251313a89f47e1052776d00b9ab7d1e2f47201674f3');
   const changed = actual.replace(line, '          bash scripts/prepare-backup-rehearsal-context.sh');
@@ -57,4 +57,24 @@ test('the hosted rehearsal sources the reviewed shell in the same execution cont
   assert.notEqual(changedCleanup, expanded);
   assert.equal(restoreUnifiedBackupWorkflow(changedCleanup, name), changedCleanup);
   assert.notEqual(sha(restoreUnifiedBackupWorkflow(changed, name)), reviewed.prior_sha256);
+});
+
+test('the fresh backup projection accepts only complete reviewed file pairs', () => {
+  const workflow=readFileSync(new URL('.github/workflows/production-backup-migration-rehearsal.yml',root),'utf8');
+  const shell=readFileSync(new URL('scripts/prepare-backup-rehearsal-context.sh',root),'utf8');
+  const runner=readFileSync(new URL('scripts/run-official-local-storage-rehearsal.mjs',root),'utf8');
+  const expanded=withRehearsalContext(workflow);
+  for (const [source,expected] of [
+    [workflow,'8a5b5c2a7181a68e9f68c3f3c41e8166f71645f5be9c6da1762cb51789bb7c84'],
+    [shell,'e549dcc1117a65a9eb99369fd7ffb726aac9ae5f3449920214a5b0db53d97595'],
+    [expanded,'0fdc8690ae4ee822230aae5aa5389d3adcdae2ac50986787eb447f2c042097f6'],
+    [runner,'056d5577f49af25e04061a2b3e577398200ab36763ac9e542058ce8bde4bb2b3'],
+  ]) {
+    const previous=beforeContextCleanupBackup(source);
+    assert.equal(sha(previous),expected);
+    assert.equal(beforeContextCleanupBackup(previous),previous);
+    for (const unrelated of [source+'\n',source.slice(1)])
+      assert.equal(beforeContextCleanupBackup(unrelated),unrelated);
+  }
+  assert.equal(withRehearsalContext(beforeContextCleanupBackup(workflow)),beforeContextCleanupBackup(expanded));
 });

@@ -120,7 +120,7 @@ export function pinnedPgRestoreMemory(profile){
 }
 const privatePgDataPath='/var/lib/postgresql/data';
 const privateRehearsalLabel='custodial.private-backup-rehearsal';
-export const diskScratchArchiveDigest='fa2f8f53d8535e13c9be82d101a433cc44aaa4e9dcc0c3b49c0ed108fdc7a4ce';
+export const diskScratchArchiveDigest='b9af0fe84aea83d1e9143198ee4f0ed00f8c58a338121297ca013fd74ea9191f';
 export function privateScratchVolumeName(name,owner){
   insist(/^mz_schema_rebuild_[1-9][0-9]*$/.test(name)&&/^[0-9a-f]{32}$/.test(owner),'Exact private scratch owner required.');
   return name+'_pgdata_'+owner;

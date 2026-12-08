@@ -58,6 +58,8 @@ function fixture(options = {}) {
       }
       assert.equal(this._txStatus, 'T');
       if (sql.includes("e.phase='PRODUCTION_RECONCILIATION'")) {
+        if (options.readbackTimeout && calls.includes('begin isolation level serializable read only'))
+          throw Object.assign(new Error('fixture timeout'),{code:'57014'});
         const row = {
           db: database, actor: 'postgres', login: 'postgres', owner: 'postgres', superuser: false,
           cron_enabled: 'off', cron_db: database, replication: 'origin', state: 'COMPLETE', mutations_paused: false,
@@ -205,6 +207,30 @@ test('the six-migration owner restores both rendering contexts and its original 
   });
   assert.deepEqual(mismatch.client.ledger,baseLedger);
   assert.ok(!mismatch.calls.includes('commit'));
+});
+
+test('only the current VM reapplies its proof budgets for the independent post-rollback read',async()=>{
+  for (const options of [{}, {inspections:true}, {inspections:true,refuse:'fixture inspection two'}, {inspections:true,readbackTimeout:true}]) {
+    const unit=fixture(options);
+    if (options.refuse || options.readbackTimeout) {
+      await assert.rejects(unit.run,error=>{
+        const status=current428CaptureRefusal(error);
+        assert.equal(status.stage,options.refuse?'INSPECTIONS_FORWARD':'ROLLBACK_READBACK');
+        assert.equal(status.sqlstate,options.refuse?'23514':'57014');
+        assert.equal(status.rollback_readback_verified,!!options.refuse);
+        return true;
+      });
+    } else await unit.run();
+    const first=unit.calls.indexOf('begin isolation level serializable read only');
+    assert.ok(first>0 && unit.calls[first-1]==='rollback');
+    const verification=unit.calls.slice(first);
+    const early=verification.findIndex(sql=>sql.includes("e.phase='PRODUCTION_RECONCILIATION'"));
+    assert.ok(early>0);
+    const limits=verification.filter(sql=>sql.includes('_timeout='));
+    assert.deepEqual(limits,options.inspections?["set local lock_timeout='5s'","set local statement_timeout='180s'"]:[]);
+    assert.deepEqual(verification.slice(0,early).filter(sql=>sql.includes('_timeout=')),limits);
+    assert.deepEqual(verification.filter(sql=>sql==='commit'||sql==='rollback'),['rollback']);
+  }
 });
 
 test('unchanged missing schedule or lunch data proves preservation without proving working coverage', async () => {

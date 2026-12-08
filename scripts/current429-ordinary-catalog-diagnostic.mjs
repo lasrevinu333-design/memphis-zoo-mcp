@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import pg from 'pg';
 import {isProxy} from 'node:util/types';
+import {readVerifiedPrivateImportSource} from './disaster-recovery-archive.mjs';
 import {inspectVerifiedImmutableOrdinaryCatalog} from './immutable-private-data-import.mjs';
 
 const phases = new Set(['NATIVE_SOURCE','SOURCE_SELECTION','SOURCE_TYPES','SOURCE_TABLE_SHAPES','SOURCE_ROW_BUDGET',
@@ -33,6 +34,36 @@ export function catalogRefusal(error) {
     ...(typeof state==='string' && /^[A-Z0-9]{5}(?![\s\S])/.test(state) ? {sql_state:state} : {})};
 }
 
+// Source counts only. The operational planner still selects the actual insert
+// path after authenticating its own target, foreign keys, trigger and rule data.
+export function ordinaryCatalogWorkload(tables, expectedTables) {
+  const scopes = new Set(['public','auth','custodial_employment','custodial_coverall','custodial_leadership_private']);
+  const hot = new Set(['daily_schedule_assignments','msg_message_audit','msg_receipts','msg_messages']);
+  const seen = new Set();
+  let total = 0n, context = null, guarded = 0n;
+  const own = (object, key) => Object.getOwnPropertyDescriptor(object, key)?.value;
+  const requireCount = ok => assert.ok(ok, 'Verified ordinary catalog counts unavailable');
+  requireCount(!isProxy(tables) && Array.isArray(tables) && Number.isSafeInteger(expectedTables) && expectedTables>0);
+  for (let i=0; i<tables.length; i++) {
+    const row = own(tables,i);
+    requireCount(row && typeof row==='object' && !isProxy(row));
+    const schema = own(row,'schema_name'), name = own(row,'table_name');
+    requireCount(typeof schema==='string' && typeof name==='string' && name.length>0);
+    if (!scopes.has(schema)) continue;
+    const key = JSON.stringify([schema,name]), count = own(row,'row_count');
+    requireCount(!seen.has(key) && typeof count==='string' && /^(0|[1-9][0-9]{0,18})(?![\s\S])/.test(count));
+    seen.add(key);
+    const rows = BigInt(count);
+    requireCount(rows<=9223372036854775807n);
+    total += rows;
+    if (schema==='custodial_leadership_private' && name==='request_contexts') context=rows;
+    if (schema==='public' && hot.delete(name)) guarded+=rows;
+  }
+  requireCount(seen.size===expectedTables && context!==null && hot.size===0);
+  return Object.freeze({ordinary_source_rows:String(total), request_context_rows:String(context),
+    four_guarded_table_rows:String(guarded)});
+}
+
 export async function checkIsolatedOrdinaryCatalog({connectionString, verifiedArchive, runId, verifyTarget}) {
   const url = new URL(connectionString);
   assert.match(runId, /^[1-9][0-9]*$/);
@@ -55,7 +86,9 @@ export async function checkIsolatedOrdinaryCatalog({connectionString, verifiedAr
     const receipt = await inspectVerifiedImmutableOrdinaryCatalog({db,verifiedArchive});
     assert.equal(receipt.scope,'ORDINARY_CATALOG_ONLY');
     assert.equal(receipt.rows_compared,0);
-    return receipt;
+    const source = readVerifiedPrivateImportSource(verifiedArchive);
+    const workload = ordinaryCatalogWorkload(source.selection.databaseTables, receipt.tables);
+    return Object.freeze({...receipt, workload});
   } finally {
     try {if (began) assert.equal((await db.query('rollback')).command,'ROLLBACK');}
     finally {await db.end();}
