@@ -34,4 +34,18 @@ for(const edit of [
 ]){
  const value=current();edit(value);assert.throws(()=>assertBackupOnlySourceBinding(value));checks++;
 }
+const readbackLauncher='b478a2fd0df91b9945947168e680abebfd7cbd07';
+const readbackSource=fs.readFileSync(new URL('../release/backup-launcher-source/'+readbackLauncher+'.yml',import.meta.url),'utf8');
+assert.equal(createHash('sha256').update(readbackSource).digest('hex'),'3cc5945879f40afc348cec3caf2721d613b6d3d652fc794068c97fc296feb4e4');
+const readback=()=>{
+ const v=current();v.run.head_sha=readbackLauncher;v.run.id=47982306332;v.backupRunId='47982306332';v.launcherWorkflowSource=readbackSource;
+ return v;
+};
+assert.doesNotThrow(()=>assertBackupOnlySourceBinding(readback()));checks++;
+for(const edit of [
+ v=>{v.run.head_sha=currentLauncher;}, v=>{v.launcherWorkflowSource=currentWorkflow;},
+ v=>{v.launcherWorkflowSource=readbackSource.replace('delay','other');},
+ v=>{v.summary.source_identity.backup_tool_commit=tool;}, v=>{v.run.conclusion='failure';},
+ v=>{v.run.head_sha='f'.repeat(40);},
+]){const v=readback();edit(v);assert.throws(()=>assertBackupOnlySourceBinding(v));checks++;}
 console.log(JSON.stringify({status:'PASS_EXACT_LAUNCHER_AND_CHECKED_OUT_TOOL_BINDING',checks,databaseContacted:false,restored:false,productionWritten:false,releaseAdmission:false}));

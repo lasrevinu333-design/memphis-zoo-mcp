@@ -10,6 +10,11 @@ import {requireSigningKey} from './disaster-recovery-crypto.mjs';
 // Detached provenance/result DATA only. Neither function admits SQL, restores
 // rows, resumes an app or signs candidate migration/runtime attestations.
 const IMMUTABLE_BACKUP_LAUNCHERS=Object.freeze({
+ 'b478a2fd0df91b9945947168e680abebfd7cbd07':Object.freeze({
+  repository:'lasrevinu333-design/memphis-zoo-mcp',
+  toolCommit:'75c5ef7badbd4e0298830a53460ec38aaf404c20',
+  workflowSha256:'3cc5945879f40afc348cec3caf2721d613b6d3d652fc794068c97fc296feb4e4',
+ }),
  '76396c7b636284f91fb15fdce1e4bc5e91f2de58':Object.freeze({
   repository:'lasrevinu333-design/memphis-zoo-mcp',
   toolCommit:'75c5ef7badbd4e0298830a53460ec38aaf404c20',
