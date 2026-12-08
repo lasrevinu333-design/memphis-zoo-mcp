@@ -965,7 +965,7 @@
       {
         "path": "proposals/immutable-private-current-postgres-program.json",
         "mode": "100644",
-        "object_id": "d321d90a1b0121c8ed52cbadc01bd6c7f10da463"
+        "object_id": "9eeb26eec01f4965635c0239eb761ce3e04ae31a"
       },
       {
         "path": "proposals/immutable-private-owner-context.sql",
@@ -2823,6 +2823,11 @@
         "object_id": "e405ce00dbb82a5638f3115afada671d676b88a5"
       },
       {
+        "path": "release/installed-source/20261208_context_lookup_inverse.json",
+        "mode": "100644",
+        "object_id": "6afbe49519d4c6b89c4cbea59bcce38a66b791b4"
+      },
+      {
         "path": "release/installed-source/current429-rehearsal-inverse.json",
         "mode": "100644",
         "object_id": "a72279428346f2469af94c8dcadc56037ac9f63f"
@@ -4305,7 +4310,7 @@
       {
         "path": "scripts/build-immutable-postgres-program.mjs",
         "mode": "100644",
-        "object_id": "588be5910cb8e3ac1da172a6d7fc19b2bf986b15"
+        "object_id": "766db877c4e9fd1aee3d7d1ae8ae790eac87d990"
       },
       {
         "path": "scripts/build52-release-recovery-binding-database-tests.mjs",
@@ -4710,7 +4715,7 @@
       {
         "path": "scripts/current429-rehearsal-tests.mjs",
         "mode": "100644",
-        "object_id": "32e5cb140de1877bc30deae54031936ebcf4d7ec"
+        "object_id": "bd53d47d2372611713d26a2b25c3046cacb6b847"
       },
       {
         "path": "scripts/current429-vm-scratch.sh",
@@ -6260,7 +6265,7 @@
       {
         "path": "scripts/fixtures/rehearsal-shell-source.mjs",
         "mode": "100644",
-        "object_id": "c928a508571911ed4663257c5137aad913d4f70e"
+        "object_id": "85703780abd6dd3f2855e1add6c901c377f91966"
       },
       {
         "path": "scripts/fixtures/release-migration-original23-literal.txt",
@@ -7070,7 +7075,7 @@
       {
         "path": "scripts/immutable-catalog-guard-source.mjs",
         "mode": "100644",
-        "object_id": "fbd2892c808714ece3989e4497e2f2ca9e5dab73"
+        "object_id": "8fda6d55423ecb647b0cb08e4ab7fb6556b7867c"
       },
       {
         "path": "scripts/immutable-context-batch-source.mjs",
@@ -7105,7 +7110,7 @@
       {
         "path": "scripts/immutable-current-bounded-stage-tests.mjs",
         "mode": "100644",
-        "object_id": "a3791d8fd625d5eb07cff6d554ff1f050c69f041"
+        "object_id": "4422ddf621d3705125985edb89f2cf30e34ecb56"
       },
       {
         "path": "scripts/immutable-current-catalog-stability-source.mjs",
@@ -7190,7 +7195,7 @@
       {
         "path": "scripts/immutable-current-live-data-source.mjs",
         "mode": "100644",
-        "object_id": "bb15351a712550a10aa9f70ba5e0e9096679106e"
+        "object_id": "1f07fc717573cf7e22ece49a82780a7fdff83164"
       },
       {
         "path": "scripts/immutable-current-live-data-tests.mjs",
@@ -7263,6 +7268,11 @@
         "object_id": "a707b931a62af16b56c7d5e6944ee67ffa8ddf2d"
       },
       {
+        "path": "scripts/immutable-current429-check-evidence.mjs",
+        "mode": "100644",
+        "object_id": "739c5ef6306de97dee5a0c2261aa3c4bde837ad8"
+      },
+      {
         "path": "scripts/immutable-current429-realtime-types.mjs",
         "mode": "100644",
         "object_id": "7fef667f140b97416832c2c061b114f0f6471b56"
@@ -7270,7 +7280,7 @@
       {
         "path": "scripts/immutable-current429-recurring-receipt-source.mjs",
         "mode": "100644",
-        "object_id": "158669bf355da125fb24ac089beb56bf5c6bfc61"
+        "object_id": "1b6e9b506f1784228e463f1b8686bdaa803c8156"
       },
       {
         "path": "scripts/immutable-fresh-legacy-completion-check.mjs",
@@ -7370,7 +7380,7 @@
       {
         "path": "scripts/immutable-private-postgres-source.mjs",
         "mode": "100644",
-        "object_id": "f5282923cbbf9e8225fc7e995fa2e9cfed85761c"
+        "object_id": "303cbf5b16ba2791c3ffd28b5c72a8948d453ded"
       },
       {
         "path": "scripts/immutable-private-source-acl.mjs",
@@ -7400,12 +7410,12 @@
       {
         "path": "scripts/immutable-release-history-tests.mjs",
         "mode": "100644",
-        "object_id": "ecc687672ae8c8f1439fa9edff9e39600c542aa1"
+        "object_id": "86c2227c1b623b53b458829e825cd2d8be933a4e"
       },
       {
         "path": "scripts/immutable-request-contexts-pg-tests.py",
         "mode": "100644",
-        "object_id": "2624d1f606888d203dc79d5a4acad0bce5067047"
+        "object_id": "6a1e28ccda42df9c600314ee169bb67995f464cd"
       },
       {
         "path": "scripts/immutable-source-cache-tests.mjs",
@@ -8790,7 +8800,7 @@
       {
         "path": "scripts/private-backup-only-rehearsal-tests.mjs",
         "mode": "100644",
-        "object_id": "19a927002118a0291885b59a353506d07ea13eaf"
+        "object_id": "ef2e2c1591508e29494431ddc5c21c9b71dd5363"
       },
       {
         "path": "scripts/private-catalog-lease-runner-source.mjs",
@@ -9450,7 +9460,7 @@
       {
         "path": "scripts/run-official-local-storage-rehearsal.mjs",
         "mode": "100644",
-        "object_id": "6ca13a27cc9ededcf3da614cc6783a93d6671e02"
+        "object_id": "b5efa95893e903d82315cfb21cf66698d46f032d"
       },
       {
         "path": "scripts/run-private-backup-only-rehearsal.mjs",
@@ -14953,7 +14963,7 @@
         "object_id": "017e9f51b1e7e62fbf534830224101a49cfde99b"
       }
     ],
-    "authority_path_count": 2965,
+    "authority_path_count": 2967,
     "migration_path_count": 322,
     "generated_evidence_excluded_path": "release/integrated-backend-authority-evidence.json",
     "binding": "The executable cutover gate verifies one external Ed25519-signed release attestation, deterministically enumerates every tracked entry in its exact backend tree, rejects non-regular or symlink authority entries and forbidden index flags, compares every worktree byte sequence and mode with its exact tree blob and mode, and separately verifies this generated evidence file against the signed digest and exact tree blob."
