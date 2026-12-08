@@ -205,7 +205,7 @@
       {
         "path": ".github/workflows/production-backup-migration-rehearsal.yml",
         "mode": "100644",
-        "object_id": "b9062178533c0900f3797c44ef71c39a75e97acd"
+        "object_id": "e32fba4a5baf7a13c36bb8404de95986ddf6ec96"
       },
       {
         "path": ".github/workflows/production-database-credential-bridge.yml",
@@ -4375,7 +4375,7 @@
       {
         "path": "scripts/ci-workflow-contract-tests.mjs",
         "mode": "100644",
-        "object_id": "540ebccff8f4c79ffa8cf3920e29a6912783d7fb"
+        "object_id": "09002a6f2013805f76e28366d908030e8e74b788"
       },
       {
         "path": "scripts/city-work-orders-tests.mjs",
@@ -4680,17 +4680,17 @@
       {
         "path": "scripts/current428-rollback-target-tests.mjs",
         "mode": "100644",
-        "object_id": "f586a0be6060181568ac6732da85c89ea19143b9"
+        "object_id": "18fdff79745deef942a14e1d0e7f2d37e47db213"
       },
       {
         "path": "scripts/current428-rollback-target.mjs",
         "mode": "100644",
-        "object_id": "471789913f59eea5722129b6808d38694b4750cb"
+        "object_id": "73ef3a8235ef99e9f4b4118cb58073295e9cd77b"
       },
       {
         "path": "scripts/current429-forward-qualification-source.mjs",
         "mode": "100644",
-        "object_id": "1c7835ee8a7867d49715b20dd7bb060bc8e62407"
+        "object_id": "fd4aa340d4e78160216523278ba535521bfc4b0b"
       },
       {
         "path": "scripts/current429-forward-readback.mjs",
@@ -4700,12 +4700,12 @@
       {
         "path": "scripts/current429-ordinary-catalog-diagnostic.mjs",
         "mode": "100644",
-        "object_id": "c23db388fef513a709d6894873c1fc77784933eb"
+        "object_id": "68b381c5aae4179a8136b10447094be1e8510b54"
       },
       {
         "path": "scripts/current429-rehearsal-tests.mjs",
         "mode": "100644",
-        "object_id": "5e0ae94ab67c7afcdbae2a2b3f0fd6664a5cfe01"
+        "object_id": "32e5cb140de1877bc30deae54031936ebcf4d7ec"
       },
       {
         "path": "scripts/current429-vm-scratch.sh",
@@ -6255,7 +6255,7 @@
       {
         "path": "scripts/fixtures/rehearsal-shell-source.mjs",
         "mode": "100644",
-        "object_id": "83179a7a864d346dba7cbbc93bb71b1d584dd45b"
+        "object_id": "c928a508571911ed4663257c5137aad913d4f70e"
       },
       {
         "path": "scripts/fixtures/release-migration-original23-literal.txt",
@@ -7260,12 +7260,12 @@
       {
         "path": "scripts/immutable-current429-realtime-types.mjs",
         "mode": "100644",
-        "object_id": "49cd49a2dc993aa231e21f506232c61cec9c41b1"
+        "object_id": "7fef667f140b97416832c2c061b114f0f6471b56"
       },
       {
         "path": "scripts/immutable-current429-recurring-receipt-source.mjs",
         "mode": "100644",
-        "object_id": "2ed444d2df0822ed45b3f493ca44cc72155189a1"
+        "object_id": "158669bf355da125fb24ac089beb56bf5c6bfc61"
       },
       {
         "path": "scripts/immutable-fresh-legacy-completion-check.mjs",
@@ -8775,7 +8775,7 @@
       {
         "path": "scripts/prepare-backup-rehearsal-context.sh",
         "mode": "100644",
-        "object_id": "1b8b995ed2ed0a6d710efc4cdce5c3b3021e1ded"
+        "object_id": "c838443331dda4cb5c1414db1c2a9bfbad20f56a"
       },
       {
         "path": "scripts/prepare-isolated-restore-target.mjs",
@@ -8785,7 +8785,7 @@
       {
         "path": "scripts/private-backup-only-rehearsal-tests.mjs",
         "mode": "100644",
-        "object_id": "b83f7384a65fc701bd9f90874de66c24d8fda702"
+        "object_id": "19a927002118a0291885b59a353506d07ea13eaf"
       },
       {
         "path": "scripts/private-catalog-lease-runner-source.mjs",
@@ -9445,7 +9445,7 @@
       {
         "path": "scripts/run-official-local-storage-rehearsal.mjs",
         "mode": "100644",
-        "object_id": "8cd282793ce50b448f2925a2002f4e4696897377"
+        "object_id": "6ca13a27cc9ededcf3da614cc6783a93d6671e02"
       },
       {
         "path": "scripts/run-private-backup-only-rehearsal.mjs",
@@ -10855,7 +10855,7 @@
       {
         "path": "scripts/unified-backup-ci-source-successor-tests.mjs",
         "mode": "100644",
-        "object_id": "70f42bce2da7a11eae0a93d41f1ce14af96492bb"
+        "object_id": "545f38d668e9129e2798d264c689c7644da0a3c5"
       },
       {
         "path": "scripts/verified-visit-completion-integration-tests.mjs",
