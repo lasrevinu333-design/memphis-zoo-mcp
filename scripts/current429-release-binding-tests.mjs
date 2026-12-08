@@ -37,9 +37,10 @@ test('exact forward release requires the same rehearsed and applied catalog, led
   const bind=opts=>bindAppliedCurrent429({authorization,applied,candidateCommit,candidateTree,authenticatedRun,...opts});
   const accepted=bind();
   assert.equal(accepted.target_ledger_sha256, target.ledger_sha256);
-  // The two earlier backups have the same ledger but different dated work.
+  // The earlier backups have the same ledger but different dated work.
   // Neither archive can attest to the current production release.
   for (const [backup_run_id,archive_digest] of [
+    ['47698206266','fa2f8f53d8535e13c9be82d101a433cc44aaa4e9dcc0c3b49c0ed108fdc7a4ce'],
     ['46469424669','14d1aed54b83374d44f9c1a7de758625e0dcb6637be1d3142af04fccbdef7e62'],
     ['45645963579','f305655a56e2538b41a21293f76750c752ec063196cac452ad11d9fe9865c489'],
   ]) {
