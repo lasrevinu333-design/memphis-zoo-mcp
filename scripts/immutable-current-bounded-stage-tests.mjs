@@ -1,3 +1,4 @@
+import {removeCatalogGuard,extendCatalogGuard} from './immutable-catalog-guard-source.mjs';
 import test from 'node:test';
 import {extendContextBatch,removeContextBatch,removeContextBatchConsumer} from './immutable-context-batch-source.mjs';
 import assert from 'node:assert/strict';
@@ -222,7 +223,9 @@ test('noncanonical owner, encoding or business trigger never gains the grouped p
  }
 });
 
+const completeProgram=program;
 test('batch inverse recovers all original SQL, consumer and unaffected program bytes',()=>{
+ const program=removeCatalogGuard(completeProgram);
  const prior=removeContextBatch(program);
  assert.equal(sha(JSON.stringify(prior,null,2)+'\n'),'293066fa5a723776f34d2e89466f4207e3e7ebe36f8e3b7bf1f6677c52f944af');
  assert.deepEqual(extendContextBatch(prior),program);
@@ -244,4 +247,23 @@ test('batch inverse recovers all original SQL, consumer and unaffected program b
  assert.throws(()=>removeContextBatch(prior));
  assert.throws(()=>removeContextBatch(program,'caller'));
  assert.throws(()=>removeContextBatchConsumer(text,'caller'));
+});
+
+test('the guard successor changes one verifier and reconstitutes its exact predecessor',()=>{
+ const base=removeCatalogGuard(program);
+ assert.deepEqual(extendCatalogGuard(base),program);
+ assert.deepEqual(base.recipes,program.recipes);
+ assert.deepEqual(base.statements.slice(1),program.statements.slice(1));
+ const outside=s=>s.replace(/CREATE FUNCTION custodial_dr\.immutable_import_catalog_matches\([^]*?END \$catalog\$;/,'');
+ assert.equal(outside(base.statements[0].sql),outside(program.statements[0].sql));
+ for (const tag of ['l.granted','l.pid=pg_backend_pid()','expected<>64','FOR boundary IN 1..2 LOOP',"current_setting('track_counts')",'live_data IS NOT DISTINCT FROM expected_data']) {
+   const fault=structuredClone(program);const s=fault.statements[0];
+   const at=s.sql.indexOf('CREATE FUNCTION custodial_dr.immutable_import_catalog_matches(');
+   assert.ok(at>0&&s.sql.indexOf(tag,at)>at);
+   s.sql=s.sql.slice(0,at)+s.sql.slice(at).replace(tag,'false');s.sourceSha256=sha(s.sql);
+   assert.throws(()=>removeCatalogGuard(fault));
+ }
+ assert.throws(()=>removeCatalogGuard(base));
+ assert.throws(()=>extendCatalogGuard(program));
+ assert.throws(()=>removeCatalogGuard(program,'injected'));
 });

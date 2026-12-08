@@ -1,3 +1,4 @@
+import {removeCatalogGuard} from './immutable-catalog-guard-source.mjs';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
@@ -146,11 +147,13 @@ export function compileCurrent429RecurringReceiptSource() {
   // Bind both the whole previous program and the exact new staging restriction.
   // The recurring callback, guard profile, and finished-row proof stay identical.
   const {assertCurrent:checkProgram,...sourceProgram}=program;
-  const previousFirst=removeContextBatch(sourceProgram).statements[0];
+  const batchProgram=removeCatalogGuard(sourceProgram);
+  const previousFirst=removeContextBatch(batchProgram).statements[0];
   const appendGuard=sql=>appendProfile(sql,'$current_original_guard_cohort$',{
     identity:recipe.identity,definition_sha256:recipe.afterHash,security_definer:true,registry_identity:null,...metadata,
   });
   const guardSql=appendGuard(first.sql);
+  const batchGuardSql=appendGuard(batchProgram.statements[0].sql);
   const previousGuardSql=appendGuard(previousFirst.sql);
   const tableCheck="'public.weekly_schedule_lunch_documents'::regclass)";
   function installRecurring(sql) {
@@ -165,12 +168,14 @@ export function compileCurrent429RecurringReceiptSource() {
   assert.ok(historical,'Exact indexed deferred-original predecessor required.');
   assert.equal(sha(installRecurring(historical.statements[0].sql)),'01e7514e605d952ca4a42040943829e682351431234a17fba3d980af35985450');
   const installSql=installRecurring(last.sql);
-  assert.equal(sha(guardSql),'51b8eb524631c006927ee465235c2194184ac5540a30e5bebaec64ba2aa70b1d');
+  assert.equal(sha(guardSql),'2cf925ad0f0475f5f0913f1185bb8f6bc9562fb5ef261b22f7612b31cc77deaf');
+  assert.equal(sha(batchGuardSql),'51b8eb524631c006927ee465235c2194184ac5540a30e5bebaec64ba2aa70b1d');
   assert.equal(sha(previousGuardSql),'eca560db2a3e5aa3037c81d279e4e3fe90fa1904f0a6429562f3489988204bec');
   assert.equal(sha(installSql),'9d510a522289e899f83bad2948da6392cad659704034d712348b3e6b3d4f8460');
   const verifiedGuardSql=verifyDeferredReceipts(guardSql);
   const finishedInstallSql=bindFinishedRows(installSql);
-  assert.equal(sha(verifiedGuardSql),'edbcaa28d740b7293e9be02a3ea214e792c116d5b2f78ea851b814066ee3ce61');
+  assert.equal(sha(verifiedGuardSql),'5693ac31253a7818e25ee62e3a354084a21892a7cb1d05734af63176c0499e24');
+  assert.equal(sha(verifyDeferredReceipts(batchGuardSql)),'edbcaa28d740b7293e9be02a3ea214e792c116d5b2f78ea851b814066ee3ce61');
   assert.equal(sha(verifyDeferredReceipts(previousGuardSql)),'134407f558ccba32438572f9be659c0ef31962b89dd9fb9d8fcde46d92424d91');
   assert.equal(sha(finishedInstallSql),'ec9012a6a8eab1330aa7d2686addf95afb70c18cfc6986fe2606da5bd2733256');
   // The Manager push installer authenticates the ordinary matcher's pg_proc body.

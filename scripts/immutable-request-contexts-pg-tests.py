@@ -12,15 +12,26 @@ candidatefile=d/'proposals/immutable-private-current-postgres-program.json'
 invfile=d/'release/installed-source/20261207_current_scalar_codec_inverse.json'
 candidate=json.loads(candidatefile.read_bytes())
 inverse=json.loads(invfile.read_bytes())
-assert sha(candidatefile.read_bytes())=='b67ff14edf3bd7f132384a4dfc6428a4f8b87b9ef61c3d38047a4943033e18b8'
+assert sha(candidatefile.read_bytes())=='827f5d5b83bec950a7a65fedb05cb5a3746491fa3c7a40c20ffc97b93045890c'
+guardbytes=(d/'release/installed-source/20261207_direct_catalog_guard_inverse.json').read_bytes()
+assert sha(guardbytes)=='63133f5d94faab43a0333baeeb444ab17a4c36513fc7f7afe8756d433781f016'
+guardproof=json.loads(guardbytes)
+current=candidate['statements'][0]['sql']
+assert sha(current)==candidate['statements'][0]['sourceSha256']==guardproof['currentSha256']
+staged=current
+for part in reversed(guardproof['hunks']):
+ assert staged.count(part['after'])==1
+ staged=staged.replace(part['after'],part['before'])
+assert sha(staged)==guardproof['previousSha256']
+candidate['statements'][0].update(sql=staged,sourceSha256=sha(staged))
+assert sha(serial(candidate))=='b67ff14edf3bd7f132384a4dfc6428a4f8b87b9ef61c3d38047a4943033e18b8'
 batchfile=d/'release/installed-source/20261207_context_batch_statement_inverse.json'
 batchbytes=batchfile.read_bytes()
 assert sha(batchbytes)=='abe99f5134a7ce8345f8d46e910808f6a4054af4bac6d87f21f19a511bdb689d'
 batchproof=json.loads(batchbytes)
 assert sha(invfile.read_bytes())=='2f82bec72e6730f8a3a885b223deb905de714db33a2175e9a4f15bfc05628dc9'
-current=candidate['statements'][0]['sql']
-assert sha(current)==candidate['statements'][0]['sourceSha256']==batchproof['currentSha256']
-old=current
+assert sha(staged)==candidate['statements'][0]['sourceSha256']==batchproof['currentSha256']
+old=staged
 for h in reversed(batchproof['hunks']):
  assert old.count(h['after'])==1
  old=old.replace(h['after'],h['before'])
@@ -79,7 +90,7 @@ insert into public.inputs select row_number() over(order by backend_pid,transact
 """+part(old,'CREATE TABLE custodial_dr.immutable_private_import_context(','CREATE FUNCTION custodial_dr.begin_immutable_private_import(')+"""
 revoke all on function custodial_dr.immutable_import_context_source_immutable() from public;
 create trigger custodial_disaster_restore_mutation_fence before insert or update or delete or truncate on custodial_leadership_private.request_contexts for each statement execute function custodial_dr.guard_application_mutation();
-"""+part(old,'CREATE FUNCTION custodial_dr.immutable_import_text_projection(', 'CREATE FUNCTION custodial_dr.immutable_import_matches_ordinary_staged(')+part(old,'CREATE FUNCTION custodial_dr.immutable_import_lock_catalogs()', 'DO $catalog_acl$')
+"""+part(old,'CREATE FUNCTION custodial_dr.immutable_import_text_projection(', 'CREATE FUNCTION custodial_dr.immutable_import_matches_ordinary_staged(')+part(current,'CREATE FUNCTION custodial_dr.immutable_import_lock_catalogs()', 'DO $catalog_acl$')
 # Container is new and tmpfs-only. The fixture's synthetic context is created
 # for this transaction, from the actual locked catalog, inventory and control.
 def experiment(label,sql,n,variant,challenge,stride=128):
