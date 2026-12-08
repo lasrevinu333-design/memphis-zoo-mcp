@@ -1949,7 +1949,7 @@
       {
         "path": "release/schema-alignment-input.json",
         "mode": "100644",
-        "object_id": "9fb35b634891e9fc1c9a8867f5e785fdbd369a21"
+        "object_id": "bceb2e867ed44ba45b1d08c84953eea68b2cca0f"
       },
       {
         "path": "release/schema-evidence/EIGHT_ACTIVE302_EXACT_CAPTURE_SOURCE_F85E.mjs",
@@ -3204,12 +3204,12 @@
       {
         "path": "scripts/current429-release-binding-tests.mjs",
         "mode": "100644",
-        "object_id": "c61b49ecd996b087711e7829dc6ccc0aff88fd2e"
+        "object_id": "8a6d2d8cba5ea7a60ff15f80ce55fe93c277766c"
       },
       {
         "path": "scripts/current429-release-binding.mjs",
         "mode": "100644",
-        "object_id": "9a56208e428cde7104bebb988cd246fd80785cfa"
+        "object_id": "3280316fb28ac764863bd6c6728573468fe1949c"
       },
       {
         "path": "scripts/custodial-atomic-commit-database-tests.mjs",
