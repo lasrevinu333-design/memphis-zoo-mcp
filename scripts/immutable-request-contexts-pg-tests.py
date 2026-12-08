@@ -12,11 +12,21 @@ candidatefile=d/'proposals/immutable-private-current-postgres-program.json'
 invfile=d/'release/installed-source/20261207_current_scalar_codec_inverse.json'
 candidate=json.loads(candidatefile.read_bytes())
 inverse=json.loads(invfile.read_bytes())
-assert sha(candidatefile.read_bytes())=='293066fa5a723776f34d2e89466f4207e3e7ebe36f8e3b7bf1f6677c52f944af'
+assert sha(candidatefile.read_bytes())=='b67ff14edf3bd7f132384a4dfc6428a4f8b87b9ef61c3d38047a4943033e18b8'
+batchfile=d/'release/installed-source/20261207_context_batch_statement_inverse.json'
+batchbytes=batchfile.read_bytes()
+assert sha(batchbytes)=='abe99f5134a7ce8345f8d46e910808f6a4054af4bac6d87f21f19a511bdb689d'
+batchproof=json.loads(batchbytes)
 assert sha(invfile.read_bytes())=='2f82bec72e6730f8a3a885b223deb905de714db33a2175e9a4f15bfc05628dc9'
 current=candidate['statements'][0]['sql']
-assert sha(current)==inverse['currentStatementSha256']
+assert sha(current)==candidate['statements'][0]['sourceSha256']==batchproof['currentSha256']
 old=current
+for h in reversed(batchproof['hunks']):
+ assert old.count(h['after'])==1
+ old=old.replace(h['after'],h['before'])
+assert sha(old)==batchproof['previousSha256']==inverse['currentStatementSha256']
+candidate['statements'][0].update(sql=old,sourceSha256=sha(old))
+assert sha(serial(candidate))=='293066fa5a723776f34d2e89466f4207e3e7ebe36f8e3b7bf1f6677c52f944af'
 for h in reversed(inverse['hunks']):
  assert old.count(h['after'])==1
  old=old.replace(h['after'],h['before'])
@@ -72,7 +82,8 @@ create trigger custodial_disaster_restore_mutation_fence before insert or update
 """+part(old,'CREATE FUNCTION custodial_dr.immutable_import_text_projection(', 'CREATE FUNCTION custodial_dr.immutable_import_matches_ordinary_staged(')+part(old,'CREATE FUNCTION custodial_dr.immutable_import_lock_catalogs()', 'DO $catalog_acl$')
 # Container is new and tmpfs-only. The fixture's synthetic context is created
 # for this transaction, from the actual locked catalog, inventory and control.
-def experiment(label,sql,n,variant,challenge):
+def experiment(label,sql,n,variant,challenge,stride=128):
+ assert stride==128 or (stride==1024 and sql==current and variant=='canonical')
  defs=''.join(fn(sql,name) for name in ['stage_immutable_ordinary_rows','insert_staged_immutable_ordinary_table','finish_immutable_private_import'])
  pre='begin;\n'+defs
  if variant=='settings':pre+="set local timezone='America/Chicago';\n"
@@ -105,6 +116,24 @@ begin
   'authority_generation',ctx.authority_generation::text,'archive_digest',ctx.archive_digest);
  perform custodial_dr.immutable_import_assert_context();
  select i.raw into raw from public.inputs i where ordinal=1;
+ if __BATCH_CHALLENGE__ then
+  -- Rejection must come from the precise bound, before row parsing or ordinal checks.
+  for ordinal_value in 1..4 loop
+   inp:=case ordinal_value
+    when 1 then array_fill(raw,ARRAY[1025])
+    when 2 then array_fill(repeat('X',512),ARRAY[1023])||array[repeat('X',513)]
+    when 3 then array[repeat('A',65537)]
+    else array_fill(repeat('X',256),ARRAY[256])||array['X'] end;
+   begin
+    perform custodial_dr.stage_immutable_ordinary_rows(
+      case when ordinal_value=4 then 'public' else 'custodial_leadership_private' end,
+      case when ordinal_value=4 then 'fallback_case' else 'request_contexts' end,1,inp,witness);
+    raise exception 'out-of-bounds batch admitted';
+   exception when raise_exception then
+    if sqlerrm<>'Bounded original batch staging refused' then raise;end if;
+   end;
+  end loop;
+ end if;
  if __CHALLENGE__ then
   foreach bad in array array[null,'{}','[]','null','{',
     replace(raw,'"backend_pid" : "0"','"backend_pid" : "00"'),
@@ -145,8 +174,8 @@ begin
  if (select custodial_dr.immutable_import_text_projection(t) from public.fallback_case t) is distinct from raw_fallback then raise exception 'fallback mismatch';end if;
  calls_before:=coalesce(pg_stat_get_xact_function_calls('custodial_dr.immutable_import_text_record(anyelement,text)'::regprocedure),0);
  started:=clock_timestamp();
- for ordinal_value in 1..n by 128 loop
-  select array_agg(i.raw order by i.ordinal) into inp from public.inputs i where i.ordinal between ordinal_value and least(ordinal_value+127,n);
+ for ordinal_value in 1..n by __STRIDE__ loop
+  select array_agg(i.raw order by i.ordinal) into inp from public.inputs i where i.ordinal between ordinal_value and least(ordinal_value+__STRIDE__-1,n);
   if custodial_dr.stage_immutable_ordinary_rows('custodial_leadership_private','request_contexts',ordinal_value,inp,witness) is distinct from witness then raise exception 'stage witness mismatch';end if;
  end loop;
  staged:=round(extract(epoch from clock_timestamp()-started)*1000,2);
@@ -179,13 +208,15 @@ begin
  assertions:=pg_stat_get_xact_function_calls('custodial_dr.immutable_import_assert_context()'::regprocedure);
  if __FAST__ and calls_after-calls_before>=n then raise exception 'canonical path not reached: %',calls_after-calls_before;end if;
  if not __FAST__ and calls_after-calls_before<n*4 then raise exception 'fallback path not reached: %',calls_after-calls_before;end if;
- insert into pg_temp.results values('__LABEL__',ceil(n/128.0),n,rejected,calls_after-calls_before,projected,assertions,staged,inserted,finished);
+ insert into pg_temp.results values('__LABEL__',ceil(n/__STRIDE__.0),n,rejected,calls_after-calls_before,projected,assertions,staged,inserted,finished);
 end $fixture$;
 select row_to_json(r) from pg_temp.results r;
 rollback;
 """
+ pre=pre.replace('__STRIDE__',str(stride)).replace('__BATCH_CHALLENGE__',str(stride==1024).lower())
  return pre.replace('__LABEL__',label).replace('__N__',str(n)).replace('__CHALLENGE__',str(challenge).lower()).replace('__FAST__',str(label.startswith('new') and variant=='canonical').lower())
 setup=ddl+experiment('new_smoke',current,128,'canonical',True)+experiment('new_typmod',current,4,'typmod',False)+experiment('new_timezone',current,4,'settings',False)+experiment('new_trigger',current,4,'extra_trigger',False)+experiment('base',old,1024,'canonical',True)+experiment('new',current,1024,'canonical',True)+experiment('new_scale',current,4096,'canonical',False)
+setup+=experiment('new_grouped',current,2048,'canonical',True,1024)
 shell="""set -euo pipefail
 initdb -D /fixture/db -U postgres -A trust --no-locale --encoding=UTF8 >/dev/null
 pg_ctl -D /fixture/db -l /fixture/server.log -o "-c listen_addresses='' -c unix_socket_directories=/fixture -c shared_preload_libraries=''" -w start >/dev/null
@@ -195,6 +226,7 @@ psql -h /fixture -U postgres -d postgres -XAtq -v ON_ERROR_STOP=1
 p=subprocess.run(['docker','run','-i','--pull=never','--rm','--network','none','--read-only','--user','100:101','--tmpfs','/fixture:rw,mode=0700,uid=100,gid=101','--tmpfs','/tmp:rw,mode=1777','--memory','512m','--cpus','1','--pids-limit','96','--entrypoint','/bin/bash','supabase/postgres@sha256:fbf77524fc188126c1775fd2d2e54040bde295438a3e6f07936f3c39e6f688ed','-c',shell],input=setup,text=True,capture_output=True,timeout=180)
 if p.returncode:raise SystemExit(p.stderr[:3500])
 results=[json.loads(s) for s in p.stdout.splitlines() if s.strip()]
-assert len(results)==7
-receipt={'scope':'Synthetic PG17 tmpfs test. Actual immutable functions for staging, set insert, finish, context, catalog and owner. Synthetic manifest, target, fixtures and application trigger. No archive, live data, VM, signature or release acceptance.','program_sha256':sha(candidatefile.read_bytes()),'inverse_sha256':sha(invfile.read_bytes()),'rows_and_witnesses_match':True,'results':results}
+assert len(results)==8
+assert results[-1]['label']=='new_grouped' and results[-1]['steps']==2 and results[-1]['bad_rows']==15
+receipt={'scope':'Synthetic PG17 tmpfs test. Actual immutable functions for staging, set insert, finish, context, catalog and owner. Synthetic manifest, target, fixtures and application trigger. No archive, live data, VM, signature or release acceptance.','program_sha256':sha(candidatefile.read_bytes()),'inverse_sha256':sha(invfile.read_bytes()),'batch_inverse_sha256':sha(batchbytes),'rows_and_witnesses_match':True,'results':results}
 print(serial(receipt))

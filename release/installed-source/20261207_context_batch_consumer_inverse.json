@@ -1,0 +1,22 @@
+{
+  "previousSha256": "77fef76a6c2d59b2195f5ac930e9fc4de01a1189ac943cea15faf42ada692715",
+  "currentSha256": "d1ff09c1cb16f616702c04f275863800c57f57b46b975fa87dd308bb2e3a5875",
+  "hunks": [
+    {
+      "before": "  finally{if(batchInput)batchInput.destroy();else if(input)input.close();data.stream.destroy();guard?.destroy();",
+      "after": "  finally{if(batchInput)batchInput.destroy();else if(input)input.close();data.stream.destroy();\n    // A failed consumer may leave buffered UTF-8 data after the writable side\n    // finishes. Signal that failure so the pipeline can settle before close.\n    guard?.destroy(batchInput&&settled&&firstFailure instanceof Error?firstFailure:undefined);"
+    },
+    {
+      "before": "      let pending=[],pendingBytes=0,firstOrdinal=1;",
+      "after": "      // Same authenticated reader, byte limits per yield, ordinal checks and final INSERT.\n      // Coalesce only decoded rows of the current transient manager context table.\n      const coalesceContexts=table.schema_name==='custodial_leadership_private'&&table.table_name==='request_contexts'\n        &&table.data_encoding==='postgres-text-columns-line.v2'&&!cohort;\n      let pending=[],pendingBytes=0,firstOrdinal=1;"
+    },
+    {
+      "before": "            if(pendingBytes+bytes>65536)await flush();",
+      "after": "            if(coalesceContexts?(pending.length>=1024||pendingBytes+bytes>524288):pendingBytes+bytes>65536)await flush();"
+    },
+    {
+      "before": "        await flush();sameSource(verifiedArchive,original);\n      }\n    }else{",
+      "after": "        if(!coalesceContexts)await flush();\n        sameSource(verifiedArchive,original);\n      }\n      if(coalesceContexts){sameSource(verifiedArchive,original);await flush();sameSource(verifiedArchive,original);}\n    }else{"
+    }
+  ]
+}

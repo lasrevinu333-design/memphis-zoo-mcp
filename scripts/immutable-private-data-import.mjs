@@ -691,6 +691,10 @@ async function consumeVerifiedOrdinaryTable(verifiedArchive,original,selected,mu
       // Decode only the owning reader's frozen dense yields. Each bounded
       // SQL effect checks the original witness and full context before and
       // after staging, without changing the final table/cohort INSERT.
+      // Same authenticated reader, byte limits per yield, ordinal checks and final INSERT.
+      // Coalesce only decoded rows of the current transient manager context table.
+      const coalesceContexts=table.schema_name==='custodial_leadership_private'&&table.table_name==='request_contexts'
+        &&table.data_encoding==='postgres-text-columns-line.v2'&&!cohort;
       let pending=[],pendingBytes=0,firstOrdinal=1;
       const flush=async()=>{
         if(!pending.length)return;
@@ -713,14 +717,16 @@ async function consumeVerifiedOrdinaryTable(verifiedArchive,original,selected,mu
             await mutate('select custodial_dr.stage_immutable_ordinary_row($1::text,$2::text,$3::text,$4::jsonb) as context',
               [table.schema_name,table.table_name,raw]);sameSource(verifiedArchive,original);
           }else{
-            if(pendingBytes+bytes>65536)await flush();
+            if(coalesceContexts?(pending.length>=1024||pendingBytes+bytes>524288):pendingBytes+bytes>65536)await flush();
             if(!pending.length)firstOrdinal=count+1;
             pending.push(raw);pendingBytes+=bytes;
           }
           count++;
         }
-        await flush();sameSource(verifiedArchive,original);
+        if(!coalesceContexts)await flush();
+        sameSource(verifiedArchive,original);
       }
+      if(coalesceContexts){sameSource(verifiedArchive,original);await flush();sameSource(verifiedArchive,original);}
     }else{
     for await(const line of input){
       sameSource(verifiedArchive,original);
@@ -768,7 +774,10 @@ async function consumeVerifiedOrdinaryTable(verifiedArchive,original,selected,mu
     observeOrdinary('BODY_COMPLETE');
     return count;
   }catch(error){firstFailure=error;if(cohort)cohort.refused=true;throw error;}
-  finally{if(batchInput)batchInput.destroy();else if(input)input.close();data.stream.destroy();guard?.destroy();
+  finally{if(batchInput)batchInput.destroy();else if(input)input.close();data.stream.destroy();
+    // A failed consumer may leave buffered UTF-8 data after the writable side
+    // finishes. Signal that failure so the pipeline can settle before close.
+    guard?.destroy(batchInput&&settled&&firstFailure instanceof Error?firstFailure:undefined);
     if(sourceOnlyEmpty||batchInput){
       // Lost source custody refuses success, but MUST NOT skip either cleanup
       // await. Preserve the primary refusal and any literal close failures.

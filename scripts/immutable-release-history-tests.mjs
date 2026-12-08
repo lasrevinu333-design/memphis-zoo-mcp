@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs';
 import {selectOriginalDeployedReleaseRow} from './immutable-private-source-bootstrap.mjs';
 import {postgresTextColumnsLineEncoding,postgresJsonTextLineEncoding} from './disaster-recovery-archive.mjs';
 import {originalRowsMetadataDiagnostics} from './run-private-backup-only-rehearsal.mjs';
+import {removeContextBatch} from './immutable-context-batch-source.mjs';
 import {extendCurrentScalarCodec,removeCurrentScalarCodec,extendCurrentFinishCodec,removeCurrentFinishCodec,extendCurrentFinishReleaseHistoryCount,removeCurrentFinishReleaseHistoryCount} from './immutable-current-live-data-source.mjs';
 const columns=[{name:'release_id',data_type:'text'},{name:'status',data_type:'text'},
   {name:'backend_commit',data_type:'text'},{name:'details_json',data_type:'jsonb'},{name:'deployed_at',data_type:'timestamp with time zone'}];
@@ -92,7 +93,7 @@ test('final verification retains the complete authenticated predecessor and ever
 });
 
 test('canonical request context optimization preserves exact ordinary guards, multiset checks and predecessor',()=>{
-  const current=JSON.parse(readFileSync(new URL('../proposals/immutable-private-current-postgres-program.json',import.meta.url)));
+  const current=removeContextBatch(JSON.parse(readFileSync(new URL('../proposals/immutable-private-current-postgres-program.json',import.meta.url))));
   const prior=removeCurrentScalarCodec(current);
   assert.deepEqual(extendCurrentScalarCodec(prior),current);
   assert.deepEqual(prior.statements.slice(1),current.statements.slice(1));

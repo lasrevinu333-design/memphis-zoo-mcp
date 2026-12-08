@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {removeContextBatch} from './immutable-context-batch-source.mjs';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 
@@ -53,6 +54,11 @@ export function extendCurrentScalarCodec(program) {
 }
 
 export function removeCurrentScalarCodec(program) {
+  if (program.statements[0].sql.includes('-- Keep each authenticated yield intact. Only request_contexts may collect')) {
+    const withIndex = projectDeferredOriginalIndex(program, false);
+    const predecessor = removeContextBatch(withIndex ?? program);
+    program = withIndex ? projectDeferredOriginalIndex(predecessor, true) : predecessor;
+  }
   return program.statements[0].sql.includes(scalarCodecMarker)
     ? transform(program, true, scalarCodecInverse())
     : program;

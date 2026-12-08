@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {removeContextBatchConsumer} from '../immutable-context-batch-source.mjs';
 import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {beforeDecember7Schedule,compactInspectionWorkflow} from './rehearsal-shell-source.mjs';
@@ -17,6 +18,9 @@ assert.equal(sha(budgetBytes),'bc0a93c8b265e3d26b4f8e1cecc47e3a2bc9269746408f5e1
 const revisions=[JSON.parse(budgetBytes).files, JSON.parse(batchBytes).files, JSON.parse(keyedBytes).files, JSON.parse(packetBytes).files, JSON.parse(bytes).files];
 
 export function beforeOrdinaryCatalogDiagnostic(name, source) {
+  if (name==='scripts/immutable-private-data-import.mjs' && sha(source)==='d1ff09c1cb16f616702c04f275863800c57f57b46b975fa87dd308bb2e3a5875') {
+    source=removeContextBatchConsumer(source);
+  }
   if (name==='.github/workflows/production-backup-migration-rehearsal.yml' || name==='scripts/run-official-local-storage-rehearsal.mjs') source=beforeDecember7Schedule(source);
   if(name==='.github/workflows/production-backup-migration-rehearsal.yml' && sha(source)==='b169aa4268b72fddfb6fa51b6f6fccc4817e9dd2276a6e4785f4f6dab4de38bd') source=compactInspectionWorkflow(source);
   for (const files of revisions) {

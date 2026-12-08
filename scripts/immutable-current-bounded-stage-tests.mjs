@@ -1,4 +1,5 @@
 import test from 'node:test';
+import {extendContextBatch,removeContextBatch,removeContextBatchConsumer} from './immutable-context-batch-source.mjs';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
@@ -27,12 +28,13 @@ const guard=()=>({oid:'501',name:'custodial_disaster_restore_mutation_fence',fun
  argument_count:0,arguments_hex:'',when_expression:null,columns:'',constraint_oid:'0',deferrable:false,initially_deferred:false,parent_oid:'0',old_table:null,new_table:null});
 function fixture(options={}){
  const raws=options.raws??[raw(1),raw(2),raw(3)];
- const table={schema_name:options.schema??'public',table_name:'unit_bounded_originals',row_count:String(options.count??raws.length),
+ const table={schema_name:options.schema??'public',table_name:options.name??'unit_bounded_originals',row_count:String(options.count??raws.length),
   columns:[{name:'id',data_type:'bigint',generated:'',identity:''},{name:'payload',data_type:'json',generated:'',identity:''},
    {name:'nullable',data_type:'text',generated:'',identity:''}],primary_key:[],data_file:'database/unit.jsonl',
   data_encoding:options.encoding??'postgres-text-columns-line.v2'};
  const original={selection:{databaseTables:[table]}},archive={},effects=[];let live=true,eof=false,closedCount=0,order;
- const sameSource=()=>{if(!live)throw Error('UNIT_SOURCE_WITHDRAWN');};
+ let sourceChecks=0;
+ const sameSource=()=>{if(options.midGroup&&++sourceChecks===60)live=false;if(!live)throw Error('UNIT_SOURCE_WITHDRAWN');};
  const context=async()=>{sameSource();if(options.contextFailure&&eof)throw Error('UNIT_CONTEXT_WITHDRAWN');};
  const bytes=Buffer.from(raws.map(r=>JSON.stringify(r)+'\n').join(''));
  const chunks=options.chunkSize?Array.from({length:Math.ceil(bytes.length/options.chunkSize)},(_,i)=>bytes.subarray(i*options.chunkSize,(i+1)*options.chunkSize)):[bytes];
@@ -41,9 +43,11 @@ function fixture(options={}){
   createRestoreRowLineBatchDecoder:archiveApi.createRestoreRowLineBatchDecoder,
   readVerifiedImmutableArchiveOwnerProfile:()=>options.owner??{id:'immutable-private-current-postgres',actor:'postgres'},
   openVerifiedRestoreTableData:()=>{
-   const stream=Readable.from(chunks),verified=new Promise((resolve,reject)=>stream.once('end',()=>{
+   const stream=Readable.from(chunks),verified=new Promise((resolve,reject)=>{
+    stream.once('close',()=>{if(!eof)reject(Error('UNIT_PREMATURE_CLOSE'));});
+    stream.once('end',()=>{
     eof=true;if(options.eofFailure)reject(Error('UNIT_BAD_EOF'));else resolve({data_file:table.data_file,bytes:bytes.length,sha256:'a'.repeat(64)});
-   }));verified.catch(()=>{});
+   });});verified.catch(()=>{});
    return {table,stream,verified,async close(){closedCount++;if(options.closeFailure)throw Error('UNIT_CLOSE_FAILED');}};
   }},types,isDeepStrictEqual,recordImmutableFreshFailure,recordImmutableFreshProgress,createHash);
  const sql=async statement=>statement.includes('as foreign_keys')?{rowCount:1,rows:[{schema_name:table.schema_name,table_name:table.table_name,
@@ -162,4 +166,82 @@ test('actual consumer reports only closed relation hashes and phases; observer f
   console.error=()=>{throw Error('UNIT_OBSERVER_FAILURE');};const next=fixture();await next.plan();assert.equal(await next.consume(),3);assert.equal(next.closed,1);
   const closing=fixture({closeFailure:true});await closing.plan();await assert.rejects(closing.consume());assert.equal(closing.closed,1);
  }finally{console.error=error;keys.forEach((k,i)=>{if(saved[i]===undefined)delete process.env[k];else process.env[k]=saved[i];});}
+});
+
+// Exercise the shipping consumer with the same authenticated source and codec ports.
+const spec={schema:'custodial_leadership_private',name:'request_contexts',triggers:[]};
+const stageCalls=f=>f.effects.filter(x=>x.statement.includes('stage_immutable_ordinary_row'));
+const finalCalls=f=>f.effects.filter(x=>x.statement.includes('insert_staged_immutable_ordinary_table'));
+const rawList=(n,chars=0)=>Array.from({length:n},(_,i)=>chars?JSON.stringify({id:String(i),payload:'🍂'.repeat(chars),nullable:'Z'}):raw(i));
+async function verify(options,limit,rows){
+ const f=fixture(options);await f.plan();assert.equal(await f.consume(),options.raws.length);assert.equal(f.closed,1);
+ const all=stageCalls(f);let idx=0;
+ for(const e of all){
+  if(e.statement.includes('stage_immutable_ordinary_rows(')){
+   assert.equal(e.args[2],String(idx+1));assert.ok(e.args[3].length<=rows);
+   assert.ok(e.args[3].reduce((n,s)=>n+Buffer.byteLength(s),0)<=limit);
+   for(const r of e.args[3]){assert.ok(Buffer.byteLength(r)<=65536);assert.equal(r,options.raws[idx++]);}
+  }else{assert.ok(Buffer.byteLength(e.args[2])>65536);assert.equal(e.args[2],options.raws[idx++]);}
+ }
+ assert.equal(idx,options.raws.length);assert.equal(finalCalls(f).length,1);assert.equal(f.effects.at(-1),finalCalls(f)[0]);return all;
+}
+for(const chunkSize of [71,8192,65536])test('ordinals, split UTF-8, no losses, fixed count cap at '+chunkSize,async()=>{
+ const a=await verify({...spec,raws:rawList(3073),chunkSize},524288,1024);
+ assert.deepEqual(a.map(x=>x.args[3].length),[1024,1024,1024,1]);
+});
+test('byte limit wins before count limit',async()=>{const a=await verify({...spec,raws:rawList(1100,325),chunkSize:4093},524288,1024);assert.equal(a.length,3);});
+test('oversize row preserves ordered scalar fallback',async()=>{
+ const a=await verify({...spec,raws:[raw(0),...rawList(1,20000),raw(2)],chunkSize:1023},524288,1024);assert.equal(a.length,3);assert.match(a[1].statement,/stage_immutable_ordinary_row\(/);
+});
+for(const options of [{schema:'public'},{name:'unrelated_table'}])test('cap unchanged for '+JSON.stringify(options),async()=>{
+ const a=await verify({...spec,...options,raws:rawList(2000),chunkSize:16384},65536,65536);assert.ok(a.length>10);
+});
+for(const key of ['eofFailure','contextFailure','withdrawAtStage','lostResult','midGroup','tooMany','tooFew'])test('refuse without final insert or replay '+key,async()=>{
+ const f=fixture({...spec,raws:rawList(1201),chunkSize:1100,[key]:true,count:key==='tooMany'?1200:key==='tooFew'?1202:1201});
+ await f.plan();await assert.rejects(f.consume());assert.equal(f.closed,1);assert.equal(finalCalls(f).length,0);
+ if(key==='midGroup')assert.equal(stageCalls(f).length,0);const prior=f.effects.length;await assert.rejects(f.consume());assert.equal(f.effects.length,prior);
+});
+
+test('exact batch limits accept 512 KiB, retain the next row, and count decoded UTF-8 bytes',async()=>{
+ const row=n=>JSON.stringify({id:String(n),payload:'Ω'.repeat(30000),nullable:''});
+ const padded=n=>{const str=row(n);return str.replace('"nullable":""','"nullable":"'+'x'.repeat(65536-Buffer.byteLength(str))+'"');};
+ const raws=[...Array.from({length:8},(_,i)=>padded(i)),raw(9)];
+ assert.equal(Buffer.byteLength(raws[0]),65536);
+ const calls=await verify({...spec,raws,chunkSize:6143},524288,1024);
+ assert.deepEqual(calls.map(x=>x.args[3].length),[8,1]);
+});
+
+test('noncanonical owner, encoding or business trigger never gains the grouped path',async()=>{
+ for(const options of [
+   {owner:{id:'immutable-private-legacy-supabase-admin',actor:'supabase_admin'}},
+   {encoding:'postgres-json-text-line.v1'}, {triggers:[{...guard(),name:'business_effect'}]}
+ ]){
+  const f=fixture({...spec,...options,raws:rawList(4),chunkSize:83});await f.plan();assert.equal(await f.consume(),4);
+  assert.equal(f.effects.some(e=>e.statement.includes('stage_immutable_ordinary_rows(')),false);
+  assert.equal(f.closed,1);
+ }
+});
+
+test('batch inverse recovers all original SQL, consumer and unaffected program bytes',()=>{
+ const prior=removeContextBatch(program);
+ assert.equal(sha(JSON.stringify(prior,null,2)+'\n'),'293066fa5a723776f34d2e89466f4207e3e7ebe36f8e3b7bf1f6677c52f944af');
+ assert.deepEqual(extendContextBatch(prior),program);
+ assert.deepEqual(prior.recipes,program.recipes);
+ assert.deepEqual(prior.statements.slice(1),program.statements.slice(1));
+ const withoutBatch=sql=>sql.replace(/-- Current postgres bounded staging only;[^]*?END \$fn\$;/,'');
+ assert.equal(withoutBatch(program.statements[0].sql),withoutBatch(prior.statements[0].sql));
+ assert.equal(sha(removeContextBatchConsumer(text)),'77fef76a6c2d59b2195f5ac930e9fc4de01a1189ac943cea15faf42ada692715');
+ assert.throws(()=>removeContextBatchConsumer(text.replace('pending.length>=1024','false')));
+ assert.throws(()=>removeContextBatchConsumer(text.replace('pendingBytes+bytes>524288','false')));
+ assert.throws(()=>removeContextBatchConsumer(text.replace('batchInput&&settled&&firstFailure instanceof Error','false')));
+ for(const term of ['batch_count>1024','sum(octet_length(r))>524288','max(octet_length(r))>65536','first_ordinal<>prior_last+1']){
+  const changed=structuredClone(program);const first=changed.statements[0];
+  first.sql=first.sql.replace(term,'false');assert.notEqual(first.sql,program.statements[0].sql);
+  first.sourceSha256=sha(first.sql);
+  assert.throws(()=>removeContextBatch(changed));
+ }
+ assert.throws(()=>extendContextBatch(program));
+ assert.throws(()=>removeContextBatch(prior));
+ assert.throws(()=>removeContextBatch(program,'caller'));
+ assert.throws(()=>removeContextBatchConsumer(text,'caller'));
 });

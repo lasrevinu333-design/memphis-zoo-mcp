@@ -1,0 +1,14 @@
+{
+  "previousSha256": "8988b54bb3d0ee1fb17b47b279ff692996cf4f877ef813f1de7c70dd8a7c2a77",
+  "currentSha256": "7d63f61f9428b0b86707bac517515a78432a8c451e4f8a56513248b9ac5eed1f",
+  "hunks": [
+    {
+      "before": "-- Uses the existing authenticated reader's64KiB chunk ceiling. All original",
+      "after": "-- Keep each authenticated yield intact. Only request_contexts may collect\n-- up to 1,024 decoded rows and 512 KiB from successive yields. All original"
+    },
+    {
+      "before": "  OR (SELECT sum(octet_length(r)) FROM unnest(original_rows_utf8) r)>65536",
+      "after": "  OR (CASE WHEN schema_name='custodial_leadership_private' AND table_name='request_contexts' THEN\n       batch_count>1024 OR (SELECT sum(octet_length(r))>524288 OR max(octet_length(r))>65536 FROM unnest(original_rows_utf8) r)\n     ELSE (SELECT sum(octet_length(r)) FROM unnest(original_rows_utf8) r)>65536 END)"
+    }
+  ]
+}
