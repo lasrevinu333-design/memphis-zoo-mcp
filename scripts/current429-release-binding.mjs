@@ -6,8 +6,8 @@ import {resolveReleaseSchemaTarget} from './production-target-schema-profile.mjs
 import {stableJsonFileSha256} from './disaster-recovery-crypto.mjs';
 
 export const current429DeploymentPlan = Object.freeze({
-  backup_run_id: '47698206266',
-  archive_digest: 'fa2f8f53d8535e13c9be82d101a433cc44aaa4e9dcc0c3b49c0ed108fdc7a4ce',
+  backup_run_id: '47982306332',
+  archive_digest: 'b9af0fe84aea83d1e9143198ee4f0ed00f8c58a338121297ca013fd74ea9191f',
   plan_sha256: '7608a0e85ec69508b5ae63477428eba875c88a96d58760a3b67d0f898e5d608a',
   ledger_count: 437,
   ledger_head: '20261130160100',
