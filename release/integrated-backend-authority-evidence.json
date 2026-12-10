@@ -2719,7 +2719,7 @@
       {
         "path": "scripts/assigned-phone-location-tests.mjs",
         "mode": "100644",
-        "object_id": "0ad81e8939e6441abcc4ab5612f30561b2ddfc17"
+        "object_id": "e5f42320f87fcbe0e3736f10d752b823d1a0727e"
       },
       {
         "path": "scripts/attendance-chicago-day-tests.mjs",
@@ -8704,7 +8704,7 @@
       {
         "path": "src/assigned-phone-location.js",
         "mode": "100644",
-        "object_id": "f0396ad124c4d2aa32a5502835abf4124d9378a4"
+        "object_id": "64d9c3a462ab9389d95e0dac622fc5833f16079b"
       },
       {
         "path": "src/attendance-state.js",
@@ -9130,6 +9130,11 @@
         "path": "src/memphis-ai.js",
         "mode": "100644",
         "object_id": "2e4637ba9a7490bef5375dc10d2fcbb4c1e42ce7"
+      },
+      {
+        "path": "src/memphis-zoo-perimeter.cjs",
+        "mode": "100644",
+        "object_id": "7bc4f3ef529777e603e96b63a96a322e19d55738"
       },
       {
         "path": "src/messaging-api.js",
@@ -12247,7 +12252,7 @@
         "object_id": "017e9f51b1e7e62fbf534830224101a49cfde99b"
       }
     ],
-    "authority_path_count": 2425,
+    "authority_path_count": 2426,
     "migration_path_count": 317,
     "generated_evidence_excluded_path": "release/integrated-backend-authority-evidence.json",
     "binding": "The executable cutover gate verifies one external Ed25519-signed release attestation, deterministically enumerates every tracked entry in its exact backend tree, rejects non-regular or symlink authority entries and forbidden index flags, compares every worktree byte sequence and mode with its exact tree blob and mode, and separately verifies this generated evidence file against the signed digest and exact tree blob."
