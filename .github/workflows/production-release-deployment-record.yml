@@ -97,7 +97,8 @@ jobs:
           BACKUP_RUNTIME_CONFIGURATION_JSON: ${{ vars.DISASTER_RECOVERY_RUNTIME_CONFIGURATION_JSON }}
           RENDER_ACTIVATION_ATTESTATION_JSON: ${{ vars.MEMPHIS_RENDER_ACTIVATION_ATTESTATION_JSON }}
           SUPABASE_PROJECT_REF: rqquvtjdmugpigbndmne
-          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          # An absent write credential must fail the nonempty check, never fall back to the reader.
+          SUPABASE_DB_URL: ${{ (inputs.mode == 'apply' && secrets.SUPABASE_MIGRATION_DB_URL) || (inputs.mode == 'plan' && secrets.SUPABASE_DB_URL) || '' }}
           SUPABASE_DB_CA_CERT_PATH: ${{ github.workspace }}/.github/certs/prod-ca-2021.crt
           MODE: ${{ inputs.mode }}
           EXPECTED_PLAN_SHA256: ${{ inputs.expected_plan_sha256 }}

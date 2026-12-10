@@ -12,9 +12,9 @@ const target=resolveActiveReleaseSchemaTarget(root);
 assert.ok(target.forward && target.profileQualification==='SIGNED_CURRENT429_POST_APPLY_READBACK',
  'The signed 437-migration deployment readback is required before Foundation qualification');
 const expected={
- run_id:'47949463259',run_attempt:'1',backup_run_id:'47698206266',
- candidate_commit:'7db666a020e129f1e36c3f7731544c4d61de8652',
- candidate_tree:'72d5e3fbae5702c0c5b425c173d264c13edc3810',
+ run_id:'48540841636',run_attempt:'1',backup_run_id:'47982306332',
+ candidate_commit:'8770b1d4a58a566b893f9773087313332d4edf03',
+ candidate_tree:'5ca7100297e98a2b4499f34af400c1c1d5afb275',
  target_ledger_count:437,target_ledger_head:'20261130160100',
 };
 for(const [key,value] of Object.entries(expected)){

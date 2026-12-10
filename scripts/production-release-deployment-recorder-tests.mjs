@@ -55,6 +55,14 @@ const replay = buildRecordingPlan({ currentBase: target, otherDeployed: [other],
   liveCheck, provenance, runtimeConfigurationSha256: "8".repeat(64) });
 assert.equal(replay.archive_release_id, archivedReleaseId(target), "recording another deployment must retain the previous complete occurrence, even for identical code");
 const recorderSource = readFileSync(new URL("./record-production-release-deployment.mjs", import.meta.url), "utf8");
+const recorderWorkflow = readFileSync(new URL("../.github/workflows/production-release-deployment-record.yml", import.meta.url), "utf8");
+assert.deepEqual(recorderWorkflow.split("\n").filter(line => /secrets\.SUPABASE_(?:MIGRATION_)?DB_URL/.test(line)), [
+  "          SUPABASE_DB_URL: ${{ (inputs.mode == 'apply' && secrets.SUPABASE_MIGRATION_DB_URL) || (inputs.mode == 'plan' && secrets.SUPABASE_DB_URL) || '' }}",
+], "Only apply may use the migration login, with no fallback between roles");
+assert.match(recorderWorkflow, /test -n "\$SUPABASE_DB_URL"\s+test -s "\$SUPABASE_DB_CA_CERT_PATH"[\s\S]*?if test "\$MODE" = 'plan'; then/);
+const backupWorkflow = readFileSync(new URL("../.github/workflows/production-disaster-recovery-backup.yml", import.meta.url), "utf8");
+assert.doesNotMatch(backupWorkflow, /SUPABASE_MIGRATION_DB_URL/);
+assert.match(backupWorkflow, /SUPABASE_DB_URL: \$\{\{ secrets\.SUPABASE_DB_URL \}\}/);
 assert.match(recorderSource, /PRODUCTION_RELEASE_RECORD_APPLY/);
 assert.match(recorderSource, /GITHUB_ACTIONS/);
 assert.match(recorderSource, /workflow is not executing the signed release commit/);
