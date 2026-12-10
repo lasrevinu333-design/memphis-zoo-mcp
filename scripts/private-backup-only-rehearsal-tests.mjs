@@ -365,6 +365,13 @@ test('private cleanup only removes provider, including uncertain birth; borrowed
     assert.ok(calls.some(args=>args[1]==='rm'&&args[3]===provider));
     assert.ok(calls.filter(args=>args[1]==='network').every(args=>args[2]==='inspect'));
   }
+  const exportPattern=worker.match(/for\(const name of readdirSync\(custody\)\)if\(\/(.+)\/\.test\(name\)\)copyFileSync/);
+  assert.ok(exportPattern,'original custody export filter present');
+  const accepted=new RegExp(exportPattern[1]);
+  for(const file of ['PINNED_OFFICIAL_IMAGE_METADATA.json','PINNED_OFFICIAL_MIRROR_METADATA.json'])
+    assert.equal(accepted.test(file),true);
+  for(const file of ['PINNED_OFFICIAL_providerImage_METADATA.json','provider.env','../PINNED_OFFICIAL_IMAGE_METADATA.json'])
+    assert.equal(accepted.test(file),false);
   const privateCreation=worker.slice(worker.indexOf('    if(!privateNetwork){'),worker.indexOf("    await run(['docker','pull',providerImage]"));
   assert.match(privateCreation,/if\(!privateNetwork\).*network','create/s);
   assert.match(privateCreation,/else assertPrivateNetworkMembers/);

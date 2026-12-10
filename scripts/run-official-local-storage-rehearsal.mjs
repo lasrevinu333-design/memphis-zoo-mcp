@@ -994,7 +994,7 @@ async function host(){
     if(privacy.privateData){
       for(const name of readdirSync(custody))if(privateEvidenceFile(name))durable(resolve(evidence,name),privateEvidenceReceipt(name,readFileSync(resolve(custody,name))));
     }else{
-    for(const name of readdirSync(custody))if(/^(?:[0-9]{3}\.(?:INTENT\.json|OWNER\.json|ACTUAL_WAIT\.json|stdout|stderr|(?:stdout|stderr)\.REDACTION\.json)|FINAL\.json|PROVIDER_VERIFIED\.json|ARCHIVED_STORAGE_MIGRATIONS_FULL_TUPLES\.json|PROVIDER_LOG_CAPTURE_REFUSED\.json|WORKER_INPUT_REDACTED\.json|STORAGE_CATALOG_AFTER_PROVIDER\.json|OWNED_LOOPBACK_RELAY_(?:BOUND|CLOSED)\.json|PINNED_OFFICIAL_(?:providerImage|MIRROR)_METADATA\.json|STORAGE_ROLE_CREDENTIAL_NONSECRET_INVARIANCE\.json)$/.test(name))copyFileSync(resolve(custody,name),resolve(evidence,name));
+    for(const name of readdirSync(custody))if(/^(?:[0-9]{3}\.(?:INTENT\.json|OWNER\.json|ACTUAL_WAIT\.json|stdout|stderr|(?:stdout|stderr)\.REDACTION\.json)|FINAL\.json|PROVIDER_VERIFIED\.json|ARCHIVED_STORAGE_MIGRATIONS_FULL_TUPLES\.json|PROVIDER_LOG_CAPTURE_REFUSED\.json|WORKER_INPUT_REDACTED\.json|STORAGE_CATALOG_AFTER_PROVIDER\.json|OWNED_LOOPBACK_RELAY_(?:BOUND|CLOSED)\.json|PINNED_OFFICIAL_(?:IMAGE|MIRROR)_METADATA\.json|STORAGE_ROLE_CREDENTIAL_NONSECRET_INVARIANCE\.json)$/.test(name))copyFileSync(resolve(custody,name),resolve(evidence,name));
     }
     for(const name of ['STORAGE_CATALOG_BEFORE_PROVIDER.json','PROVIDER_STARTUP_FAILURE.json']){
       const file=resolve(custody,'provider-audit',name);if(existsSync(file)){

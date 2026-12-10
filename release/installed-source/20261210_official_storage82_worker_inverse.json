@@ -1,7 +1,7 @@
 {
   "format": "custodial.official-storage82-worker-inverse.v1",
   "path": "scripts/run-official-local-storage-rehearsal.mjs",
-  "current_sha256": "0694d17bd9f2f66a2be04015b3112e57674c29355ec3920d220cd19437eefa96",
+  "current_sha256": "dd3fa74d25c18d2c8ce7aa827c475a64089a54dfd0963c2243bcda338780117b",
   "previous_sha256": "e6e841dc3e225e38ab060d680fd9aacbb9d2e29f30f9e06f906a4d509c8aaf79",
   "reverse_hunks": [
     {
@@ -141,12 +141,6 @@
       "end": 100771,
       "current": "      if(cid){const v=JSON.parse(await run(['docker','inspect','--format',inspectFormat,cid],{cleanup:true}));insist(v.Id===cid && v.ImageId===verifiedImageId && v.Config.Labels['custodial.owner']===namespace && v.Config.Image===providerImage,'Cleanup identity mismatch.');\n",
       "previous": "      if(cid){const v=JSON.parse(await run(['docker','inspect','--format',inspectFormat,cid],{cleanup:true}));insist(v.Id===cid && v.ImageId===verifiedImageId && v.Config.Labels['custodial.owner']===namespace && v.Config.Image===IMAGE,'Cleanup identity mismatch.');\n"
-    },
-    {
-      "start": 104493,
-      "end": 105057,
-      "current": "    for(const name of readdirSync(custody))if(/^(?:[0-9]{3}\\.(?:INTENT\\.json|OWNER\\.json|ACTUAL_WAIT\\.json|stdout|stderr|(?:stdout|stderr)\\.REDACTION\\.json)|FINAL\\.json|PROVIDER_VERIFIED\\.json|ARCHIVED_STORAGE_MIGRATIONS_FULL_TUPLES\\.json|PROVIDER_LOG_CAPTURE_REFUSED\\.json|WORKER_INPUT_REDACTED\\.json|STORAGE_CATALOG_AFTER_PROVIDER\\.json|OWNED_LOOPBACK_RELAY_(?:BOUND|CLOSED)\\.json|PINNED_OFFICIAL_(?:providerImage|MIRROR)_METADATA\\.json|STORAGE_ROLE_CREDENTIAL_NONSECRET_INVARIANCE\\.json)$/.test(name))copyFileSync(resolve(custody,name),resolve(evidence,name));\n",
-      "previous": "    for(const name of readdirSync(custody))if(/^(?:[0-9]{3}\\.(?:INTENT\\.json|OWNER\\.json|ACTUAL_WAIT\\.json|stdout|stderr|(?:stdout|stderr)\\.REDACTION\\.json)|FINAL\\.json|PROVIDER_VERIFIED\\.json|ARCHIVED_STORAGE_MIGRATIONS_FULL_TUPLES\\.json|PROVIDER_LOG_CAPTURE_REFUSED\\.json|WORKER_INPUT_REDACTED\\.json|STORAGE_CATALOG_AFTER_PROVIDER\\.json|OWNED_LOOPBACK_RELAY_(?:BOUND|CLOSED)\\.json|PINNED_OFFICIAL_(?:IMAGE|MIRROR)_METADATA\\.json|STORAGE_ROLE_CREDENTIAL_NONSECRET_INVARIANCE\\.json)$/.test(name))copyFileSync(resolve(custody,name),resolve(evidence,name));\n"
     }
   ]
 }

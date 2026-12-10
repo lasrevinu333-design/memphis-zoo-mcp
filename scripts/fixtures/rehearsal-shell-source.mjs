@@ -8,9 +8,9 @@ const include = '          source scripts/prepare-backup-rehearsal-context.sh\n'
 
 // Project only the four reviewed, byte-exact inputs into their December 6 fixtures.
 export function beforeContextCleanupBackup(source) {
-  if (digest(source)==='0694d17bd9f2f66a2be04015b3112e57674c29355ec3920d220cd19437eefa96') {
+  if (digest(source)==='dd3fa74d25c18d2c8ce7aa827c475a64089a54dfd0963c2243bcda338780117b') {
     const raw=readFileSync(new URL('../../release/installed-source/20261210_official_storage82_worker_inverse.json',import.meta.url),'utf8');
-    assert.equal(digest(raw),'f442ed291d33b23121f3d64f48c58ee0a785399893237977e87fb758f5e054d3');
+    assert.equal(digest(raw),'f807b35b9d7863adc66134b04a51ff7d56d0cdd797c6b064ac3a670575ab64ff');
     const inverse=JSON.parse(raw);
     assert.equal(inverse.format,'custodial.official-storage82-worker-inverse.v1');
     assert.equal(inverse.path,'scripts/run-official-local-storage-rehearsal.mjs');
