@@ -2830,7 +2830,7 @@
       {
         "path": "release/installed-source/20261210_official_storage82_worker_inverse.json",
         "mode": "100644",
-        "object_id": "188682de3cd1d5c6eef119e18d05a722c464ba4f"
+        "object_id": "7a6da28afb268a98bdcbe12fdf447121f9d2f5f7"
       },
       {
         "path": "release/installed-source/current429-rehearsal-inverse.json",
@@ -6270,7 +6270,7 @@
       {
         "path": "scripts/fixtures/rehearsal-shell-source.mjs",
         "mode": "100644",
-        "object_id": "0b04fe7bda58cb6222536f39d2cfe78ea259d3f2"
+        "object_id": "0c2a9cdd72f3c4060f56b7e54d3ff44e4412c889"
       },
       {
         "path": "scripts/fixtures/release-migration-original23-literal.txt",
@@ -8805,7 +8805,7 @@
       {
         "path": "scripts/private-backup-only-rehearsal-tests.mjs",
         "mode": "100644",
-        "object_id": "a1e5136cef2ea89d0bc3b6918bfd910ad94e3825"
+        "object_id": "c9c47d58aede982b6bc151cba848ba2c0c7ae822"
       },
       {
         "path": "scripts/private-catalog-lease-runner-source.mjs",
@@ -9465,7 +9465,7 @@
       {
         "path": "scripts/run-official-local-storage-rehearsal.mjs",
         "mode": "100644",
-        "object_id": "498db6e835a9c8861e2277493b579835dbd2764c"
+        "object_id": "12e5f51484ba3b3a8f9e3df53be99e5cc22784b4"
       },
       {
         "path": "scripts/run-private-backup-only-rehearsal.mjs",
