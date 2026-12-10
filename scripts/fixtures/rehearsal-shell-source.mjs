@@ -8,6 +8,20 @@ const include = '          source scripts/prepare-backup-rehearsal-context.sh\n'
 
 // Project only the four reviewed, byte-exact inputs into their December 6 fixtures.
 export function beforeContextCleanupBackup(source) {
+  if (digest(source)==='0694d17bd9f2f66a2be04015b3112e57674c29355ec3920d220cd19437eefa96') {
+    const raw=readFileSync(new URL('../../release/installed-source/20261210_official_storage82_worker_inverse.json',import.meta.url),'utf8');
+    assert.equal(digest(raw),'f442ed291d33b23121f3d64f48c58ee0a785399893237977e87fb758f5e054d3');
+    const inverse=JSON.parse(raw);
+    assert.equal(inverse.format,'custodial.official-storage82-worker-inverse.v1');
+    assert.equal(inverse.path,'scripts/run-official-local-storage-rehearsal.mjs');
+    assert.equal(digest(source),inverse.current_sha256);
+    for (const h of inverse.reverse_hunks.toReversed()) {
+      assert.equal(source.slice(h.start,h.end),h.current);
+      source=source.slice(0,h.start)+h.previous+source.slice(h.end);
+    }
+    assert.equal(digest(source),inverse.previous_sha256);
+    assert.equal(digest(source),'e6e841dc3e225e38ab060d680fd9aacbb9d2e29f30f9e06f906a4d509c8aaf79');
+  }
   // Undo only the complete reviewed authority diagnostic before the existing
   // backup projection. Altered vocabulary, context or bytes never project.
   if (digest(source) === 'e6e841dc3e225e38ab060d680fd9aacbb9d2e29f30f9e06f906a4d509c8aaf79') {

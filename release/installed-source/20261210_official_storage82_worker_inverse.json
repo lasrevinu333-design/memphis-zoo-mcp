@@ -1,0 +1,152 @@
+{
+  "format": "custodial.official-storage82-worker-inverse.v1",
+  "path": "scripts/run-official-local-storage-rehearsal.mjs",
+  "current_sha256": "0694d17bd9f2f66a2be04015b3112e57674c29355ec3920d220cd19437eefa96",
+  "previous_sha256": "e6e841dc3e225e38ab060d680fd9aacbb9d2e29f30f9e06f906a4d509c8aaf79",
+  "reverse_hunks": [
+    {
+      "start": 935,
+      "end": 1260,
+      "current": "const hostedStorageImage = 'docker.io/supabase/storage-api@sha256:6db2bcb401c919e612b99204ef9984707a0a943ef62f56c2d93693e455fab8bb';\nconst archived82FullHash = 'ba5cb04224f3031affe55996654623c682adde187a3e7b2610cdcd00126bee11';\nconst official82LoaderHash = '4b10cf7e709c51b93e6a55e414e1f827069049715ce7dbef2bd601b2627f1c51';\n",
+      "previous": "const MIRROR_IMAGE = 'docker.io/supabase/storage-api@sha256:528ec49c3c32561908b07ee91bced7f8456f3b688164e341eaa422441767a0bd';\n"
+    },
+    {
+      "start": 9421,
+      "end": 10968,
+      "current": "}\nexport function assertHostedStorage82Evidence({profile,count,fullHash,loaderHash,lastName}){\n  insist(profile==='immutable-private-fresh-postgres' && count===82 && fullHash===archived82FullHash\n    && loaderHash===official82LoaderHash && lastName==='s3-multipart-uploads-parts-index',\n    'Archived Storage migration tuples differ from the approved hosted release.');\n  return Object.freeze({image:hostedStorageImage,freezeAt:lastName});\n}\n// On the host, rows come from the authenticated archive, cast by the same\n// PostgreSQL table. The mounted worker repeats this on the restored database.\nexport function officialStorageForArchive(archiveDigest, profile, rows) {\n  insist(/^[a-f0-9]{64}$/.test(archiveDigest) && Array.isArray(rows) && rows.length>0\n    && rows.length<=1024 && Number.isSafeInteger(rows.at(-1)?.id) && typeof rows.at(-1).name==='string',\n    'Original Storage migration inventory required.');\n  if (archiveDigest===diskScratchArchiveDigest) {\n    return assertHostedStorage82Evidence({profile,count:rows.length,fullHash:hash(stable(rows)),\n      loaderHash:hash(stable(rows.map(({id,name,hash})=>({id,name,hash})))),lastName:rows.at(-1).name});\n  }\n  if (profile==='native-text-v4-fresh-supabase-admin')\n    return Object.freeze({image:IMAGE,freezeAt:supportedOfficialStartupMigration(rows,profile)});\n  insist(profile==='immutable-private-fresh-supabase-admin'||profile==='immutable-private-fresh-postgres',\n    'Closed original Storage profile required.');\n  return Object.freeze({image:IMAGE,freezeAt:rows.at(-1).name});\n",
+      "previous": ""
+    },
+    {
+      "start": 19521,
+      "end": 19872,
+      "current": "export function validatePinnedOfficialImage(value, expected=IMAGE){\n  insist(expected===IMAGE || expected===hostedStorageImage,'Reviewed official Storage image required.');\n  insist(/^sha256:[a-f0-9]{64}$/.test(value.id) && Array.isArray(value.repo_digests) && value.repo_digests.some(ref=>ref===expected || ref===expected.slice('docker.io/'.length))\n",
+      "previous": "export function validatePinnedOfficialImage(value){\n  insist(/^sha256:[a-f0-9]{64}$/.test(value.id) && Array.isArray(value.repo_digests) && value.repo_digests.some(ref=>ref===IMAGE || ref===IMAGE.slice('docker.io/'.length))\n"
+    },
+    {
+      "start": 20011,
+      "end": 20185,
+      "current": "export function validatePinnedOfficialMirror(value, expected=IMAGE){\n  insist(expected===IMAGE || expected===hostedStorageImage,'Reviewed official Storage image required.');\n",
+      "previous": "export function validatePinnedOfficialMirror(value){\n"
+    },
+    {
+      "start": 20270,
+      "end": 20367,
+      "current": "    && value.repo_digests.some(ref=>ref===expected || ref===expected.slice('docker.io/'.length))\n",
+      "previous": "    && value.repo_digests.some(ref=>ref===MIRROR_IMAGE || ref===MIRROR_IMAGE.slice('docker.io/'.length))\n"
+    },
+    {
+      "start": 51879,
+      "end": 52467,
+      "current": "  'PROVIDER_VERIFIED.json':['provider_verified','production_provider_verified','archive_digest','original_intent_sha256','container_id','database_oid','archived_migrations_74_full_tuple_sha256','archived_migrations_full_tuple_sha256','archived_migration_count','actual_archived_migration_count','storage_image_sha256','buckets','objects'],\n  'WORKER_INPUT_REDACTED.json':['input_sha256','worker_sha256','diagnostic_helper_sha256','diagnostic_helper_bytes','original_intent_sha256','archive_digest','database_oid','migrations_full_tuple_sha256','storage_image_sha256','secrets_retained'],\n",
+      "previous": "  'PROVIDER_VERIFIED.json':['provider_verified','production_provider_verified','archive_digest','original_intent_sha256','container_id','database_oid','archived_migrations_74_full_tuple_sha256','actual_archived_migration_count','buckets','objects'],\n  'WORKER_INPUT_REDACTED.json':['input_sha256','worker_sha256','diagnostic_helper_sha256','diagnostic_helper_bytes','original_intent_sha256','archive_digest','database_oid','migrations_full_tuple_sha256','secrets_retained'],\n"
+    },
+    {
+      "start": 71147,
+      "end": 71665,
+      "current": "          const rawRows=r.rows.map(x=>x.row);\n          insist(r.rowCount===input.migration_count && hash(stable(rawRows))===input.migrations_sha256,'Archived migration full tuple identity mismatch.');\n          const selected=officialStorageForArchive(i.archive_digest,input.source_profile,rawRows);\n          insist(selected.image===input.storage_image && selected.freezeAt===process.env.DB_MIGRATIONS_FREEZE_AT,\n            'Mounted original Storage image or migration startup boundary changed.');\n          break;\n",
+      "previous": "          insist(r.rowCount===input.migration_count && hash(stable(r.rows.map(x=>x.row)))===input.migrations_sha256,'Archived migration full tuple identity mismatch.');break;\n"
+    },
+    {
+      "start": 75473,
+      "end": 75837,
+      "current": "  let providerImage,archive,cid=null,pgid=null,networkBorn=false,networkId=null,connected=false,failure,output,cleanupFailure=null,serviceAbsent=false,networkAbsent=false,relay=null,relayClosed=true,relayClosing=false,verifiedImageId=null;const relaySockets=new Set(),relayPending=new Set(),relayInspectionController=new AbortController(),nativeClients=new Set();\n",
+      "previous": "  let archive,cid=null,pgid=null,networkBorn=false,networkId=null,connected=false,failure,output,cleanupFailure=null,serviceAbsent=false,networkAbsent=false,relay=null,relayClosed=true,relayClosing=false,verifiedImageId=null;const relaySockets=new Set(),relayPending=new Set(),relayInspectionController=new AbortController(),nativeClients=new Set();\n"
+    },
+    {
+      "start": 80516,
+      "end": 80651,
+      "current": "    const selectedStorage=officialStorageForArchive(s.archive_digest,a.source_profile,typed);\n    providerImage=selectedStorage.image;\n",
+      "previous": ""
+    },
+    {
+      "start": 81231,
+      "end": 81328,
+      "current": "    const input={secondary_vm:secondaryVm,work_deadline_ms:deadline,storage_image:providerImage,\n",
+      "previous": "    const input={secondary_vm:secondaryVm,work_deadline_ms:deadline,\n"
+    },
+    {
+      "start": 82038,
+      "end": 82120,
+      "current": "      storage_image_sha256:providerImage.slice(providerImage.lastIndexOf(':')+1),\n",
+      "previous": ""
+    },
+    {
+      "start": 86783,
+      "end": 87013,
+      "current": "    const migrationProof=providerImage===hostedStorageImage\n      ? {archived_migrations_full_tuple_sha256:migrationsHash,archived_migration_count:migrationCount}\n      : {archived_migrations_74_full_tuple_sha256:migrationsHash};\n",
+      "previous": ""
+    },
+    {
+      "start": 87346,
+      "end": 87462,
+      "current": "      DB_INSTALL_ROLES:'false',DB_ALLOW_MIGRATION_REFRESH:'false',DB_MIGRATIONS_FREEZE_AT:selectedStorage.freezeAt,\n",
+      "previous": "      DB_INSTALL_ROLES:'false',DB_ALLOW_MIGRATION_REFRESH:'false',DB_MIGRATIONS_FREEZE_AT:a.source_profile==='native-text-v4-fresh-supabase-admin'?supportedOfficialStartupMigration(typed,a.source_profile):typed.at(-1).name,\n"
+    },
+    {
+      "start": 88266,
+      "end": 89177,
+      "current": "    await run(['docker','pull',providerImage],{seconds:120});\n    const mirrorMetadata=JSON.parse(await run(['docker','image','inspect','--format','{\"id\":{{json .Id}},\"repo_digests\":{{json .RepoDigests}},\"user\":{{json (index .Config \"User\")}}}',providerImage]));\n    const mirrorImageId=validatePinnedOfficialMirror(mirrorMetadata,providerImage);\n    durable(resolve(custody,'PINNED_OFFICIAL_MIRROR_METADATA.json'),{registry_reference:providerImage,config_image_id:mirrorImageId,repo_digests:mirrorMetadata.repo_digests,default_root:true});\n    // Inspect the selected immutable DockerHub reference again before creating the worker.\n    const imageMetadata=JSON.parse(await run(['docker','image','inspect','--format','{\"id\":{{json .Id}},\"repo_digests\":{{json .RepoDigests}},\"user\":{{json (index .Config \"User\")}}}',providerImage]));\n    verifiedImageId=validatePinnedOfficialImage(imageMetadata,providerImage);\n",
+      "previous": "    await run(['docker','pull',MIRROR_IMAGE],{seconds:120});\n    const mirrorMetadata=JSON.parse(await run(['docker','image','inspect','--format','{\"id\":{{json .Id}},\"repo_digests\":{{json .RepoDigests}},\"user\":{{json (index .Config \"User\")}}}',MIRROR_IMAGE]));\n    const mirrorImageId=validatePinnedOfficialMirror(mirrorMetadata);\n    durable(resolve(custody,'PINNED_OFFICIAL_MIRROR_METADATA.json'),{registry_reference:MIRROR_IMAGE,config_image_id:mirrorImageId,repo_digests:mirrorMetadata.repo_digests,default_root:true});\n    // The exact official DockerHub IMAGE was pulled and verified above; no ECR request or alias fabrication.\n    const imageMetadata=JSON.parse(await run(['docker','image','inspect','--format','{\"id\":{{json .Id}},\"repo_digests\":{{json .RepoDigests}},\"user\":{{json (index .Config \"User\")}}}',IMAGE]));\n    verifiedImageId=validatePinnedOfficialImage(imageMetadata);\n"
+    },
+    {
+      "start": 89296,
+      "end": 89490,
+      "current": "    durable(resolve(custody,'PINNED_OFFICIAL_IMAGE_METADATA.json'),{registry_reference:providerImage,config_image_id:verifiedImageId,repo_digests:imageMetadata.repo_digests,default_root:true});\n",
+      "previous": "    durable(resolve(custody,'PINNED_OFFICIAL_IMAGE_METADATA.json'),{registry_reference:IMAGE,config_image_id:verifiedImageId,repo_digests:imageMetadata.repo_digests,default_root:true});\n"
+    },
+    {
+      "start": 89856,
+      "end": 89996,
+      "current": "      '--mount',`type=bind,src=${audit},dst=/audit`,'--entrypoint','node',providerImage,'/custody/worker.mjs','--container-gate'])).trim();\n",
+      "previous": "      '--mount',`type=bind,src=${audit},dst=/audit`,'--entrypoint','node',IMAGE,'/custody/worker.mjs','--container-gate'])).trim();\n"
+    },
+    {
+      "start": 90215,
+      "end": 90408,
+      "current": "    insist(inspect.Id===cid && inspect.ImageId===verifiedImageId && inspect.Name==='/'+namespace && inspect.Config.Image===providerImage && inspect.Config.Labels['custodial.owner']===namespace\n",
+      "previous": "    insist(inspect.Id===cid && inspect.ImageId===verifiedImageId && inspect.Name==='/'+namespace && inspect.Config.Image===IMAGE && inspect.Config.Labels['custodial.owner']===namespace\n"
+    },
+    {
+      "start": 91870,
+      "end": 92035,
+      "current": "      insist(v.Id===cid && v.ImageId===verifiedImageId && v.Name==='/'+namespace && v.Config.Image===providerImage && v.Config.Labels['custodial.owner']===namespace\n",
+      "previous": "      insist(v.Id===cid && v.ImageId===verifiedImageId && v.Name==='/'+namespace && v.Config.Image===IMAGE && v.Config.Labels['custodial.owner']===namespace\n"
+    },
+    {
+      "start": 94587,
+      "end": 94747,
+      "current": "    const relayBinding={origin:'http://127.0.0.1:'+listener.port,container_id:cid,container_name:namespace,image:providerImage,config_image_id:verifiedImageId,\n",
+      "previous": "    const relayBinding={origin:'http://127.0.0.1:'+listener.port,container_id:cid,container_name:namespace,image:IMAGE,config_image_id:verifiedImageId,\n"
+    },
+    {
+      "start": 95772,
+      "end": 95884,
+      "current": "      provider:{origin:relayBinding.origin,container_id:cid,image_digest:providerImage.split('@')[1],namespace,\n",
+      "previous": "      provider:{origin:relayBinding.origin,container_id:cid,image_digest:IMAGE.split('@')[1],namespace,\n"
+    },
+    {
+      "start": 96312,
+      "end": 96506,
+      "current": "        ...migrationProof,file_backend_namespace_sha256:hash(stable({namespace,empty:true,objects:objects.map(o=>({file:o.file,sha256:o.sha256,size_bytes:o.size_bytes,version:o.version}))}))}};\n",
+      "previous": "        archived_migrations_74_full_tuple_sha256:migrationsHash,file_backend_namespace_sha256:hash(stable({namespace,empty:true,objects:objects.map(o=>({file:o.file,sha256:o.sha256,size_bytes:o.size_bytes,version:o.version}))}))}};\n"
+    },
+    {
+      "start": 99219,
+      "end": 99514,
+      "current": "      namespace,container_id:cid,image:providerImage,storage_image_sha256:providerImage.slice(providerImage.lastIndexOf(':')+1),database_oid:id.database_oid,...migrationProof,actual_archived_migration_count:migrationCount,resource_profile:budget,buckets:a.bucket_count,objects:a.object_count});\n",
+      "previous": "      namespace,container_id:cid,image:IMAGE,database_oid:id.database_oid,archived_migrations_74_full_tuple_sha256:migrationsHash,actual_archived_migration_count:migrationCount,resource_profile:budget,buckets:a.bucket_count,objects:a.object_count});\n"
+    },
+    {
+      "start": 100497,
+      "end": 100771,
+      "current": "      if(cid){const v=JSON.parse(await run(['docker','inspect','--format',inspectFormat,cid],{cleanup:true}));insist(v.Id===cid && v.ImageId===verifiedImageId && v.Config.Labels['custodial.owner']===namespace && v.Config.Image===providerImage,'Cleanup identity mismatch.');\n",
+      "previous": "      if(cid){const v=JSON.parse(await run(['docker','inspect','--format',inspectFormat,cid],{cleanup:true}));insist(v.Id===cid && v.ImageId===verifiedImageId && v.Config.Labels['custodial.owner']===namespace && v.Config.Image===IMAGE,'Cleanup identity mismatch.');\n"
+    },
+    {
+      "start": 104493,
+      "end": 105057,
+      "current": "    for(const name of readdirSync(custody))if(/^(?:[0-9]{3}\\.(?:INTENT\\.json|OWNER\\.json|ACTUAL_WAIT\\.json|stdout|stderr|(?:stdout|stderr)\\.REDACTION\\.json)|FINAL\\.json|PROVIDER_VERIFIED\\.json|ARCHIVED_STORAGE_MIGRATIONS_FULL_TUPLES\\.json|PROVIDER_LOG_CAPTURE_REFUSED\\.json|WORKER_INPUT_REDACTED\\.json|STORAGE_CATALOG_AFTER_PROVIDER\\.json|OWNED_LOOPBACK_RELAY_(?:BOUND|CLOSED)\\.json|PINNED_OFFICIAL_(?:providerImage|MIRROR)_METADATA\\.json|STORAGE_ROLE_CREDENTIAL_NONSECRET_INVARIANCE\\.json)$/.test(name))copyFileSync(resolve(custody,name),resolve(evidence,name));\n",
+      "previous": "    for(const name of readdirSync(custody))if(/^(?:[0-9]{3}\\.(?:INTENT\\.json|OWNER\\.json|ACTUAL_WAIT\\.json|stdout|stderr|(?:stdout|stderr)\\.REDACTION\\.json)|FINAL\\.json|PROVIDER_VERIFIED\\.json|ARCHIVED_STORAGE_MIGRATIONS_FULL_TUPLES\\.json|PROVIDER_LOG_CAPTURE_REFUSED\\.json|WORKER_INPUT_REDACTED\\.json|STORAGE_CATALOG_AFTER_PROVIDER\\.json|OWNED_LOOPBACK_RELAY_(?:BOUND|CLOSED)\\.json|PINNED_OFFICIAL_(?:IMAGE|MIRROR)_METADATA\\.json|STORAGE_ROLE_CREDENTIAL_NONSECRET_INVARIANCE\\.json)$/.test(name))copyFileSync(resolve(custody,name),resolve(evidence,name));\n"
+    }
+  ]
+}

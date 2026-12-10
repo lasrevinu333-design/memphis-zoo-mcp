@@ -34,12 +34,12 @@ if (process.argv.includes("--storage-fresh-local-provider-contract-only")) {
   const key="local-contract-unit-key-"+"a".repeat(48),keyId="unit-local-contract",serviceKey="unit-service-"+"b".repeat(48),jwtSecret="unit-local-jwt-"+"c".repeat(48);
   const hash=v=>createHash("sha256").update(v).digest("hex");
   const now=Date.now(),approved=new Date(now-1000).toISOString(),expires=new Date(now+1800000).toISOString();
-  function input(profile="native-text-v4-fresh-supabase-admin"){
+  function input(profile="native-text-v4-fresh-supabase-admin",archive="a".repeat(64)){
     const role=profile==='immutable-private-fresh-postgres'?'postgres':'supabase_admin';
     const ownerProfile=profile==='immutable-private-fresh-postgres'?{id:'immutable-private-current-postgres',actor:'postgres'}
       :profile==='immutable-private-fresh-supabase-admin'?{id:'immutable-private-legacy-supabase-admin',actor:'supabase_admin'}:undefined;
     const intent={restore_id:"11111111-1111-4111-8111-111111111111",authority_generation:1,retry_of_restore_id:null,
-      archive_digest:"a".repeat(64),source_project_ref:"original-project",target_project_ref:"isolated-project",
+      archive_digest:archive,source_project_ref:"original-project",target_project_ref:"isolated-project",
       source_identity_sha256:"b".repeat(64),target_migration_head:"20261026065000",target_release_identity:null,
       actor:"synthetic-pure-contract-test",approved_at:approved,expires_at:expires,resume_after_verification:false};
     const originalIntentEnvelope={format:"memphis-zoo-production-restore-intent.v1",algorithm:"hmac-sha256",key_id:keyId,intent,
@@ -62,6 +62,28 @@ if (process.argv.includes("--storage-fresh-local-provider-contract-only")) {
   let cases=0;
   for(const profile of ["native-text-v4-fresh-supabase-admin","immutable-private-fresh-supabase-admin","immutable-private-fresh-postgres"]){
     assert.equal(validateFreshLocalStorageProviderData(input(profile)).binding.source_profile,profile);cases++;
+  }
+  // Exercise the HMAC and complete proof for the new image independently of the host selector.
+  const hostedArchive="b9af0fe84aea83d1e9143198ee4f0ed00f8c58a338121297ca013fd74ea9191f";
+  const hostedImage="sha256:6db2bcb401c919e612b99204ef9984707a0a943ef62f56c2d93693e455fab8bb";
+  const archivedMigrations="ba5cb04224f3031affe55996654623c682adde187a3e7b2610cdcd00126bee11";
+  function hosted(profile="immutable-private-fresh-postgres",archive=hostedArchive) {
+    const x=input(profile,archive),data=x.providerEnvelope.binding.provider;
+    data.image_digest=hostedImage;
+    delete data.archived_migrations_74_full_tuple_sha256;
+    data.archived_migrations_full_tuple_sha256=archivedMigrations;data.archived_migration_count=82;
+    return x;
+  }
+  function signed(x){x.providerEnvelope.signature=signBinding(x.providerEnvelope.binding,key);return x;}
+  assert.equal(validateFreshLocalStorageProviderData(signed(hosted())).binding.provider.image_digest,hostedImage);cases++;
+  for (const x of [hosted("native-text-v4-fresh-supabase-admin"),hosted("immutable-private-fresh-supabase-admin"),
+      hosted("immutable-private-fresh-postgres","a".repeat(64)),input("immutable-private-fresh-postgres",hostedArchive)]) {
+    assert.throws(()=>validateFreshLocalStorageProviderData(signed(x)));cases++;
+  }
+  for (const mutate of [p=>p.image_digest="sha256:"+"0".repeat(64),p=>p.archived_migrations_full_tuple_sha256="c".repeat(64),p=>p.archived_migration_count=81,p=>p.archived_migrations_74_full_tuple_sha256=archivedMigrations,
+      p=>p.image_digest=input().providerEnvelope.binding.provider.image_digest,p=>delete p.archived_migrations_full_tuple_sha256]) {
+    const x=hosted();mutate(x.providerEnvelope.binding.provider);
+    assert.throws(()=>validateFreshLocalStorageProviderData(signed(x)));cases++;
   }
   const mutations=[
     x=>x.providerEnvelope.binding.provider.origin="http://example.com:54330",

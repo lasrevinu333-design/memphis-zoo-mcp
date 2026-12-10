@@ -310,7 +310,9 @@ test('only authenticated owner selects DATA actor; administrator schema replay s
   assert.match(worker,/context.rows\[0\].session_user===expectedActor && context.rows\[0\].current_user===expectedActor/);
   assert.match(worker,/assertPrivatePgOwnerProfile\(pg,a.owner_profile\)/);
   assert.match(worker,/assertPrivatePgOwnerProfile\(boundedPg,a.owner_profile\)/);
-  assert.match(worker,/DB_MIGRATIONS_FREEZE_AT:a.source_profile==='native-text-v4-fresh-supabase-admin'\?supportedOfficialStartupMigration/);
+  assert.match(worker,/const selectedStorage=officialStorageForArchive\(s.archive_digest,a.source_profile,typed\)/);
+  assert.match(worker,/DB_MIGRATIONS_FREEZE_AT:selectedStorage.freezeAt/);
+  assert.match(worker,/freezeAt:supportedOfficialStartupMigration\(rows,profile\)/);
 });
 
 
@@ -353,17 +355,17 @@ test('private cleanup only removes provider, including uncertain birth; borrowed
       if(args[1]==='ps'&&args.includes('--no-trunc'))return provider;
       return '';
     };
-    const invoke=new Function('ports',`const {run,namespace,verifiedImageId,inspectFormat,IMAGE,privateNetwork,networkId,network,pgid,assertPrivateNetworkMembers,insist}=ports;
+    const invoke=new Function('ports',`const {run,namespace,verifiedImageId,inspectFormat,providerImage,privateNetwork,networkId,network,pgid,assertPrivateNetworkMembers,insist}=ports;
       let cid=ports.cid,serviceAbsent=false,borrowedNetworkRetained=false,networkAbsent=false;const failure=null;
       return (async()=>{${body};return {serviceAbsent,borrowedNetworkRetained,networkAbsent};})();`);
-    const result=await invoke({run,namespace,verifiedImageId:inspect.ImageId,inspectFormat:'fixed',IMAGE,privateNetwork,
+    const result=await invoke({run,namespace,verifiedImageId:inspect.ImageId,inspectFormat:'fixed',providerImage:IMAGE,privateNetwork,
       networkId:privateNetwork.networkId,network:privateNetwork.networkName,pgid,assertPrivateNetworkMembers,
       insist:(condition,message)=>assert.ok(condition,message),cid:initialCid});
     assert.deepEqual(result,{serviceAbsent:true,borrowedNetworkRetained:true,networkAbsent:false});
     assert.ok(calls.some(args=>args[1]==='rm'&&args[3]===provider));
     assert.ok(calls.filter(args=>args[1]==='network').every(args=>args[2]==='inspect'));
   }
-  const privateCreation=worker.slice(worker.indexOf('    if(!privateNetwork){'),worker.indexOf("    await run(['docker','pull',MIRROR_IMAGE]"));
+  const privateCreation=worker.slice(worker.indexOf('    if(!privateNetwork){'),worker.indexOf("    await run(['docker','pull',providerImage]"));
   assert.match(privateCreation,/if\(!privateNetwork\).*network','create/s);
   assert.match(privateCreation,/else assertPrivateNetworkMembers/);
   assert.match(worker,/insist\(!relayClosing,'Relay inspection refused after cleanup starts.'\)/);
@@ -1114,4 +1116,29 @@ test('only the exact 55000 authority reconciliation refusal labels survive both 
   const hostile=new Proxy({...error,authority_refusal:labels[0]},{getOwnPropertyDescriptor(){traps++;throw Error(payload);}});
   for(const value of [accessor,hostile])assert.equal(Object.hasOwn(privateRestoreStageDiagnostic(phase,'REFUSED',value),'authority_refusal'),false);
   assert.equal(traps,0);
+});
+
+// No private timestamps are embedded in these committed cases. The full hash is
+// from the authenticated archive. The loader hash is from the immutable OCI image.
+test('the hosted Storage image requires both reviewed inventories, profile and terminal migration',async()=>{
+  const {assertHostedStorage82Evidence,officialStorageForArchive,validatePinnedOfficialImage,validatePinnedOfficialMirror,
+    diskScratchArchiveDigest,IMAGE}=await import('./run-official-local-storage-rehearsal.mjs');
+  const valid={profile:'immutable-private-fresh-postgres',count:82,
+    fullHash:'ba5cb04224f3031affe55996654623c682adde187a3e7b2610cdcd00126bee11',
+    loaderHash:'4b10cf7e709c51b93e6a55e414e1f827069049715ce7dbef2bd601b2627f1c51',lastName:'s3-multipart-uploads-parts-index'};
+  const pinned='docker.io/supabase/storage-api@sha256:6db2bcb401c919e612b99204ef9984707a0a943ef62f56c2d93693e455fab8bb';
+  assert.deepEqual(assertHostedStorage82Evidence(valid),{image:pinned,freezeAt:valid.lastName});
+  for(const change of [{count:81},{count:83},{loaderHash:valid.fullHash},{fullHash:valid.loaderHash},{lastName:'object-versioning-core'},
+    {profile:'immutable-private-fresh-supabase-admin'},{profile:'native-text-v4-fresh-supabase-admin'}])
+    assert.throws(()=>assertHostedStorage82Evidence({...valid,...change}));
+  const metadata={id:'sha256:'+'d'.repeat(64),repo_digests:[pinned.slice('docker.io/'.length)],user:''};
+  for(const verify of [validatePinnedOfficialMirror,validatePinnedOfficialImage]){
+    assert.equal(verify(metadata,pinned),metadata.id);
+    assert.throws(()=>verify(metadata));assert.throws(()=>verify({...metadata,user:'other'},pinned));
+    assert.throws(()=>verify({...metadata,repo_digests:[IMAGE]},pinned));assert.throws(()=>verify(metadata,'supabase/storage-api:latest'));
+  }
+  const legacyRows=[{id:0,name:'previously-accepted-private-migration',hash:'a'.repeat(40)}];
+  assert.deepEqual(officialStorageForArchive('c'.repeat(64),valid.profile,legacyRows),{image:IMAGE,freezeAt:legacyRows[0].name});
+  assert.throws(()=>officialStorageForArchive(diskScratchArchiveDigest,valid.profile,legacyRows));
+  assert.throws(()=>officialStorageForArchive('c'.repeat(64),'native-text-v4-fresh-supabase-admin',legacyRows));
 });

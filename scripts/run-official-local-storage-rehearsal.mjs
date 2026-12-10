@@ -12,7 +12,9 @@ import { createInterface } from 'node:readline';
 import { createServer, createConnection, isIP } from 'node:net';
 
 export const IMAGE = 'docker.io/supabase/storage-api@sha256:528ec49c3c32561908b07ee91bced7f8456f3b688164e341eaa422441767a0bd';
-const MIRROR_IMAGE = 'docker.io/supabase/storage-api@sha256:528ec49c3c32561908b07ee91bced7f8456f3b688164e341eaa422441767a0bd';
+const hostedStorageImage = 'docker.io/supabase/storage-api@sha256:6db2bcb401c919e612b99204ef9984707a0a943ef62f56c2d93693e455fab8bb';
+const archived82FullHash = 'ba5cb04224f3031affe55996654623c682adde187a3e7b2610cdcd00126bee11';
+const official82LoaderHash = '4b10cf7e709c51b93e6a55e414e1f827069049715ce7dbef2bd601b2627f1c51';
 const PG_IMAGE = 'supabase/postgres@sha256:fbf77524fc188126c1775fd2d2e54040bde295438a3e6f07936f3c39e6f688ed';
 const CAP = 1024 * 1024, WORK_MS = 900000;
 // Exact source contract: official528 compiled loader metadata, plus the
@@ -28,6 +30,28 @@ export function supportedOfficialStartupMigration(rows,profile){
   insist(rows.length===expected.length && rows.every((row,index)=>row && stable({id:row.id,name:row.name,hash:row.hash})===stable(expected[index])),
     'Authenticated names/IDs/hashes differ from exact official prefix/source tail.');
   return 'object-versioning-core';
+}
+export function assertHostedStorage82Evidence({profile,count,fullHash,loaderHash,lastName}){
+  insist(profile==='immutable-private-fresh-postgres' && count===82 && fullHash===archived82FullHash
+    && loaderHash===official82LoaderHash && lastName==='s3-multipart-uploads-parts-index',
+    'Archived Storage migration tuples differ from the approved hosted release.');
+  return Object.freeze({image:hostedStorageImage,freezeAt:lastName});
+}
+// On the host, rows come from the authenticated archive, cast by the same
+// PostgreSQL table. The mounted worker repeats this on the restored database.
+export function officialStorageForArchive(archiveDigest, profile, rows) {
+  insist(/^[a-f0-9]{64}$/.test(archiveDigest) && Array.isArray(rows) && rows.length>0
+    && rows.length<=1024 && Number.isSafeInteger(rows.at(-1)?.id) && typeof rows.at(-1).name==='string',
+    'Original Storage migration inventory required.');
+  if (archiveDigest===diskScratchArchiveDigest) {
+    return assertHostedStorage82Evidence({profile,count:rows.length,fullHash:hash(stable(rows)),
+      loaderHash:hash(stable(rows.map(({id,name,hash})=>({id,name,hash})))),lastName:rows.at(-1).name});
+  }
+  if (profile==='native-text-v4-fresh-supabase-admin')
+    return Object.freeze({image:IMAGE,freezeAt:supportedOfficialStartupMigration(rows,profile)});
+  insist(profile==='immutable-private-fresh-supabase-admin'||profile==='immutable-private-fresh-postgres',
+    'Closed original Storage profile required.');
+  return Object.freeze({image:IMAGE,freezeAt:rows.at(-1).name});
 }
 export const secondaryVmIntentMs = 20 * 60 * 60 * 1000;
 
@@ -145,14 +169,16 @@ export function assertPinnedPgResources(value,cid,name,profile,{diskScratch=fals
     value.HostConfig.Tmpfs?.['/var/lib/postgresql/data']==='rw,size='+pinnedPgMemory(profile),'Exact profile-specific private PGDATA tmpfs required.');
   return true;
 }
-export function validatePinnedOfficialImage(value){
-  insist(/^sha256:[a-f0-9]{64}$/.test(value.id) && Array.isArray(value.repo_digests) && value.repo_digests.some(ref=>ref===IMAGE || ref===IMAGE.slice('docker.io/'.length))
+export function validatePinnedOfficialImage(value, expected=IMAGE){
+  insist(expected===IMAGE || expected===hostedStorageImage,'Reviewed official Storage image required.');
+  insist(/^sha256:[a-f0-9]{64}$/.test(value.id) && Array.isArray(value.repo_digests) && value.repo_digests.some(ref=>ref===expected || ref===expected.slice('docker.io/'.length))
     && (value.user===null || value.user===''),'Pinned registry reference and official default-root image required.');
   return value.id;
 }
-export function validatePinnedOfficialMirror(value){
+export function validatePinnedOfficialMirror(value, expected=IMAGE){
+  insist(expected===IMAGE || expected===hostedStorageImage,'Reviewed official Storage image required.');
   insist(/^sha256:[a-f0-9]{64}$/.test(value.id) && Array.isArray(value.repo_digests)
-    && value.repo_digests.some(ref=>ref===MIRROR_IMAGE || ref===MIRROR_IMAGE.slice('docker.io/'.length))
+    && value.repo_digests.some(ref=>ref===expected || ref===expected.slice('docker.io/'.length))
     && (value.user===null || value.user===''),'Exact official DockerHub mirror identity required.');
   return value.id;
 }
@@ -500,8 +526,8 @@ export function privateRestoreFailureDiagnostic(error,phase){
 }
 const privateEvidenceFields=Object.freeze({
   'FINAL.json':['ok','provider_verified','production_provider_verified','service_born','service_CID_or_name_fresh_absent','network_fresh_absent','borrowed_network_retained_verified','relay_closed_or_never_born','cleanup_checked','error'],
-  'PROVIDER_VERIFIED.json':['provider_verified','production_provider_verified','archive_digest','original_intent_sha256','container_id','database_oid','archived_migrations_74_full_tuple_sha256','actual_archived_migration_count','buckets','objects'],
-  'WORKER_INPUT_REDACTED.json':['input_sha256','worker_sha256','diagnostic_helper_sha256','diagnostic_helper_bytes','original_intent_sha256','archive_digest','database_oid','migrations_full_tuple_sha256','secrets_retained'],
+  'PROVIDER_VERIFIED.json':['provider_verified','production_provider_verified','archive_digest','original_intent_sha256','container_id','database_oid','archived_migrations_74_full_tuple_sha256','archived_migrations_full_tuple_sha256','archived_migration_count','actual_archived_migration_count','storage_image_sha256','buckets','objects'],
+  'WORKER_INPUT_REDACTED.json':['input_sha256','worker_sha256','diagnostic_helper_sha256','diagnostic_helper_bytes','original_intent_sha256','archive_digest','database_oid','migrations_full_tuple_sha256','storage_image_sha256','secrets_retained'],
   'ARCHIVED_STORAGE_MIGRATIONS_FULL_TUPLES.json':['source_profile','count','sha256','authenticated_source_metadata_only'],
   'STORAGE_CATALOG_BEFORE_PROVIDER.json':['sha256'],
   'STORAGE_CATALOG_AFTER_PROVIDER.json':['sha256'],
@@ -675,7 +701,12 @@ async function containerGate(){
           && v.archive_digest===i.archive_digest && v.source_project_ref===i.source_project_ref && v.target_project_ref===i.target_project_ref
           && v.state==='STORAGE_RESTORING' && v.mutations_paused===true){
           const r=await db.query('select row_to_json(m) row from storage.migrations m order by id');
-          insist(r.rowCount===input.migration_count && hash(stable(r.rows.map(x=>x.row)))===input.migrations_sha256,'Archived migration full tuple identity mismatch.');break;
+          const rawRows=r.rows.map(x=>x.row);
+          insist(r.rowCount===input.migration_count && hash(stable(rawRows))===input.migrations_sha256,'Archived migration full tuple identity mismatch.');
+          const selected=officialStorageForArchive(i.archive_digest,input.source_profile,rawRows);
+          insist(selected.image===input.storage_image && selected.freezeAt===process.env.DB_MIGRATIONS_FREEZE_AT,
+            'Mounted original Storage image or migration startup boundary changed.');
+          break;
         }
       }catch(e){if(!['42P01','42703'].includes(e.code))throw e;}
       await pause(200);
@@ -719,7 +750,7 @@ async function host(){
   }catch(error){try{startup.record(startupPhase,startupMemory,error);}catch{}throw error;}
   const started=Date.now();let deadline=started+WORK_MS;const cleanupBudget={deadline:null},privacy={privateData:false};const runOwned=runner(custody,()=>deadline,cleanupBudget,privacy);
   const namespace='mz_schema_rebuild_storage_'+randomBytes(10).toString('hex');let alias=namespace+'_db',network=namespace+'_net',privateNetwork=null,borrowedNetworkRetained=false;
-  let archive,cid=null,pgid=null,networkBorn=false,networkId=null,connected=false,failure,output,cleanupFailure=null,serviceAbsent=false,networkAbsent=false,relay=null,relayClosed=true,relayClosing=false,verifiedImageId=null;const relaySockets=new Set(),relayPending=new Set(),relayInspectionController=new AbortController(),nativeClients=new Set();
+  let providerImage,archive,cid=null,pgid=null,networkBorn=false,networkId=null,connected=false,failure,output,cleanupFailure=null,serviceAbsent=false,networkAbsent=false,relay=null,relayClosed=true,relayClosing=false,verifiedImageId=null;const relaySockets=new Set(),relayPending=new Set(),relayInspectionController=new AbortController(),nativeClients=new Set();
   let hostPhase='INITIALIZE_HOST',hostCleaning=false;
   const report=(event,error=null)=>{try{startup.stage(hostPhase,event,error);}catch{}};
   const nativeGuard=nativeClientFailureGuard((error,refusal)=>{
@@ -761,15 +792,18 @@ async function host(){
     typed.sort((x,y)=>x.id-y.id);const migrationCount=typed.length;insist(migrationCount>0 && migrationCount<=1024 && new Set(typed.map(x=>x.id)).size===migrationCount && typeof typed.at(-1).name==='string','Authenticated full migration identity required.');
     if(a.source_profile==='native-text-v4-fresh-supabase-admin')insist(migrationCount===74,'Production original exact74 migration rows required.');
     durable(resolve(custody,'ARCHIVED_STORAGE_MIGRATIONS_FULL_TUPLES.json'),{source_profile:a.source_profile,rows:typed,count:migrationCount,sha256:hash(stable(typed)),authenticated_source_metadata_only:true});
+    const selectedStorage=officialStorageForArchive(s.archive_digest,a.source_profile,typed);
+    providerImage=selectedStorage.image;
     mark('PREPARE_ARCHIVED_OBJECTS');const migrationsHash=hash(stable(typed)),objectsRows=await originalRows(archive,'objects',api),inventory=api.readVerifiedStorageUploadInventory(archive);
     const mount=resolve(custody,'provider-input');mkdirSync(mount,{mode:0o700});
     const audit=resolve(custody,'provider-audit');mkdirSync(audit,{mode:0o700});
     const objects = await stageArchivedStorageObjects({inventory, objectsRows, readBlob: id => api.readVerifiedStorageUploadBlob(archive, id), mount});
     mark('BIND_WORKER_INPUT');const worker=stageOwnedStorageWorker(mount);
-    const input={secondary_vm:secondaryVm,work_deadline_ms:deadline,
+    const input={secondary_vm:secondaryVm,work_deadline_ms:deadline,storage_image:providerImage,
       diagnostic_helper_sha256:worker.diagnostic_helper_sha256,diagnostic_helper_bytes:worker.diagnostic_helper_bytes,source_profile:a.source_profile,...(a.owner_profile?{owner_profile:a.owner_profile}:{}),database:{database_name:id.database_name,database_oid:id.database_oid,database_owner:id.database_owner,session_user:id.session_user,current_user:id.current_user},intent,migration_count:migrationCount,migrations_sha256:migrationsHash,objects};
     durable(resolve(custody,'WORKER_INPUT_REDACTED.json'),{input_sha256:hash(stable(input)),...worker,
       original_intent_sha256:hash(stable(original)),archive_digest:s.archive_digest,database_oid:id.database_oid,migrations_full_tuple_sha256:migrationsHash,
+      storage_image_sha256:providerImage.slice(providerImage.lastIndexOf(':')+1),
       objects:objects.map(o=>({sha256:o.sha256,size_bytes:o.size_bytes,version_sha256:hash(String(o.version))})),secrets_retained:false});
     durable(resolve(mount,'input.json'),input);
     mark('VERIFY_OWNED_POSTGRES');const pgName='mz_schema_rebuild_'+process.env.GITHUB_RUN_ID;
@@ -811,9 +845,12 @@ async function host(){
       return h+'.'+p+'.'+createHmac('sha256',secret).update(h+'.'+p).digest('base64url');};
     const serviceKey=jwt('service_role'),internal=new URL(databaseUrl);internal.hostname=alias;internal.port='5432';internal.username='supabase_storage_admin';
     const gateUrl=new URL(internal);gateUrl.username=a.expected_session_user;
+    const migrationProof=providerImage===hostedStorageImage
+      ? {archived_migrations_full_tuple_sha256:migrationsHash,archived_migration_count:migrationCount}
+      : {archived_migrations_74_full_tuple_sha256:migrationsHash};
     const config={DATABASE_URL:internal.href,CUSTODIAL_GATE_DATABASE_URL:gateUrl.href,AUTH_JWT_SECRET:secret,SERVICE_KEY:serviceKey,ANON_KEY:jwt('anon'),TENANT_ID:s.project_ref,PROJECT_REF:s.project_ref,
       GLOBAL_S3_BUCKET:'stub',STORAGE_BACKEND:'file',STORAGE_FILE_BACKEND_PATH:'/owned-files',STORAGE_FILE_ETAG_ALGORITHM:'md5',
-      DB_INSTALL_ROLES:'false',DB_ALLOW_MIGRATION_REFRESH:'false',DB_MIGRATIONS_FREEZE_AT:a.source_profile==='native-text-v4-fresh-supabase-admin'?supportedOfficialStartupMigration(typed,a.source_profile):typed.at(-1).name,
+      DB_INSTALL_ROLES:'false',DB_ALLOW_MIGRATION_REFRESH:'false',DB_MIGRATIONS_FREEZE_AT:selectedStorage.freezeAt,
       DATABASE_MAX_CONNECTIONS:'8',PG_QUEUE_ENABLE:'false',IMAGE_TRANSFORMATION_ENABLED:'false',PORT:'5000'};
     const envFile=resolve(custody,'provider.env');writeFileSync(envFile,Object.entries(config).map(([k,v])=>k+'='+v).join('\n')+'\n',{mode:0o600,flag:'wx'});
     mark('VERIFY_PROVIDER_NETWORK');
@@ -823,22 +860,22 @@ async function host(){
       await run(['docker','network','connect','--alias',alias,network,pgid]);connected=true;
     }else assertPrivateNetworkMembers(JSON.parse(await run(['docker','network','inspect',networkId]))[0],privateNetwork);
     mark('PIN_PROVIDER_IMAGES');
-    await run(['docker','pull',MIRROR_IMAGE],{seconds:120});
-    const mirrorMetadata=JSON.parse(await run(['docker','image','inspect','--format','{"id":{{json .Id}},"repo_digests":{{json .RepoDigests}},"user":{{json (index .Config "User")}}}',MIRROR_IMAGE]));
-    const mirrorImageId=validatePinnedOfficialMirror(mirrorMetadata);
-    durable(resolve(custody,'PINNED_OFFICIAL_MIRROR_METADATA.json'),{registry_reference:MIRROR_IMAGE,config_image_id:mirrorImageId,repo_digests:mirrorMetadata.repo_digests,default_root:true});
-    // The exact official DockerHub IMAGE was pulled and verified above; no ECR request or alias fabrication.
-    const imageMetadata=JSON.parse(await run(['docker','image','inspect','--format','{"id":{{json .Id}},"repo_digests":{{json .RepoDigests}},"user":{{json (index .Config "User")}}}',IMAGE]));
-    verifiedImageId=validatePinnedOfficialImage(imageMetadata);
+    await run(['docker','pull',providerImage],{seconds:120});
+    const mirrorMetadata=JSON.parse(await run(['docker','image','inspect','--format','{"id":{{json .Id}},"repo_digests":{{json .RepoDigests}},"user":{{json (index .Config "User")}}}',providerImage]));
+    const mirrorImageId=validatePinnedOfficialMirror(mirrorMetadata,providerImage);
+    durable(resolve(custody,'PINNED_OFFICIAL_MIRROR_METADATA.json'),{registry_reference:providerImage,config_image_id:mirrorImageId,repo_digests:mirrorMetadata.repo_digests,default_root:true});
+    // Inspect the selected immutable DockerHub reference again before creating the worker.
+    const imageMetadata=JSON.parse(await run(['docker','image','inspect','--format','{"id":{{json .Id}},"repo_digests":{{json .RepoDigests}},"user":{{json (index .Config "User")}}}',providerImage]));
+    verifiedImageId=validatePinnedOfficialImage(imageMetadata,providerImage);
     insist(verifiedImageId===mirrorImageId,'Official DockerHub runtime config identity changed between inspections.');
-    durable(resolve(custody,'PINNED_OFFICIAL_IMAGE_METADATA.json'),{registry_reference:IMAGE,config_image_id:verifiedImageId,repo_digests:imageMetadata.repo_digests,default_root:true});
+    durable(resolve(custody,'PINNED_OFFICIAL_IMAGE_METADATA.json'),{registry_reference:providerImage,config_image_id:verifiedImageId,repo_digests:imageMetadata.repo_digests,default_root:true});
     mark('CREATE_PROVIDER');cid=(await run(['docker','create','--name',namespace,'--label','custodial.owner='+namespace,'--network',network,
       '--cpus','1','--memory','512m','--pids-limit','128','--read-only','--tmpfs','/tmp:rw,size=32m','--tmpfs','/owned-files:rw,size=128m',
       '--env-file',envFile,'--mount',`type=bind,src=${mount},dst=/custody,readonly`,
-      '--mount',`type=bind,src=${audit},dst=/audit`,'--entrypoint','node',IMAGE,'/custody/worker.mjs','--container-gate'])).trim();
+      '--mount',`type=bind,src=${audit},dst=/audit`,'--entrypoint','node',providerImage,'/custody/worker.mjs','--container-gate'])).trim();
     insist(/^[a-f0-9]{64}$/.test(cid),'Owned service CID missing.');await run(['docker','start',cid]);
     mark('VERIFY_PROVIDER');const inspect=JSON.parse(await run(['docker','inspect','--format',inspectFormat,cid]));
-    insist(inspect.Id===cid && inspect.ImageId===verifiedImageId && inspect.Name==='/'+namespace && inspect.Config.Image===IMAGE && inspect.Config.Labels['custodial.owner']===namespace
+    insist(inspect.Id===cid && inspect.ImageId===verifiedImageId && inspect.Name==='/'+namespace && inspect.Config.Image===providerImage && inspect.Config.Labels['custodial.owner']===namespace
       && inspect.HostConfig.Memory===512*1024**2 && inspect.HostConfig.NanoCpus===1e9 && inspect.HostConfig.ReadonlyRootfs===true,'Owned service identity/configuration mismatch.');
     const endpoint=inspect.NetworkSettings.Networks[network];
     insist(Object.keys(inspect.NetworkSettings.Networks).length===1 && endpoint?.NetworkID===networkId
@@ -853,7 +890,7 @@ async function host(){
     const inspectRelay=argv=>{insist(!relayClosing,'Relay inspection refused after cleanup starts.');
       return run(argv,privateNetwork?{seconds:10,abortSignal:relayInspectionController.signal}:{});};
     const assertRelayTarget=async()=>{const v=JSON.parse(await inspectRelay(['docker','inspect','--format',inspectFormat,cid]));
-      insist(v.Id===cid && v.ImageId===verifiedImageId && v.Name==='/'+namespace && v.Config.Image===IMAGE && v.Config.Labels['custodial.owner']===namespace
+      insist(v.Id===cid && v.ImageId===verifiedImageId && v.Name==='/'+namespace && v.Config.Image===providerImage && v.Config.Labels['custodial.owner']===namespace
         && v.State.Running===true && Object.keys(v.NetworkSettings.Networks).length===1
         && v.NetworkSettings.Networks[network]?.NetworkID===networkId && v.NetworkSettings.Networks[network]?.IPAddress===destination
         && Object.values(v.NetworkSettings.Ports||{}).every(p=>p===null),'Owned relay target identity changed.');
@@ -884,7 +921,7 @@ async function host(){
     await new Promise((yes,no)=>{relay.once('error',no);relay.listen({host:'127.0.0.1',port:0,exclusive:true},yes);});
     relay.on('error',()=>{stopping=true;for(const socket of relaySockets)socket.destroy();});
     const listener=relay.address();insist(listener.address==='127.0.0.1' && listener.port>0 && listener.port<=65535,'Owned loopback listener refused.');
-    const relayBinding={origin:'http://127.0.0.1:'+listener.port,container_id:cid,container_name:namespace,image:IMAGE,config_image_id:verifiedImageId,
+    const relayBinding={origin:'http://127.0.0.1:'+listener.port,container_id:cid,container_name:namespace,image:providerImage,config_image_id:verifiedImageId,
       network_id:networkId,network_name:network,destination_address:destination,destination_port:5000,external_network_attached:false,payloads_logged:false};
     durable(resolve(custody,'OWNED_LOOPBACK_RELAY_BOUND.json'),relayBinding);
     await assertRelayTarget();
@@ -893,10 +930,10 @@ async function host(){
       ...Object.fromEntries(['restore_id','authority_generation','archive_digest','source_identity_sha256','source_project_ref','target_project_ref'].map(k=>[k,intent[k]])),
       approved_at:new Date().toISOString(),expires_at:intent.expires_at,
       host_target:{hostname:'127.0.0.1',port:Number(u.port),database_name:id.database_name,database_oid:id.database_oid,session_user:a.expected_session_user,database_owner:id.database_owner},
-      provider:{origin:relayBinding.origin,container_id:cid,image_digest:IMAGE.split('@')[1],namespace,
+      provider:{origin:relayBinding.origin,container_id:cid,image_digest:providerImage.split('@')[1],namespace,
         config_sha256:hash(stable({environment:config,relay:relayBinding})),service_key_sha256:hash(serviceKey),jwt_secret_sha256:hash(secret),database:{network_alias:alias,port:5432,database_name:id.database_name,database_oid:id.database_oid,role:'supabase_storage_admin'},
         backend:'file',restore_method:'official-file-backend-archived-version-v1',archived_storage_inventory_sha256:a.archived_storage_inventory_sha256,
-        archived_migrations_74_full_tuple_sha256:migrationsHash,file_backend_namespace_sha256:hash(stable({namespace,empty:true,objects:objects.map(o=>({file:o.file,sha256:o.sha256,size_bytes:o.size_bytes,version:o.version}))}))}};
+        ...migrationProof,file_backend_namespace_sha256:hash(stable({namespace,empty:true,objects:objects.map(o=>({file:o.file,sha256:o.sha256,size_bytes:o.size_bytes,version:o.version}))}))}};
     const envelope={format:'custodial.immutable-fresh-local-storage-provider.v1',algorithm:'hmac-sha256',key_id:process.env.RESTORE_INTENT_VERIFY_KEY_ID,binding,signature:sign(binding,process.env.RESTORE_INTENT_VERIFY_KEY)};
     storage.validateFreshLocalStorageProviderData({providerEnvelope:envelope,originalIntentEnvelope:original,intentVerifyKey:process.env.RESTORE_INTENT_VERIFY_KEY,
       intentVerifyKeyId:process.env.RESTORE_INTENT_VERIFY_KEY_ID,serviceKey,jwtSecret:secret,databaseUrl,
@@ -913,7 +950,7 @@ async function host(){
     durable(resolve(custody,'STORAGE_CATALOG_AFTER_PROVIDER.json'),after);
     insist(actual.rowCount===migrationCount && hash(stable(actual.rows.map(x=>x.row)))===migrationsHash,'Official startup changed archived migration metadata.');
     mark('VERIFY_PROVIDER_COMPLETE');durable(resolve(custody,'PROVIDER_VERIFIED.json'),{provider_verified:true,production_provider_verified:false,archive_digest:s.archive_digest,original_intent_sha256:hash(stable(original)),
-      namespace,container_id:cid,image:IMAGE,database_oid:id.database_oid,archived_migrations_74_full_tuple_sha256:migrationsHash,actual_archived_migration_count:migrationCount,resource_profile:budget,buckets:a.bucket_count,objects:a.object_count});
+      namespace,container_id:cid,image:providerImage,storage_image_sha256:providerImage.slice(providerImage.lastIndexOf(':')+1),database_oid:id.database_oid,...migrationProof,actual_archived_migration_count:migrationCount,resource_profile:budget,buckets:a.bucket_count,objects:a.object_count});
   }catch(e){failure??=e;report('REFUSED',e);}
   finally{
     hostCleaning=true;mark('CLEANUP_RELAY');cleanupBudget.deadline??=Date.now()+45000;relayClosing=true;relayInspectionController.abort();
@@ -926,7 +963,7 @@ async function host(){
     mark('CLEANUP_PROVIDER');
     try{
       if(!cid){const candidates=(await run(['docker','ps','-aq','--no-trunc','--filter','name=^/'+namespace+'$'],{cleanup:true})).trim().split('\n').filter(Boolean);insist(candidates.length<=1,'Ambiguous cleanup name.');cid=candidates[0]??null;}
-      if(cid){const v=JSON.parse(await run(['docker','inspect','--format',inspectFormat,cid],{cleanup:true}));insist(v.Id===cid && v.ImageId===verifiedImageId && v.Config.Labels['custodial.owner']===namespace && v.Config.Image===IMAGE,'Cleanup identity mismatch.');
+      if(cid){const v=JSON.parse(await run(['docker','inspect','--format',inspectFormat,cid],{cleanup:true}));insist(v.Id===cid && v.ImageId===verifiedImageId && v.Config.Labels['custodial.owner']===namespace && v.Config.Image===providerImage,'Cleanup identity mismatch.');
         if(failure)try{
           const envPath=resolve(custody,'provider.env'),values=existsSync(envPath)?readFileSync(envPath,'utf8').split('\n').filter(line=>/^(?:DATABASE_URL|CUSTODIAL_GATE_DATABASE_URL|AUTH_JWT_SECRET|SERVICE_KEY|ANON_KEY)=/.test(line)).map(line=>line.slice(line.indexOf('=')+1)):[];
           await run(['docker','logs','--timestamps','--tail','120',cid],{cleanup:true,seconds:10,logSecrets:values});
@@ -957,7 +994,7 @@ async function host(){
     if(privacy.privateData){
       for(const name of readdirSync(custody))if(privateEvidenceFile(name))durable(resolve(evidence,name),privateEvidenceReceipt(name,readFileSync(resolve(custody,name))));
     }else{
-    for(const name of readdirSync(custody))if(/^(?:[0-9]{3}\.(?:INTENT\.json|OWNER\.json|ACTUAL_WAIT\.json|stdout|stderr|(?:stdout|stderr)\.REDACTION\.json)|FINAL\.json|PROVIDER_VERIFIED\.json|ARCHIVED_STORAGE_MIGRATIONS_FULL_TUPLES\.json|PROVIDER_LOG_CAPTURE_REFUSED\.json|WORKER_INPUT_REDACTED\.json|STORAGE_CATALOG_AFTER_PROVIDER\.json|OWNED_LOOPBACK_RELAY_(?:BOUND|CLOSED)\.json|PINNED_OFFICIAL_(?:IMAGE|MIRROR)_METADATA\.json|STORAGE_ROLE_CREDENTIAL_NONSECRET_INVARIANCE\.json)$/.test(name))copyFileSync(resolve(custody,name),resolve(evidence,name));
+    for(const name of readdirSync(custody))if(/^(?:[0-9]{3}\.(?:INTENT\.json|OWNER\.json|ACTUAL_WAIT\.json|stdout|stderr|(?:stdout|stderr)\.REDACTION\.json)|FINAL\.json|PROVIDER_VERIFIED\.json|ARCHIVED_STORAGE_MIGRATIONS_FULL_TUPLES\.json|PROVIDER_LOG_CAPTURE_REFUSED\.json|WORKER_INPUT_REDACTED\.json|STORAGE_CATALOG_AFTER_PROVIDER\.json|OWNED_LOOPBACK_RELAY_(?:BOUND|CLOSED)\.json|PINNED_OFFICIAL_(?:providerImage|MIRROR)_METADATA\.json|STORAGE_ROLE_CREDENTIAL_NONSECRET_INVARIANCE\.json)$/.test(name))copyFileSync(resolve(custody,name),resolve(evidence,name));
     }
     for(const name of ['STORAGE_CATALOG_BEFORE_PROVIDER.json','PROVIDER_STARTUP_FAILURE.json']){
       const file=resolve(custody,'provider-audit',name);if(existsSync(file)){
