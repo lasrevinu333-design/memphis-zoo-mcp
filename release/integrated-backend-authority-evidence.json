@@ -765,7 +765,7 @@
       {
         "path": "release/monitored-application.json",
         "mode": "100644",
-        "object_id": "e00fe8827dded7dadfa2abc57fb642b1531eda14"
+        "object_id": "b1f968be4c3f8b44c39e62175b4be9760ecc1587"
       },
       {
         "path": "release/operational-live-api-receipt.json",
