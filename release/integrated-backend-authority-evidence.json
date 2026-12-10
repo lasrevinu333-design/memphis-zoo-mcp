@@ -2828,6 +2828,11 @@
         "object_id": "6afbe49519d4c6b89c4cbea59bcce38a66b791b4"
       },
       {
+        "path": "release/installed-source/20261210_official_storage82_worker_inverse.json",
+        "mode": "100644",
+        "object_id": "188682de3cd1d5c6eef119e18d05a722c464ba4f"
+      },
+      {
         "path": "release/installed-source/current429-rehearsal-inverse.json",
         "mode": "100644",
         "object_id": "a72279428346f2469af94c8dcadc56037ac9f63f"
@@ -4950,12 +4955,12 @@
       {
         "path": "scripts/disaster-recovery-storage-tests.mjs",
         "mode": "100644",
-        "object_id": "215f32b43553407cac3c1166402a79502463928c"
+        "object_id": "446e807898f55198c14162ab81dc7c101cd893d7"
       },
       {
         "path": "scripts/disaster-recovery-storage.mjs",
         "mode": "100644",
-        "object_id": "42fd889e916d28a28f2c4682142144fa9f3190ae"
+        "object_id": "70a0c105c8f7c075da0865783c58c5d02819a2a5"
       },
       {
         "path": "scripts/employee-events-bigint-auth-tests.mjs",
@@ -6265,7 +6270,7 @@
       {
         "path": "scripts/fixtures/rehearsal-shell-source.mjs",
         "mode": "100644",
-        "object_id": "85703780abd6dd3f2855e1add6c901c377f91966"
+        "object_id": "0b04fe7bda58cb6222536f39d2cfe78ea259d3f2"
       },
       {
         "path": "scripts/fixtures/release-migration-original23-literal.txt",
@@ -8800,7 +8805,7 @@
       {
         "path": "scripts/private-backup-only-rehearsal-tests.mjs",
         "mode": "100644",
-        "object_id": "ef2e2c1591508e29494431ddc5c21c9b71dd5363"
+        "object_id": "a1e5136cef2ea89d0bc3b6918bfd910ad94e3825"
       },
       {
         "path": "scripts/private-catalog-lease-runner-source.mjs",
@@ -9460,7 +9465,7 @@
       {
         "path": "scripts/run-official-local-storage-rehearsal.mjs",
         "mode": "100644",
-        "object_id": "b5efa95893e903d82315cfb21cf66698d46f032d"
+        "object_id": "498db6e835a9c8861e2277493b579835dbd2764c"
       },
       {
         "path": "scripts/run-private-backup-only-rehearsal.mjs",
@@ -14963,7 +14968,7 @@
         "object_id": "017e9f51b1e7e62fbf534830224101a49cfde99b"
       }
     ],
-    "authority_path_count": 2967,
+    "authority_path_count": 2968,
     "migration_path_count": 322,
     "generated_evidence_excluded_path": "release/integrated-backend-authority-evidence.json",
     "binding": "The executable cutover gate verifies one external Ed25519-signed release attestation, deterministically enumerates every tracked entry in its exact backend tree, rejects non-regular or symlink authority entries and forbidden index flags, compares every worktree byte sequence and mode with its exact tree blob and mode, and separately verifies this generated evidence file against the signed digest and exact tree blob."
