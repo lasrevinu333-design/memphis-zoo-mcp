@@ -209,7 +209,7 @@
       {
         "path": ".github/workflows/production-release-deployment-record.yml",
         "mode": "100644",
-        "object_id": "609c381abf093238e7737b9dcb1430ac72b387e3"
+        "object_id": "9ca05fc5e1627465b014fd3fdb1a961c0d8f1d8d"
       },
       {
         "path": ".github/workflows/production-schema-c674-bootstrap.yml",
@@ -5784,7 +5784,7 @@
       {
         "path": "scripts/inspection-release-readback-tests.mjs",
         "mode": "100644",
-        "object_id": "765e705be0cdec4d0ef4af7922ac219ca521c5aa"
+        "object_id": "fa7e964fed020440a55c63ce3e3862bc1448e324"
       },
       {
         "path": "scripts/integrated-backend-authority-contract-tests.mjs",
@@ -7259,7 +7259,7 @@
       {
         "path": "scripts/production-release-deployment-recorder-tests.mjs",
         "mode": "100644",
-        "object_id": "ce964a513bcd1e291350a89d8fa7816661a083eb"
+        "object_id": "a986ad7b7e49097f612e817d8c7bc26bb1b7d409"
       },
       {
         "path": "scripts/production-release-recorder-database-tests.mjs",
