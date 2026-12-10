@@ -20,6 +20,15 @@ test('capture age, not receipt time or session, decides live versus stale',()=>{
  for(const patch of [{observed_at:new Date(now+1).toISOString()},{latitude:Infinity},{accuracy_m:0},{received_at:null}]){assert.equal(phoneLocations([{...row,...patch}],now)[0].position,null);}
  assert.throws(()=>phoneLocations([row,row],now));
 });
+test('every assigned phone inside the actual zoo perimeter is visible; outside coordinates are withheld',()=>{
+ const rows=Array.from({length:9},(_,i)=>({...row,device_id:`KIOSK_${String(i+2).padStart(2,'0')}`,sample_id:id(i+20)}));
+ const phones=phoneLocations(rows,now);assert.equal(phones.length,9);assert.ok(phones.every(x=>x.state==='live'&&x.position));
+ for(const point of [[35.145,-89.99],[35.15,-90],[35.1483611,-89.9874406]]){
+  const outside=phoneLocations([{...row,latitude:point[0],longitude:point[1]}],now)[0];
+  assert.equal(outside.state,'unavailable');assert.equal(outside.position,null);assert.equal(outside.reason,'outside_zoo_perimeter');
+  assert.equal(outside.lastObservedAt,row.observed_at);assert.ok(!('latitude' in outside)&&!('longitude' in outside));
+ }
+});
 test('actual HTTP parser preserves signed bytes; anonymous/public cannot read; authority changes withhold response',async()=>{
  const app=express();app.use(createGeneralJsonMiddleware());let writes=0,verifyBytes=null,change=false;
  const manager={role:'ops_manager',manager_id:id(5),credential_id:id(6),device_id:'manager',permissions:{schema:'custodial.manager-permissions.v1',read:true}};
@@ -41,4 +50,85 @@ test('actual HTTP parser preserves signed bytes; anonymous/public cannot read; a
   assert.equal((await fetch(base+'/dashboard-api/phone-locations?employee_id='+id(9),{headers:{'x-synthetic-manager':'yes'}})).status,422);
   change=true;assert.equal((await fetch(base+'/dashboard-api/phone-locations',{headers:{'x-synthetic-manager':'yes'}})).status,403);
  }finally{await new Promise(r=>server.close(r));}
+});
+
+test('private HTTP projection applies the frozen perimeter before returning positions', async () => {
+  const { default: perimeter } = await import('../src/memphis-zoo-perimeter.cjs');
+  const { readFile } = await import('node:fs/promises');
+  const { createHash } = await import('node:crypto');
+  const geometry = await readFile(new URL('../src/memphis-zoo-perimeter.cjs', import.meta.url));
+  assert.equal(createHash('sha256').update(geometry).digest('hex'),
+    '098c154525772f66568c7acaecfaaaefb82251541cc58513fef6332d7796cc72');
+
+  const app = express();
+  const manager = {
+    role: 'ops_manager', manager_id: id(5), credential_id: id(6), device_id: 'test_manager',
+    expires_at: new Date(Date.now() + 60000).toISOString(),
+    permissions: { schema: 'custodial.manager-permissions.v1', read: true }
+  };
+  let current = row;
+  let reads = 0;
+  installAssignedPhoneLocationRoutes(app, {
+    now: () => now, parseJson: express.json(),
+    requireDevice: (_req, res) => res.sendStatus(405),
+    rateLimit: (_req, _res, next) => next(),
+    requireManager(req, res, next) {
+      const audience = req.get('x-fixture-audience');
+      if (!audience) return res.sendStatus(401);
+      req.memphisAuth = audience === 'manager' ? manager : { ...manager, role: 'read_only' };
+      next();
+    },
+    verifyNative() { assert.fail('Fixture permits reads only'); },
+    async runRpc(fn) {
+      assert.equal(fn, 'custodial_read_phone_positions');
+      reads++;
+      return [current];
+    }
+  });
+  const server = app.listen(0, '127.0.0.1');
+  await new Promise(done => server.once('listening', done));
+  const origin = 'http://127.0.0.1:' + server.address().port;
+  const endpoint = origin + '/dashboard-api/phone-locations';
+  async function managerRow() {
+    const response = await fetch(endpoint, {headers: {'x-fixture-audience': 'manager'}});
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('cache-control'), 'private, no-store');
+    const data = await response.json();
+    assert.equal(data.meta.contract, schema);
+    assert.equal(data.data.phones.length, 1);
+    return data.data.phones[0];
+  }
+  try {
+    const [edgeLon, edgeLat] = perimeter.record.geometry.coordinates[0][0];
+    const outside = {latitude: edgeLat + 1, longitude: edgeLon};
+    assert.equal(perimeter.contains(row.latitude, row.longitude), true);
+    assert.equal(perimeter.contains(edgeLat, edgeLon), true);
+    assert.equal(perimeter.contains(outside.latitude, outside.longitude), false);
+    for (const [latitude, longitude] of [[row.latitude, row.longitude], [edgeLat, edgeLon]]) {
+      for (const [age, state] of [[120000, 'live'], [120001, 'stale']]) {
+        current = {...row, latitude, longitude, observed_at: new Date(now - age).toISOString()};
+        const phone = await managerRow();
+        assert.equal(phone.state, state);
+        assert.equal(phone.position.latitude, latitude);
+        assert.equal(phone.position.longitude, longitude);
+        assert.equal(phone.position.accuracyM, current.accuracy_m);
+        assert.equal(phone.position.observedAt, current.observed_at);
+      }
+    }
+    current = {...row, ...outside};
+    assert.deepEqual(await managerRow(), {
+      deviceIdentifier: row.device_id, employeeId: row.employee_id, employeeName: row.employee_name,
+      assignmentEpoch: row.assignment_epoch, state: 'unavailable',
+      reason: 'outside_zoo_perimeter', lastObservedAt: row.observed_at, position: null
+    });
+    const previous = reads;
+    assert.equal((await fetch(endpoint)).status, 401);
+    const guest = await fetch(endpoint, {headers:{'x-fixture-audience':'guest'}});
+    assert.equal(guest.status, 403);
+    assert.equal((await guest.json()).data, undefined);
+    assert.equal((await fetch(origin+'/viewer-api/phone-locations')).status, 404);
+    assert.equal(reads, previous);
+  } finally {
+    await new Promise(done => server.close(done));
+  }
 });
