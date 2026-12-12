@@ -205,7 +205,7 @@
       {
         "path": ".github/workflows/production-backup-migration-rehearsal.yml",
         "mode": "100644",
-        "object_id": "3388c3d3734b15c601900520003fad1896a43d05"
+        "object_id": "e32fba4a5baf7a13c36bb8404de95986ddf6ec96"
       },
       {
         "path": ".github/workflows/production-database-credential-bridge.yml",
@@ -2833,11 +2833,6 @@
         "object_id": "7a6da28afb268a98bdcbe12fdf447121f9d2f5f7"
       },
       {
-        "path": "release/installed-source/20261212_storage_metadata_workflow_inverse.json",
-        "mode": "100644",
-        "object_id": "21c395ae5719366230e6aa307f2801fb79081798"
-      },
-      {
         "path": "release/installed-source/current429-rehearsal-inverse.json",
         "mode": "100644",
         "object_id": "a72279428346f2469af94c8dcadc56037ac9f63f"
@@ -4395,7 +4390,7 @@
       {
         "path": "scripts/ci-workflow-contract-tests.mjs",
         "mode": "100644",
-        "object_id": "03319eb8da9db9727e287e526bcb40930760c905"
+        "object_id": "09002a6f2013805f76e28366d908030e8e74b788"
       },
       {
         "path": "scripts/city-work-orders-tests.mjs",
@@ -4726,16 +4721,6 @@
         "path": "scripts/current429-rehearsal-tests.mjs",
         "mode": "100644",
         "object_id": "bd53d47d2372611713d26a2b25c3046cacb6b847"
-      },
-      {
-        "path": "scripts/current429-storage-metadata-tests.mjs",
-        "mode": "100644",
-        "object_id": "e24e105865234dcbae6e32d370ddd79690d11fe3"
-      },
-      {
-        "path": "scripts/current429-storage-metadata.mjs",
-        "mode": "100644",
-        "object_id": "70fafda88cfed3094e3774cf25d54a59b9abb2b0"
       },
       {
         "path": "scripts/current429-vm-scratch.sh",
@@ -6285,7 +6270,7 @@
       {
         "path": "scripts/fixtures/rehearsal-shell-source.mjs",
         "mode": "100644",
-        "object_id": "22af281b517f3591d2a3b3b99461e40b1392755c"
+        "object_id": "0c2a9cdd72f3c4060f56b7e54d3ff44e4412c889"
       },
       {
         "path": "scripts/fixtures/release-migration-original23-literal.txt",
@@ -10890,7 +10875,7 @@
       {
         "path": "scripts/unified-backup-ci-source-successor-tests.mjs",
         "mode": "100644",
-        "object_id": "a810c25b14757ac0305d93ee04b6de44464005a4"
+        "object_id": "545f38d668e9129e2798d264c689c7644da0a3c5"
       },
       {
         "path": "scripts/verified-visit-completion-integration-tests.mjs",
@@ -14983,7 +14968,7 @@
         "object_id": "017e9f51b1e7e62fbf534830224101a49cfde99b"
       }
     ],
-    "authority_path_count": 2971,
+    "authority_path_count": 2968,
     "migration_path_count": 322,
     "generated_evidence_excluded_path": "release/integrated-backend-authority-evidence.json",
     "binding": "The executable cutover gate verifies one external Ed25519-signed release attestation, deterministically enumerates every tracked entry in its exact backend tree, rejects non-regular or symlink authority entries and forbidden index flags, compares every worktree byte sequence and mode with its exact tree blob and mode, and separately verifies this generated evidence file against the signed digest and exact tree blob."

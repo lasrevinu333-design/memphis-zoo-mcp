@@ -6,37 +6,8 @@ import {readFileSync} from 'node:fs';
 const digest = value => createHash('sha256').update(value).digest('hex');
 const include = '          source scripts/prepare-backup-rehearsal-context.sh\n';
 
-// Project the complete reviewed metadata-only workflow for historical proofs.
-// The current workflow, including its expanded run scalar, is checked separately.
-const metadataInverseText = readFileSync(new URL('../../release/installed-source/20261212_storage_metadata_workflow_inverse.json', import.meta.url), 'utf8');
-assert.equal(digest(metadataInverseText), 'c4b7dcc14ad5b1edd044d95cfe5dba3b62495209101be2704402efdc14ea5b1a');
-const metadataInverse = JSON.parse(metadataInverseText);
-
-function beforeStorageMetadata(source) {
-  const expanded = digest(source) === metadataInverse.current_expanded;
-  if (expanded) {
-    const shell = readFileSync(new URL('../prepare-backup-rehearsal-context.sh', import.meta.url), 'utf8');
-    const indented = shell.replace(/^(.+)$/gm, '          $1');
-    assert.equal(source.split(indented).length, 2);
-    source = source.replace(indented, () => include);
-    assert.equal(digest(source), metadataInverse.current);
-  }
-  if (digest(source) !== metadataInverse.current) return source;
-  const lines = source.match(/[^\n]*\n|[^\n]+$/g);
-  for (const [start, count, previous] of metadataInverse.reverse_lines) {
-    lines.splice(start, count, ...previous);
-  }
-  const prior = lines.join('');
-  assert.equal(digest(prior), metadataInverse.previous);
-  if (!expanded) return prior;
-  const result = withRehearsalContext(prior);
-  assert.equal(digest(result), metadataInverse.previous_expanded);
-  return result;
-}
-
 // Project only the four reviewed, byte-exact inputs into their December 6 fixtures.
 export function beforeContextCleanupBackup(source) {
-  source = beforeStorageMetadata(source);
   if (digest(source)==='dd3fa74d25c18d2c8ce7aa827c475a64089a54dfd0963c2243bcda338780117b') {
     const raw=readFileSync(new URL('../../release/installed-source/20261210_official_storage82_worker_inverse.json',import.meta.url),'utf8');
     assert.equal(digest(raw),'f807b35b9d7863adc66134b04a51ff7d56d0cdd797c6b064ac3a670575ab64ff');
@@ -107,7 +78,6 @@ const currentWeekShellWorkflows = new Set([
   'bbb4e0eedfc622c50ebe7251313a89f47e1052776d00b9ab7d1e2f47201674f3',
 ]);
 const reviewed = new Map([
-  [metadataInverse.current,metadataInverse.current_expanded],
   ['c7dcbc826aaff196b5b2c9f5bd0e71789cd0440146f6896b63d7ead994fb6d9d','9a513d5b4f187b3d6a37dd66408f22fec7e21c021d6699b852510e5a67af3b26'],
   ['8a5b5c2a7181a68e9f68c3f3c41e8166f71645f5be9c6da1762cb51789bb7c84','0fdc8690ae4ee822230aae5aa5389d3adcdae2ac50986787eb447f2c042097f6'],
   ['34d54a089eaf87a07c271046a61ff92365c48e336ded53862477c1f6b627958a','b169aa4268b72fddfb6fa51b6f6fccc4817e9dd2276a6e4785f4f6dab4de38bd'],
@@ -153,8 +123,8 @@ export function withRehearsalContext(workflow) {
   if (!expected) return workflow;
   let shell = readFileSync(new URL('../prepare-backup-rehearsal-context.sh', import.meta.url), 'utf8');
   assert.equal(digest(shell), 'e43097df944196dcf2704b3a27dd73cc8261b69c86b362a2bb6fd1f7b3f9a711', 'registered backup verification and cleanup shell');
-  if (expected !== metadataInverse.current_expanded && expected !== '9a513d5b4f187b3d6a37dd66408f22fec7e21c021d6699b852510e5a67af3b26') shell = beforeContextCleanupBackup(shell);
-  if (expected !== metadataInverse.current_expanded && expected !== '9a513d5b4f187b3d6a37dd66408f22fec7e21c021d6699b852510e5a67af3b26' && expected !== '0fdc8690ae4ee822230aae5aa5389d3adcdae2ac50986787eb447f2c042097f6') {
+  if (expected !== '9a513d5b4f187b3d6a37dd66408f22fec7e21c021d6699b852510e5a67af3b26') shell = beforeContextCleanupBackup(shell);
+  if (expected !== '9a513d5b4f187b3d6a37dd66408f22fec7e21c021d6699b852510e5a67af3b26' && expected !== '0fdc8690ae4ee822230aae5aa5389d3adcdae2ac50986787eb447f2c042097f6') {
     shell = beforeDecember7Schedule(shell);
     if (!currentWeekShellWorkflows.has(expected)) shell = beforePublishedWeekBackup(shell);
   }

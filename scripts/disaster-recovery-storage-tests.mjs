@@ -160,19 +160,45 @@ if (process.argv.includes("--storage-fresh-local-provider-contract-only")) {
       assert.throws(()=>inspect(actual,session),/PRIVATE_OWNER_MISMATCH/);cases++;
     }
   }
-  const ownerStart=runtimeSource.indexOf("      if(owner!==null)await verify(jwt('authenticated',owner));");
+  const ownerStart=runtimeSource.indexOf("      if (signedOwnerlessPrivate) {");
   const ownerEnd=runtimeSource.indexOf('      const foreign=',ownerStart);
   assert.ok(ownerStart>=0 && ownerEnd>ownerStart);
   const ownerBranch=runtimeSource.slice(ownerStart,ownerEnd);
-  async function principalBranch(profile,owner,publicBucket,row={owner:null,owner_id:null}){
+  async function principalBranch(profile,owner,publicBucket,row={owner:null,owner_id:null},signedOwnerlessPrivate=false,afterDownloadMatches=true){
     const calls=[];
     await runInNewContext('(async()=>{'+ownerBranch+'})()',{
       b:{source_profile:profile},owner,publicBucket,metadata:{rows:[{object_row:row}]},
+      signedOwnerlessPrivate, db:{}, inventory:{}, object:{}, context:async()=>{},
+      matchOriginalPrivateStorageObject:async(_db,_inventory,_object,after)=>after===true && afterDownloadMatches,
       verify:async value=>calls.push(value),jwt:(role,sub)=>({role,sub}),
       freshStorageRefuse:()=>{throw new Error('EXPECTED_CLOSED_PRINCIPAL_REFUSAL');}
     });return calls;
   }
   assert.equal((await principalBranch('native-text-v4-fresh-supabase-admin',null,false)).length,0);cases++;
+  // V4 archives explicitly retain both null ownership fields. A private object
+  // legitimately created by service_role keeps that shape through restoration.
+  // Only exact signed originals from the admitted current profile can take this path.
+  const archivedDigest = 'b9af0fe84aea83d1e9143198ee4f0ed00f8c58a338121297ca013fd74ea9191f';
+  const scopeStart=runtimeSource.indexOf('function immutableCurrentOwnerlessScope(');
+  const scopeEnd=runtimeSource.indexOf('async function matchOriginalPrivateStorageObject(',scopeStart);
+  assert.ok(scopeStart>=0 && scopeEnd>scopeStart);
+  const archiveStart=runtimeSource.indexOf('function matchesHostedStorage82Archive(');
+  const archiveEnd=runtimeSource.indexOf('const freshStorageHash =',archiveStart);
+  assert.ok(archiveStart>=0 && archiveEnd>archiveStart);
+  const admits=runInNewContext(runtimeSource.slice(archiveStart,archiveEnd)+runtimeSource.slice(scopeStart,scopeEnd)+';immutableCurrentOwnerlessScope',{hostedStorage82Archive:archivedDigest});
+  const current={archive_digest:archivedDigest,source_profile:'immutable-private-fresh-postgres',owner_profile:{id:'immutable-private-current-postgres',actor:'postgres'}};
+  assert.equal(admits(current),true);cases++;
+  for(const different of [{archive_digest:'f'.repeat(64)},{source_profile:'immutable-private-fresh-supabase-admin'},
+    {owner_profile:{...current.owner_profile,actor:'supabase_admin'}},{owner_profile:{...current.owner_profile,id:'immutable-private-legacy-supabase-admin'}},{owner_profile:null}]){
+    assert.equal(admits({...current,...different}),false);cases++;
+  }
+  const noOwner={owner:null,owner_id:null};
+  assert.deepEqual(await principalBranch(current.source_profile,null,false,noOwner,true),[]);cases++;
+  for(const [owner,visible,row,matches] of [[null,false,noOwner,false],[null,true,noOwner,true],
+    ['11111111-1111-4111-8111-111111111111',false,noOwner,true],[null,false,{owner:null},true],
+    [null,false,{owner_id:null},true],[null,false,{owner:null,owner_id:'changed'},true]]){
+    await assert.rejects(principalBranch(current.source_profile,owner,visible,row,true,matches),/EXPECTED_CLOSED_PRINCIPAL_REFUSAL/);cases++;
+  }
   const owned=await principalBranch('native-text-v4-fresh-supabase-admin','11111111-1111-4111-8111-111111111111',false);
   assert.equal(owned.length,1);assert.equal(owned[0].role,'authenticated');cases++;
   assert.equal((await principalBranch('immutable-private-fresh-supabase-admin',null,true)).length,0);cases++;

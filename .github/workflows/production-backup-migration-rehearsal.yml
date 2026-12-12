@@ -17,7 +17,6 @@ on:
           - backup_only
           - inspection_rollback
           - inspection_readback_diagnostic
-          - inspection_storage_metadata
           - inspection_release
           - target_capture
           - reviewed_target_capture
@@ -79,17 +78,17 @@ concurrency:
 jobs:
   rehearse:
     if: >-
-      ${{ (!inputs.use_secondary_drive_vm && inputs.rehearsal_scope != 'inspection_rollback' && inputs.rehearsal_scope != 'inspection_release' && inputs.rehearsal_scope != 'inspection_readback_diagnostic' && inputs.rehearsal_scope != 'inspection_storage_metadata') ||
+      ${{ (!inputs.use_secondary_drive_vm && inputs.rehearsal_scope != 'inspection_rollback' && inputs.rehearsal_scope != 'inspection_release' && inputs.rehearsal_scope != 'inspection_readback_diagnostic') ||
       (inputs.use_secondary_drive_vm && github.repository == 'lasrevinu333-design/memphis-zoo-mcp' &&
        github.actor == 'lasrevinu333-design' && github.triggering_actor == github.actor &&
        github.ref == 'refs/heads/codex/custodial-429-rehearsal-preparation' &&
        github.run_attempt == '1' && inputs.backup_run_id == '47982306332' &&
        inputs.current429_candidate_commit == github.sha &&
-       (inputs.rehearsal_scope == 'backup_only' || inputs.rehearsal_scope == 'inspection_release' || ((inputs.rehearsal_scope == 'inspection_rollback' || inputs.rehearsal_scope == 'inspection_readback_diagnostic' || inputs.rehearsal_scope == 'inspection_storage_metadata') && !inputs.deploy_current429_if_verified)) &&
+       (inputs.rehearsal_scope == 'backup_only' || inputs.rehearsal_scope == 'inspection_release' || ((inputs.rehearsal_scope == 'inspection_rollback' || inputs.rehearsal_scope == 'inspection_readback_diagnostic') && !inputs.deploy_current429_if_verified)) &&
        inputs.official_local_storage_provider && inputs.private_current429_forward_capture &&
        !inputs.private_current428_forward_capture && !inputs.private_context_cost_diagnostic_only) }}
     runs-on: ${{ inputs.use_secondary_drive_vm && 'custodial-foundation-isolated' || 'ubuntu-24.04' }}
-    timeout-minutes: ${{ inputs.rehearsal_scope == 'inspection_storage_metadata' && 20 || inputs.use_secondary_drive_vm && 1140 || (inputs.rehearsal_scope == 'backup_only' && inputs.official_local_storage_provider && !inputs.private_context_cost_diagnostic_only && 350 || 45) }}
+    timeout-minutes: ${{ inputs.use_secondary_drive_vm && 1140 || (inputs.rehearsal_scope == 'backup_only' && inputs.official_local_storage_provider && !inputs.private_context_cost_diagnostic_only && 350 || 45) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -104,7 +103,6 @@ jobs:
         run: |
           node scripts/build-immutable-postgres-program.mjs --check
           node --test scripts/current429-rehearsal-tests.mjs
-          node --test scripts/current429-storage-metadata-tests.mjs
           node --test scripts/private-context-cost-tests.mjs scripts/private-context-cost-lifetime-tests.mjs scripts/current428-forward-qualification-source-tests.mjs scripts/current428-forward-readback-tests.mjs scripts/current428-rollback-target-tests.mjs
           node --test scripts/private-backup-only-rehearsal-tests.mjs scripts/immutable-current-restore-guard-cohort-tests.mjs scripts/immutable-current-cyclic-cohort-tests.mjs scripts/immutable-postgres-acl-qualification-tests.mjs scripts/immutable-release-history-tests.mjs scripts/immutable-private-owner-profile-tests.mjs scripts/immutable-original-owner-context-tests.mjs scripts/immutable-source-cache-tests.mjs scripts/private-restore-function-diagnostic-tests.mjs scripts/immutable-current-bounded-stage-tests.mjs scripts/immutable-ordinary-progress-tests.mjs scripts/immutable-current-catalog-stability-tests.mjs scripts/immutable-current-live-data-tests.mjs scripts/isolated-current-catalog-privileges-tests.mjs scripts/private-catalog-lease-runner-tests.mjs
           node scripts/disaster-recovery-archive-tests.mjs --native-text-columns-archive-only --text-archive-case=bootstrap
@@ -115,7 +113,7 @@ jobs:
           node scripts/immutable-private-source-bootstrap-tests.mjs --immutable-row-aware-fk-only --row-aware-fk-case=portable
           node scripts/immutable-private-source-bootstrap-tests.mjs --immutable-text-columns-import-only
       - name: Require the Storage verifier's memory floor before opening the backup
-        if: inputs.use_secondary_drive_vm && inputs.rehearsal_scope != 'inspection_storage_metadata'
+        if: inputs.use_secondary_drive_vm
         run: |
           node --input-type=module <<'NODE'
           import {requirePinnedPgRestoreMemory} from './scripts/run-official-local-storage-rehearsal.mjs';
@@ -123,11 +121,6 @@ jobs:
             console.log(JSON.stringify(observed));
           });
           NODE
-      - name: Check memory for the bounded metadata reader on the isolated VM
-        if: inputs.use_secondary_drive_vm && inputs.rehearsal_scope == 'inspection_storage_metadata'
-        run: |
-          test "$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)" -ge 3145728
-          test -z "$(swapon --noheadings --show=TYPE)"
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: memphis-zoo-disaster-recovery-${{ inputs.backup_run_id }}
@@ -138,10 +131,8 @@ jobs:
       - name: Verify, independently restore, and attack the production snapshot
         shell: bash
         env:
-          CURRENT429_STORAGE_METADATA_ONLY: ${{ inputs.rehearsal_scope == 'inspection_storage_metadata' }}
-          DEPLOY_CURRENT429_IF_VERIFIED: ${{ inputs.deploy_current429_if_verified }}
           CURRENT429_ORDINARY_CATALOG_ONLY: ${{ inputs.rehearsal_scope == 'inspection_readback_diagnostic' }}
-          REHEARSAL_SCOPE: ${{ (inputs.rehearsal_scope == 'inspection_rollback' || inputs.rehearsal_scope == 'inspection_release' || inputs.rehearsal_scope == 'inspection_readback_diagnostic' || inputs.rehearsal_scope == 'inspection_storage_metadata') && 'backup_only' || inputs.rehearsal_scope || 'full_candidate' }}
+          REHEARSAL_SCOPE: ${{ (inputs.rehearsal_scope == 'inspection_rollback' || inputs.rehearsal_scope == 'inspection_release' || inputs.rehearsal_scope == 'inspection_readback_diagnostic') && 'backup_only' || inputs.rehearsal_scope || 'full_candidate' }}
           INSPECTION_RELEASE_CAPTURE: ${{ inputs.rehearsal_scope == 'inspection_release' }}
           INSPECTION_ROLLBACK_CAPTURE: ${{ inputs.rehearsal_scope == 'inspection_rollback' }}
           OFFICIAL_LOCAL_STORAGE_PROVIDER: ${{ inputs.official_local_storage_provider }}
@@ -196,11 +187,7 @@ jobs:
           unset BACKUP_ENCRYPTION_PASSPHRASE
           python3 scripts/extract-rehearsal-archive.py "$plaintext_tar" "$backup_dir"
           rm -- "$plaintext_tar"
-          if test "$CURRENT429_STORAGE_METADATA_ONLY" = true; then
-            npm run --silent restore:verify >/dev/null
-          else
-            RESTORE_SOURCE_DIR="$backup_dir" npm run --silent restore:verify | tee -a "$receipt"
-          fi
+          RESTORE_SOURCE_DIR="$backup_dir" npm run --silent restore:verify | tee -a "$receipt"
           read -r archive_format source_commit source_tree project_ref migration_head source_migration_count source_migration_ledger_sha256 archive_digest < <(node scripts/production-backup-rehearsal-scope.mjs metadata)
           source_catalog_fingerprint="$(jq -r '.observed_production.catalog_privilege_fingerprint' release/production-migration-state.json)"
           test "$archive_format" = 'memphis-zoo-disaster-recovery.v4'
@@ -211,13 +198,6 @@ jobs:
           test "$(git rev-parse HEAD^{tree})" = "$source_tree"
           fi
           printf '{"stage":"archive_source_bound","format":"%s","source_commit":"%s","source_tree":"%s","migration_head":"%s"}\n' "$archive_format" "$source_commit" "$source_tree" "$migration_head" >> "$receipt"
-          if test "$CURRENT429_STORAGE_METADATA_ONLY" = true; then
-            test "$PRIVATE_REHEARSAL_SECONDARY_VM" = true
-            test "$DEPLOY_CURRENT429_IF_VERIFIED" = false
-            target="$receipt_root/current429-signed-storage-metadata-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT.json"
-            (set -o noclobber; timeout --signal=TERM --kill-after=10s 180s node scripts/current429-storage-metadata.mjs > "$target")
-            exit 0
-          fi
           if test "$REHEARSAL_SCOPE" = backup_only; then
           if RESTORE_SOURCE_DIR="$backup_dir" node scripts/run-private-backup-only-rehearsal.mjs --dispatch | tee -a "$receipt"; then exit 0; else status=$?; fi
           test "$PRIVATE_REHEARSAL_SECONDARY_VM" != true
@@ -391,29 +371,8 @@ jobs:
             node scripts/verify-current429-rehearsal.mjs
           fi
           npm run --silent release:migrations:attest-rehearsal > "${RUNNER_TEMP}/production-backup-migration-rehearsal-attestation.json"
-      - name: Check diagnostic identity and encrypted scratch closure
-        if: success() && inputs.rehearsal_scope == 'inspection_storage_metadata'
-        run: |
-          jq -e --arg run "$GITHUB_RUN_ID" --arg head "$GITHUB_SHA" '.schema == "custodial.current429-signed-storage-metadata.v1" and .diagnostic_run_id == $run and .diagnostic_attempt == 1 and .diagnostic_commit == $head and .signed_totals_match == true' "$RUNNER_TEMP/current429-signed-storage-metadata-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT.json" >/dev/null
-          jq -e '. == {encrypted_scratch_closed:true,runner_restored:true}' "$RUNNER_TEMP/current429-vm-cleanup.json" >/dev/null
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
-        if: success() && inputs.rehearsal_scope == 'inspection_storage_metadata'
-        with:
-          name: signed-storage-metadata-${{ github.run_id }}-${{ github.run_attempt }}
-          path: |
-            ${{ runner.temp }}/current429-signed-storage-metadata-${{ github.run_id }}-${{ github.run_attempt }}.json
-            ${{ runner.temp }}/current429-vm-cleanup.json
-          if-no-files-found: error
-          retention-days: 30
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
-        if: failure() && inputs.rehearsal_scope == 'inspection_storage_metadata'
-        with:
-          name: storage-metadata-cleanup-only-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/current429-vm-cleanup.json
-          if-no-files-found: warn
-          retention-days: 30
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
-        if: always() && inputs.rehearsal_scope != 'inspection_storage_metadata'
+        if: always()
         with:
           name: ${{ inputs.use_secondary_drive_vm && 'vm-unsigned-backup-rehearsal' || 'production-backup-migration-rehearsal' }}-${{ github.run_id }}
           path: |
@@ -438,7 +397,7 @@ jobs:
 
   sign_current429_vm:
     needs: rehearse
-    if: inputs.use_secondary_drive_vm && inputs.rehearsal_scope != 'inspection_readback_diagnostic' && inputs.rehearsal_scope != 'inspection_storage_metadata'
+    if: inputs.use_secondary_drive_vm && inputs.rehearsal_scope != 'inspection_readback_diagnostic'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:

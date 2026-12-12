@@ -1294,6 +1294,9 @@ const freshLocalStorageImage = "sha256:528ec49c3c32561908b07ee91bced7f8456f3b688
 const hostedStorage82Archive = 'b9af0fe84aea83d1e9143198ee4f0ed00f8c58a338121297ca013fd74ea9191f';
 const hostedStorage82Image = 'sha256:6db2bcb401c919e612b99204ef9984707a0a943ef62f56c2d93693e455fab8bb';
 const hostedStorage82FullHash = 'ba5cb04224f3031affe55996654623c682adde187a3e7b2610cdcd00126bee11';
+function matchesHostedStorage82Archive(e) {
+  return e.archive_digest===hostedStorage82Archive;
+}
 const freshStorageHash = value => createHash("sha256").update(value).digest("hex");
 function freshStorageRefuse() { throw Object.assign(new Error("Fresh local Storage provider binding is unavailable."), {code:"FRESH_LOCAL_STORAGE_PROVIDER_UNAVAILABLE",outcome:"UNKNOWN",retry_safe:false}); }
 // Pinned official1.70.3 legacy error wire: HTTP400 can encode a precise
@@ -1388,7 +1391,7 @@ export function validateFreshLocalStorageProviderData(options){
     || h.hostname!==u.hostname || h.port!==Number(u.port||5432) || h.database_name!==decodeURIComponent(u.pathname.slice(1))
     || !/^mz_schema_rebuild_[a-zA-Z0-9_]+$/.test(h.database_name) || !/^[1-9][0-9]{0,9}$/.test(h.database_oid)
     || h.session_user!==e.expected_session_user || h.database_owner!==e.expected_database_owner)freshStorageRefuse();
-  const hosted82=e.archive_digest===hostedStorage82Archive;
+  const hosted82=matchesHostedStorage82Archive(e);
   const migrationFields=hosted82?["archived_migrations_full_tuple_sha256","archived_migration_count"]:["archived_migrations_74_full_tuple_sha256"];
   const p=freshStorageClosed(b.provider,["origin","container_id","image_digest","namespace","config_sha256","service_key_sha256","jwt_secret_sha256","database","backend","restore_method","archived_storage_inventory_sha256",...migrationFields,"file_backend_namespace_sha256"]);
   if(hosted82 && (e.source_profile!=="immutable-private-fresh-postgres" || p.archived_migration_count!==82
@@ -1421,6 +1424,51 @@ export function captureVerifiedFreshLocalStorageProvider(options){
   freshLocalStorageTokens.set(token,{...captured,verifiedArchive,sourceBinding:s,serviceKey,jwtSecret,databaseUrl,db:null,connection:null,stream:null});
   return token;
 }
+// For this sealed immutable profile, compare the original JSON in PostgreSQL.
+// Keeping the signed texts intact preserves metadata numbers outside the JS safe range.
+const freshPrivateObjectOriginalSql = `
+  select (archived.bucket->'public' = 'false'::jsonb
+       and archived.original_row->'owner' = 'null'::jsonb
+       and archived.original_row->'owner_id' = 'null'::jsonb) as ownerless_private,
+         (o.id is not null and b.id is not null and not b.public
+       and o.owner is null and o.owner_id is null
+       and pg_catalog.to_jsonb(b) = archived.bucket
+       and case when $9::boolean then
+             (pg_catalog.to_jsonb(o) - 'last_accessed_at') = (archived.original_row - 'last_accessed_at')
+           else pg_catalog.to_jsonb(o) = archived.original_row end) as original_matches
+    from (select entry->'database_row' as original_row, bucket
+            from pg_catalog.jsonb_array_elements($1::jsonb) as objects(entry)
+            join pg_catalog.jsonb_array_elements($2::jsonb) as buckets(bucket)
+              on bucket->>'id' = entry->>'bucket_id'
+           where entry->>'id' = $3 and entry->>'bucket_id' = $4 and entry->>'name' = $5
+             and entry->>'file' = $6 and entry->>'sha256' = $7
+             and entry->'size_bytes' = pg_catalog.to_jsonb($8::bigint)
+             and entry->'version' = entry#>'{database_row,version}'
+             and entry->'id' = entry#>'{database_row,id}'
+             and entry->'bucket_id' = entry#>'{database_row,bucket_id}'
+             and entry->'name' = entry#>'{database_row,name}') as archived
+    left join storage.objects as o on o.id = $3::uuid and o.bucket_id = $4 and o.name = $5
+    left join storage.buckets as b on b.id = o.bucket_id`;
+
+function immutableCurrentOwnerlessScope(binding) {
+  return matchesHostedStorage82Archive(binding)
+    && binding.source_profile === 'immutable-private-fresh-postgres'
+    && binding.owner_profile?.id === 'immutable-private-current-postgres'
+    && binding.owner_profile.actor === 'postgres';
+}
+
+async function matchOriginalPrivateStorageObject(db, inventory, object, afterDownload) {
+  const result = await Reflect.apply(storageTableQuery, db, [freshPrivateObjectOriginalSql, [
+    inventory.objectsText, inventory.bucketsText, object.object_id, object.bucket_id,
+    object.name, object.file, object.sha256, object.size_bytes, afterDownload,
+  ]]);
+  if (result.command !== 'SELECT' || result.rowCount !== 1) freshStorageRefuse();
+  const row = result.rows[0];
+  if (typeof row.ownerless_private !== 'boolean'
+      || (row.ownerless_private && row.original_matches !== true)) freshStorageRefuse();
+  return row.ownerless_private;
+}
+
 export async function verifyFreshLocalStorageProvider({token,db,state}){
   const c=freshLocalStorageTokens.get(token);
   if(!c || !["STORAGE_RESTORING","VERIFYING"].includes(state))freshStorageRefuse();
@@ -1494,6 +1542,12 @@ export async function verifyFreshLocalStorageProvider({token,db,state}){
       const original=readVerifiedStorageUploadBlob(c.verifiedArchive,object.object_id);
       if(original.blob.size!==object.size_bytes)freshStorageRefuse();
       const path='/object/authenticated/'+encodeURIComponent(object.bucket_id)+'/'+object.name.split('/').map(encodeURIComponent).join('/');
+      let signedOwnerlessPrivate = false;
+      if (immutableCurrentOwnerlessScope(b)) {
+        await context();
+        signedOwnerlessPrivate = await matchOriginalPrivateStorageObject(db, inventory, object, false);
+        await context();
+      }
       const bytes=await request(path,object.size_bytes);
       current();
       if(bytes.length!==object.size_bytes || freshStorageHash(bytes)!==object.sha256)freshStorageRefuse();
@@ -1506,7 +1560,13 @@ export async function verifyFreshLocalStorageProvider({token,db,state}){
       if(owner!==null && !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(owner))freshStorageRefuse();
       const rolePath=publicBucket?'/object/public/'+encodeURIComponent(object.bucket_id)+'/'+object.name.split('/').map(encodeURIComponent).join('/'):path;
       const verify=async bearer=>{const actual=await request(rolePath,object.size_bytes,bearer);if(actual.length!==object.size_bytes || freshStorageHash(actual)!==object.sha256)freshStorageRefuse();};
-      if(owner!==null)await verify(jwt('authenticated',owner));
+      if (signedOwnerlessPrivate) {
+        if (publicBucket || owner !== null || metadata.rows[0].object_row.owner !== null
+            || metadata.rows[0].object_row.owner_id !== null) freshStorageRefuse();
+        // Download may change only last_accessed_at under the producer's read contract.
+        if (!await matchOriginalPrivateStorageObject(db, inventory, object, true)) freshStorageRefuse();
+        await context();
+      } else if(owner!==null)await verify(jwt('authenticated',owner));
       else if(!publicBucket && (b.source_profile!=='native-text-v4-fresh-supabase-admin'
         || metadata.rows[0].object_row.owner!==null || metadata.rows[0].object_row.owner_id!==null))freshStorageRefuse();
       // Authenticated native ownerless private originals retain NULL owners:
