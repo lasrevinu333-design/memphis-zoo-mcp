@@ -29,22 +29,18 @@ const rebindDocumentValidation = (document) => {
 };
 const docker = (args, options = {}) => execFileAsync("docker", args, { maxBuffer: 32 * 1024 * 1024, ...options });
 const shiftDays = (date, days) => { const value = new Date(`${date}T12:00:00Z`); value.setUTCDate(value.getUTCDate() + days); return value.toISOString().slice(0, 10); };
-const dateTimeInMemphis = () => Object.fromEntries(new Intl.DateTimeFormat("en-US", {
-  timeZone: "America/Chicago", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", hourCycle: "h23",
-}).formatToParts(new Date()).map(({ type, value }) => [type, value]));
-const memphisParts = dateTimeInMemphis();
-const memphisCalendarDate = `${memphisParts.year}-${memphisParts.month}-${memphisParts.day}`;
-const turnoverDate = Number(memphisParts.hour) < 4 ? shiftDays(memphisCalendarDate, -1) : memphisCalendarDate;
-const turnoverWeekday = new Date(`${turnoverDate}T12:00:00Z`).getUTCDay();
-const turnoverWeek = shiftDays(turnoverDate, turnoverWeekday === 0 ? -6 : 1 - turnoverWeekday);
-const initialWeek = shiftDays(turnoverWeek, -42);
-const secondWeek = shiftDays(initialWeek, 7);
-const supersedeWeek = shiftDays(turnoverWeek, -14);
-const rollbackWeek = shiftDays(turnoverWeek, -7);
-const initialTuesday = shiftDays(initialWeek, 1);
-const initialWednesday = shiftDays(initialWeek, 2);
+function memphisServiceDate(instant) {
+  const parts = Object.fromEntries(new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/Chicago", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", hourCycle: "h23",
+  }).formatToParts(instant).map(({ type, value }) => [type, value]));
+  const date = `${parts.year}-${parts.month}-${parts.day}`;
+  return Number(parts.hour) < 4 ? shiftDays(date, -1) : date;
+}
+assert.equal(memphisServiceDate(new Date("2026-12-12T09:59:59.999Z")), "2026-12-11");
+assert.equal(memphisServiceDate(new Date("2026-12-12T10:00:00.000Z")), "2026-12-12");
 
-function sourceInput({ serviceDate = initialWeek, versionId = "60000000-0000-4000-8000-000000000001", publicationId = "70000000-0000-4000-8000-000000000001", exceptions = [] } = {}) {
+function makeSourceInput(initialWeek, { serviceDate = initialWeek, versionId = "60000000-0000-4000-8000-000000000001", publicationId = "70000000-0000-4000-8000-000000000001", exceptions = [] } = {}) {
+  const initialWednesday = shiftDays(initialWeek, 2);
   const a = "20000000-0000-4000-8000-000000000001"; const b = "20000000-0000-4000-8000-000000000002";
   const departedA = "20000000-0000-4000-8000-000000000003"; const departedB = "20000000-0000-4000-8000-000000000004";
   const contractor = "20000000-0000-4000-8000-000000000005";
@@ -122,6 +118,18 @@ let removed = false;
 try {
   fixture = await createCiFreshOnlyFixture({ name: fixtureName, hostSocket: false });
   container = fixture.container;
+  // Database setup can span the 4 a.m. service-day change. Select the test
+  // calendar only once that database is available, before seeding test rows.
+  const turnoverDate = memphisServiceDate(new Date());
+  assert.equal(await scalar("select public.sch_service_date(statement_timestamp())::text"), turnoverDate);
+  const turnoverWeekday = new Date(`${turnoverDate}T12:00:00Z`).getUTCDay();
+  const turnoverWeek = shiftDays(turnoverDate, turnoverWeekday === 0 ? -6 : 1 - turnoverWeekday);
+  const initialWeek = shiftDays(turnoverWeek, -42);
+  const secondWeek = shiftDays(initialWeek, 7);
+  const supersedeWeek = shiftDays(turnoverWeek, -14);
+  const rollbackWeek = shiftDays(turnoverWeek, -7);
+  const initialTuesday = shiftDays(initialWeek, 1);
+  const sourceInput = (options) => makeSourceInput(initialWeek, options);
   await sql(`insert into public.ops_manager_managers(manager_id,display_name,roles,active,metadata_json,is_system_principal) values(${quote(manager.managerId)},${quote(manager.managerName)},array['OPS_MANAGER','CUSTODIAL_MANAGER']::text[],true,'{}'::jsonb,false)`);
   await sql(`
     insert into public.employees(id,employee_code,display_name,active,role) values
@@ -439,6 +447,7 @@ try {
   await sql("update public.sessions set status='cancelled',ended_at=statement_timestamp() where session_uuid='turnover-active'");
   const departed = JSON.parse(await scalar(cp("static_weekly_v4_mark_employee_departed", `${quote(source.slots[0].id)},'employee departed',13,${quote(manager.managerId)},'v4-depart'`)));
   assert.equal(departed.revision, 14);
+  assert.equal(departed.data.effective_start, turnoverDate, "departure and manager snapshot must refer to the same Memphis service date");
   assert.equal(await scalar("select active::text from public.employees where id='30000000-0000-4000-8000-000000000001'"), "false");
   assert.equal(await scalar("select assigned_employee_id is null from public.devices where device_id='KIOSK_02'"), "t");
   const departedSnapshot = JSON.parse(await scalar(cp("static_weekly_v3_read_manager_snapshot", `${quote(turnoverWeek)}`)));
