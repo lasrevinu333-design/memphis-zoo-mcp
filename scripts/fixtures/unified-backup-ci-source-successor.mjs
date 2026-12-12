@@ -24,7 +24,19 @@ const securityWorkflowPins = {
     "11ceed4359f23c705704c4e7892bc6bf09792ed1891e2b092a0e29a585048f0b"
   ]
 };
+// Preserve both job bodies, command order and the independent secondary-disk
+// check. Reconstruct the prior routing only for this exact reviewed file.
+export const recoveryFoundationSha='c557fe7ab889074d4bb18d50874c939cbaded2cbeb8ebae727cd50420e9e1c48';
+export function beforeRecoveryFoundationRoute(source,name) {
+  if (name !== 'foundation-security-gate.yml' || sha(source) !== recoveryFoundationSha) return source;
+  const route = "(github.ref == 'refs/heads/codex/mod-full-name-20261114' || (github.repository == 'lasrevinu333-design/memphis-zoo-mcp' && github.repository_id == '1211694350' && github.actor_id == '274282025' && github.triggering_actor == github.actor && github.run_attempt == '1' && github.ref == 'refs/heads/codex/custodial-429-rehearsal-preparation'))";
+  assert.equal(source.split(route).length, 3);
+  const old = source.replaceAll(route, "github.ref == 'refs/heads/codex/mod-full-name-20261114'");
+  assert.equal(sha(old), securityWorkflowPins[name][0]);
+  return old;
+}
 export function beforeCrossSpawnUpdate(source, name) {
+  source = beforeRecoveryFoundationRoute(source,name);
   const pair = securityWorkflowPins[name];
   if (!pair || sha(source) !== pair[0]) return source;
   assert.equal(source.split(securityLockPin).length, 2);

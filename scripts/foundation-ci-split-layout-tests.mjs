@@ -1,4 +1,4 @@
-import {restoreUnifiedBackupWorkflow} from './fixtures/unified-backup-ci-source-successor.mjs';
+import {restoreUnifiedBackupWorkflow,beforeRecoveryFoundationRoute,recoveryFoundationSha} from './fixtures/unified-backup-ci-source-successor.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -19,7 +19,7 @@ test('complete exact previous workflow is recoverable from the reviewed two-job 
  assert.equal(splitFoundationWorkflow(prior),actual);assert.equal(restoreSplitFoundationWorkflow(actual,'foundation-security-gate.yml'),prior);
  for(const changed of [prior+'\n',prior.replace('timeout-minutes: 60','timeout-minutes: 120')])assert.throws(()=>splitFoundationWorkflow(changed));
 });
-test('both jobs preserve the existing runner route,60-minute budget and read-only repository permissions',()=>{
+test('both historical jobs preserve the original runner route,60-minute budget and read-only repository permissions',()=>{
  const old=jobs(prior),next=jobs(actual);assert.deepEqual(Object.keys(next),['validate','remaining_contracts']);
  const routing=old.validate.split('\n').find(l=>l.startsWith('    runs-on:'));
  for(const block of Object.values(next)){assert.ok(block.split('\n').includes(routing));assert.match(block,/^    timeout-minutes: 60$/m);}
@@ -60,4 +60,29 @@ test('changed job dependencies, missing checks or altered budgets cannot masquer
   assert.notEqual(changed,actual);assert.equal(restoreSplitFoundationWorkflow(changed,'foundation-security-gate.yml'),changed);
  }
  assert.equal(restoreSplitFoundationWorkflow(actual,'unrelated.yml'),actual);
+});
+
+test('recovery branch checks run only on the approved push path and require a second disk in each job',()=>{
+ const name='foundation-security-gate.yml';
+ const text=readFileSync(new URL('../.github/workflows/'+name,import.meta.url),'utf8');
+ assert.equal(createHash('sha256').update(text).digest('hex'),recoveryFoundationSha);
+ const earlier=beforeRecoveryFoundationRoute(text,name);
+ assert.notEqual(earlier,text);
+ const next=jobs(text),base=jobs(earlier);
+ assert.deepEqual(Object.keys(next),['validate','remaining_contracts']);
+ for(const [key,block] of Object.entries(next)){
+   const lines=block.split('\n').filter(x=>x.startsWith('    runs-on: '));
+   assert.equal(lines.length,1);
+   assert.ok(lines[0].includes("github.event_name == 'push' && github.actor == 'lasrevinu333-design'"));
+   assert.ok(lines[0].includes("github.repository == 'lasrevinu333-design/memphis-zoo-mcp' && github.repository_id == '1211694350' && github.actor_id == '274282025' && github.triggering_actor == github.actor && github.run_attempt == '1' && github.ref == 'refs/heads/codex/custodial-429-rehearsal-preparation'"));
+   assert.match(lines[0],/&& 'custodial-foundation-isolated' \|\| 'ubuntu-24\.04'/);
+   assert.equal(block.replace(lines[0],base[key].split('\n').find(x=>x.startsWith('    runs-on: '))),base[key]);
+   assert.match(block,/Foundation database qualification requires an existing secondary disk/);
+ }
+ assert.equal(beforeRecoveryFoundationRoute(text,'other.yml'),text);
+ for(const part of ['github.repository_id','github.triggering_actor','github.actor_id','needs: validate','timeout-minutes: 60','github.run_attempt','contents: read','ubuntu-24.04']){
+   const altered=text.replace(part,'changed');
+   assert.notEqual(altered,text);
+   assert.equal(beforeRecoveryFoundationRoute(altered,name),altered);
+ }
 });
