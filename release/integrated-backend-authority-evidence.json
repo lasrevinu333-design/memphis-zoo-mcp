@@ -3319,7 +3319,7 @@
       {
         "path": "scripts/dashboard-reader-compatibility-tests.mjs",
         "mode": "100644",
-        "object_id": "066045fc5d073f0eeec38e2808ad2f8592786daa"
+        "object_id": "69287a0b9b7bbce6e7582bbe7ee4bbac753e81ad"
       },
       {
         "path": "scripts/dashboard-reader-isolated-database-tests.py",
@@ -3334,7 +3334,7 @@
       {
         "path": "scripts/dashboard-recent-activity-contract-tests.mjs",
         "mode": "100644",
-        "object_id": "9ea9cb3dd1af2029c94b15a2e6e456c05a949f9b"
+        "object_id": "241a020285f11952ee8c9023dd194a8bacdefa64"
       },
       {
         "path": "scripts/demo-leadership-blank-schedule-tests.mjs",
@@ -3574,12 +3574,12 @@
       {
         "path": "scripts/events-ai-provenance-tests.mjs",
         "mode": "100644",
-        "object_id": "79d1312af8a9e57d5ec67c35bb73c284286ab548"
+        "object_id": "e61ce4d54e6c6313eef8ea87ff94c611b308d3c1"
       },
       {
         "path": "scripts/events-ai-source-identity-tests.mjs",
         "mode": "100644",
-        "object_id": "619be5044f206f813976a04e9978a08cad7f1aed"
+        "object_id": "bc925126ddd5e1bcd94e474c9b70e65f3f3b2262"
       },
       {
         "path": "scripts/events-cancel-restore-concurrency.mjs",
