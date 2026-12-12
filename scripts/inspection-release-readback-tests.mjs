@@ -11,10 +11,16 @@ assert.equal(process.cwd(),root);
 const target=resolveActiveReleaseSchemaTarget(root);
 assert.ok(target.forward && target.profileQualification==='SIGNED_CURRENT429_POST_APPLY_READBACK',
  'The signed 437-migration deployment readback is required before Foundation qualification');
+// The authority inventory pins the canonical binding bytes. Both original
+// artifact identities and the promotion receipt are verified by the collector.
+const {run_id,rehearsal_run_id,apply_artifact_id,rehearsal_artifact_id}=target.forward;
+for(const id of [run_id,rehearsal_run_id,apply_artifact_id,rehearsal_artifact_id])assert.match(id,/^[1-9][0-9]{0,18}$/);
+assert.ok(BigInt(run_id)>BigInt(rehearsal_run_id) && BigInt(rehearsal_run_id)>48992642681n);
+assert.notEqual(apply_artifact_id,rehearsal_artifact_id);
 const expected={
- run_id:'48992642681',run_attempt:'1',backup_run_id:'47982306332',
- candidate_commit:'39cec5a458e6bae2281ee6bb41ee26705345ae53',
- candidate_tree:'7340c14e102126bcbe8339977caf22fba04244ec',
+ run_attempt:'1',backup_run_id:'47982306332',
+ candidate_commit:'68ca2abad49362d120d6e1437ac4078fd986c523',
+ candidate_tree:'a1705c225f71688a5d334262c6327960ae0ed3b9',
  target_ledger_count:437,target_ledger_head:'20261130160100',
 };
 for(const [key,value] of Object.entries(expected)){
