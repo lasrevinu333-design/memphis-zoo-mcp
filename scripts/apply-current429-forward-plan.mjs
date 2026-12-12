@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {requireProductionReview} from './current429-review.mjs';
 import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
@@ -146,6 +147,8 @@ async function apply(){
       candidate,tree,runId:process.env.GITHUB_RUN_ID,attempt:process.env.GITHUB_RUN_ATTEMPT,workflowRef:process.env.GITHUB_WORKFLOW_REF,
     });
     const plan=integrated?readInspectionReleasePlan():readCurrent429Plan();
+    enter('verify_production_review');
+    const review=await requireProductionReview(rehearsalReceipt);
     enter('physical_production_identity');
     const {connectionString}=validateProductionDatabaseUrl(process.env.SUPABASE_DB_URL,current429.projectRef);
     const connectionOptions={connectionString,connectionTimeoutMillis:10000,
@@ -235,6 +238,8 @@ async function apply(){
     // ACL and private-registry delta. Retain the narrower in-lock operational
     // day comparison and run the full fresh week after releasing admission.
     assert.deepEqual(await readScheduleDay(query),scheduleBefore);
+    enter('recheck_production_review');
+    assert.deepEqual(await requireProductionReview(rehearsalReceipt),review);
     enter('commit');
     const xid=(await query('select pg_catalog.pg_current_xact_id()::text as xid')).rows[0]?.xid;
     assert.ok(typeof xid==='string' && /^[1-9][0-9]{0,19}$/.test(xid) && BigInt(xid)<=18446744073709551615n);

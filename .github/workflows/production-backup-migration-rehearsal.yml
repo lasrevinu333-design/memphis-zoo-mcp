@@ -32,19 +32,19 @@ on:
         default: false
 
       private_current429_forward_capture:
-        description: Verify four exact SQL changes and rollback on signed backup 47982306332
+        description: Verify the selected SQL plan and rollback on signed backup 47982306332
         required: false
         type: boolean
         default: false
 
       current429_candidate_commit:
-        description: Exact candidate commit for the four-SQL rehearsal
+        description: Exact candidate commit for the selected rehearsal
         required: false
         type: string
         default: ""
 
       deploy_current429_if_verified:
-        description: Apply the four SQL changes only after a successful signed 429 rehearsal
+        description: Request separate production review after signing (leave false for rehearsal)
         required: false
         type: boolean
         default: false
@@ -99,8 +99,14 @@ jobs:
           node-version: '22.23.4'
           cache: npm
       - run: npm ci --ignore-scripts
+      - name: Refuse a parked or incomplete rehearsal before downloading data
+        if: inputs.use_secondary_drive_vm
+        run: |
+          source scripts/current429-vm-scratch.sh
+          verify_current429_vm_restored
       - name: Check isolated private rehearsal contracts
         run: |
+          node --test scripts/current429-review-tests.mjs
           node scripts/build-immutable-postgres-program.mjs --check
           node --test scripts/current429-rehearsal-tests.mjs
           node --test scripts/private-context-cost-tests.mjs scripts/private-context-cost-lifetime-tests.mjs scripts/current428-forward-qualification-source-tests.mjs scripts/current428-forward-readback-tests.mjs scripts/current428-rollback-target-tests.mjs
@@ -359,6 +365,16 @@ jobs:
           printf '{"stage":"exact_application_pair_recovered","backend_liveness":true,"backend_dependencies_http_status":503,"backend_dependency_invariants_ready":true,"backend_device_credentials_intentionally_revoked":true,"backend_device_credential_reason":"no_active_device_credentials","static_liveness":true,"static_readiness":true,"postgrest_ready":true,"feedback_first_http_status":201,"feedback_replay_http_status":200,"canonical_feedback_write_rows":1,"canonical_http_replay_returned_existing":true,"active_mutation_leases":0,"expired_mutation_leases":%s}\n' "$expired_mutation_leases" >> "$receipt"
           completed_at="$(date -u +'%Y-%m-%dT%H:%M:%SZ')"
           printf '{"ok":true,"backup_run_id":"%s","archive_digest":"%s","source_commit":"%s","source_tree":"%s","source_migration_head":"%s","source_migration_count":%s,"source_migration_ledger_sha256":"%s","source_catalog_fingerprint":"%s","target_migration_head":"%s","target_migration_count":%s,"target_catalog_fingerprint":"%s","active_mutation_leases":0,"expired_mutation_leases":0,"authority_health":true,"direct_dml_denied":true,"live_production_reads":0,"completed_at":"%s"}\n' "$BACKUP_RUN_ID" "$archive_digest" "$source_commit" "$source_tree" "$migration_head" "$source_migration_count" "$source_migration_ledger_sha256" "$source_catalog_fingerprint" "$target_migration_head" "$target_migration_count" "$target_fingerprint" "$completed_at" >> "$receipt"
+      - name: Independently verify runner cleanup even on interruption
+        if: always() && inputs.use_secondary_drive_vm
+        timeout-minutes: 2
+        run: |
+          source scripts/current429-vm-scratch.sh
+          if ! verify_current429_vm_restored; then
+            echo "::error::Runner recovery unverified for run $GITHUB_RUN_ID. Preserve encrypted scratch and reconcile before reuse."
+            exit 1
+          fi
+          jq -e '. == {encrypted_scratch_closed:true,runner_restored:true}' "$RUNNER_TEMP/current429-vm-cleanup.json" >/dev/null
       - name: Sign exact rehearsal run provenance
         if: "!inputs.use_secondary_drive_vm && (inputs.rehearsal_scope == 'full_candidate' || inputs.private_current429_forward_capture)"
         env:
@@ -443,6 +459,7 @@ jobs:
       ${{ !cancelled() && needs.rehearse.result == 'success' &&
       (!inputs.use_secondary_drive_vm || needs.sign_current429_vm.result == 'success') &&
       (inputs.rehearsal_scope == 'backup_only' || (inputs.use_secondary_drive_vm && inputs.rehearsal_scope == 'inspection_release')) && inputs.private_current429_forward_capture && inputs.deploy_current429_if_verified }}
+    environment: custodial-production
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -459,6 +476,13 @@ jobs:
         with:
           name: production-backup-migration-rehearsal-${{ github.run_id }}
           path: ${{ runner.temp }}/current429-signed-rehearsal
+      - name: Require an explicit owner review for this exact signed receipt
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CURRENT429_PRODUCTION_APPLY: ${{ inputs.deploy_current429_if_verified }}
+          CURRENT429_EXPECTED_CANDIDATE: ${{ inputs.current429_candidate_commit }}
+          CURRENT429_SIGNED_REHEARSAL_DIR: ${{ runner.temp }}/current429-signed-rehearsal
+        run: node scripts/current429-review.mjs
       - name: Verify signed rehearsal and apply the selected SQL plan
         shell: bash
         env:
@@ -467,6 +491,7 @@ jobs:
           CURRENT429_EXPECTED_CANDIDATE: ${{ inputs.current429_candidate_commit }}
           CURRENT429_PROJECT_CONFIRMATION: rqquvtjdmugpigbndmne
           CURRENT429_SIGNED_REHEARSAL_DIR: ${{ runner.temp }}/current429-signed-rehearsal
+          GH_TOKEN: ${{ github.token }}
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_MIGRATION_DB_URL }}
           SUPABASE_DB_CA_CERT_PATH: ${{ github.workspace }}/.github/certs/prod-ca-2021.crt
           RELEASE_REHEARSAL_ATTESTATION_VERIFY_KEY: ${{ secrets.RELEASE_REHEARSAL_ATTESTATION_SIGNING_KEY }}

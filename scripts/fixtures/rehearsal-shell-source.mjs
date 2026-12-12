@@ -6,8 +6,125 @@ import {readFileSync} from 'node:fs';
 const digest = value => createHash('sha256').update(value).digest('hex');
 const include = '          source scripts/prepare-backup-rehearsal-context.sh\n';
 
+// Historical-only inverse for the exact reviewed production gate. Current
+// workflow tests below expand the actual shell, with the new review intact.
+const reviewVersions = [
+  [
+    "6d2faaf71712634d4b61fd150ca673337d50ccef573fa91fab72b29038643792",
+    "c7dcbc826aaff196b5b2c9f5bd0e71789cd0440146f6896b63d7ead994fb6d9d",
+    [
+      [
+        34,
+        35,
+        "        description: Verify four exact SQL changes and rollback on signed backup 47982306332\n"
+      ],
+      [
+        40,
+        41,
+        "        description: Exact candidate commit for the four-SQL rehearsal\n"
+      ],
+      [
+        46,
+        47,
+        "        description: Apply the four SQL changes only after a successful signed 429 rehearsal\n"
+      ],
+      [
+        101,
+        106,
+        ""
+      ],
+      [
+        108,
+        109,
+        ""
+      ],
+      [
+        367,
+        377,
+        ""
+      ],
+      [
+        461,
+        462,
+        ""
+      ],
+      [
+        478,
+        485,
+        ""
+      ],
+      [
+        493,
+        494,
+        ""
+      ]
+    ]
+  ],
+  [
+    "9ccb91dacb35db76e8151c47d7c617d76f3ec188e53760ec37e488eb94bc96f1",
+    "9a513d5b4f187b3d6a37dd66408f22fec7e21c021d6699b852510e5a67af3b26",
+    [
+      [
+        34,
+        35,
+        "        description: Verify four exact SQL changes and rollback on signed backup 47982306332\n"
+      ],
+      [
+        40,
+        41,
+        "        description: Exact candidate commit for the four-SQL rehearsal\n"
+      ],
+      [
+        46,
+        47,
+        "        description: Apply the four SQL changes only after a successful signed 429 rehearsal\n"
+      ],
+      [
+        101,
+        106,
+        ""
+      ],
+      [
+        108,
+        109,
+        ""
+      ],
+      [
+        466,
+        476,
+        ""
+      ],
+      [
+        560,
+        561,
+        ""
+      ],
+      [
+        577,
+        584,
+        ""
+      ],
+      [
+        592,
+        593,
+        ""
+      ]
+    ]
+  ]
+];
+function beforeOwnerReview(source) {
+  const entry = reviewVersions.find(([key]) => key === digest(source));
+  if (!entry) return source;
+  const lines = source.match(/[^\n]*\n|[^\n]+$/g);
+  for (const [from, to, prior] of entry[2].toReversed()) lines.splice(from, to - from, prior);
+  const result = lines.join('');
+  assert.equal(digest(result), entry[1], 'exact prior review workflow');
+  return result;
+}
+
 // Project only the four reviewed, byte-exact inputs into their December 6 fixtures.
 export function beforeContextCleanupBackup(source) {
+  source = beforeOwnerReview(source);
   if (digest(source)==='dd3fa74d25c18d2c8ce7aa827c475a64089a54dfd0963c2243bcda338780117b') {
     const raw=readFileSync(new URL('../../release/installed-source/20261210_official_storage82_worker_inverse.json',import.meta.url),'utf8');
     assert.equal(digest(raw),'f807b35b9d7863adc66134b04a51ff7d56d0cdd797c6b064ac3a670575ab64ff');
@@ -78,6 +195,7 @@ const currentWeekShellWorkflows = new Set([
   'bbb4e0eedfc622c50ebe7251313a89f47e1052776d00b9ab7d1e2f47201674f3',
 ]);
 const reviewed = new Map([
+  [reviewVersions[0][0],reviewVersions[1][0]],
   ['c7dcbc826aaff196b5b2c9f5bd0e71789cd0440146f6896b63d7ead994fb6d9d','9a513d5b4f187b3d6a37dd66408f22fec7e21c021d6699b852510e5a67af3b26'],
   ['8a5b5c2a7181a68e9f68c3f3c41e8166f71645f5be9c6da1762cb51789bb7c84','0fdc8690ae4ee822230aae5aa5389d3adcdae2ac50986787eb447f2c042097f6'],
   ['34d54a089eaf87a07c271046a61ff92365c48e336ded53862477c1f6b627958a','b169aa4268b72fddfb6fa51b6f6fccc4817e9dd2276a6e4785f4f6dab4de38bd'],
@@ -123,8 +241,8 @@ export function withRehearsalContext(workflow) {
   if (!expected) return workflow;
   let shell = readFileSync(new URL('../prepare-backup-rehearsal-context.sh', import.meta.url), 'utf8');
   assert.equal(digest(shell), 'e43097df944196dcf2704b3a27dd73cc8261b69c86b362a2bb6fd1f7b3f9a711', 'registered backup verification and cleanup shell');
-  if (expected !== '9a513d5b4f187b3d6a37dd66408f22fec7e21c021d6699b852510e5a67af3b26') shell = beforeContextCleanupBackup(shell);
-  if (expected !== '9a513d5b4f187b3d6a37dd66408f22fec7e21c021d6699b852510e5a67af3b26' && expected !== '0fdc8690ae4ee822230aae5aa5389d3adcdae2ac50986787eb447f2c042097f6') {
+  if (expected !== reviewVersions[1][0] && expected !== '9a513d5b4f187b3d6a37dd66408f22fec7e21c021d6699b852510e5a67af3b26') shell = beforeContextCleanupBackup(shell);
+  if (expected !== reviewVersions[1][0] && expected !== '9a513d5b4f187b3d6a37dd66408f22fec7e21c021d6699b852510e5a67af3b26' && expected !== '0fdc8690ae4ee822230aae5aa5389d3adcdae2ac50986787eb447f2c042097f6') {
     shell = beforeDecember7Schedule(shell);
     if (!currentWeekShellWorkflows.has(expected)) shell = beforePublishedWeekBackup(shell);
   }

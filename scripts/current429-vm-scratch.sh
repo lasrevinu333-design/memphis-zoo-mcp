@@ -17,6 +17,14 @@ require_current429_unmounted() {
   fi
 }
 
+require_current429_clean_runner() {
+  local pending
+  pending="$(find "${1:?}" -mindepth 1 -maxdepth 1 -name '.signed-current429.*' -print -quit)" || return 1
+  test -z "$pending" || { echo 'Parked or incomplete rehearsal on runner. Reconcile before reuse.' >&2; return 1; }
+  pending="$(find "${2:?}" -mindepth 1 -maxdepth 1 -name 'custodial-rehearsal-*' -print -quit)" || return 1
+  test -z "$pending" || { echo 'Existing encrypted rehearsal mapper. Reconcile before reuse.' >&2; return 1; }
+}
+
 open_current429_vm_scratch() {
   local available
   test "${RUNNER_ENVIRONMENT:-}" = self-hosted &&
@@ -28,6 +36,7 @@ open_current429_vm_scratch() {
     test "$(findmnt -n -o SOURCE -T /mnt/actions-runner)" = /dev/vdb1 &&
     test "$(stat -c %d /mnt/actions-runner)" != "$(stat -c %d /)" ||
     { echo 'Runner workspace is not on the dedicated secondary disk.' >&2; return 1; }
+  require_current429_clean_runner /mnt/actions-runner /dev/mapper || return 1
   available="$(df -B1 --output=avail /mnt/actions-runner | tail -n 1)"
   if ! test "$available" -ge 68719476736; then
     printf 'Insufficient VM scratch space: %s bytes available, 68719476736 required.\n' "$available" >&2
@@ -114,4 +123,24 @@ close_current429_vm_scratch() {
     require_current429_unmounted /var/lib/containerd || return 1
     test "$(docker info --format '{{.DockerRootDir}}')" = /mnt/docker || return 1
   fi
+}
+
+# Also called by a separate workflow step if the main shell is interrupted.
+# Never delete an interrupted import or close a key based on a path alone.
+verify_current429_vm_restored() {
+  local unit all
+  test "${RUNNER_ENVIRONMENT:-}" = self-hosted &&
+    test "${RUNNER_NAME:-}" = custodial-foundation-zorin &&
+    test "${GITHUB_RUN_ATTEMPT:-}" = 1 &&
+    [[ "${GITHUB_RUN_ID:-}" =~ ^[1-9][0-9]*$ ]] || return 1
+  test "$(findmnt -n -o SOURCE -T /mnt/actions-runner)" = /dev/vdb1 || return 1
+  require_current429_clean_runner /mnt/actions-runner /dev/mapper || return 1
+  require_current429_unmounted /mnt/docker || return 1
+  require_current429_unmounted /var/lib/containerd || return 1
+  for unit in docker.service docker.socket containerd.service; do
+    systemctl is-active --quiet "$unit" || return 1
+  done
+  test "$(docker info --format '{{.DockerRootDir}}')" = /mnt/docker || return 1
+  all="$(docker ps -q)" || return 1
+  test -z "$all"
 }
