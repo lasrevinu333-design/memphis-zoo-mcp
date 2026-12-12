@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 
 import assert from "node:assert/strict";
+import "./phone-production-readiness-contract-tests.mjs";
 import {
   DEFAULT_EXPECTED_DEVICE_IDS,
   MANUAL_PHYSICAL_REQUIREMENTS,
@@ -23,6 +24,7 @@ const readyRow = {
   sync_updated_at: "2026-07-30T21:59:00.000Z",
   active_credentials: 1,
   active_push_registrations: 1,
+  uses_native_generations: false,
   last_push_delivery_at: "2026-07-30T21:58:00.000Z",
   last_successful_auth_at: "2026-07-30T21:57:00.000Z",
   last_scan_at: "2026-07-30T21:56:00.000Z",
