@@ -1,0 +1,19 @@
+--- original/current-qualification-rebuild.py
++++ disposable/current311-owned-rebuild.py
+@@ -93,0 +94,13 @@
++  if i+1==180:
++   assert row['name']=='20260929125440_custodial_recovery_inventory_closure.sql' and row['sha256']=='4631cebc6d4afd048fabca05244be481359cb27b20cdeb160c04c97f05ed7dd9'
++   own(cid,N)
++   fence_test=B/'scripts/historical180-fences.mjs'
++   assert hashlib.sha256(fence_test.read_bytes()).hexdigest()=='271219e4bf94585b5e3e9d982c041452e50c221756fee84887ca08fea8235661'
++   argv=['bwrap','--unshare-net','--unshare-pid','--die-with-parent','--ro-bind','/','/','--ro-bind','/run/docker.sock','/run/docker.sock','--tmpfs','/tmp','--dev','/dev','--proc','/proc','node',str(fence_test)]
++   fence_env={'PATH':'/usr/bin:/bin','HOME':'/tmp','LANG':'C.UTF-8','BUILD52_RECOVERY_TEST_DOCKER_CONTAINER':N,'BUILD52_RECOVERY_TEST_DATABASE':'postgres','OWNED_CONTAINER_ID':cid,'OWNED_CONTAINER_OWNER':owner}
++   fx=subprocess.run(argv,cwd=B,env=fence_env,text=True,capture_output=True,timeout=60)
++   (O/'HISTORICAL180.log').write_text(fx.stderr+fx.stdout)
++   own(cid,N)
++   assert fx.returncode==0,fx.stderr[-800:]
++   result['fence_tests']=json.loads(fx.stdout)
++   assert result['fence_tests']=={'marker':'HISTORICAL_180_RECOVERY_FENCE_PASS','checks':11}
+@@ -139 +152 @@
+-  allowed={'completion-taxonomy-database-tests.mjs','current-owned-scheduler-browser-tests.mjs','current-qualified-recovery-qualification-tests.mjs','current-qualified-final-closure-tests.mjs'}
++  allowed={'current311-owned-closure.mjs'}

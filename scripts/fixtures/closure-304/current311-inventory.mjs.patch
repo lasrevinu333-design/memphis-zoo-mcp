@@ -1,0 +1,80 @@
+--- original/recovery-inventory-closure-database-tests.mjs
++++ disposable/current311-inventory.mjs
+@@ -60 +60 @@
+-equal(initial.canonical_objects_expected, 7350, 'exact current297 recovery inventory includes all later surfaces and the original seven GPS objects');
++equal(initial.canonical_objects_expected, 7700, 'exact current311 recovery inventory includes all later surfaces and the original seven GPS objects');
+@@ -101,57 +101 @@
+-const closureSql = readFileSync(new URL('../supabase/migrations/20260929125440_custodial_recovery_inventory_closure.sql', import.meta.url),'utf8');
+-const closurePreflight = closureSql.match(/do \$preflight\$[\s\S]*?end \$preflight\$;/)?.[0];
+-assert.ok(closurePreflight,'exact closure preflight is extractable for privileged drift challenges');
+-const closureCapture = closureSql.match(/do \$capture\$[\s\S]*?end \$capture\$;/)?.[0];
+-assert.ok(closureCapture,'exact closure capture is extractable for existing-row integrity challenges');
+-const capturedFenceIdentity = 'public.custodial_activation_legacy_lineage_bindings.custodial_disaster_restore_mutation_fence';
+-const capturedFenceSql = sql(`select definition_sql from public.custodial_release_authority_restore_inventory
+-  where object_kind='trigger' and object_identity=${q(capturedFenceIdentity)}`);
+-const capturedFenceHash = sql(`select definition_sha256 from public.custodial_release_authority_restore_inventory
+-  where object_kind='trigger' and object_identity=${q(capturedFenceIdentity)}`);
+-equal(sql(`select encode(extensions.digest(convert_to(definition_sql,'UTF8'),'sha256'),'hex')
+-  from public.custodial_release_authority_restore_inventory
+-  where object_kind='trigger' and object_identity=${q(capturedFenceIdentity)}`),
+-  capturedFenceHash,'existing activation fence replay SQL directly hashes to its pinned digest');
+-function challengeExistingFence(setClause, expectedFailure) {
+-  assert.throws(() => sql(`begin;
+-    set local search_path=pg_catalog,public,extensions;
+-    alter table public.custodial_release_authority_restore_inventory
+-      disable trigger trg_custodial_release_authority_restore_inventory_immutable;
+-    update public.custodial_release_authority_restore_inventory set ${setClause}
+-      where object_kind='trigger' and object_identity=${q(capturedFenceIdentity)};
+-    ${closureCapture}
+-    rollback;`), expectedFailure,
+-  'the real migration capture must refuse a changed existing activation fence row');
+-  checks++;
+-}
+-challengeExistingFence(`definition_sql='select 1;'`, /refusing changed captured activation\/provider restore fence/);
+-challengeExistingFence(`definition_sha256='${'0'.repeat(64)}'`, /refusing changed captured activation\/provider restore fence/);
+-equal(sql(`select definition_sql from public.custodial_release_authority_restore_inventory
+-  where object_kind='trigger' and object_identity=${q(capturedFenceIdentity)}`),
+-  capturedFenceSql,'failed existing-row challenges roll back without changing replay SQL');
+-for (const [routine,returnType,body] of [
+-  ['acquire_application_mutation_fence','bigint','return 0;'],
+-  ['guard_application_mutation','trigger','return null;'],
+-  ['install_application_mutation_fences','void','return;'],
+-]) {
+-  assert.throws(() => sql(`begin;
+-    create or replace function custodial_dr.${routine}() returns ${returnType}
+-      language plpgsql security definer set search_path=pg_catalog,custodial_dr
+-      as $changed$ begin ${body} end $changed$;
+-    ${closurePreflight}
+-    rollback;`), /disaster fence privileged predecessor changed/,
+-    `${routine} drift must fail in the real closure preflight`);
+-  checks++;
+-}
+-for (const routine of ['install_application_mutation_fences','install_application_mutation_fences_after_ddl']) {
+-  for (const role of ['custodial_application_reader','mz_recovery_acl_probe']) {
+-    assert.throws(() => sql(`begin;
+-      do $probe$ begin if not exists(select 1 from pg_roles where rolname='mz_recovery_acl_probe')
+-        then create role mz_recovery_acl_probe noinherit;end if;end $probe$;
+-      grant execute on function custodial_dr.${routine}() to ${role};
+-      ${closurePreflight}
+-      rollback;`), /disaster fence routine ACL changed/,
+-      `${routine} must reject unlisted ${role} direct EXECUTE before the installer`);
+-    checks++;
+-  }
+-}
++// Execute the unchanged historical fence challenges at their exact migration (180) in the parent.
+@@ -189 +133 @@
+-const wrapperResult = JSON.parse(sql(`begin;set local role service_role;
++const absentSession = JSON.parse(sql(`begin;set local role service_role;
+@@ -190,0 +135,12 @@
++equal(absentSession.result, 'gps_session_unavailable', 'active session required before evaluating a missing timestamp');
++equal(absentSession.authoritative, false, 'unbound GPS is advisory');
++const deviceKey=randomUUID(),employeeKey=randomUUID(),sessionKey=randomUUID();
++const wrapperResult = JSON.parse(sql(`begin;
++insert into public.employees(id,employee_code,display_name,active,role)
++values('${employeeKey}','GPS311','GPS test employee',true,'staff');
++insert into public.devices(id,device_id,device_name,active,assigned_employee_id)
++values('${deviceKey}','GPS311','GPS test device',true,'${employeeKey}');
++insert into public.sessions(session_uuid,client_session_id,location_id,employee_id,device_id,status,started_at)
++select '${sessionKey}','${sessionKey}',id,'${employeeKey}','${deviceKey}','active',now()-interval '30 seconds' from public.locations where location_code=${q(location)};
++set local role service_role;
++  select public.tool_evaluate_location_proximity_v2(${q(location)},'GPS311',35.15,-90.05,5,'${sessionKey}',null,null,null)::text;rollback;`));

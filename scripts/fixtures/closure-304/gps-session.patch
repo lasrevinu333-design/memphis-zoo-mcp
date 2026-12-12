@@ -1,0 +1,85 @@
+--- original/empty-database-rebuild-check.mjs
++++ disposable/gps-session.fixture
+@@ -349,0 +350,44 @@
++  // The session-bound implementation must decline missing and premature evidence.
++  const unavailable = dockerPsql(database, `
++    select public.tool_evaluate_location_proximity_v2(
++      'GPS_HARDENING','GPS-HARDENING-DEVICE',35.1495,-90.0490,8,null,
++      'fixture-missing','fixture-missing',now())->>'result';
++  `).trim();
++  if (unavailable !== 'gps_session_unavailable') throw new Error('Missing session was not rejected');
++  dockerPsql(database, `
++    insert into public.employees(id, employee_code, display_name, active, role)
++      values ('00000000-0000-4000-8000-00000000f213','GPS-COVERER','GPS Test Employee',true,'staff');
++    update public.devices set assigned_employee_id='00000000-0000-4000-8000-00000000f213'
++      where id='00000000-0000-4000-8000-00000000f212';
++    select public.tool_start_session_v2('GPS_HARDENING','GPS-HARDENING-DEVICE',
++      '00000000-0000-4000-8000-00000000f214',now()-interval '20 minutes','gps-owned-session');
++  `);
++  const sessionKey = dockerPsql(database, `select s.session_uuid from public.sessions s
++    join public.devices d on d.id=s.device_id and d.assigned_employee_id=s.employee_id
++    and d.assignment_epoch=s.assignment_epoch_snapshot where s.client_session_id='00000000-0000-4000-8000-00000000f214'
++    and s.status='active' and s.ended_at is null and s.started_at < now()-interval '10 minutes'`).trim();
++  if(!/^[a-zA-Z0-9_-]{1,180}$/.test(sessionKey))throw Error('Missing active fixture session');
++  {
++  const gpsResults = [];
++  const runIsolatedGpsEvaluation = (clientEventId, latitude, observedAtSql) => {
++    dockerPsql(database, `
++      delete from public.device_location_proximity_status
++      where device_id='00000000-0000-4000-8000-00000000f212'::uuid
++        and location_id='00000000-0000-4000-8000-00000000f211'::uuid;
++    `);
++    return dockerPsql(database, `
++      select public.custodial_evaluate_location_proximity_v2_measurement(
++        'GPS_HARDENING','GPS-HARDENING-DEVICE',${latitude},-90.0490,8,null,
++        '${clientEventId}','${clientEventId}',${observedAtSql}
++      )->>'result';
++    `).trim();
++  };
++  gpsResults.push(runIsolatedGpsEvaluation('test-core-gps-current', 35.1495, 'now()'));
++  gpsResults.push(runIsolatedGpsEvaluation('test-core-gps-stale', 35.1495, "now()-interval '10 minutes'"));
++  gpsResults.push(runIsolatedGpsEvaluation('test-core-gps-future', 35.1495, "now()+interval '10 minutes'"));
++  gpsResults.push(runIsolatedGpsEvaluation('test-core-gps-boundary', 35.15107, 'now()'));
++  const gpsState = gpsResults.join('|');
++  if (gpsState !== "near|stale|future_clock|boundary_uncertain") {
++    throw new Error(`GPS freshness/boundary invariants failed: ${gpsState}`);
++  }
++  }
+@@ -359 +403 @@
+-        'GPS_HARDENING','GPS-HARDENING-DEVICE',${latitude},-90.0490,8,null,
++        'GPS_HARDENING','GPS-HARDENING-DEVICE',${latitude},-90.0490,8,'${sessionKey}',
+@@ -369 +413 @@
+-  if (gpsState !== "near|stale|future_clock|boundary_uncertain") {
++  if (gpsState !== "near|stale|gps_timestamp_unavailable|boundary_uncertain") {
+@@ -377 +421 @@
+-      'GPS_HARDENING','GPS-HARDENING-DEVICE',35.1495,-90.0490,8,null,
++      'GPS_HARDENING','GPS-HARDENING-DEVICE',35.1495,-90.0490,8,'${sessionKey}',
+@@ -382 +426 @@
+-      'GPS_HARDENING','GPS-HARDENING-DEVICE',35.1495,-90.0490,8,null,
++      'GPS_HARDENING','GPS-HARDENING-DEVICE',35.1495,-90.0490,8,'${sessionKey}',
+@@ -391 +435 @@
+-      and session_uuid='';
++      and session_uuid='${sessionKey}';
+@@ -401 +445 @@
+-      'GPS_HARDENING','GPS-HARDENING-DEVICE',35.1495,-90.0490,8,null,
++      'GPS_HARDENING','GPS-HARDENING-DEVICE',35.1495,-90.0490,8,'${sessionKey}',
+@@ -407 +451 @@
+-      'GPS_HARDENING','GPS-HARDENING-DEVICE',35.1695,-90.0490,8,null,
++      'GPS_HARDENING','GPS-HARDENING-DEVICE',35.1695,-90.0490,8,'${sessionKey}',
+@@ -418 +462 @@
+-      'GPS_HARDENING','GPS-HARDENING-DEVICE',35.1495,-90.0490,8,null,
++      'GPS_HARDENING','GPS-HARDENING-DEVICE',35.1495,-90.0490,8,'${sessionKey}',
+@@ -422 +466 @@
+-      'GPS_HARDENING','GPS-HARDENING-DEVICE',35.1695,-90.0490,8,null,
++      'GPS_HARDENING','GPS-HARDENING-DEVICE',35.1695,-90.0490,8,'${sessionKey}',
+@@ -431 +475 @@
+-      and session_uuid='';
++      and session_uuid='${sessionKey}';
+@@ -437 +481 @@
+-      'GPS_HARDENING','GPS-HARDENING-DEVICE',35.1495,-90.0490,8,null,
++      'GPS_HARDENING','GPS-HARDENING-DEVICE',35.1495,-90.0490,8,'${sessionKey}',
+@@ -453,0 +498,4 @@
++  const stray = dockerPsql(database, `select count(*) from public.scan_events
++    where client_event_id in ('fixture-missing','rebuild-gps-future','rebuild-gps-future-recovery-bad')`).trim();
++  if (stray !== '0') throw new Error('Rejected readings left GPS events');
++  console.log("ISOLATED_GPS_TESTS_PASS missing_session measurement active_session future_rejection duplicates");

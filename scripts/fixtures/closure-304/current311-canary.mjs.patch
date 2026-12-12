@@ -1,0 +1,5 @@
+--- original/release-canary-recovery-database-tests.mjs
++++ disposable/current311-canary.mjs
+@@ -30 +30 @@
+-execFileSync(process.execPath, ["scripts/recovery-inventory-closure-database-tests.mjs"], {
++execFileSync(process.execPath, ["scripts/current311-inventory.mjs"], {

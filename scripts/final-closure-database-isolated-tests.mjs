@@ -1,93 +1,70 @@
 #!/usr/bin/env node
+// The historical 304 constructor has its own sealed schema. The release
+// recovery suites are bound to the checked-in canonical 311 fingerprint.
+// Both databases and their cleanup are mandatory.
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {execFileSync} from 'node:child_process';
+import {mkdtempSync,readFileSync,writeFileSync,lstatSync,realpathSync,mkdirSync} from 'node:fs';
+import {join,resolve} from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {withSealedCanonical304SourceFixture} from './fixtures/sealed-canonical304-source-fixture.mjs';
 
-import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
-import { readFileSync, mkdtempSync, chmodSync, readdirSync, lstatSync, existsSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { assertCiFreshOnlyRetainedFixture } from "./ci-fresh-only-replay.mjs";
-
-const selectedImage = JSON.parse(readFileSync(new URL("../release/fresh-only-replay/MANIFEST.json", import.meta.url), "utf8")).image;
-
-// Arm cleanup before producer birth; stdout is never cleanup authority.
-const privateTmp = mkdtempSync(join(tmpdir(), "custodial-final-closure-"));
-chmodSync(privateTmp, 0o700);
-function discoverPrivateBirth() {
-  const parent = lstatSync(privateTmp);
-  assert.ok(parent.isDirectory() && !parent.isSymbolicLink());
-  assert.equal(parent.uid, process.getuid());
-  assert.equal(parent.mode & 0o777, 0o700);
-  const entries = readdirSync(privateTmp);
-  assert.ok(entries.length <= 32, "unexpected private rebuild namespace size");
-  const candidates = entries.filter(name => name.startsWith("custodial-ci-fresh-custody-"));
-  assert.ok(candidates.length <= 1, "ambiguous original private rebuild custody");
-  if (!candidates.length) return null;
-  const custodyDirectory = join(privateTmp, candidates[0]);
-  const directory = lstatSync(custodyDirectory);
-  assert.ok(directory.isDirectory() && !directory.isSymbolicLink());
-  assert.equal(directory.uid, process.getuid());
-  assert.equal(directory.mode & 0o777, 0o700);
-  const receipt = join(custodyDirectory, "PREBIRTH_ORIGINAL_CONTAINER.json");
-  if (!existsSync(receipt)) return null; // Original helper writes birth authority before Docker birth.
-  const file = lstatSync(receipt);
-  assert.ok(file.isFile() && !file.isSymbolicLink() && file.nlink === 1);
-  assert.equal(file.uid, process.getuid());
-  assert.equal(file.mode & 0o777, 0o600);
-  assert.ok(file.size <= 1024 * 1024);
-  const birth = JSON.parse(readFileSync(receipt, "utf8"));
-  assert.equal(birth.directory, custodyDirectory);
-  assert.match(birth.name, /^mz_schema_rebuild_[A-Za-z0-9_]+$/);
-  return { name: birth.name, container: null, custodyDirectory };
+assert.equal(process.argv.length,2);
+const root=fileURLToPath(new URL('..',import.meta.url));
+assert.equal(process.cwd(),resolve(root));
+assert(!process.env.CUSTODIAL_CURRENT308_OWNED_CI_DESCRIPTOR && !process.env.CUSTODIAL_CURRENT310_OWNED_CI_DESCRIPTOR);
+const pin=(file,digest)=>{
+  const raw=readFileSync(file);
+  assert.equal(createHash('sha256').update(raw).digest('hex'),digest,file);
+  return raw;
+};
+const input=pin('supabase/canonical/migration-replay-order.json','f5b2ef5b33367b5260705424ffbc8cc26bda694cdd054a96151a4de11ccc8e25');
+const rows=JSON.parse(input).phases.flatMap(x=>x.files);
+assert.equal(rows.length,332);
+for(const row of rows)pin('supabase/migrations/'+row.name,row.sha256);
+const phase=process.env.GITHUB_RUN_ID;
+let parent=process.env.TMPDIR;
+if(phase || process.env.GITHUB_ACTIONS){
+  for(const id of [phase,process.env.GITHUB_RUN_ATTEMPT]) assert.match(id||'',/^[1-9][0-9]*$/);
+  parent='/mnt/custodial-sql-'+phase+'-'+process.env.GITHUB_RUN_ATTEMPT+'-remaining';
 }
-try {
-const output = execFileSync(process.execPath, ["scripts/empty-database-rebuild-check.mjs"], {
-  env: {
-    ...process.env,
-    TMPDIR: privateTmp,
-    SCHEMA_REBUILD_DOCKER_IMAGE: selectedImage,
-    SCHEMA_REBUILD_FRESH_ONLY: "1",
-    SCHEMA_REBUILD_KEEP_DATABASE: "1",
-  },
-  encoding: "utf8",
-  maxBuffer: 64 * 1024 * 1024,
+assert(parent && realpathSync(parent)===parent);
+const owner=lstatSync(parent);
+assert(owner.isDirectory() && owner.uid===process.getuid() && (owner.mode&0o777)===0o700);
+assert.notEqual(owner.dev,lstatSync('/').dev,'Existing private secondary disk required');
+const folder=mkdtempSync(join(parent,'release-closure-'));
+const env={HOME:join(folder,'home'),TMPDIR:folder,PATH:process.env.PATH,LANG:'C.UTF-8'};
+mkdirSync(env.HOME,{mode:0o700});
+console.log(JSON.stringify({evidence:folder,release_admission:false}));
+await withSealedCanonical304SourceFixture(root,async(fixture,proof)=>{
+  assert.equal(proof.historical_migrations,304);
+  assert.equal(proof.current319_or_production_admission,false);
+  const historical=resolve(fixture,'scripts/empty-database-rebuild-check.mjs');
+  pin(historical,'68d36f0dfadf6ce807a92af1c162dc03b4f991b04c32ad4b47bbdbac7c45644a');
+  const replay='scripts/ci-fresh-only-replay.mjs';
+  assert.deepEqual(readFileSync(resolve(fixture,replay)),readFileSync(resolve(root,'scripts/fixtures/sealed-repair/canonical304-predecessor',replay)));
+  const patch=pin('scripts/fixtures/closure-304/gps-session.patch','f389310f774954dcce8df5568c22c3245a266e817932146cbb89e1e988d86ba8');
+  const probe=execFileSync('/usr/bin/patch',['--posix','--batch','--silent','--fuzz=0','-o','-',historical],{input:patch,env});
+  assert.equal(createHash('sha256').update(probe).digest('hex'),'9f645f430b22d9ab79ee545f27a831c0abd0035d1bd7a90e4fea5453b99b3e63');
+  writeFileSync(resolve(fixture,'scripts/gps-test-rebuild.mjs'),probe,{flag:'wx',mode:0o600});
+  const smoke=pin('scripts/fixtures/closure-304/owned-smoke.fixture','adbe1011c1e05b7cc027b45172411a3def2c28bffea3f61de252f5e432e138ce');
+  writeFileSync(resolve(fixture,'scripts/gps-test-closure.mjs'),smoke,{flag:'wx',mode:0o600});
+  const out=execFileSync(process.execPath,['scripts/gps-test-closure.mjs'],{cwd:fixture,encoding:'utf8',maxBuffer:64*1024*1024,env});
+  assert(out.includes('ISOLATED_GPS_TESTS_PASS missing_session measurement active_session future_rejection duplicates'));
+  assert(out.includes('OWNED_304_SMOKE_CLEANUP_PASS'));
+  writeFileSync(join(folder,'smoke.log'),out,{flag:'wx',mode:0o600});
+  console.log(JSON.stringify({...proof,smoke:true,cleanup:true}));
 });
-process.stdout.write(output);
-const retained = output.split(/\r?\n/).filter(line => line.startsWith("{")).map(line => {
-  try { return JSON.parse(line); } catch { return null; }
-}).filter(row => row && Object.hasOwn(row, "retained_test_container"));
-assert.equal(retained.length, 1, "clean rebuild did not return exactly one retained disposable database identity");
-const { retained_test_container: container, retained_test_container_id: containerId,
-  retained_test_custody_directory: custodyDirectory, retained_test_database: database } = retained[0];
-const privateIdentity = discoverPrivateBirth();
-assert.ok(privateIdentity, "retained rebuild did not leave its private birth receipt");
-assert.equal(custodyDirectory, privateIdentity.custodyDirectory);
-assert.equal(container, privateIdentity.name);
-const retainedIdentity = { name: container, container: containerId, custodyDirectory };
-
-  assert.match(container, /^mz_schema_rebuild_[A-Za-z0-9_]+$/);
-  assert.equal(database, "postgres");
-  await assertCiFreshOnlyRetainedFixture(retainedIdentity);
-  try {
-  execFileSync(process.execPath, ["scripts/release-canary-recovery-database-tests.mjs"], {
-    env: { ...process.env, RELEASE_CANARY_TEST_DOCKER_CONTAINER: container, RELEASE_CANARY_TEST_DATABASE: database },
-    stdio: "inherit",
-  });
-  } finally {
-    await assertCiFreshOnlyRetainedFixture(retainedIdentity);
-  }
-  await assertCiFreshOnlyRetainedFixture(retainedIdentity);
-  try {
-  execFileSync(process.execPath, ["scripts/final-uncertainty-closure-database-tests.mjs"], {
-    env: { ...process.env, FINAL_UNCERTAINTY_TEST_DOCKER_CONTAINER: container, FINAL_UNCERTAINTY_TEST_DATABASE: database },
-    stdio: "inherit",
-  });
-  } finally {
-    await assertCiFreshOnlyRetainedFixture(retainedIdentity);
-  }
-} finally {
-  const privateIdentity = discoverPrivateBirth();
-  if (privateIdentity) await assertCiFreshOnlyRetainedFixture({ ...privateIdentity, remove: true });
-  // Preserve the owned private receipts and original child evidence for Root.
-}
-
-console.log(JSON.stringify({ ok: true, clean_rebuild: true, release_canary_recovery: true, final_uncertainty_closure: true }, null, 2));
+execFileSync('python3',['-IB','scripts/run-owned-closure-311.py','--runtime',join(folder,'runtime'),'--evidence',join(folder,'evidence')],{env,stdio:'inherit'});
+const result=JSON.parse(readFileSync(join(folder,'evidence/result.json')));
+assert(result.passed && result.cleanup && result.consumer.exit_code===0);
+assert.equal(result.migrations.length,310);
+assert.deepEqual(result.fence_tests,{marker:'HISTORICAL_180_RECOVERY_FENCE_PASS',checks:11});
+const log=readFileSync(join(folder,'evidence/CONSUMER.log'),'utf8');
+for(const marker of ['BUILD52_RELEASE_RECOVERY_BINDING_DATABASE_PASS','RECOVERY_INVENTORY_CLOSURE_DATABASE_PASS','"durable_canary_pause": true','"final_uncertainty":true']) assert(log.includes(marker),marker);
+const final=JSON.parse(log.trimEnd().split('\n').at(-1));
+assert.equal(final.ok,true);
+assert.equal(final.catalog,readFileSync('supabase/canonical/schema-fingerprint.txt','utf8').trim());
+assert.equal(final.profile,311);
+console.log(JSON.stringify({ok:true,clean_rebuild:true,release_canary_recovery:true,final_uncertainty_closure:true,profiles:[304,311],production:false}));
