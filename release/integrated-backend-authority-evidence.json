@@ -8964,7 +8964,7 @@
       {
         "path": "scripts/static-weekly-schedule-authority-v3-tests.mjs",
         "mode": "100644",
-        "object_id": "31c484ee363758c08417b60373135591a7dcc0fb"
+        "object_id": "ce2e227edb0cede3963fe5cb393442b37efd2e6c"
       },
       {
         "path": "scripts/static-weekly-schedule-candidate-importer.mjs",
