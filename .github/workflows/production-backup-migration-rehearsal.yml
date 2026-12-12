@@ -44,10 +44,16 @@ on:
         default: ""
 
       deploy_current429_if_verified:
-        description: Request separate production review after signing (leave false for rehearsal)
+        description: Request review of a prior signed receipt. Always false for an inspection rehearsal.
         required: false
         type: boolean
         default: false
+
+      signed_rehearsal_run_id:
+        description: Earlier signed inspection rehearsal for a separate reviewed promotion only
+        required: false
+        type: string
+        default: ""
 
       use_secondary_drive_vm:
         description: Run the exact 429 rehearsal on the isolated secondary-drive VM
@@ -78,7 +84,8 @@ concurrency:
 jobs:
   rehearse:
     if: >-
-      ${{ (!inputs.use_secondary_drive_vm && inputs.rehearsal_scope != 'inspection_rollback' && inputs.rehearsal_scope != 'inspection_release' && inputs.rehearsal_scope != 'inspection_readback_diagnostic') ||
+      ${{ inputs.signed_rehearsal_run_id == '' && !(inputs.rehearsal_scope == 'inspection_release' && inputs.deploy_current429_if_verified) &&
+      ((!inputs.use_secondary_drive_vm && inputs.rehearsal_scope != 'inspection_rollback' && inputs.rehearsal_scope != 'inspection_release' && inputs.rehearsal_scope != 'inspection_readback_diagnostic') ||
       (inputs.use_secondary_drive_vm && github.repository == 'lasrevinu333-design/memphis-zoo-mcp' &&
        github.actor == 'lasrevinu333-design' && github.triggering_actor == github.actor &&
        github.ref == 'refs/heads/codex/custodial-429-rehearsal-preparation' &&
@@ -86,7 +93,7 @@ jobs:
        inputs.current429_candidate_commit == github.sha &&
        (inputs.rehearsal_scope == 'backup_only' || inputs.rehearsal_scope == 'inspection_release' || ((inputs.rehearsal_scope == 'inspection_rollback' || inputs.rehearsal_scope == 'inspection_readback_diagnostic') && !inputs.deploy_current429_if_verified)) &&
        inputs.official_local_storage_provider && inputs.private_current429_forward_capture &&
-       !inputs.private_current428_forward_capture && !inputs.private_context_cost_diagnostic_only) }}
+       !inputs.private_current428_forward_capture && !inputs.private_context_cost_diagnostic_only)) }}
     runs-on: ${{ inputs.use_secondary_drive_vm && 'custodial-foundation-isolated' || 'ubuntu-24.04' }}
     timeout-minutes: ${{ inputs.use_secondary_drive_vm && 1140 || (inputs.rehearsal_scope == 'backup_only' && inputs.official_local_storage_provider && !inputs.private_context_cost_diagnostic_only && 350 || 45) }}
     steps:
@@ -413,7 +420,7 @@ jobs:
 
   sign_current429_vm:
     needs: rehearse
-    if: inputs.use_secondary_drive_vm && inputs.rehearsal_scope != 'inspection_readback_diagnostic'
+    if: inputs.signed_rehearsal_run_id == '' && inputs.use_secondary_drive_vm && inputs.rehearsal_scope != 'inspection_readback_diagnostic'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -456,9 +463,22 @@ jobs:
   apply_current429:
     needs: [rehearse, sign_current429_vm]
     if: >-
-      ${{ !cancelled() && needs.rehearse.result == 'success' &&
-      (!inputs.use_secondary_drive_vm || needs.sign_current429_vm.result == 'success') &&
-      (inputs.rehearsal_scope == 'backup_only' || (inputs.use_secondary_drive_vm && inputs.rehearsal_scope == 'inspection_release')) && inputs.private_current429_forward_capture && inputs.deploy_current429_if_verified }}
+      ${{ !cancelled() && inputs.deploy_current429_if_verified && inputs.private_current429_forward_capture &&
+      ((inputs.rehearsal_scope == 'backup_only' && inputs.signed_rehearsal_run_id == '' &&
+        needs.rehearse.result == 'success' && (!inputs.use_secondary_drive_vm || needs.sign_current429_vm.result == 'success')) ||
+       (inputs.rehearsal_scope == 'inspection_release' && inputs.signed_rehearsal_run_id != '' &&
+        needs.rehearse.result == 'skipped' && needs.sign_current429_vm.result == 'skipped' &&
+        github.repository == 'lasrevinu333-design/memphis-zoo-mcp' &&
+        github.actor == 'lasrevinu333-design' && github.triggering_actor == github.actor &&
+        github.ref == 'refs/heads/codex/custodial-429-rehearsal-preparation' &&
+        github.run_attempt == '1' && inputs.backup_run_id == '47982306332' &&
+        inputs.current429_candidate_commit == github.sha &&
+        inputs.official_local_storage_provider && inputs.use_secondary_drive_vm &&
+        !inputs.private_current428_forward_capture && !inputs.private_context_cost_diagnostic_only &&
+        inputs.reviewed_disposition_sha256 == '')) }}
+    env:
+      CURRENT429_ORIGIN_ID: ${{ inputs.signed_rehearsal_run_id }}
+      CURRENT429_SCOPE: ${{ inputs.rehearsal_scope }}
     environment: custodial-production
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -472,9 +492,15 @@ jobs:
           node-version: '22.23.4'
           cache: npm
       - run: npm ci --ignore-scripts
+      - name: Check the selected rehearsal identity before download
+        if: inputs.rehearsal_scope == 'inspection_release'
+        run: node --input-type=module -e "import {checkOrigin} from './scripts/current429-promotion.mjs'; checkOrigin(process.env.CURRENT429_ORIGIN_ID, process.env.GITHUB_RUN_ID)"
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
-          name: production-backup-migration-rehearsal-${{ github.run_id }}
+          name: production-backup-migration-rehearsal-${{ inputs.signed_rehearsal_run_id || github.run_id }}
+          github-token: ${{ github.token }}
+          repository: ${{ github.repository }}
+          run-id: ${{ inputs.signed_rehearsal_run_id || github.run_id }}
           path: ${{ runner.temp }}/current429-signed-rehearsal
       - name: Require an explicit owner review for this exact signed receipt
         env:

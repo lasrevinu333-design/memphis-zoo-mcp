@@ -1,3 +1,4 @@
+import {productionEnvironment,requireOrigin} from './current429-promotion.mjs';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
@@ -24,6 +25,10 @@ export async function requireProductionReview(receipt, env=process.env, request=
   assert.match(run,/^[1-9][0-9]+$/);
   assert.match(sha,/^[a-f0-9]{40}$/);
   assert.ok(receipt.length && env.GH_TOKEN,'Missing review inputs');
+  assert.ok(['inspection_release','backup_only'].includes(env.CURRENT429_SCOPE));
+  const integrated=env.CURRENT429_SCOPE==='inspection_release';
+  if(!integrated)assert.equal(env.CURRENT429_ORIGIN_ID,'');
+  const original=integrated?await requireOrigin(receipt,env,request):null;
   const digest=createHash('sha256').update(receipt).digest('hex');
   const response=await request('https://api.github.com/repos/'+repo+'/actions/runs/'+run+'/approvals',{
     headers:{Accept:'application/vnd.github+json',Authorization:'Bearer '+env.GH_TOKEN},
@@ -38,9 +43,9 @@ export async function requireProductionReview(receipt, env=process.env, request=
     review.user.login===owner && review.user.type==='User','Owner review required');
   const targets=review.environments;
   assert.ok(Array.isArray(targets) && targets.length===1 && targets[0].name===environment &&
-    Number.isSafeInteger(targets[0].id) && targets[0].id>0,'Wrong deployment environment');
-  assert.ok(review.comment==='apply '+run+' '+sha+' '+digest,'Approval must identify the signed receipt');
-  return {run,sha,digest,environment_id:targets[0].id,reviewer_id:review.user.id};
+    targets[0].id===productionEnvironment,'Wrong deployment environment');
+  assert.ok(review.comment==='apply '+run+' '+(original?original.origin+' ':'')+sha+' '+digest,'Approval must identify the signed receipt');
+  return {run,sha,digest,original,environment_id:targets[0].id,reviewer_id:review.user.id};
 }
 
 if (process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {

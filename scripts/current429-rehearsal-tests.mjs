@@ -265,7 +265,7 @@ test('the Inspections dispatch runs only on the bound VM and never selects produ
   const rehearsal=condition('rehearse'), apply=condition('apply_current429');
   const github={actor:'lasrevinu333-design',triggering_actor:'lasrevinu333-design',
     repository:'lasrevinu333-design/memphis-zoo-mcp',ref:'refs/heads/codex/custodial-429-rehearsal-preparation',run_attempt:'1',sha:'a'.repeat(40)};
-  const inputs={use_secondary_drive_vm:true,rehearsal_scope:'inspection_rollback',backup_run_id:current429.runId,
+  const inputs={signed_rehearsal_run_id:'',reviewed_disposition_sha256:'',use_secondary_drive_vm:true,rehearsal_scope:'inspection_rollback',backup_run_id:current429.runId,
     current429_candidate_commit:github.sha,official_local_storage_provider:true,private_current429_forward_capture:true,
     deploy_current429_if_verified:false,private_current428_forward_capture:false,private_context_cost_diagnostic_only:false};
   const check=(expr,overrides={},context={})=>runInNewContext(expr,{inputs:{...inputs,...overrides},github:{...github,...context},
@@ -278,9 +278,21 @@ test('the Inspections dispatch runs only on the bound VM and never selects produ
     assert.equal(check(rehearsal,{},context),false);
   assert.equal(check(apply),false);
   assert.equal(check(apply,{deploy_current429_if_verified:true}),false);
-  const integrated={rehearsal_scope:'inspection_release',deploy_current429_if_verified:true};
+  const integrated={rehearsal_scope:'inspection_release',deploy_current429_if_verified:false};
   assert.equal(check(rehearsal,integrated),true);
-  assert.equal(check(apply,integrated),true);
+  assert.equal(check(apply,integrated),false);
+  const stale={...integrated,deploy_current429_if_verified:true};
+  assert.equal(check(rehearsal,stale),false);
+  assert.equal(check(apply,stale),false);
+  const promotion={...stale,signed_rehearsal_run_id:'60000000001'};
+  const separate=(overrides={},context={})=>runInNewContext(apply,{inputs:{...inputs,...promotion,...overrides},
+    github:{...github,...context},needs:{rehearse:{result:'skipped'},sign_current429_vm:{result:'skipped'}},cancelled:()=>false},{timeout:250});
+  assert.equal(check(rehearsal,promotion),false);assert.equal(check(apply,promotion),false);
+  assert.equal(separate(),true);
+  for(const override of [{signed_rehearsal_run_id:''},{deploy_current429_if_verified:false},{current429_candidate_commit:'x'},
+    {reviewed_disposition_sha256:'x'},{official_local_storage_provider:false},{use_secondary_drive_vm:false},
+    {backup_run_id:'x'},{private_current428_forward_capture:true},{private_context_cost_diagnostic_only:true}])assert.equal(separate(override),false);
+  for(const change of [{actor:'x'},{ref:'refs/heads/main'},{run_attempt:'2'},{repository:'x'},{triggering_actor:'x'}])assert.equal(separate({},change),false);
   assert.equal(check(apply,{...integrated,deploy_current429_if_verified:false}),false);
   assert.equal(check(rehearsal,{...integrated,use_secondary_drive_vm:false}),false);
   const diagnostic={rehearsal_scope:'inspection_readback_diagnostic',deploy_current429_if_verified:false};
@@ -289,7 +301,7 @@ test('the Inspections dispatch runs only on the bound VM and never selects produ
   assert.equal(check(rehearsal,{...diagnostic,deploy_current429_if_verified:true}),false);
   assert.equal(check(rehearsal,{...diagnostic,use_secondary_drive_vm:false}),false);
   assert.equal(check(sign,diagnostic),false);
-  assert.equal(check(sign,integrated),true);
+  assert.equal(check(sign,integrated),true);assert.equal(check(sign,promotion),false);
   assert.equal(check(apply,diagnostic),false);
   const four={rehearsal_scope:'backup_only',deploy_current429_if_verified:true};
   assert.equal(check(rehearsal,four),true);

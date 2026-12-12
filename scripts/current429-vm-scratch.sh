@@ -17,8 +17,39 @@ require_current429_unmounted() {
   fi
 }
 
+# Retained evidence is never scratch. Refuse any incomplete archive or writable mount.
+require_current429_retention() {
+  local retained
+  retained="$(find "$1" -mindepth 1 -maxdepth 1 -name 'custodial-retained-*' -print)" || return 1
+  if [[ -z "$retained" ]]; then
+    [[ "$1" != /dev/mapper || ( ! -e /mnt/custodial-retained && ! -L /mnt/custodial-retained ) ]]
+    return
+  fi
+  [[ "$retained" == /dev/mapper/custodial-retained-48992642681 ]] || return 1
+  python3 -IB - "$retained" <<'CHECK'
+import os,stat,sys,re
+from pathlib import Path
+if not __debug__:raise SystemExit(1)
+root=Path('/mnt/custodial-retained')
+s=root.lstat()
+assert stat.S_ISDIR(s.st_mode) and s.st_uid==0 and (s.st_mode & 0o777)==0o700
+assert s.st_dev==Path('/mnt/actions-runner').stat().st_dev
+device=os.stat(sys.argv[1])
+assert stat.S_ISBLK(device.st_mode)
+identity=f'{os.major(device.st_rdev)}:{os.minor(device.st_rdev)}'
+mounts=[l.split() for l in Path('/proc/self/mountinfo').read_text().splitlines()]
+matching=[m for m in mounts if m[2]==identity or m[4].startswith(str(root)+'/')]
+assert len(matching)==1
+m=matching[0]
+assert m[2]==identity and m[3]=='/' and re.fullmatch(r'/mnt/custodial-retained/\.signed-current429\.48992642681\.[A-Za-z0-9]{8}/encrypted',m[4])
+assert {'ro','nodev','noexec','nosuid'}<=set(m[5].split(','))
+assert m[m.index('-')+1]=='ext4'
+CHECK
+}
+
 require_current429_clean_runner() {
   local pending
+  require_current429_retention "$2" || return 1
   pending="$(find "${1:?}" -mindepth 1 -maxdepth 1 -name '.signed-current429.*' -print -quit)" || return 1
   test -z "$pending" || { echo 'Parked or incomplete rehearsal on runner. Reconcile before reuse.' >&2; return 1; }
   pending="$(find "${2:?}" -mindepth 1 -maxdepth 1 -name 'custodial-rehearsal-*' -print -quit)" || return 1

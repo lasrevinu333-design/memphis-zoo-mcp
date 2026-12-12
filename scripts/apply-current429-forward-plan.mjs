@@ -125,7 +125,7 @@ async function apply(){
   try{
     assert.equal(process.env.GITHUB_ACTIONS,'true');
     assert.equal(process.env.GITHUB_REPOSITORY,repository);
-    // One user-authorized rehearsal, one conditional deployment. GitHub reruns
+    // One reviewed promotion of a distinct, signed inspection rehearsal. GitHub reruns
     // cannot treat a prior attempt's receipt as authority.
     assert.equal(process.env.GITHUB_RUN_ATTEMPT,'1');
     assert.equal(process.env.CURRENT429_PRODUCTION_APPLY,'true');
@@ -139,12 +139,14 @@ async function apply(){
     const folder=resolve(process.env.CURRENT429_SIGNED_REHEARSAL_DIR);
     const rehearsalReceipt=readFileSync(resolve(folder,'production-backup-migration-rehearsal.jsonl'),'utf8');
     const integrated=process.env.INSPECTION_RELEASE_CAPTURE==='true';
+    assert.equal(process.env.CURRENT429_SCOPE,integrated?'inspection_release':'backup_only');
+    const origin=integrated?process.env.CURRENT429_ORIGIN_ID:process.env.GITHUB_RUN_ID;
     const target=verifySignedCurrent429Receipt({
       receipt:rehearsalReceipt,integrated,
       envelope:JSON.parse(readFileSync(resolve(folder,'production-backup-migration-rehearsal-attestation.json'),'utf8')),
       key:requireSigningKey(process.env.RELEASE_REHEARSAL_ATTESTATION_VERIFY_KEY,'RELEASE_REHEARSAL_ATTESTATION_VERIFY_KEY'),
       keyId:process.env.RELEASE_REHEARSAL_ATTESTATION_VERIFY_KEY_ID,
-      candidate,tree,runId:process.env.GITHUB_RUN_ID,attempt:process.env.GITHUB_RUN_ATTEMPT,workflowRef:process.env.GITHUB_WORKFLOW_REF,
+      candidate,tree,runId:origin,attempt:process.env.GITHUB_RUN_ATTEMPT,workflowRef:process.env.GITHUB_WORKFLOW_REF,
     });
     const plan=integrated?readInspectionReleasePlan():readCurrent429Plan();
     enter('verify_production_review');
@@ -246,6 +248,7 @@ async function apply(){
     const attempt={schema:'custodial.current429-original-migration-commit.v1',postgres_transaction_id:xid,
       project_ref:current429.projectRef,candidate_commit:candidate,candidate_tree:tree,run_id:process.env.GITHUB_RUN_ID,
       run_attempt:process.env.GITHUB_RUN_ATTEMPT,verified_rehearsal_receipt_sha256:sha(rehearsalReceipt),
+      rehearsal_run_id:origin,rehearsal_artifact_id:review.original?.artifact??null,
       backup_run_id:current429.runId,archive_digest:current429.archiveDigest,plan_sha256:plan.plan_sha256,
       source_catalog_fingerprint:before.catalogHash,source_ledger_sha256:before.ledgerHash,
       target_catalog_fingerprint:after.catalogHash,target_ledger_sha256:after.ledgerHash,outcome:'UNKNOWN',retry_safe:false};
@@ -296,6 +299,7 @@ async function apply(){
     console.log(JSON.stringify({ok:healthy,production_committed:true,production_target_verified:targetVerified,application_locks_release_verified:locksReleased,postgres_transaction_id:xid,
       run_id:process.env.GITHUB_RUN_ID,run_attempt:process.env.GITHUB_RUN_ATTEMPT,
       candidate_commit:candidate,candidate_tree:tree,verified_rehearsal_receipt_sha256:sha(rehearsalReceipt),
+      rehearsal_run_id:origin,rehearsal_artifact_id:review.original?.artifact??null,
       backup_run_id:current429.runId,archive_digest:current429.archiveDigest,plan_sha256:plan.plan_sha256,
       target_ledger_count:target.ledger_count,target_ledger_head:target.ledger_head,
       target_catalog_fingerprint:target.catalog.fingerprint,target_catalog_counts:target.catalog.counts,

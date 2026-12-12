@@ -10,7 +10,7 @@ const include = '          source scripts/prepare-backup-rehearsal-context.sh\n'
 // workflow tests below expand the actual shell, with the new review intact.
 const reviewVersions = [
   [
-    "6d2faaf71712634d4b61fd150ca673337d50ccef573fa91fab72b29038643792",
+    "ada7a660614c1050e6a584743086d703d83744cf444fcdb2251d4b9b6e326837",
     "c7dcbc826aaff196b5b2c9f5bd0e71789cd0440146f6896b63d7ead994fb6d9d",
     [
       [
@@ -29,39 +29,69 @@ const reviewVersions = [
         "        description: Apply the four SQL changes only after a successful signed 429 rehearsal\n"
       ],
       [
-        101,
-        106,
+        50,
+        56,
         ""
+      ],
+      [
+        86,
+        88,
+        "      ${{ (!inputs.use_secondary_drive_vm && inputs.rehearsal_scope != 'inspection_rollback' && inputs.rehearsal_scope != 'inspection_release' && inputs.rehearsal_scope != 'inspection_readback_diagnostic') ||\n"
+      ],
+      [
+        95,
+        96,
+        "       !inputs.private_current428_forward_capture && !inputs.private_context_cost_diagnostic_only) }}\n"
       ],
       [
         108,
-        109,
+        113,
         ""
       ],
       [
-        367,
-        377,
+        115,
+        116,
         ""
       ],
       [
-        461,
-        462,
+        374,
+        384,
         ""
       ],
       [
-        478,
-        485,
-        ""
+        422,
+        423,
+        "    if: inputs.use_secondary_drive_vm && inputs.rehearsal_scope != 'inspection_readback_diagnostic'\n"
       ],
       [
-        493,
+        465,
+        482,
+        "      ${{ !cancelled() && needs.rehearse.result == 'success' &&\n      (!inputs.use_secondary_drive_vm || needs.sign_current429_vm.result == 'success') &&\n      (inputs.rehearsal_scope == 'backup_only' || (inputs.use_secondary_drive_vm && inputs.rehearsal_scope == 'inspection_release')) && inputs.private_current429_forward_capture && inputs.deploy_current429_if_verified }}\n"
+      ],
+      [
         494,
+        497,
+        ""
+      ],
+      [
+        499,
+        503,
+        "          name: production-backup-migration-rehearsal-${{ github.run_id }}\n"
+      ],
+      [
+        504,
+        511,
+        ""
+      ],
+      [
+        519,
+        520,
         ""
       ]
     ]
   ],
   [
-    "9ccb91dacb35db76e8151c47d7c617d76f3ec188e53760ec37e488eb94bc96f1",
+    "0af3aa4ce85c9aea2ce1a0f8750d79b55dc751a5af207db0791d1c102a0f2de7",
     "9a513d5b4f187b3d6a37dd66408f22fec7e21c021d6699b852510e5a67af3b26",
     [
       [
@@ -80,33 +110,63 @@ const reviewVersions = [
         "        description: Apply the four SQL changes only after a successful signed 429 rehearsal\n"
       ],
       [
-        101,
-        106,
+        50,
+        56,
         ""
+      ],
+      [
+        86,
+        88,
+        "      ${{ (!inputs.use_secondary_drive_vm && inputs.rehearsal_scope != 'inspection_rollback' && inputs.rehearsal_scope != 'inspection_release' && inputs.rehearsal_scope != 'inspection_readback_diagnostic') ||\n"
+      ],
+      [
+        95,
+        96,
+        "       !inputs.private_current428_forward_capture && !inputs.private_context_cost_diagnostic_only) }}\n"
       ],
       [
         108,
-        109,
+        113,
         ""
       ],
       [
-        466,
-        476,
+        115,
+        116,
         ""
       ],
       [
-        560,
-        561,
+        473,
+        483,
         ""
       ],
       [
-        577,
-        584,
-        ""
+        521,
+        522,
+        "    if: inputs.use_secondary_drive_vm && inputs.rehearsal_scope != 'inspection_readback_diagnostic'\n"
       ],
       [
-        592,
+        564,
+        581,
+        "      ${{ !cancelled() && needs.rehearse.result == 'success' &&\n      (!inputs.use_secondary_drive_vm || needs.sign_current429_vm.result == 'success') &&\n      (inputs.rehearsal_scope == 'backup_only' || (inputs.use_secondary_drive_vm && inputs.rehearsal_scope == 'inspection_release')) && inputs.private_current429_forward_capture && inputs.deploy_current429_if_verified }}\n"
+      ],
+      [
         593,
+        596,
+        ""
+      ],
+      [
+        598,
+        602,
+        "          name: production-backup-migration-rehearsal-${{ github.run_id }}\n"
+      ],
+      [
+        603,
+        610,
+        ""
+      ],
+      [
+        618,
+        619,
         ""
       ]
     ]
