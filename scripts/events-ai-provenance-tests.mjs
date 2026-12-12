@@ -1,85 +1,54 @@
+// Keep the original test entry point. The supported endpoint now parses literal input locally.
 import assert from 'node:assert/strict';
-import { aiParseEventTexts } from '../src/events-ai-parser.js';
-
-// Actual parser with a synthetic provider. No external AI, database or write.
-const originalFetch = globalThis.fetch;
-const originalKey = process.env.EVENTS_GEMINI_API_KEY;
-process.env.EVENTS_GEMINI_API_KEY = 'synthetic-provenance-key';
-const groups = [{ location_group_id: '00000000-0000-4000-8000-000000000001', group_code: 'EC', group_name: 'Event Center', included_locations: ['EC', 'Event Center'], eligible_event_venue: true }];
-const venues = [{ venue_id: '10000000-0000-4000-8000-000000000001', venue_code: 'EVENT_CENTER', display_name: 'Event Center', event_scope: 'SINGLE_VENUE', location_group_id: groups[0].location_group_id, aliases: ['EC', 'Event Center'], eligible_event_venue: true }];
-let responseRows = [];
-let calls = 0;
-globalThis.fetch = async () => {
-  calls += 1;
-  return { ok: true, status: 200, json: async () => ({ candidates: [{ content: { parts: [{ text: JSON.stringify({ rows: responseRows }) }] } }] }) };
+import {retiredEventIntake} from '../src/shared-events-feed.js';
+import {createManualEventsRouter} from '../src/manual-events-router.js';
+import express from 'express';
+import {once} from 'node:events';
+const nativeFetch=globalThis.fetch;
+let providerCalls=0, reads=0, writes=0;
+globalThis.fetch=()=>{ providerCalls++; throw Error('external provider forbidden'); };
+const payload='Event Name: Synthetic Picnic\nEvent Area: Event Center\nDate: 12/22/2026\nStart Time: 10:00 AM\nEnd Time: 12:00 PM';
+const auth=(req,res,next)=>{
+  if(req.get('X-Test')!=='manager')return res.status(403).end();
+  req.memphisAuth={role:'ops_manager',manager_id:'11111111-1111-4111-8111-111111111111',credential_id:'21111111-1111-4111-8111-111111111111',
+    device_id:'test',token:'test',expires_at:'2099-01-01T00:00:00Z',access_level:'full_access'};
+  next();
 };
-
-async function parse(text, candidate) {
-  responseRows = [{ source_index: 0, ...candidate }];
-  calls = 0;
-  const [row] = await aiParseEventTexts({ texts: [text], locationGroups: groups, eventVenues: venues });
-  assert.equal(calls, 1, 'uncertain input reaches synthetic provider');
-  return row;
-}
-
-try {
-  const forged = await parse('Event Area: Event Center', {
-    event_name: 'Synthetic Gala', location_group_id: groups[0].location_group_id,
-    location_group_name: 'Event Center', event_date: '2026-11-09',
-    start_time: '10:00:00', end_time: '11:00:00', attendee_count: '42',
-    notes: 'VIP catering', confidence: 'high', warnings: [],
-  });
-  assert.notEqual(forged.event_name, 'Synthetic Gala');
-  assert.equal(forged.event_date, '');
-  assert.equal(forged.start_time, '');
-  assert.equal(forged.end_time, '');
-  assert.equal(forged.attendee_count, null);
-  assert.notEqual(forged.notes, 'VIP catering');
-  assert.ok(forged.warnings.includes('missing_date'));
-  assert.ok(forged.warnings.includes('missing_time'));
-  assert.notEqual(forged.confidence, 'high');
-
-  const exactSource = '  Event Area: Event Center\nStarts at 6pm  ';
-  const preserved = await parse(exactSource, { start_time: '18:00:00', warnings: [] });
-  assert.equal(preserved.raw_text, exactSource, 'caller source bytes remain available for preview and save');
-  assert.equal(preserved.start_time, '18:00:00');
-
-  const conflictingCount = await parse('Event Area: Event Center | Guests: 42', {
-    event_name: 'Synthetic Gala', attendee_count: '43', event_date: '2026-11-09',
-    start_time: '10:00:00', end_time: '11:00:00', confidence: 'high', warnings: [],
-  });
-  assert.equal(conflictingCount.attendee_count, '42', 'source count wins over provider');
-  assert.equal(conflictingCount.event_date, '');
-  assert.equal(conflictingCount.start_time, '');
-
-  const forgedVenue = await parse('Event Name: Gala | Event Date: Nov 9 2026', {
-    event_name: 'Gala', location_group_id: groups[0].location_group_id,
-    location_group_name: 'Event Center', display_location: 'Event Center',
-    event_scope: 'SINGLE_VENUE', primary_venue_id: venues[0].venue_id,
-    venue_ids: [venues[0].venue_id], event_date: '2026-11-09',
-    start_time: '10:00:00', end_time: '11:00:00', warnings: [],
-  });
-  assert.equal(forgedVenue.event_date, '2026-11-09', 'source date remains available');
-  assert.equal(forgedVenue.primary_venue_id, '', 'provider cannot add absent venue');
-  assert.ok(forgedVenue.needs_review, 'unknown venue needs review');
-  assert.equal(forgedVenue.start_time, '');
-
-  const labeledStart = await parse('Event Area: Event Center | Starts at 6pm', {
-    start_time: '18:00:00', warnings: [], confidence: 'high',
-  });
-  assert.equal(labeledStart.start_time, '18:00:00', 'AI may interpret a source labeled time the local range parser missed');
-  assert.equal(labeledStart.end_time, '', 'one supported endpoint does not invent the other');
-  assert.ok(labeledStart.warnings.includes('missing_time'), 'partial time remains unresolved');
-  assert.equal(labeledStart.provider_used, 'local-parser+gemini-fill');
-
-  const unlabeledStart = await parse('Event Area: Event Center | Doors at 6pm', {
-    start_time: '18:00:00', warnings: [], confidence: 'high',
-  });
-  assert.equal(unlabeledStart.start_time, '', 'doors time is not silently promoted to event start');
-
-  console.log('events AI provenance: source grounded name, venue, date, time, count and notes PASS');
-} finally {
-  globalThis.fetch = originalFetch;
-  if (originalKey === undefined) delete process.env.EVENTS_GEMINI_API_KEY;
-  else process.env.EVENTS_GEMINI_API_KEY = originalKey;
-}
+const app=express();
+app.use(express.json());
+app.use('/admin-api/events',retiredEventIntake);
+app.use('/admin-api/manual-events',createManualEventsRouter({
+  requireOpsManagerAuth:auth,requireOpsManagerWrite:()=>assert.fail(),runReadOnlySql:async sql=>{reads++;return sql.includes('custodial_place_event_venue_overlay')?[{overlay:{venues:[]}}]:[];},
+  bridge:()=>{writes++;throw Error('parse attempted a mutation');}
+}));
+const srv=app.listen(0,'127.0.0.1');
+try{
+  await once(srv,'listening');
+  const post=(body,identity='manager',route='manual-events')=>nativeFetch('http://127.0.0.1:'+srv.address().port+'/admin-api/'+route+'/parse',
+   {method:'POST',headers:{'X-Test':identity,'Content-Type':'application/json'},body:JSON.stringify(body)});
+  assert.equal((await post({text:payload},'guest')).status,403);
+  assert.equal((await post({text:payload},'manager','events')).status,410);
+  for(const extra of [{raw_text:'forged'},{source_text:'forged'},{source_index:2},{texts:[payload]},{created_by:'other'},
+      {confidence:'high'},{location_group_id:'invented'},{provider:'external'},{source_receipt:{}},{provider_used:'forged'}]){
+    assert.equal((await post({text:payload,...extra})).status,400);
+  }
+  assert.equal(reads,0);
+  const response=await post({texts:[payload,'Event Area: Event Center']});
+  if(response.status!==200)throw Error(await response.text());
+  assert.equal(response.status,200);
+  assert.match(response.headers.get('cache-control'),/no-store/);
+  const {data}=await response.json();
+  assert.equal(data[0].event_name,'Synthetic Picnic');
+  assert.equal(data[0].raw_text,payload.replaceAll('\n',' | '));
+  assert.equal(data[1].source_index,1);
+  assert.equal(data[1].raw_text,'Event Area: Event Center');
+  assert.ok(data[1].warnings.length>0);
+  assert.notEqual(data[1].confidence,'high');
+  for(const row of data){
+    assert.equal(row.provider_used,'local-parser');assert.equal(row.provider_fallback,false);
+    assert.equal(row.created_by,'Input Console Parse');assert.equal(row.location_group_id,'');
+    assert.equal(row.primary_venue_id,'');assert.deepEqual(row.venue_ids,[]);
+  }
+  assert.ok(reads>0);assert.equal(writes,0);assert.equal(providerCalls,0);
+}finally{globalThis.fetch=nativeFetch;srv.closeAllConnections();srv.close();}
+console.log('PASS local event provenance, protected route, retired intake, no provider or mutation');

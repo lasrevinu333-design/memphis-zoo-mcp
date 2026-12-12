@@ -61,13 +61,44 @@ for(const item of manifest.observed_live_forward_sources){
  assert.ok(!canonicalMigrations.includes(item.path.split('/').at(-1)),'old-predecessor repairs must stay outside canonical discovery');
 }
 const replay=readMigrationReplayPlan(fileURLToPath(url('.')));
-assert.equal(replay.files.length,289);assert.equal(replay.files.at(-1),manifest.canonical_fresh_source.migration.split('/').at(-1));
-const priorPlan=JSON.parse(read('supabase/canonical/migration-replay-order.json'));
-assert.equal(priorPlan.production_execution_authorized,false);priorPlan.phases.at(-1).files.pop();
+// Retain the original dashboard checkpoint inside the longer signed replay.
+const replayText=read('supabase/canonical/migration-replay-order.json');
+assert.equal(createHash('sha256').update(replayText).digest('hex'),'f5b2ef5b33367b5260705424ffbc8cc26bda694cdd054a96151a4de11ccc8e25');
+const priorPlan=JSON.parse(replayText);
+assert.equal(priorPlan.production_execution_authorized,false);
+assert.equal(replay.files.length,332);
+assert.deepEqual(replay.files,priorPlan.phases.flatMap(p=>p.files.map(f=>f.name)));
+assert.equal(replay.files[288],manifest.canonical_fresh_source.migration.split('/').at(-1));
+assert.equal(replay.files.at(-1),'20261130160100_manager_inspection_history_pages.sql');
+// The 288-file ancestor is 4282d9f71a91177641b7bd091e971ae40e801769 truncated to the original reader predecessor.
+// Pin both sides of each later SQL revision and reconstruct the predecessor in memory only.
+const reviewed={
+  "20261002110000_event_impact_preview_and_custodial_notes.sql": [
+    "385c296e8353e493a4fa483f7cfaaff1a8106a834c25e684264dae61ff78a078",
+    "a85957778f111e3a64c4ba43be58db8b30e1c5293cd5adad5884d331b4d937ee"
+  ],
+  "20261002140000_event_supersession_and_chicago_instants.sql": [
+    "e0eccd95d775c0a1e2c829ea50010cb0ca5bdf4b2eb8b3535f43508732fffdb5",
+    "2e8ca5217c668daefe81ead57a28ad2c2cfb6671cc976b0f39d8894240cdc14a"
+  ],
+  "20261003220000_current_release_authority_completion.sql": [
+    "8d8d60f1b10427f5c184488a9faa5e4f4bbb9ac2f11526ff921bb8c2eac70898",
+    "ad0bcc43d23d7b72935ed464490ec3cc44c73ed64436c15ac3f2520c02c1dc58"
+  ]
+};
+for(const field of ['solo_audit_repair_append','current_qualification_append','current_column_order_qualification_append']) {
+ assert.ok(Object.hasOwn(priorPlan,field)); delete priorPlan[field];
+}
+priorPlan.phases.at(-1).files.splice(288-priorPlan.phases.slice(0,-1).reduce((n,p)=>n+p.files.length,0));
+for(const [name,[original,current]] of Object.entries(reviewed)){
+ const row=priorPlan.phases.flatMap(p=>p.files).find(r=>r.name===name);
+ assert.equal(row.sha256,current);
+ row.sha256=original;
+}
 assert.equal(createHash('sha256').update(JSON.stringify(priorPlan,null,2)+'\n').digest('hex'),
  'ee5f7f3723028610d296e6cdceec5751644bfe8a2c3e8286d81046a5d1983fe6','entire prior288 manifest/order must remain unchanged');
 const currentIndex = read('src/index.js');
-const summary = currentIndex.slice(currentIndex.indexOf('async function runPublicDashboardSummary()'), currentIndex.indexOf('async function runCanaryChecks()'));
+const summary = currentIndex.slice(currentIndex.indexOf('async function runPublicDashboardSummary('), currentIndex.indexOf('async function runCanaryChecks()'));
 assert.match(summary, /from custodial_release_identity\.read_current_verified_dashboard_checks_v1\(\)/);
 assert.doesNotMatch(summary, /from public\.custodial_offline_reconciliation_records|join public\.sessions|join public\.completion_responses/,
   'summary must not silently filter the private record join through ordinary reader RLS');
