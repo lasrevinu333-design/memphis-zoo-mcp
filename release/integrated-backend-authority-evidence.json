@@ -5819,7 +5819,7 @@
       {
         "path": "scripts/inspection-release-readback-tests.mjs",
         "mode": "100644",
-        "object_id": "6ddf872b0ac148b6462fed3bdc364b1fe7660f1d"
+        "object_id": "edce9cf946d8b3f4e1579b243f21bffe7db21c7a"
       },
       {
         "path": "scripts/integrated-backend-authority-contract-tests.mjs",
