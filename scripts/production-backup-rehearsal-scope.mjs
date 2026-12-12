@@ -114,6 +114,12 @@ if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)) {
           {encoding:'utf8',maxBuffer:2*1024*1024});
       }
       assertBackupOnlySourceBinding({summary,run,backupRunId:process.env.BACKUP_RUN_ID,repository:process.env.GITHUB_REPOSITORY,launcherWorkflowSource});
+      if (mode==='source-binding' && process.env.PRIVATE_CURRENT429_FORWARD_CAPTURE==='true') {
+        assert.equal(process.env.BACKUP_RUN_ID,'47982306332');
+        const {preflightStorage}=await import('./current429-storage-metadata.mjs');
+        await preflightStorage(archive);
+        console.log('Signed Storage input verified before private import. Provider readback pending.');
+      }
       if(mode==='restore-result') {
         const restore=JSON.parse(readFileSync(p+'/backup-only-owned-restore-result.json','utf8'));
         console.log(JSON.stringify(backupOnlyRestoreReceipt({summary,restore,toolCommit:process.env.GITHUB_SHA,backupRunId:process.env.BACKUP_RUN_ID,archiveDigest:binding.archive_digest,

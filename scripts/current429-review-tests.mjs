@@ -1,3 +1,4 @@
+import './current429-storage-metadata-tests.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
@@ -76,4 +77,37 @@ test('the VM refuses a previous parked disk, an orphan mapper and unreadable sta
   assert.equal(check(),1);
   const source=readFileSync('scripts/current429-vm-scratch.sh','utf8');
   assert.match(source,/require_current429_clean_runner \/mnt\/actions-runner \/dev\/mapper \|\| return 1[\s\S]*mktemp/);
+});
+
+test('independent runner check refuses active engines, mounts, unknown state and wrong owner',()=>{
+  // Shell test doubles only, no real mount, container, daemon or VM is modified.
+  const fixture=`
+    source scripts/current429-vm-scratch.sh
+    RUNNER_ENVIRONMENT=self-hosted
+    RUNNER_NAME=custodial-foundation-zorin
+    GITHUB_RUN_ATTEMPT=1
+    GITHUB_RUN_ID=123
+    [[ $1 != identity ]] || RUNNER_NAME=other
+    findmnt() { echo /dev/vdb1; }
+    find() { [[ $1 != /dev/mapper || $case != pending ]]; }
+    mountpoint() {
+      if [[ $case == bound ]]; then return 0; fi
+      if [[ $case == error ]]; then return 1; fi
+      return 32
+    }
+    systemctl() { [[ $case != stopped ]]; }
+    docker() {
+      if [[ $1 == info ]]; then echo /mnt/docker; return 0; fi
+      if [[ $case == unknown ]]; then return 1; fi
+      if [[ $case == busy ]]; then echo fixture; fi
+    }
+    case=$1
+    verify_current429_vm_restored
+  `;
+  for(const mode of ['clean','identity','pending','bound','error','stopped','unknown','busy']) {
+    const r=spawnSync('bash',['-c',fixture,'runner',mode]);
+    assert.equal(r.status,mode==='clean'?0:1,mode);
+  }
+  const flow=readFileSync('.github/workflows/production-backup-migration-rehearsal.yml','utf8');
+  assert.match(flow,/verify_current429_vm_restored[\s\S]*?github-token:[\s\S]*?if: always\(\) && inputs.use_secondary_drive_vm[\s\S]*?if ! verify_current429_vm_restored; then[\s\S]*?exit 1[\s\S]*?current429-vm-cleanup.json/);
 });
