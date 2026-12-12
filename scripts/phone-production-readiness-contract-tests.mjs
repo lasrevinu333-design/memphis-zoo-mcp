@@ -19,7 +19,7 @@ assert.doesNotMatch(PHONE_READINESS_QUERY, /coalesce\(se\.result,''\) not ilike 
 
 assert.match(PHONE_READINESS_QUERY, /order by coalesce\(p\.observed_at,p\.evaluated_at\) desc[\s\S]*?limit 1/i,
   "readiness must classify the newest proximity row rather than find an older favorable row");
-assert.match(PHONE_READINESS_QUERY, /case when latest\.result='near' then latest\.observed_at end/i);
+assert.match(PHONE_READINESS_QUERY, /case when latest\.result='near' and latest\.authoritative and latest\.authority_scope='surveyed_location_radius' then latest\.observed_at end/i);
 assert.doesNotMatch(PHONE_READINESS_QUERY, /latest\.result in \('near','ok'\)/i,
   "readiness must accept only the canonical proximity success result");
 assert.doesNotMatch(PHONE_READINESS_QUERY, /max\(p\.evaluated_at\)/i,
@@ -39,6 +39,7 @@ const ready = {
   last_error: null,
   active_credentials: 1,
   active_push_registrations: 1,
+  uses_native_generations: false,
   last_push_delivery_at: "2026-08-14T17:55:00.000Z",
   last_successful_auth_at: "2026-08-14T17:55:00.000Z",
   last_scan_start_at: "2026-08-14T17:50:00.000Z",
@@ -48,6 +49,49 @@ const ready = {
 };
 
 assert.equal(evaluatePhoneReadiness([ready], { expectedRelease: ready.frontend_version, nowMs }).ok, true);
+
+const options = { expectedRelease: ready.frontend_version, nowMs };
+const native = {
+  ...ready, uses_native_generations: true, last_push_delivery_at: null,
+  native_finalized_at: "2026-08-14T17:50:00.000Z",
+  native_received_at: "2026-08-14T17:51:00.000Z",
+  native_displayed_at: "2026-08-14T17:52:00.000Z",
+};
+const delivered = evaluatePhoneReadiness([native], options);
+assert.equal(delivered.ok, true);
+assert.equal(delivered.devices[0].evidence.last_push_delivery_at, native.native_received_at);
+assert.equal(delivered.devices[0].evidence.legacy_push_delivery_at, null);
+assert.match(PHONE_READINESS_QUERY, /group by f\.finalized_at,ev\.generation_id,ev\.job_id,ev\.record_id/i);
+assert.match(PHONE_READINESS_QUERY, /req\.attestation_digest=ev\.first_attestation_digest/i);
+assert.match(PHONE_READINESS_QUERY, /o\.provider_outcome='provider_accepted'/i);
+for (const patch of [
+  { uses_native_generations: undefined }, { native_finalized_at: null },
+  { native_received_at: null }, { native_displayed_at: null },
+  { native_received_at: "2026-08-14T17:53:00.000Z" },
+  { native_finalized_at: "2026-08-13T17:59:59.999Z" },
+  { native_displayed_at: "2026-08-14T18:00:00.001Z" },
+]) {
+  const stale = evaluatePhoneReadiness([{ ...native, last_push_delivery_at: ready.last_push_delivery_at, ...patch }], options);
+  assert.equal(stale.ok, false);
+  assert.match(stale.devices[0].gaps.join("\n"), /native push delivery is missing/);
+}
+const unacknowledged = evaluatePhoneReadiness([{ ...native, last_notification_ack_at: null }], options);
+assert.equal(unacknowledged.ok, false);
+assert.equal(unacknowledged.devices[0].gaps.length, 1);
+assert.match(unacknowledged.devices[0].gaps[0], /notification acknowledgement is missing/);
+assert.equal(evaluatePhoneReadiness([], options).ok, false);
+assert.match(PHONE_READINESS_QUERY, /max\(c\.last_used_at\)[\s\S]+c\.last_used_at > c\.confirmed_at and c\.last_used_at <= now\(\)/i);
+assert.match(PHONE_READINESS_QUERY, /a\.device_id=c\.device_id and a\.credential_id=c\.credential_id/i);
+assert.match(PHONE_READINESS_QUERY, /a\.success and a\.created_at <= c\.last_used_at/i);
+assert.match(PHONE_READINESS_QUERY, /a\.event_type in \('device_credential_confirmed','custodial_enrollment_operation_confirmed'\)/i);
+for (const field of ["last_seen_at", "sync_updated_at", "last_successful_auth_at",
+  "last_scan_at", "last_proximity_at", "last_notification_ack_at", "last_push_delivery_at"]) {
+  for (const value of [null, "invalid", new Date(nowMs - 86400001), new Date(nowMs + 1)]) {
+    const result = evaluatePhoneReadiness([{ ...ready, [field]: value }], options);
+    assert.equal(result.ok, false, field);
+    assert.equal(result.devices[0].gaps.length, 1, field);
+  }
+}
 
 const noBoundScan = evaluatePhoneReadiness([{ ...ready, last_scan_start_at: null, last_scan_at: null }], {
   expectedRelease: ready.frontend_version,
