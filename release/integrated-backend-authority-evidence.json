@@ -205,7 +205,7 @@
       {
         "path": ".github/workflows/production-backup-migration-rehearsal.yml",
         "mode": "100644",
-        "object_id": "65f178928806ad57d9604fb6128e3330bdc2b9b9"
+        "object_id": "bbaed98a79e3ec15acdd85d1db1942e3e2818bf1"
       },
       {
         "path": ".github/workflows/production-database-credential-bridge.yml",
@@ -4390,7 +4390,7 @@
       {
         "path": "scripts/ci-workflow-contract-tests.mjs",
         "mode": "100644",
-        "object_id": "4b8c113c1d6f8faca94bdc8cfc3e32fed06cecde"
+        "object_id": "366eb4b235a906d39d91f4ae5f28d075c4048646"
       },
       {
         "path": "scripts/city-work-orders-tests.mjs",
@@ -4725,7 +4725,7 @@
       {
         "path": "scripts/current429-rehearsal-tests.mjs",
         "mode": "100644",
-        "object_id": "e012754d0d25d1cc77ec8bd052ad78f9d8c66919"
+        "object_id": "c6d420694f63adfa7521c3018e0945fff11333c4"
       },
       {
         "path": "scripts/current429-review-tests.mjs",
@@ -6300,7 +6300,7 @@
       {
         "path": "scripts/fixtures/rehearsal-shell-source.mjs",
         "mode": "100644",
-        "object_id": "b5c679fa3b16023e258efa857a5aeccafae5fbc1"
+        "object_id": "a8841ecda8fe1b3db1deacb3687e969cf12e0e28"
       },
       {
         "path": "scripts/fixtures/release-migration-original23-literal.txt",
@@ -10905,7 +10905,7 @@
       {
         "path": "scripts/unified-backup-ci-source-successor-tests.mjs",
         "mode": "100644",
-        "object_id": "11a6bf2003ceaf5f03665db84acb1ee3c67b1a02"
+        "object_id": "c21c77ce1e57c2c504159dced352db7e5228e47e"
       },
       {
         "path": "scripts/verified-visit-completion-integration-tests.mjs",
