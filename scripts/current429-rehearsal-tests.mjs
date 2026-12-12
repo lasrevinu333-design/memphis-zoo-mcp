@@ -284,14 +284,14 @@ test('the Inspections dispatch runs only on the bound VM and never selects produ
   const stale={...integrated,deploy_current429_if_verified:true};
   // Old combined inputs must fail visibly before checkout, download or scratch.
   const block=job('rehearse').split('    steps:\n')[1];
-  const guard=block.match(/^      - name: Reject mixed rehearsal and promotion inputs\n        if: ([^\n]+)\n        run: \|\n((?:          [^\n]+\n)+)      - uses: actions\/checkout@/);
+  const guard=block.match(/^      - name: Reject mixed rehearsal and promotion inputs\n        if: ([^\n]+)\n        run: \|\n((?:          [^\n]+\n)+)      - name: Record monotonic setup start before checkout/);
   assert.ok(guard);
   const error=spawnSync('bash',['-ec',guard[2]],{encoding:'utf8',env:{}});
   assert.equal(error.status,1);
   assert.match(error.stdout,/^::error::.*No restore started\./);
   const unconditional=[...block.matchAll(/^        if: (always\(\)[^\n]*)$/gm)].map(m=>m[1].replace('always()','true'));
   assert.equal(unconditional.length,2);
-  for(const invalid of [stale,{...integrated,reviewed_disposition_sha256:'x'},{...integrated,signed_rehearsal_run_id:'123'},
+  for(const invalid of [stale,{...integrated,current429_candidate_commit:"other"},{...integrated,backup_run_id:"bad"},{...integrated,use_secondary_drive_vm:false},{...integrated,reviewed_disposition_sha256:'x'},{...integrated,signed_rehearsal_run_id:'123'},
       {...stale,signed_rehearsal_run_id:'123',reviewed_disposition_sha256:'x'}]) {
     assert.equal(check(rehearsal,invalid),true);
     assert.equal(check(guard[1],invalid),true);
@@ -315,7 +315,7 @@ test('the Inspections dispatch runs only on the bound VM and never selects produ
     {backup_run_id:'x'},{private_current428_forward_capture:true},{private_context_cost_diagnostic_only:true}])assert.equal(separate(override),false);
   for(const change of [{actor:'x'},{ref:'refs/heads/main'},{run_attempt:'2'},{repository:'x'},{triggering_actor:'x'}])assert.equal(separate({},change),false);
   assert.equal(check(apply,{...integrated,deploy_current429_if_verified:false}),false);
-  assert.equal(check(rehearsal,{...integrated,use_secondary_drive_vm:false}),false);
+  assert.equal(check(rehearsal,{...integrated,use_secondary_drive_vm:false}),true);
   const diagnostic={rehearsal_scope:'inspection_readback_diagnostic',deploy_current429_if_verified:false};
   const sign=job('sign_current429_vm').match(/    if: ([^\n]+)/)[1];
   assert.equal(check(rehearsal,diagnostic),true);

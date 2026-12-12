@@ -176,53 +176,93 @@ const reviewVersions = [
 // Neither the runtime nor current-job tests consume this inverse.
 const dispatchVersions = [
   [
-    "e64f76e962c10cc914996af7980d711d15387524caeb75bfd08963fc6ae01a54",
+    "54906bc51e756a5e3079bf73171544da096a7002209561c51f28be045450f810",
     "ada7a660614c1050e6a584743086d703d83744cf444fcdb2251d4b9b6e326837",
     [
       [
         86,
-        87,
+        93,
         "      ${{ inputs.signed_rehearsal_run_id == '' && !(inputs.rehearsal_scope == 'inspection_release' && inputs.deploy_current429_if_verified) &&\n"
       ],
       [
         99,
-        104,
+        100,
+        "       (inputs.rehearsal_scope == 'backup_only' || inputs.rehearsal_scope == 'inspection_release' || ((inputs.rehearsal_scope == 'inspection_rollback' || inputs.rehearsal_scope == 'inspection_readback_diagnostic') && !inputs.deploy_current429_if_verified)) &&\n"
+      ],
+      [
+        101,
+        102,
+        "       !inputs.private_current428_forward_capture && !inputs.private_context_cost_diagnostic_only)) }}\n"
+      ],
+      [
+        105,
+        118,
         ""
       ],
       [
-        380,
-        381,
+        201,
+        215,
+        ""
+      ],
+      [
+        247,
+        248,
+        ""
+      ],
+      [
+        409,
+        410,
         "        if: always() && inputs.use_secondary_drive_vm\n"
       ],
       [
-        402,
-        403,
+        431,
+        432,
         "        if: always()\n"
       ]
     ]
   ],
   [
-    "d4513aba4d9e27cdf63f24552793d25897a5aee507eafd5ec23383b663914b3d",
+    "ff7fe72eb74ae25cf1c113cdeb740715523046e02a1aaa0d375ef77cbba168c9",
     "0af3aa4ce85c9aea2ce1a0f8750d79b55dc751a5af207db0791d1c102a0f2de7",
     [
       [
         86,
-        87,
+        93,
         "      ${{ inputs.signed_rehearsal_run_id == '' && !(inputs.rehearsal_scope == 'inspection_release' && inputs.deploy_current429_if_verified) &&\n"
       ],
       [
         99,
-        104,
+        100,
+        "       (inputs.rehearsal_scope == 'backup_only' || inputs.rehearsal_scope == 'inspection_release' || ((inputs.rehearsal_scope == 'inspection_rollback' || inputs.rehearsal_scope == 'inspection_readback_diagnostic') && !inputs.deploy_current429_if_verified)) &&\n"
+      ],
+      [
+        101,
+        102,
+        "       !inputs.private_current428_forward_capture && !inputs.private_context_cost_diagnostic_only)) }}\n"
+      ],
+      [
+        105,
+        118,
         ""
       ],
       [
-        479,
-        480,
+        201,
+        215,
+        ""
+      ],
+      [
+        346,
+        347,
+        ""
+      ],
+      [
+        508,
+        509,
         "        if: always() && inputs.use_secondary_drive_vm\n"
       ],
       [
-        501,
-        502,
+        530,
+        531,
         "        if: always()\n"
       ]
     ]

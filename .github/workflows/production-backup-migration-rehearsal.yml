@@ -84,24 +84,38 @@ concurrency:
 jobs:
   rehearse:
     if: >-
-      ${{ (inputs.signed_rehearsal_run_id == '' || (inputs.rehearsal_scope == 'inspection_release' && (!inputs.deploy_current429_if_verified || inputs.reviewed_disposition_sha256 != ''))) &&
+      ${{ ((inputs.rehearsal_scope == 'inspection_release' && github.repository == 'lasrevinu333-design/memphis-zoo-mcp' &&
+       github.actor == 'lasrevinu333-design' && github.triggering_actor == github.actor &&
+       github.ref == 'refs/heads/codex/custodial-429-rehearsal-preparation' &&
+       github.run_attempt == '1' &&
+       (!inputs.deploy_current429_if_verified || inputs.signed_rehearsal_run_id == '' || inputs.reviewed_disposition_sha256 != '' ||
+        !inputs.use_secondary_drive_vm || inputs.backup_run_id != '47982306332' || inputs.current429_candidate_commit != github.sha || !inputs.official_local_storage_provider || !inputs.private_current429_forward_capture || inputs.private_current428_forward_capture || inputs.private_context_cost_diagnostic_only)) ||
+      (inputs.rehearsal_scope != 'inspection_release' && inputs.signed_rehearsal_run_id == '' &&
       ((!inputs.use_secondary_drive_vm && inputs.rehearsal_scope != 'inspection_rollback' && inputs.rehearsal_scope != 'inspection_release' && inputs.rehearsal_scope != 'inspection_readback_diagnostic') ||
       (inputs.use_secondary_drive_vm && github.repository == 'lasrevinu333-design/memphis-zoo-mcp' &&
        github.actor == 'lasrevinu333-design' && github.triggering_actor == github.actor &&
        github.ref == 'refs/heads/codex/custodial-429-rehearsal-preparation' &&
        github.run_attempt == '1' && inputs.backup_run_id == '47982306332' &&
        inputs.current429_candidate_commit == github.sha &&
-       (inputs.rehearsal_scope == 'backup_only' || inputs.rehearsal_scope == 'inspection_release' || ((inputs.rehearsal_scope == 'inspection_rollback' || inputs.rehearsal_scope == 'inspection_readback_diagnostic') && !inputs.deploy_current429_if_verified)) &&
+       (inputs.rehearsal_scope == 'backup_only' || ((inputs.rehearsal_scope == 'inspection_rollback' || inputs.rehearsal_scope == 'inspection_readback_diagnostic') && !inputs.deploy_current429_if_verified)) &&
        inputs.official_local_storage_provider && inputs.private_current429_forward_capture &&
-       !inputs.private_current428_forward_capture && !inputs.private_context_cost_diagnostic_only)) }}
+       !inputs.private_current428_forward_capture && !inputs.private_context_cost_diagnostic_only)))) }}
     runs-on: ${{ inputs.use_secondary_drive_vm && 'custodial-foundation-isolated' || 'ubuntu-24.04' }}
     timeout-minutes: ${{ inputs.use_secondary_drive_vm && 1140 || (inputs.rehearsal_scope == 'backup_only' && inputs.official_local_storage_provider && !inputs.private_context_cost_diagnostic_only && 350 || 45) }}
     steps:
       - name: Reject mixed rehearsal and promotion inputs
-        if: inputs.rehearsal_scope == 'inspection_release' && (inputs.deploy_current429_if_verified || inputs.signed_rehearsal_run_id != '' || inputs.reviewed_disposition_sha256 != '')
+        if: inputs.rehearsal_scope == 'inspection_release' && (inputs.deploy_current429_if_verified || inputs.signed_rehearsal_run_id != '' || inputs.reviewed_disposition_sha256 != '' || !inputs.use_secondary_drive_vm || inputs.backup_run_id != '47982306332' || inputs.current429_candidate_commit != github.sha || !inputs.official_local_storage_provider || !inputs.private_current429_forward_capture || inputs.private_current428_forward_capture || inputs.private_context_cost_diagnostic_only)
         run: |
-          echo "::error::Use a rehearsal with deployment off and empty review fields, or a separate promotion with an earlier signed run ID. No restore started."
+          echo "::error::Invalid release inputs. Check the source SHA, backup, VM, scope flags and rehearsal or promotion fields. No restore started."
           exit 1
+      - name: Record monotonic setup start before checkout
+        if: inputs.rehearsal_scope == 'inspection_release'
+        run: |
+          # Job 68400s less worker 64800s, parent 100s, schema 900s and cron 300s.
+          # Reserve at least half of the balance for postprocessing and cleanup.
+          read -r tick _ < /proc/uptime
+          [[ "$tick" =~ ^[0-9]{1,12}\.[0-9]+$ ]] || exit 1
+          echo "INSPECTION_START=${tick%%.*}" >> "$GITHUB_ENV"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
@@ -185,6 +199,20 @@ jobs:
             test "$PRIVATE_CONTEXT_COST_DIAGNOSTIC_ONLY" = false
           fi
           [[ "$BACKUP_RUN_ID" =~ ^[1-9][0-9]*$ ]]
+          check_inspection_budget() {
+            test "$INSPECTION_RELEASE_CAPTURE" = true || return 0
+            local tick now elapsed
+            read -r tick _ < /proc/uptime
+            [[ "$tick" =~ ^[0-9]{1,12}\.[0-9]+$ && "${INSPECTION_START:-}" =~ ^[0-9]{1,12}$ ]] || exit 1
+            now="${tick%%.*}"
+            elapsed=$((10#$now - 10#$INSPECTION_START))
+            if (( elapsed < 0 || elapsed >= 1150 )); then
+              echo "::error::Invalid clock or exhausted setup budget. Refusing the restore."
+              exit 1
+            fi
+            echo "Setup seconds: $elapsed"
+          }
+          check_inspection_budget
           source scripts/prepare-backup-rehearsal-context.sh
           trap cleanup EXIT
           trap 'exit 130' INT
@@ -217,6 +245,7 @@ jobs:
           fi
           printf '{"stage":"archive_source_bound","format":"%s","source_commit":"%s","source_tree":"%s","migration_head":"%s"}\n' "$archive_format" "$source_commit" "$source_tree" "$migration_head" >> "$receipt"
           if test "$REHEARSAL_SCOPE" = backup_only; then
+          check_inspection_budget
           if RESTORE_SOURCE_DIR="$backup_dir" node scripts/run-private-backup-only-rehearsal.mjs --dispatch | tee -a "$receipt"; then exit 0; else status=$?; fi
           test "$PRIVATE_REHEARSAL_SECONDARY_VM" != true
           test "$status" = 3
@@ -378,7 +407,7 @@ jobs:
           completed_at="$(date -u +'%Y-%m-%dT%H:%M:%SZ')"
           printf '{"ok":true,"backup_run_id":"%s","archive_digest":"%s","source_commit":"%s","source_tree":"%s","source_migration_head":"%s","source_migration_count":%s,"source_migration_ledger_sha256":"%s","source_catalog_fingerprint":"%s","target_migration_head":"%s","target_migration_count":%s,"target_catalog_fingerprint":"%s","active_mutation_leases":0,"expired_mutation_leases":0,"authority_health":true,"direct_dml_denied":true,"live_production_reads":0,"completed_at":"%s"}\n' "$BACKUP_RUN_ID" "$archive_digest" "$source_commit" "$source_tree" "$migration_head" "$source_migration_count" "$source_migration_ledger_sha256" "$source_catalog_fingerprint" "$target_migration_head" "$target_migration_count" "$target_fingerprint" "$completed_at" >> "$receipt"
       - name: Independently verify runner cleanup even on interruption
-        if: always() && inputs.use_secondary_drive_vm && !(inputs.rehearsal_scope == 'inspection_release' && (inputs.deploy_current429_if_verified || inputs.signed_rehearsal_run_id != '' || inputs.reviewed_disposition_sha256 != ''))
+        if: always() && inputs.use_secondary_drive_vm && !(inputs.rehearsal_scope == 'inspection_release' && (inputs.deploy_current429_if_verified || inputs.signed_rehearsal_run_id != '' || inputs.reviewed_disposition_sha256 != '' || !inputs.use_secondary_drive_vm || inputs.backup_run_id != '47982306332' || inputs.current429_candidate_commit != github.sha || !inputs.official_local_storage_provider || !inputs.private_current429_forward_capture || inputs.private_current428_forward_capture || inputs.private_context_cost_diagnostic_only))
         timeout-minutes: 2
         run: |
           source scripts/current429-vm-scratch.sh
@@ -400,7 +429,7 @@ jobs:
           fi
           npm run --silent release:migrations:attest-rehearsal > "${RUNNER_TEMP}/production-backup-migration-rehearsal-attestation.json"
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
-        if: always() && !(inputs.rehearsal_scope == 'inspection_release' && (inputs.deploy_current429_if_verified || inputs.signed_rehearsal_run_id != '' || inputs.reviewed_disposition_sha256 != ''))
+        if: always() && !(inputs.rehearsal_scope == 'inspection_release' && (inputs.deploy_current429_if_verified || inputs.signed_rehearsal_run_id != '' || inputs.reviewed_disposition_sha256 != '' || !inputs.use_secondary_drive_vm || inputs.backup_run_id != '47982306332' || inputs.current429_candidate_commit != github.sha || !inputs.official_local_storage_provider || !inputs.private_current429_forward_capture || inputs.private_current428_forward_capture || inputs.private_context_cost_diagnostic_only))
         with:
           name: ${{ inputs.use_secondary_drive_vm && 'vm-unsigned-backup-rehearsal' || 'production-backup-migration-rehearsal' }}-${{ github.run_id }}
           path: |
