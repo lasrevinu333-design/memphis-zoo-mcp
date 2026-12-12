@@ -9,7 +9,7 @@ const include = '          source scripts/prepare-backup-rehearsal-context.sh\n'
 // Project the complete reviewed metadata-only workflow for historical proofs.
 // The current workflow, including its expanded run scalar, is checked separately.
 const metadataInverseText = readFileSync(new URL('../../release/installed-source/20261212_storage_metadata_workflow_inverse.json', import.meta.url), 'utf8');
-assert.equal(digest(metadataInverseText), '378218ad9cd2e634e984cf48d14f1f1730f3c8d69ee7c7b8f5e87931f684a750');
+assert.equal(digest(metadataInverseText), 'c4b7dcc14ad5b1edd044d95cfe5dba3b62495209101be2704402efdc14ea5b1a');
 const metadataInverse = JSON.parse(metadataInverseText);
 
 function beforeStorageMetadata(source) {

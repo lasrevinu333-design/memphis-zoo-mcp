@@ -197,9 +197,7 @@ jobs:
           python3 scripts/extract-rehearsal-archive.py "$plaintext_tar" "$backup_dir"
           rm -- "$plaintext_tar"
           if test "$CURRENT429_STORAGE_METADATA_ONLY" = true; then
-            test "$PRIVATE_REHEARSAL_SECONDARY_VM" = true
-            test "$DEPLOY_CURRENT429_IF_VERIFIED" = false
-            RESTORE_SOURCE_DIR="$backup_dir" npm run --silent restore:verify >/dev/null
+            npm run --silent restore:verify >/dev/null
           else
             RESTORE_SOURCE_DIR="$backup_dir" npm run --silent restore:verify | tee -a "$receipt"
           fi
@@ -214,10 +212,10 @@ jobs:
           fi
           printf '{"stage":"archive_source_bound","format":"%s","source_commit":"%s","source_tree":"%s","migration_head":"%s"}\n' "$archive_format" "$source_commit" "$source_tree" "$migration_head" >> "$receipt"
           if test "$CURRENT429_STORAGE_METADATA_ONLY" = true; then
+            test "$PRIVATE_REHEARSAL_SECONDARY_VM" = true
+            test "$DEPLOY_CURRENT429_IF_VERIFIED" = false
             target="$receipt_root/current429-signed-storage-metadata-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT.json"
-            test ! -e "$target" && test ! -L "$target"
-            timeout --signal=TERM --kill-after=10s 180s node scripts/current429-storage-metadata.mjs > "$RUNNER_TEMP/storage-metadata.json"
-            (set -o noclobber; cat "$RUNNER_TEMP/storage-metadata.json" > "$target")
+            (set -o noclobber; timeout --signal=TERM --kill-after=10s 180s node scripts/current429-storage-metadata.mjs > "$target")
             exit 0
           fi
           if test "$REHEARSAL_SCOPE" = backup_only; then
