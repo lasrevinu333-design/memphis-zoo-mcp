@@ -4,7 +4,7 @@ import {cpSync,existsSync,mkdirSync,mkdtempSync,readFileSync,renameSync,rmSync,s
 import {tmpdir} from 'node:os';
 import {dirname,resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {verifyCanonical304Predecessors,withSealedCanonical304SourceFixture} from './fixtures/sealed-canonical304-source-fixture.mjs';
+import {selectCanonical304Source,verifyCanonical304Predecessors,withSealedCanonical304SourceFixture} from './fixtures/sealed-canonical304-source-fixture.mjs';
 const root=resolve(fileURLToPath(new URL('../',import.meta.url)));
 const {predecessors,refs}=verifyCanonical304Predecessors(root);let checks=1;
 const scratch=mkdtempSync(resolve(tmpdir(),'custodial-304-source-hostile-'));
@@ -32,8 +32,24 @@ try{
  try{assert.throws(()=>verifyCanonical304Predecessors(scratch));checks++;}finally{rmSync(source);renameSync(moved,source);}
  verifyCanonical304Predecessors(scratch);checks++;
 }finally{rmSync(scratch,{recursive:true});}
+const protectedPaths=['src/shared-events-feed.js','src/static-weekly-coverall-access.js','src/static-weekly-coverall-print.js'];
+const currentSources=protectedPaths.map(path=>readFileSync(resolve(root,path),'utf8'));
+for(const [i,path] of protectedPaths.entries()){
+ const current=currentSources[i],original=selectCanonical304Source(path,current);
+ assert.notEqual(original,current);
+ assert.equal(Buffer.byteLength(original),refs.get(path).bytes);
+ assert.throws(()=>selectCanonical304Source(path,current+' '),/Unknown current source/);
+ assert.throws(()=>selectCanonical304Source(path,original),/Unknown current source/);
+ assert.throws(()=>selectCanonical304Source(path,currentSources[(i+1)%3]),/Unknown current source/);
+ checks+=5;
+}
 let fixturePath;
 await withSealedCanonical304SourceFixture(root,async(fixture,receipt)=>{
+ for(const [i,path] of protectedPaths.entries()){
+  assert.equal(readFileSync(resolve(fixture,path),'utf8'),selectCanonical304Source(path,currentSources[i]));
+  assert.equal(readFileSync(resolve(root,path),'utf8'),currentSources[i]);
+  checks+=2;
+ }
  fixturePath=fixture;assert.equal(receipt.historical_migrations,304);assert.equal(receipt.protected_source_refs,refs.size);
  assert.equal(receipt.genuine_predecessors,66);assert.equal(receipt.current319_or_production_admission,false);checks++;
 });

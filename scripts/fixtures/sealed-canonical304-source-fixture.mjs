@@ -10,6 +10,21 @@ import {restoreAcceptedSevenHistoricalSource} from './accepted-seven-source-succ
 const sha=b=>createHash('sha256').update(b).digest('hex');
 const PLAN_SHA='4d0ce42a8777bb6493e14ed43207cacd03a80463204c3f9e98182d487c7c4c2d';
 const PREDECESSORS_SHA='fb4ce1a406eb82c7cf619d695847aa42505207ff9f64858e8558efdbb2b933f3';
+// Only the historical fixture uses these three pre-repair versions. Keep
+// the signed plan and its 66 original vendor entries byte-for-byte intact.
+const inverseBytes=readFileSync(new URL('./canonical304-events-coverall-inverse.json',import.meta.url));
+assert.equal(sha(inverseBytes),'d212fb435559579cbc3b0f704fd0f53ae18c369c93a35859185e828986110c00','Unexpected canonical304 inverse');
+const inverse=JSON.parse(inverseBytes);
+export function selectCanonical304Source(path,current){
+ if(!Object.hasOwn(inverse,path))return restoreAcceptedSevenHistoricalSource(path,current);
+ const row=inverse[path];
+ assert.equal(sha(current),row.current,'Unknown current source: '+path);
+ const lines=current.match(/[^\n]*\n|[^\n]+$/g);
+ for(const [start,count,original] of row.undo)lines.splice(start,count,...original);
+ const prior=lines.join('');
+ assert.equal(sha(prior),row.original,'Genuine canonical304 source required: '+path);
+ return prior;
+}
 function regular(root,path){
  assert.equal(root,resolve(root));const file=resolve(root,path),rel=relative(root,file);
  assert.ok(rel&&!rel.startsWith('..'+sep)&&!rel.startsWith(sep));
@@ -61,7 +76,7 @@ export async function withSealedCanonical304SourceFixture(root,run){
     if(existsSync(target))continue; // Already-selected genuine304 closure wins.
     mkdirSync(dirname(target),{recursive:true});copyFileSync(source,target);
     if(path.startsWith('src/')&&path.endsWith('.js')){
-     const current=readFileSync(source,'utf8'),historical=restoreAcceptedSevenHistoricalSource(path,current);
+     const current=readFileSync(source,'utf8'),historical=selectCanonical304Source(path,current);
      if(historical!==current)writeFileSync(target,historical);
     }
    }

@@ -1,0 +1,107 @@
+{
+  "src/shared-events-feed.js": {
+    "base": "063be13370d6d852c3bb56251bbbb3c9157944e8",
+    "current": "ac643de9f95da39186b03bff375d2b33d55c496270dc0813da6c8f8977190808",
+    "original": "b97aebd90f3d9acc720aca9b00ab2ef549d8bcf97929941188dcedbde749dd99",
+    "undo": [
+      [
+        135,
+        1,
+        [
+          "    let binding = null;\n",
+          "    const currentManager = async () => {\n",
+          "      let accepted = false, code = 503;\n",
+          "      const response = {\n",
+          "        get headersSent() { return res.headersSent; },\n",
+          "        get writableEnded() { return res.writableEnded; },\n",
+          "        setHeader(name, value) { res.setHeader(name, value); },\n",
+          "        status(value) { code = [401, 403, 503].includes(value) ? value : 503; return this; },\n",
+          "        json() { return res.status(code).json({ ok: false, error: 'Current named-manager access required.' }); },\n",
+          "      };\n",
+          "      try { await requireOpsManagerAuth(req, response, () => { accepted = true; }); }\n",
+          "      catch { if (!res.headersSent && !res.writableEnded) response.status(503).json(); }\n",
+          "      if (!accepted || res.headersSent || res.writableEnded) return false;\n",
+          "      const next = managerBinding(req?.memphisAuth);\n",
+          "      if (!next || (binding !== null && next !== binding)) {\n",
+          "        res.status(403).json({ ok: false, error: 'Current named-manager access required.' });\n",
+          "        return false;\n",
+          "      }\n",
+          "      binding = next;\n",
+          "      return true;\n",
+          "    };\n"
+        ]
+      ],
+      [
+        105,
+        24,
+        []
+      ]
+    ]
+  },
+  "src/static-weekly-coverall-access.js": {
+    "base": "67203f08ee553118591311a977405747116e9600",
+    "current": "37aa8548728e5825a04c98b2b91e435e1758288515398b5b39a3ff5cf5fb1fff",
+    "original": "7a68ebd2c78247542abda103f451f43db24e5bfb7410107e9ad2e3cc813dc7c4",
+    "undo": [
+      [
+        39,
+        1,
+        [
+          " return `<!doctype html><html lang=\"${language==='both'?'en':language}\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>CoverAll assignments</title></head><body><main><pre style=\"white-space:pre-wrap;font:1rem system-ui\">${escape(selected.text)}</pre></main></body></html>`;\n"
+        ]
+      ],
+      [
+        33,
+        2,
+        []
+      ]
+    ]
+  },
+  "src/static-weekly-coverall-print.js": {
+    "base": "67203f08ee553118591311a977405747116e9600",
+    "current": "ee61384004e1a69d6160211cfbf289b4d1fc2a439185de2911d3fd72772c1c9d",
+    "original": "9206d80597aba7aebbeb635d8b47454b85015aa12777db84458626282f1e91fe",
+    "undo": [
+      [
+        292,
+        24,
+        [
+          "  function wrapped(value,size=10,strong=false){\n",
+          "   const f=strong?bold:font,words=String(value).replace(/[\\r\\n\\t]/g,' ').replace(/[–—]/g,'-').split(' '),lines=[];let part='';\n",
+          "   for(const word of words){if(f.widthOfTextAtSize(word,size)>532)fail('coverall_pdf_unbreakable_text');const next=part?part+' '+word:word;if(f.widthOfTextAtSize(next,size)>532){lines.push(part);part=word;}else part=next;}if(part)lines.push(part);return lines;\n",
+          "  }\n",
+          "  function line(value,size=10,strong=false){\n",
+          "   const f=strong?bold:font;\n",
+          "   for(const part of wrapped(value,size,strong)){if(y<56)newPage();page.drawText(part,{x:40,y,size,font:f,color:rgb(.08,.12,.13)});y-=size+5;}\n",
+          "  }\n",
+          "  for(const c of document.contractors){\n",
+          "   for(const partLanguage of language==='en-es'?['en','es']:[language]){\n",
+          "    newPage();const entries=contractorLines(document,c,partLanguage);\n",
+          "    for(let i=0;i<entries.length;i++){\n",
+          "     const entry=entries[i];\n",
+          "     // A period heading/route label must stay with the first actual area;\n",
+          "     // each area heading stays with its physical-room line. Measure wrapping.\n",
+          "     const kept=entries.slice(i,i+1+entry.keepNext);\n",
+          "     const height=kept.reduce((sum,e)=>sum+wrapped(e.text,e.size,e.strong).length*(e.size+5),0);\n",
+          "     if(entry.keepNext&&height<=694&&y-height<56)newPage();\n",
+          "     line(entry.text,entry.size,entry.strong);\n"
+        ]
+      ],
+      [
+        281,
+        9,
+        []
+      ],
+      [
+        234,
+        38,
+        []
+      ],
+      [
+        0,
+        1,
+        []
+      ]
+    ]
+  }
+}
