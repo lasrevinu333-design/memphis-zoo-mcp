@@ -1094,7 +1094,7 @@ assert.equal(createHash("sha256").update(reviewedBackupRehearsal.replace(cohortT
   "43e9f0ea8ba13aafdea4008ea49166e5f845760535b6c169d2492e39fbf52196",
   "the complete reviewed workflow predecessor must survive the one source-test addition");
 assert.equal(createHash("sha256").update(productionBackupRehearsal).digest("hex"),
-  "9a513d5b4f187b3d6a37dd66408f22fec7e21c021d6699b852510e5a67af3b26",
+  "f8170350a382d9526a22687d418c40f84eb770c6eff9459d659ce003861e97c3",
   "expand the complete current shell with the isolated readback diagnostic and Inspections release scopes");
 assert.equal(createHash("sha256").update(historicalInput(".github/workflows/production-backup-migration-rehearsal.yml", productionBackupRehearsal)).digest("hex"),
   "27e22cc6d0e01ceff0952be23f399549e531c558c8c771a68bfeac4a1a2b5439",

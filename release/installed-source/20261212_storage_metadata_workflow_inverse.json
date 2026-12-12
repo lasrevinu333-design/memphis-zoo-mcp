@@ -1,0 +1,94 @@
+{
+  "current": "75bfe58b6f9eafd1ee42b21762a69c67bc73be1598df92db986eb438d6d4f98f",
+  "previous": "c7dcbc826aaff196b5b2c9f5bd0e71789cd0440146f6896b63d7ead994fb6d9d",
+  "current_expanded": "f8170350a382d9526a22687d418c40f84eb770c6eff9459d659ce003861e97c3",
+  "previous_expanded": "9a513d5b4f187b3d6a37dd66408f22fec7e21c021d6699b852510e5a67af3b26",
+  "reverse_lines": [
+    [
+      442,
+      1,
+      [
+        "    if: inputs.use_secondary_drive_vm && inputs.rehearsal_scope != 'inspection_readback_diagnostic'\n"
+      ]
+    ],
+    [
+      401,
+      17,
+      [
+        "        if: always()\n"
+      ]
+    ],
+    [
+      395,
+      5,
+      []
+    ],
+    [
+      215,
+      7,
+      []
+    ],
+    [
+      198,
+      7,
+      [
+        "          RESTORE_SOURCE_DIR=\"$backup_dir\" npm run --silent restore:verify | tee -a \"$receipt\"\n"
+      ]
+    ],
+    [
+      143,
+      1,
+      [
+        "          REHEARSAL_SCOPE: ${{ (inputs.rehearsal_scope == 'inspection_rollback' || inputs.rehearsal_scope == 'inspection_release' || inputs.rehearsal_scope == 'inspection_readback_diagnostic') && 'backup_only' || inputs.rehearsal_scope || 'full_candidate' }}\n"
+      ]
+    ],
+    [
+      140,
+      2,
+      []
+    ],
+    [
+      125,
+      5,
+      []
+    ],
+    [
+      117,
+      1,
+      [
+        "        if: inputs.use_secondary_drive_vm\n"
+      ]
+    ],
+    [
+      106,
+      1,
+      []
+    ],
+    [
+      91,
+      1,
+      [
+        "    timeout-minutes: ${{ inputs.use_secondary_drive_vm && 1140 || (inputs.rehearsal_scope == 'backup_only' && inputs.official_local_storage_provider && !inputs.private_context_cost_diagnostic_only && 350 || 45) }}\n"
+      ]
+    ],
+    [
+      87,
+      1,
+      [
+        "       (inputs.rehearsal_scope == 'backup_only' || inputs.rehearsal_scope == 'inspection_release' || ((inputs.rehearsal_scope == 'inspection_rollback' || inputs.rehearsal_scope == 'inspection_readback_diagnostic') && !inputs.deploy_current429_if_verified)) &&\n"
+      ]
+    ],
+    [
+      81,
+      1,
+      [
+        "      ${{ (!inputs.use_secondary_drive_vm && inputs.rehearsal_scope != 'inspection_rollback' && inputs.rehearsal_scope != 'inspection_release' && inputs.rehearsal_scope != 'inspection_readback_diagnostic') ||\n"
+      ]
+    ],
+    [
+      19,
+      1,
+      []
+    ]
+  ]
+}
