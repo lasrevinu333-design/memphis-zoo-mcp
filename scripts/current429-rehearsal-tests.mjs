@@ -282,7 +282,28 @@ test('the Inspections dispatch runs only on the bound VM and never selects produ
   assert.equal(check(rehearsal,integrated),true);
   assert.equal(check(apply,integrated),false);
   const stale={...integrated,deploy_current429_if_verified:true};
-  assert.equal(check(rehearsal,stale),false);
+  // Old combined inputs must fail visibly before checkout, download or scratch.
+  const block=job('rehearse').split('    steps:\n')[1];
+  const guard=block.match(/^      - name: Reject mixed rehearsal and promotion inputs\n        if: ([^\n]+)\n        run: \|\n((?:          [^\n]+\n)+)      - uses: actions\/checkout@/);
+  assert.ok(guard);
+  const error=spawnSync('bash',['-ec',guard[2]],{encoding:'utf8',env:{}});
+  assert.equal(error.status,1);
+  assert.match(error.stdout,/^::error::.*No restore started\./);
+  const unconditional=[...block.matchAll(/^        if: (always\(\)[^\n]*)$/gm)].map(m=>m[1].replace('always()','true'));
+  assert.equal(unconditional.length,2);
+  for(const invalid of [stale,{...integrated,reviewed_disposition_sha256:'x'},{...integrated,signed_rehearsal_run_id:'123'},
+      {...stale,signed_rehearsal_run_id:'123',reviewed_disposition_sha256:'x'}]) {
+    assert.equal(check(rehearsal,invalid),true);
+    assert.equal(check(guard[1],invalid),true);
+    assert.equal(check(apply,invalid),false);
+    for(const expr of unconditional)assert.equal(check(expr,invalid),false);
+  }
+  for(const valid of [integrated,{}, {rehearsal_scope:'backup_only',deploy_current429_if_verified:true}]){
+    assert.equal(check(guard[1],valid),false);
+    for(const expr of unconditional)assert.equal(check(expr,valid),true);
+  }
+  for(const ctx of [{actor:'other'},{run_attempt:'2'},{ref:'refs/heads/main'}])
+    assert.equal(check(rehearsal,stale,ctx),false);
   assert.equal(check(apply,stale),false);
   const promotion={...stale,signed_rehearsal_run_id:'60000000001'};
   const separate=(overrides={},context={})=>runInNewContext(apply,{inputs:{...inputs,...promotion,...overrides},

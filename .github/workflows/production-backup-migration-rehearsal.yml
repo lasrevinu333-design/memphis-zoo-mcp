@@ -84,7 +84,7 @@ concurrency:
 jobs:
   rehearse:
     if: >-
-      ${{ inputs.signed_rehearsal_run_id == '' && !(inputs.rehearsal_scope == 'inspection_release' && inputs.deploy_current429_if_verified) &&
+      ${{ (inputs.signed_rehearsal_run_id == '' || (inputs.rehearsal_scope == 'inspection_release' && (!inputs.deploy_current429_if_verified || inputs.reviewed_disposition_sha256 != ''))) &&
       ((!inputs.use_secondary_drive_vm && inputs.rehearsal_scope != 'inspection_rollback' && inputs.rehearsal_scope != 'inspection_release' && inputs.rehearsal_scope != 'inspection_readback_diagnostic') ||
       (inputs.use_secondary_drive_vm && github.repository == 'lasrevinu333-design/memphis-zoo-mcp' &&
        github.actor == 'lasrevinu333-design' && github.triggering_actor == github.actor &&
@@ -97,6 +97,11 @@ jobs:
     runs-on: ${{ inputs.use_secondary_drive_vm && 'custodial-foundation-isolated' || 'ubuntu-24.04' }}
     timeout-minutes: ${{ inputs.use_secondary_drive_vm && 1140 || (inputs.rehearsal_scope == 'backup_only' && inputs.official_local_storage_provider && !inputs.private_context_cost_diagnostic_only && 350 || 45) }}
     steps:
+      - name: Reject mixed rehearsal and promotion inputs
+        if: inputs.rehearsal_scope == 'inspection_release' && (inputs.deploy_current429_if_verified || inputs.signed_rehearsal_run_id != '' || inputs.reviewed_disposition_sha256 != '')
+        run: |
+          echo "::error::Use a rehearsal with deployment off and empty review fields, or a separate promotion with an earlier signed run ID. No restore started."
+          exit 1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
@@ -373,7 +378,7 @@ jobs:
           completed_at="$(date -u +'%Y-%m-%dT%H:%M:%SZ')"
           printf '{"ok":true,"backup_run_id":"%s","archive_digest":"%s","source_commit":"%s","source_tree":"%s","source_migration_head":"%s","source_migration_count":%s,"source_migration_ledger_sha256":"%s","source_catalog_fingerprint":"%s","target_migration_head":"%s","target_migration_count":%s,"target_catalog_fingerprint":"%s","active_mutation_leases":0,"expired_mutation_leases":0,"authority_health":true,"direct_dml_denied":true,"live_production_reads":0,"completed_at":"%s"}\n' "$BACKUP_RUN_ID" "$archive_digest" "$source_commit" "$source_tree" "$migration_head" "$source_migration_count" "$source_migration_ledger_sha256" "$source_catalog_fingerprint" "$target_migration_head" "$target_migration_count" "$target_fingerprint" "$completed_at" >> "$receipt"
       - name: Independently verify runner cleanup even on interruption
-        if: always() && inputs.use_secondary_drive_vm
+        if: always() && inputs.use_secondary_drive_vm && !(inputs.rehearsal_scope == 'inspection_release' && (inputs.deploy_current429_if_verified || inputs.signed_rehearsal_run_id != '' || inputs.reviewed_disposition_sha256 != ''))
         timeout-minutes: 2
         run: |
           source scripts/current429-vm-scratch.sh
@@ -395,7 +400,7 @@ jobs:
           fi
           npm run --silent release:migrations:attest-rehearsal > "${RUNNER_TEMP}/production-backup-migration-rehearsal-attestation.json"
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
-        if: always()
+        if: always() && !(inputs.rehearsal_scope == 'inspection_release' && (inputs.deploy_current429_if_verified || inputs.signed_rehearsal_run_id != '' || inputs.reviewed_disposition_sha256 != ''))
         with:
           name: ${{ inputs.use_secondary_drive_vm && 'vm-unsigned-backup-rehearsal' || 'production-backup-migration-rehearsal' }}-${{ github.run_id }}
           path: |

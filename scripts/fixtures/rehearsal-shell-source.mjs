@@ -172,7 +172,70 @@ const reviewVersions = [
     ]
   ]
 ];
+// Undo dispatch validation only in the exact historical projection.
+// Neither the runtime nor current-job tests consume this inverse.
+const dispatchVersions = [
+  [
+    "e64f76e962c10cc914996af7980d711d15387524caeb75bfd08963fc6ae01a54",
+    "ada7a660614c1050e6a584743086d703d83744cf444fcdb2251d4b9b6e326837",
+    [
+      [
+        86,
+        87,
+        "      ${{ inputs.signed_rehearsal_run_id == '' && !(inputs.rehearsal_scope == 'inspection_release' && inputs.deploy_current429_if_verified) &&\n"
+      ],
+      [
+        99,
+        104,
+        ""
+      ],
+      [
+        380,
+        381,
+        "        if: always() && inputs.use_secondary_drive_vm\n"
+      ],
+      [
+        402,
+        403,
+        "        if: always()\n"
+      ]
+    ]
+  ],
+  [
+    "d4513aba4d9e27cdf63f24552793d25897a5aee507eafd5ec23383b663914b3d",
+    "0af3aa4ce85c9aea2ce1a0f8750d79b55dc751a5af207db0791d1c102a0f2de7",
+    [
+      [
+        86,
+        87,
+        "      ${{ inputs.signed_rehearsal_run_id == '' && !(inputs.rehearsal_scope == 'inspection_release' && inputs.deploy_current429_if_verified) &&\n"
+      ],
+      [
+        99,
+        104,
+        ""
+      ],
+      [
+        479,
+        480,
+        "        if: always() && inputs.use_secondary_drive_vm\n"
+      ],
+      [
+        501,
+        502,
+        "        if: always()\n"
+      ]
+    ]
+  ]
+];
 function beforeOwnerReview(source) {
+  const dispatch = dispatchVersions.find(([hash]) => hash === digest(source));
+  if (dispatch) {
+    const lines = source.match(/[^\n]*\n|[^\n]+$/g);
+    for (const [from, to, prior] of dispatch[2].toReversed()) lines.splice(from, to - from, prior);
+    source = lines.join('');
+    assert.equal(digest(source), dispatch[1], 'exact predecessor before dispatch validation');
+  }
   const entry = reviewVersions.find(([key]) => key === digest(source));
   if (!entry) return source;
   const lines = source.match(/[^\n]*\n|[^\n]+$/g);
@@ -255,6 +318,7 @@ const currentWeekShellWorkflows = new Set([
   'bbb4e0eedfc622c50ebe7251313a89f47e1052776d00b9ab7d1e2f47201674f3',
 ]);
 const reviewed = new Map([
+  [dispatchVersions[0][0],dispatchVersions[1][0]],
   [reviewVersions[0][0],reviewVersions[1][0]],
   ['c7dcbc826aaff196b5b2c9f5bd0e71789cd0440146f6896b63d7ead994fb6d9d','9a513d5b4f187b3d6a37dd66408f22fec7e21c021d6699b852510e5a67af3b26'],
   ['8a5b5c2a7181a68e9f68c3f3c41e8166f71645f5be9c6da1762cb51789bb7c84','0fdc8690ae4ee822230aae5aa5389d3adcdae2ac50986787eb447f2c042097f6'],
@@ -301,8 +365,8 @@ export function withRehearsalContext(workflow) {
   if (!expected) return workflow;
   let shell = readFileSync(new URL('../prepare-backup-rehearsal-context.sh', import.meta.url), 'utf8');
   assert.equal(digest(shell), 'e43097df944196dcf2704b3a27dd73cc8261b69c86b362a2bb6fd1f7b3f9a711', 'registered backup verification and cleanup shell');
-  if (expected !== reviewVersions[1][0] && expected !== '9a513d5b4f187b3d6a37dd66408f22fec7e21c021d6699b852510e5a67af3b26') shell = beforeContextCleanupBackup(shell);
-  if (expected !== reviewVersions[1][0] && expected !== '9a513d5b4f187b3d6a37dd66408f22fec7e21c021d6699b852510e5a67af3b26' && expected !== '0fdc8690ae4ee822230aae5aa5389d3adcdae2ac50986787eb447f2c042097f6') {
+  if (expected !== dispatchVersions[1][0] && expected !== reviewVersions[1][0] && expected !== '9a513d5b4f187b3d6a37dd66408f22fec7e21c021d6699b852510e5a67af3b26') shell = beforeContextCleanupBackup(shell);
+  if (expected !== dispatchVersions[1][0] && expected !== reviewVersions[1][0] && expected !== '9a513d5b4f187b3d6a37dd66408f22fec7e21c021d6699b852510e5a67af3b26' && expected !== '0fdc8690ae4ee822230aae5aa5389d3adcdae2ac50986787eb447f2c042097f6') {
     shell = beforeDecember7Schedule(shell);
     if (!currentWeekShellWorkflows.has(expected)) shell = beforePublishedWeekBackup(shell);
   }
