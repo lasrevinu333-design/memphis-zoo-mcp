@@ -3199,7 +3199,7 @@
       {
         "path": "scripts/current311-owned-closure.mjs",
         "mode": "100644",
-        "object_id": "6c42f7e5627d173037d604c6742bf7654f9e158f"
+        "object_id": "c976631e33e72011d9c5c96aa4d75640fc44f868"
       },
       {
         "path": "scripts/current311-production-profile-tests.mjs",
@@ -3729,7 +3729,7 @@
       {
         "path": "scripts/final-closure-database-isolated-tests.mjs",
         "mode": "100644",
-        "object_id": "c7271ea78635b1f7227c25839ba1b7f75abab403"
+        "object_id": "337757362f95a7ab40167f704d2319c16c8075bd"
       },
       {
         "path": "scripts/final-operational-correction-database-tests.mjs",
@@ -7744,7 +7744,7 @@
       {
         "path": "scripts/run-owned-closure-311.py",
         "mode": "100644",
-        "object_id": "7e3b188dbafb2a808ecd8644f093892badee9623"
+        "object_id": "89a2bba5bd8e35a5aae274c2303582bc84ebfc67"
       },
       {
         "path": "scripts/run-production-backup-migration-rehearsal.sh",
