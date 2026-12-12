@@ -24,7 +24,7 @@ sha=lambda p:hashlib.sha256(p.read_bytes()).hexdigest()
 manifest=B/'scripts/fixtures/qualified-current310-reconstruction-manifest.json'
 assert sha(manifest)=='731de02212315ce3af9985e5ff9258602c444a3b0439a5b736f11af9f807c3c1'
 for n,pin in {
-  "current311-owned-closure.mjs": "48c2e7b2712fcac3556c297648616bcae2e8ca421b522ee6d829952005d022d1",
+  "current311-owned-closure.mjs": "408986d080a2075367c78474f71835161f2b0ea236a5070a08168bb55b755e0b",
   "historical180-fences.mjs": "271219e4bf94585b5e3e9d982c041452e50c221756fee84887ca08fea8235661",
   "current-qualification-rebuild.py": "85b8e99d9e041bd1ccc9814e24a59050ce499032ff7040ab87972fec3270d455",
   "final-uncertainty-closure-database-tests.mjs": "d3d209aa96e494723ddc71a20454620bb668da57d383f9317d43facf5f44bca0",

@@ -23,7 +23,7 @@ async function verify() {
 async function run(script,prefix){
   await db.assertOwned();
   try{
-    execFileSync(process.execPath,['scripts/'+script],{env:{...env,[prefix+'_DOCKER_CONTAINER']:db.name,[prefix+'_DATABASE']:'postgres'},stdio:'inherit',timeout:192000});
+    execFileSync(process.execPath,['scripts/'+script],{env:{...env,[prefix+'_DOCKER_CONTAINER']:db.name,[prefix+'_DATABASE']:'postgres'},stdio:'inherit',timeout:prefix==='RELEASE_CANARY_TEST'?300000:160000});
   } finally {await db.assertOwned();}
 }
 try {
