@@ -5378,6 +5378,11 @@
         "object_id": "fb0b9bc54b5e752829f93ff7012b69e37b25a3e1"
       },
       {
+        "path": "scripts/fixtures/canonical304-events-coverall-inverse.json",
+        "mode": "100644",
+        "object_id": "569f7bc809ac9ee8cb9f291a108aef854182413e"
+      },
+      {
         "path": "scripts/fixtures/cohort-places-feedback-database-regression.sql",
         "mode": "100644",
         "object_id": "242958dec473c12a3242974b6c67469a1b894e0b"
@@ -6370,7 +6375,7 @@
       {
         "path": "scripts/fixtures/sealed-canonical304-source-fixture.mjs",
         "mode": "100644",
-        "object_id": "51e9121dcec5c0166fd12025d3591c4859bd1b04"
+        "object_id": "2cd7acbbad79f3186e425fb6f84076bbc6e60ae5"
       },
       {
         "path": "scripts/fixtures/sealed-repair/CANONICAL304_PLAN.json",
@@ -9760,7 +9765,7 @@
       {
         "path": "scripts/sealed-canonical304-source-fixture-tests.mjs",
         "mode": "100644",
-        "object_id": "b0697255fff5fffa0f647496d6891e219edabbc8"
+        "object_id": "71b96c8a526ad8a068ed33d948fd3a818a70eb3b"
       },
       {
         "path": "scripts/sealed-repair-canonical-database-tests.mjs",
@@ -14993,7 +14998,7 @@
         "object_id": "017e9f51b1e7e62fbf534830224101a49cfde99b"
       }
     ],
-    "authority_path_count": 2973,
+    "authority_path_count": 2974,
     "migration_path_count": 322,
     "generated_evidence_excluded_path": "release/integrated-backend-authority-evidence.json",
     "binding": "The executable cutover gate verifies one external Ed25519-signed release attestation, deterministically enumerates every tracked entry in its exact backend tree, rejects non-regular or symlink authority entries and forbidden index flags, compares every worktree byte sequence and mode with its exact tree blob and mode, and separately verifies this generated evidence file against the signed digest and exact tree blob."
