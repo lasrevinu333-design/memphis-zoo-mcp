@@ -5955,7 +5955,7 @@
       {
         "path": "scripts/fixtures/foundation-pc-runner-source-successor.mjs",
         "mode": "100644",
-        "object_id": "85b4c7afc02ef916cfd00a096feb9bc774852a48"
+        "object_id": "307fa3bf37866ad774749670faf16fa0947948e4"
       },
       {
         "path": "scripts/fixtures/full-hour-lunch-source.mjs",
@@ -9585,7 +9585,7 @@
       {
         "path": "scripts/run-sealed-canonical304-fixture.mjs",
         "mode": "100644",
-        "object_id": "a7fd133defabc66844563e8ef6080f084538557c"
+        "object_id": "9ce361e2a0c3924534570bf5c1fa5a50740c53fe"
       },
       {
         "path": "scripts/run-sealed-legacy-scheduler-database-tests.mjs",
