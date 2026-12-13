@@ -3171,8 +3171,9 @@ app.get("/dashboard-api/summary", requireOpsManagerAuth, async (_req, res) => {
   catch (error) { console.error("dashboard summary failed:", error); res.status(500).json({ ok: false, error: error.message || "Dashboard summary failed" }); }
 });
 app.get("/dashboard-api/work-session-alerts", requireOpsManagerAuth, async (_req, res) => {
+  res.set("Cache-Control", "private, no-store");
   try {
-    const rows = await runReadOnlySql(`
+    const readings = await runReadOnlySql(`
       select
         work.session_id,
         work.session_uuid,
@@ -3184,12 +3185,11 @@ app.get("/dashboard-api/work-session-alerts", requireOpsManagerAuth, async (_req
         work.device_identifier,
         work.employee_name,
         coalesce(latest.result, 'gps_unverified') as result,
-        latest.notes,
         coalesce(latest.payload_json, '{}'::jsonb) as payload_json,
         latest.scanned_at
       from public.custodial_open_work() work
       left join lateral (
-        select se.result, se.notes, se.payload_json, se.scanned_at
+        select se.result, se.payload_json, se.scanned_at
         from public.scan_events se
         where se.event_type = 'work_position_check'
           and (
@@ -3205,7 +3205,25 @@ app.get("/dashboard-api/work-session-alerts", requireOpsManagerAuth, async (_req
       ) latest on true
       order by work.started_at
     `);
+    const rows = (readings || []).map(workAlert);
     res.status(200).json({ ok: true, data: rows || [], meta: { version: APP_VERSION, release_id: RELEASE_ID } });
+
+    // This advisory uses capture time and identity, never a position, distance or free text.
+    function workAlert(row) {
+      const raw = row.payload_json || {};
+      const payload_json = {};
+      for (const key of ['session_uuid', 'client_session_id', 'location_code', 'device_identifier']) {
+        if (typeof raw[key] === 'string') payload_json[key] = raw[key];
+      }
+      const captured = raw.observed_at ?? raw.position?.timestamp ?? row.observed_at;
+      if (typeof captured === 'string' || Number.isFinite(captured)) payload_json.observed_at = captured;
+      const alert = {};
+      for (const key of ['session_id', 'session_uuid', 'client_session_id', 'session_status', 'started_at',
+        'location_code', 'location_name', 'device_identifier', 'employee_name', 'result', 'scanned_at']) {
+        if (Object.hasOwn(row, key)) alert[key] = row[key];
+      }
+      return {...alert, payload_json};
+    }
   } catch (error) {
     console.error("work session alert lookup failed:", error);
     res.status(500).json({ ok: false, error: error.message || "Work session alert lookup failed" });

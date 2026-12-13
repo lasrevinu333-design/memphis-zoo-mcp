@@ -19,7 +19,7 @@ const row=(event_id,observed_at,overrides={})=>({...work,event_id,event_session_
   event_device_id:id(3),event_location_id:id(4),event_device_identifier:'SYNTHETIC_DEVICE',
   event_location_code:'SYNTHETIC',event_result:'location_uncalibrated',association_count:1,
   received_at:'2026-10-09T12:01:00Z',payload_json:{observed_at,session_uuid:'session-one',
-    client_session_id:'session-one',client_latitude:0.001,client_longitude:0.002,accuracy_m:5},...overrides});
+    client_session_id:'session-one',client_latitude:35.15,client_longitude:-89.99,accuracy_m:5},...overrides});
 const calls=[],now=()=>Date.parse('2026-10-09T12:02:00Z');
 const result=await readGpsMapHistory({assertNamedManager:async()=>(calls.push('auth'),true),
   runReadOnlySql:async sql=>(calls.push('read'),assert.equal(sql,HISTORY_SQL),[
@@ -29,7 +29,7 @@ assert.equal(result.length,1);
 assert.equal(result[0].session.employeeId,id(2));
 assert.equal(result[0].session.startedAt,'2026-10-09T12:00:00.000Z');
 assert.deepEqual(result[0].observations.map(item=>item.id),[id(5),id(6)]);
-assert.equal(result[0].observations[0].payload_json.client_latitude,0.001);
+assert.equal(result[0].observations[0].payload_json.client_latitude,35.15);
 assert.equal(result[0].truncated,false);
 assert.equal(result[0].incomplete,false);
 assert.equal(MAX_EVENTS_PER_OPEN_WORK,1200);

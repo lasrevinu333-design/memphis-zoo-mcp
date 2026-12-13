@@ -1097,9 +1097,15 @@ export function createMessagingRouter({ runReadOnlySql, runRpc, buildHealthPaylo
         : `and coalesce(m.sent_at, m.created_at) < '${normalizedBefore}'::timestamptz`
       : "";
     const visibilityClause = messageAudienceSql(viewer, managerOverview);
+    // Use native timestamps for paging. Format the output to preserve microseconds in pg.
     return `
-      select * from (
-      select * from (
+      select id, thread_id, sender_user_id, sender_display_name, sender_role,
+        message_type, body, metadata_json,
+        to_char(thread_messages.sent_at at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as sent_at,
+        to_char(thread_messages.created_at at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as created_at,
+        to_char(thread_messages.updated_at at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as updated_at,
+        is_deleted
+      from (
       select
         m.id,
         m.thread_id,
@@ -1130,9 +1136,8 @@ export function createMessagingRouter({ runReadOnlySql, runRpc, buildHealthPaylo
         ${beforeSql}
       order by coalesce(m.sent_at, m.created_at) desc, m.id desc
       limit ${Math.min(Math.max(Number(limit) || 100, 1), 200)}
-      ) newest_page
-      order by coalesce(sent_at, created_at) asc, id asc
       ) thread_messages
+      order by coalesce(thread_messages.sent_at, thread_messages.created_at) asc, thread_messages.id asc
     `;
   }
 
@@ -1153,8 +1158,8 @@ export function createMessagingRouter({ runReadOnlySql, runRpc, buildHealthPaylo
         m.message_type,
         m.body,
         m.metadata_json,
-        m.sent_at,
-        m.created_at,
+        to_char(m.sent_at at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as sent_at,
+        to_char(m.created_at at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as created_at,
         to_char(m.updated_at at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as updated_at,
         m.is_deleted
       from public.msg_messages m

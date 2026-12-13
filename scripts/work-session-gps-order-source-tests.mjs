@@ -17,9 +17,19 @@ export async function runWorkSessionGpsOrderSourceTests(root=process.cwd()){
  vm.runInNewContext(block,{app:{get:(route,middleware,handler)=>{registered={route,middleware,handler};}},requireOpsManagerAuth:gate,
   runReadOnlySql:async sql=>{readQuery=sql;return rows;},APP_VERSION:'synthetic-version',RELEASE_ID:'synthetic-release',console:{error(){}}});
  eq(registered.route,'/dashboard-api/work-session-alerts','same existing GET route');eq(registered.middleware,gate,'same owning manager gate');
- const response={status(code){this.code=code;return this;},json(value){this.value=value;return this;}};
+ const response={set(k,v){this[k]=v;},status(code){this.code=code;return this;},json(value){this.value=value;return this;}};
  await registered.handler({},response);eq(response.code,200,'actual handler source returns success');eq(readQuery,query,'actual handler executes exact inspected SQL');
+ eq(response['Cache-Control'],'private, no-store','work alerts cannot be cached');
  eq(JSON.stringify(response.value.data),JSON.stringify(rows),'no row/status/location data fabricated');
+ rows=[{result:'away',notes:'sensitive',latitude:11,payload_json:{client_latitude:11,client_longitude:22,
+  location_code:'SYNTH',observed_at:'2026-10-09T12:01:00Z',position:{timestamp:100,latitude:11},distance_m:789}},
+  {result:'near',payload_json:{position:{timestamp:123456,longitude:22}}},
+  {result:'gps_unverified',payload_json:{observed_at:{latitude:33},session_uuid:{latitude:33}}}];
+ await registered.handler({},response);
+ eq(JSON.parse(JSON.stringify(response.value.data)),[
+  {result:'away',payload_json:{location_code:'SYNTH',observed_at:'2026-10-09T12:01:00Z'}},
+  {result:'near',payload_json:{observed_at:123456}},{result:'gps_unverified',payload_json:{}}],
+  'advisories retain capture and identity only, including legacy times');
  rows=null;await registered.handler({},response);eq(JSON.stringify(response.value.data),'[]','missing result remains empty, not a location');
  registered=null;vm.runInNewContext(block,{app:{get:(_route,_gate,handler)=>{registered=handler;}},requireOpsManagerAuth:gate,
   runReadOnlySql:async()=>{throw Error('synthetic unavailable reader');},APP_VERSION:'synthetic-version',RELEASE_ID:'synthetic-release',console:{error(){}}});

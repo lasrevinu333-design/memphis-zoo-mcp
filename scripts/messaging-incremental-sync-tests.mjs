@@ -133,6 +133,21 @@ try {
   assert.ok(threadSql.includes("to_char(changed_at at time zone 'UTC','YYYY-MM-DD\"T\"HH24:MI:SS.US\"Z\"')"));
   assert.ok(messageSql.includes("to_char(m.updated_at at time zone 'UTC','YYYY-MM-DD\"T\"HH24:MI:SS.US\"Z\"')"));
 
+  const history = new URLSearchParams({user_id: USER_ID, device_id: DEVICE_ID,
+    before: "2026-07-18T12:00:00.000207Z", before_id: MESSAGE_ID});
+  response = await fetch(`${base}/thread/${THREAD_ID}/messages?${history}`);
+  assert.equal(response.status, 200);
+  await response.json();
+  const historySql = readQueries.find(sql => /thread_messages/.test(sql));
+  assert.ok(historySql.includes("(coalesce(m.sent_at, m.created_at), m.id) < ('2026-07-18T12:00:00.000207Z'::timestamptz"));
+  assert.ok(historySql.includes("order by coalesce(m.sent_at, m.created_at) desc, m.id desc"));
+  assert.ok(historySql.includes("order by coalesce(thread_messages.sent_at, thread_messages.created_at) asc, thread_messages.id asc"));
+  for (const [sql, alias] of [[historySql, "thread_messages"], [messageSql, "m"]]) {
+    for (const field of ["sent_at", "created_at", "updated_at"]) {
+      assert.ok(sql.includes(`to_char(${alias}.${field} at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as ${field}`));
+    }
+  }
+
   console.log("MESSAGING_INCREMENTAL_SYNC_TESTS_PASS");
 } finally {
   await new Promise((resolve) => server.close(resolve));

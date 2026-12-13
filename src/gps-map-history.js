@@ -1,5 +1,7 @@
 'use strict';
 
+import perimeter from './memphis-zoo-perimeter.cjs';
+
 // Existing private named-manager/read-only boundary only. This leaf never
 // collects a position, writes a row, exposes a table or mounts a route.
 const MAX_EVENTS_PER_OPEN_WORK = 1200;
@@ -153,9 +155,13 @@ async function readGpsMapHistory({assertNamedManager, runReadOnlySql, now = Date
     const coordinatesValid = [payload.client_latitude, payload.client_longitude, payload.accuracy_m]
       .every(value => typeof value === 'number' && Number.isFinite(value)) &&
       Math.abs(payload.client_latitude) <= 90 && Math.abs(payload.client_longitude) <= 180 && payload.accuracy_m > 0;
-    const measured = validCapture && coordinatesValid && measuredQuality.has(row.event_result);
-    const safePayload = {session_uuid: payload.session_uuid, client_session_id: payload.client_session_id,
-      observed_at: payload.observed_at};
+    // Keep a missing point in the time line so the map cannot connect a
+    // path across an off-site interval, even in older manager clients.
+    const measured = validCapture && coordinatesValid && measuredQuality.has(row.event_result)
+      && perimeter.contains(payload.client_latitude, payload.client_longitude);
+    const safePayload = {session_uuid: text(payload.session_uuid) ?? undefined,
+      client_session_id: text(payload.client_session_id) ?? undefined,
+      observed_at: typeof payload.observed_at === 'string' ? payload.observed_at : undefined};
     if (measured) Object.assign(safePayload, {client_latitude: payload.client_latitude,
       client_longitude: payload.client_longitude, accuracy_m: payload.accuracy_m});
     work.observations.push({id: row.event_id, event_type: 'work_position_check',
