@@ -9227,6 +9227,11 @@
         "object_id": "71f2605a6ac20a9eb1a365ccb5cdc6c22281463d"
       },
       {
+        "path": "scripts/work-session-offsite-tests.mjs",
+        "mode": "100644",
+        "object_id": "f24e7867aa90dfa2853d87f6eb394da5d8f3bcec"
+      },
+      {
         "path": "sql/2026-05-29_primate_pavillion_daily_nfc_postcheck.sql",
         "mode": "100644",
         "object_id": "86f5976ef2e694db78bf21cb69fc209c00f3c586"
@@ -9909,7 +9914,7 @@
       {
         "path": "src/index.js",
         "mode": "100644",
-        "object_id": "9a8f94d60fcfe573eea1e5f78fd18bd7197a998f"
+        "object_id": "4bf19fd6a085f822b9d9cb3e1a7e23c899212d5e"
       },
       {
         "path": "src/integrated-backend-authority-release-evidence.js",
@@ -10925,6 +10930,11 @@
         "path": "src/visitor-attendance-collector.js",
         "mode": "100644",
         "object_id": "12b588a232480068e30321c5b6d3f0be1098567b"
+      },
+      {
+        "path": "src/work-session-offsite.js",
+        "mode": "100644",
+        "object_id": "eb72a25604149a77700845c6e2567daee86ffedc"
       },
       {
         "path": "supabase/.gitignore",
@@ -13272,7 +13282,7 @@
         "object_id": "017e9f51b1e7e62fbf534830224101a49cfde99b"
       }
     ],
-    "authority_path_count": 2630,
+    "authority_path_count": 2632,
     "migration_path_count": 332,
     "generated_evidence_excluded_path": "release/integrated-backend-authority-evidence.json",
     "binding": "The executable cutover gate verifies one external Ed25519-signed release attestation, deterministically enumerates every tracked entry in its exact backend tree, rejects non-regular or symlink authority entries and forbidden index flags, compares every worktree byte sequence and mode with its exact tree blob and mode, and separately verifies this generated evidence file against the signed digest and exact tree blob."
