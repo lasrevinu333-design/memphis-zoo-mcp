@@ -10030,7 +10030,7 @@
       {
         "path": "scripts/static-weekly-compiler-runtime-tests.mjs",
         "mode": "100644",
-        "object_id": "d3d7bb9bbd69249c9fb36b965ef78710c0616ba3"
+        "object_id": "f1390dfe39259cbd03cab4fb9b5e6eb05c338cce"
       },
       {
         "path": "scripts/static-weekly-control-plane-deployment-contract-tests.mjs",
