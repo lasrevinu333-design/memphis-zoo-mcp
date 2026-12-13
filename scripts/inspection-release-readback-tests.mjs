@@ -19,8 +19,8 @@ assert.ok(BigInt(run_id)>BigInt(rehearsal_run_id) && BigInt(rehearsal_run_id)>48
 assert.notEqual(apply_artifact_id,rehearsal_artifact_id);
 const expected={
  run_attempt:'1',backup_run_id:'47982306332',
- candidate_commit:'ae344faeb5d53a3d551d1f8c9527fb51c3aa1be8',
- candidate_tree:'0e63f1cb4c6417cb79ea44b1539443271f76450b',
+ candidate_commit:'fbff8a7baed464e2fa977dec410b0d6b4d849d9b',
+ candidate_tree:'39cb948ba492f4082a09effad17240f1825af721',
  target_ledger_count:437,target_ledger_head:'20261130160100',
 };
 for(const [key,value] of Object.entries(expected)){
