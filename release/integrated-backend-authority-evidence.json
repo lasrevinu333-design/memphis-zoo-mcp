@@ -4668,6 +4668,11 @@
         "object_id": "8777770286aabfe4ce943d64fd7e522ea102dd53"
       },
       {
+        "path": "scripts/current311-owned-closure.mjs",
+        "mode": "100644",
+        "object_id": "c976631e33e72011d9c5c96aa4d75640fc44f868"
+      },
+      {
         "path": "scripts/current311-production-profile-tests.mjs",
         "mode": "100644",
         "object_id": "67aade6af23b117b8a0d4e95603e3268934f6298"
@@ -5270,7 +5275,7 @@
       {
         "path": "scripts/final-closure-database-isolated-tests.mjs",
         "mode": "100644",
-        "object_id": "bee0adcfa4ba0110a3b67a8191e1951f2350c318"
+        "object_id": "17155f23a51d3a26dc7dc943b427e272a74744b6"
       },
       {
         "path": "scripts/final-closure-historical-source-tests.mjs",
@@ -5386,6 +5391,31 @@
         "path": "scripts/fixtures/captured311-release.mjs",
         "mode": "100644",
         "object_id": "a73ab60e240aa28154e9091383d1ccda1e5783a3"
+      },
+      {
+        "path": "scripts/fixtures/closure-304/current311-canary.mjs.patch",
+        "mode": "100644",
+        "object_id": "af396bef1f95b8a945fae16bbbe1e19b74ba9f12"
+      },
+      {
+        "path": "scripts/fixtures/closure-304/current311-inventory.mjs.patch",
+        "mode": "100644",
+        "object_id": "b9daa8713162ee869b16001c313915bd9ead590e"
+      },
+      {
+        "path": "scripts/fixtures/closure-304/current311-owned-rebuild.py.patch",
+        "mode": "100644",
+        "object_id": "4ccd9ac95d46878ca938a4e6d9c11ecaf2fe3644"
+      },
+      {
+        "path": "scripts/fixtures/closure-304/gps-session.patch",
+        "mode": "100644",
+        "object_id": "306a60c1dec8a5b122c893a0e6702786abe1de47"
+      },
+      {
+        "path": "scripts/fixtures/closure-304/owned-smoke.fixture",
+        "mode": "100644",
+        "object_id": "f8b8a6035c741d301b1f373ce39dfb00cd2065d3"
       },
       {
         "path": "scripts/fixtures/cohort-places-feedback-database-regression.sql",
@@ -7166,6 +7196,11 @@
         "path": "scripts/held-event-correction-canonical-adapter-tests.mjs",
         "mode": "100644",
         "object_id": "3387851c1f5edd355c99e5bc32c42c8189ceb008"
+      },
+      {
+        "path": "scripts/historical180-fences.mjs",
+        "mode": "100644",
+        "object_id": "9de1c21858ae9bfb2db8a978b67a60a41a0392f6"
       },
       {
         "path": "scripts/immutable-catalog-guard-source.mjs",
@@ -9556,6 +9591,11 @@
         "path": "scripts/run-official-local-storage-rehearsal.mjs",
         "mode": "100644",
         "object_id": "12e5f51484ba3b3a8f9e3df53be99e5cc22784b4"
+      },
+      {
+        "path": "scripts/run-owned-closure-311.py",
+        "mode": "100644",
+        "object_id": "01a38638b4bdf45ca37d646e10597092092cb9f1"
       },
       {
         "path": "scripts/run-private-backup-only-rehearsal.mjs",
@@ -15058,7 +15098,7 @@
         "object_id": "017e9f51b1e7e62fbf534830224101a49cfde99b"
       }
     ],
-    "authority_path_count": 2986,
+    "authority_path_count": 2994,
     "migration_path_count": 322,
     "generated_evidence_excluded_path": "release/integrated-backend-authority-evidence.json",
     "binding": "The executable cutover gate verifies one external Ed25519-signed release attestation, deterministically enumerates every tracked entry in its exact backend tree, rejects non-regular or symlink authority entries and forbidden index flags, compares every worktree byte sequence and mode with its exact tree blob and mode, and separately verifies this generated evidence file against the signed digest and exact tree blob."
