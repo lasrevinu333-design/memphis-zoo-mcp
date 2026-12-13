@@ -57,8 +57,8 @@ for output,(original,old,delta,patch_hash,new) in {
     "current-qualification-rebuild.py",
     "28f3ade6d0b37938c60d5b602b996f83d7098ffd671f8f2d953cad9878fdfee8",
     "closure-304/current311-owned-rebuild.py.patch",
-    "aba1255fa1ab4eb76cb4b5e63b786ff4a12f3970b183964dd054baeb6d6dd5d1",
-    "1239a81edf78b28b4545ce432f21b0a6875609fde439410fd796f2d9a8b0957b"
+    "6a3d0f1620a497ce59fdb6afe52d06353ac6046a83765770700285c87b2ffce1",
+    "6282832d08d3458e451d206e9acf4f99ea33a833382bfb3082782ca40bbd78f0"
   ],
   "current311-inventory.mjs": [
     "recovery-inventory-closure-database-tests.mjs",
