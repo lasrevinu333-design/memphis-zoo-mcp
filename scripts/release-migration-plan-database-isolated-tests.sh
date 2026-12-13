@@ -22,6 +22,29 @@ node_sha256="${node_sha256%% *}"
 lib64_source="$(readlink -f /lib64)"
 lib_source="$(readlink -f /lib/x86_64-linux-gnu)"
 test -d "$lib64_source" && test -d "$lib_source"
+# The Scheduler checkout carries a sealed prior source and a reference to
+# separate forward SQL. No caller-supplied switch can select the old database.
+if test -f scripts/current429-release-binding.mjs; then
+  test "$#" -eq 0
+  # Keep the exact original 23-migration SQL regression mandatory. The
+  # current checkout can never stand in for its 130-migration starting point.
+  project_root="$(mktemp -d "${TMPDIR:-/tmp}/mz-releaseplan-23.XXXXXXXX")"
+  owned_source_identity="$(stat -c '%d:%i:%u' "$project_root")"
+  cleanup_historical_source() {
+    env -i PATH=/usr/bin:/bin "$node_source" --input-type=module -e '
+      import assert from "node:assert/strict";
+      import {lstatSync,realpathSync,rmSync} from "node:fs";
+      const [path,expected]=process.argv.slice(1),s=lstatSync(path);
+      assert.equal(realpathSync(path),path);
+      assert.ok(s.isDirectory() && s.uid===process.getuid());
+      assert.equal([s.dev,s.ino,s.uid].join(":"),expected);
+      rmSync(path,{recursive:true});
+    ' "$project_root" "$owned_source_identity"
+  }
+  trap cleanup_historical_source EXIT
+  env -i PATH=/usr/bin:/bin LANG=C LC_ALL=C TZ=UTC TMPDIR="${TMPDIR:-/tmp}" \
+    "$node_source" --max-old-space-size=128 scripts/foundation-current429-plan-tests.mjs "$project_root"
+else
 # Current NULL target is a source-only refusal case, not a positive DB plan.
 # Select it before image inspection, token/temp creation or Docker allocation.
 # A partially missing/malformed target fails closed; fully captured future
@@ -78,6 +101,11 @@ elif test "$current_target_route_status" -ne 3; then
   exit "$current_target_route_status"
 fi
 
+fi
+
+# Preserve both exit handlers if initialisation, assertions or teardown fail.
+(
+cd "$project_root"
 owner_token="$(node -e "process.stdout.write(require('node:crypto').randomBytes(16).toString('hex'))")"
 container="mz_schema_rebuild_releaseplan_${owner_token}"
 image_id="$(docker image inspect --format '{{.Id}}' "$image")"
@@ -200,3 +228,4 @@ docker exec -w /workspace \
 
 cleanup
 printf '{"ok":true,"isolated_release_migration_plan_database":true}\n'
+)

@@ -1,0 +1,912 @@
+{
+  "commit": "97525db511df11b7b003d35b821a957bf8effe91",
+  "tree": "2d8573e37b1ab70be093cd7c49076bc09a256a6d",
+  "files": [
+    {
+      "path": "release/production-migration-state.json",
+      "sha256": "544b782033626d0f2d00a66ec7a12423f8963b641f4bde36232f6551174ded9d",
+      "bytes": 18198,
+      "archived": "scripts/fixtures/release-plan-23/release/production-migration-state.json.source"
+    },
+    {
+      "path": "scripts/apply-release-migration-plan.mjs",
+      "sha256": "8b94836578eaabe197ac365049316bc472798fcded920a5b1069ab6e813b2a6b",
+      "bytes": 16954,
+      "archived": "scripts/fixtures/release-plan-23/scripts/apply-release-migration-plan.mjs.source"
+    },
+    {
+      "path": "scripts/disaster-recovery-crypto.mjs",
+      "sha256": "2660291fb54eea47f1c5be58d80cacb559b0188d6b139ca741f28de987cb0123",
+      "bytes": 2815,
+      "archived": "scripts/fixtures/release-plan-23/scripts/disaster-recovery-crypto.mjs.source"
+    },
+    {
+      "path": "scripts/release-migration-fixture-guard-tests.mjs",
+      "sha256": "11ac8b7c3ff203521a192eba4adb2ed3cb636a74845fb042675d43e484dd2aae",
+      "bytes": 1783
+    },
+    {
+      "path": "scripts/release-migration-fixture-guard.mjs",
+      "sha256": "1e75c60b9d770f8ff6334d28398c92682f09cd8ad52bf6eb21ff731df34d6ca6",
+      "bytes": 2070
+    },
+    {
+      "path": "scripts/release-migration-fixture-inspect-tests.mjs",
+      "sha256": "b404f367052e338332a717aae2722e6348a07f7116e002c974ececf9d756e49e",
+      "bytes": 3647
+    },
+    {
+      "path": "scripts/release-migration-fixture-inspect.mjs",
+      "sha256": "81ceda1755d335333cc05f9f79292c582c6a199c24e44cbce4fc220b0db1294d",
+      "bytes": 3486
+    },
+    {
+      "path": "scripts/release-migration-plan-database-tests.mjs",
+      "sha256": "188677ad0e7255d9ac2dbfc3ac3f8719be0c7e0967f0724aea3446188aaa1439",
+      "bytes": 19585,
+      "archived": "scripts/fixtures/release-plan-23/scripts/release-migration-plan-database-tests.mjs.source"
+    },
+    {
+      "path": "scripts/release-migration-rehearsal-provenance.mjs",
+      "sha256": "219ac7960cb2044d63c603fed73a13fac8f089b87570d581605ce384ba0df5a8",
+      "bytes": 4690,
+      "archived": "scripts/fixtures/release-plan-23/scripts/release-migration-rehearsal-provenance.mjs.source"
+    },
+    {
+      "path": "scripts/run-production-backup-migration-rehearsal.sh",
+      "sha256": "cdb4f6166e4f5d5b085c7d0b7aaefc488226afeaf7a6f790eb5c71d326ccfc37",
+      "bytes": 25291,
+      "archived": "scripts/fixtures/release-plan-23/scripts/run-production-backup-migration-rehearsal.sh.source"
+    },
+    {
+      "path": "scripts/schema-fingerprint-catalog.mjs",
+      "sha256": "6fed4619b8db241a8b346861e028a2c0f933299622b1b8d934b2c3c193506794",
+      "bytes": 17329,
+      "archived": "scripts/fixtures/release-plan-23/scripts/schema-fingerprint-catalog.mjs.source"
+    },
+    {
+      "path": "supabase/canonical/schema-fingerprint-input.json",
+      "sha256": "5b908c4c528e0ccc0e7e40ea7adecf3588c938351ab67e956c88d27b2f50d28f",
+      "bytes": 3957582,
+      "archived": "scripts/fixtures/release-plan-23/supabase/canonical/schema-fingerprint-input.json.gz",
+      "gzip_sha256": "ae13b551ea5d3664ddb8aed1ab8b50323812cdfe1496aea4430080383b24c989"
+    },
+    {
+      "path": "supabase/migrations/00000000000000_production_baseline.sql",
+      "sha256": "decf8dcdceb1f722ec966d16addd8c47d7ceaca9a21f1464a26bf8cbfee7d7fb",
+      "bytes": 801972
+    },
+    {
+      "path": "supabase/migrations/20260717161000_custodial_foundation_repair_delta.sql",
+      "sha256": "6e24f20512de2e3e1212ec105bda30031b5597c54a1b6210e759539ca8fe3ad3",
+      "bytes": 3619
+    },
+    {
+      "path": "supabase/migrations/20260717170136_custodial_foundation_repair_device_eval_fix.sql",
+      "sha256": "b812b7795bca30a73897866b5865681b2fe18d93ed3f5e27f57c1177fac1120d",
+      "bytes": 3103
+    },
+    {
+      "path": "supabase/migrations/20260717175320_ops_manager_pairing_links.sql",
+      "sha256": "a1b411e02020330bea9c9f3bd279240c6b3a5335c2f7b53968c585e54aaada6b",
+      "bytes": 10846
+    },
+    {
+      "path": "supabase/migrations/20260717200242_manager_passwordless_onboarding_security_app.sql",
+      "sha256": "8f8423ebd06b08443a5ca214ab2c5912cd7917fc3fbf80f5a964ad6db2f26019",
+      "bytes": 24133
+    },
+    {
+      "path": "supabase/migrations/20260717210744_device_security_code_rpc_qualification.sql",
+      "sha256": "8ccb7d4061bc0b67f52cbbb3b1eae03c1e828230efd05c38b4e54518338a07a0",
+      "bytes": 5603
+    },
+    {
+      "path": "supabase/migrations/20260717235932_ops_manager_one_time_codes.sql",
+      "sha256": "71af1217a5663fe7b6683be32f3ca9d7e3d0c9a486d1277282ebf844031832c2",
+      "bytes": 12751
+    },
+    {
+      "path": "supabase/migrations/20260718021910_event_input_console_scope_venue_taxonomy.sql",
+      "sha256": "6f83136ac91184190dd6d42533d68cce0e5800d6d1504a00148c57196d4c487b",
+      "bytes": 30659
+    },
+    {
+      "path": "supabase/migrations/20260718022648_event_input_console_verified_venue_backfill_20260718.sql",
+      "sha256": "ab24e5b9a3a154d1729d294e41f101b4ee8e1c49e9d5568c5fdd6f2ad6f34bb6",
+      "bytes": 5642
+    },
+    {
+      "path": "supabase/migrations/20260718055946_ops_manager_shared_48_hour_enrollment.sql",
+      "sha256": "5e1a6383e61632934d86ea68dbc7206c8579e99abc20c08e97cba47e31396783",
+      "bytes": 22095
+    },
+    {
+      "path": "supabase/migrations/20260718071500_ops_manager_shared_enrollment_fk_indexes.sql",
+      "sha256": "d3c178d34f7bc042e88f86e47dd9b97e0de4638807fa10e833289d509de25372",
+      "bytes": 1231
+    },
+    {
+      "path": "supabase/migrations/20260718075000_gemini_console_professional_foundation.sql",
+      "sha256": "69d246862facff02a8a798215a1f541cf00def7311515c40573d2bf5a0aa7dea",
+      "bytes": 24622
+    },
+    {
+      "path": "supabase/migrations/20260718083000_schema_authority_cron_jobs.sql",
+      "sha256": "9f9539445178cee7a1b8d551d2cfeb6ec0ec76234a675123780d957c7c003e73",
+      "bytes": 1957
+    },
+    {
+      "path": "supabase/migrations/20260718083100_reconstruct_public_grant_hardening.sql",
+      "sha256": "ed9aac28cb07f3565f3289d15d67458297222910ac44b1a77e8b5ae71b4c59c3",
+      "bytes": 1162
+    },
+    {
+      "path": "supabase/migrations/20260718084600_schema_authority_comments.sql",
+      "sha256": "0cf5e24ebee7118310d403231e12b69b87bb8fbd82aa4d3c95fa0777503bf3b6",
+      "bytes": 911
+    },
+    {
+      "path": "supabase/migrations/20260718103215_custodial_v3_reliability_and_retention.sql",
+      "sha256": "bc96269db052387256979c61ba5dadf001a753f4be1ce00cc2cbec5bcdffd22e",
+      "bytes": 25536
+    },
+    {
+      "path": "supabase/migrations/20260718104747_restore_members_night_retention_recovery.sql",
+      "sha256": "ef8f382688922a6b6a30ac138a45d8049479ae6f43c0afe98897f5f4f5cd2429",
+      "bytes": 5596
+    },
+    {
+      "path": "supabase/migrations/20260718130700_prevent_cleaning_notes_false_maintenance_tickets.sql",
+      "sha256": "00b1736fa1a8f3ce4de836a58da232d0dfa56d264d0f60b42be79a8e674eba06",
+      "bytes": 8477
+    },
+    {
+      "path": "supabase/migrations/20260718141948_moxie_password_rotation.sql",
+      "sha256": "3bf371a96fe523fdc38015979b2a4c8d1f1cf0f46c0b2ad4b37cdcc39bfd10a0",
+      "bytes": 3070
+    },
+    {
+      "path": "supabase/migrations/20260718152337_ops_manager_shared_messenger.sql",
+      "sha256": "8bee083ba9f66f8bfa6f37711941a90751d0e5101047e429a6ab479bb30a29c2",
+      "bytes": 7117
+    },
+    {
+      "path": "supabase/migrations/20260718172800_professional_employee_messenger.sql",
+      "sha256": "a6da82b63fba61e7ec81288afaa675d6db88a9ac6986824ef3d405447f9f9139",
+      "bytes": 13478
+    },
+    {
+      "path": "supabase/migrations/20260718184652_messenger_delete_retention_shared_identity.sql",
+      "sha256": "c6d9f2e1eb9beb1b48d12b35c3160c7d6fb570b795328e33f76775c5a05234e3",
+      "bytes": 31512
+    },
+    {
+      "path": "supabase/migrations/20260718195210_messenger_delete_actor_fk_indexes.sql",
+      "sha256": "6419d1f4794234b18b2a3a24f6091309db585d4d3c080b81498bc49bce4f4bde",
+      "bytes": 451
+    },
+    {
+      "path": "supabase/migrations/20260719231728_gps_proximity_motion_hardening.sql",
+      "sha256": "ce9cdcd8d6c3a0d96640fa665b77096da277c92858c59b3367eba8d6fe16c7c1",
+      "bytes": 16468
+    },
+    {
+      "path": "supabase/migrations/20260721190000_operations_leadership_mobile_foundation.sql",
+      "sha256": "0fa077078369d0aa2317d29f19ca6d7b4be1fafc5186002461acdc2b67634015",
+      "bytes": 23355
+    },
+    {
+      "path": "supabase/migrations/20260721203000_manager_mobile_notifications.sql",
+      "sha256": "e5f62382bc079f51c4d032221cf79ff4060757842fd75884013e767d4a503e3a",
+      "bytes": 22753
+    },
+    {
+      "path": "supabase/migrations/20260722143000_custodial_employee_phone_foundation.sql",
+      "sha256": "b54cdaef08f1b4258cc493292500929a6ce8cbd5f447b3e52815037fec3a18a6",
+      "bytes": 6151
+    },
+    {
+      "path": "supabase/migrations/20260722143100_custodial_employee_phone_assignment.sql",
+      "sha256": "c8e753fadf572102b6d29e8f4f72a1be0c60166233ac49e9f1467f59ddb2f04f",
+      "bytes": 8451
+    },
+    {
+      "path": "supabase/migrations/20260722143200_custodial_employee_status_management.sql",
+      "sha256": "b150e1ed42918f92ce5333dee47ec81f303f82a627396d4a964dcfe0e1098bc3",
+      "bytes": 4463
+    },
+    {
+      "path": "supabase/migrations/20260722143300_retire_forced_operations_leadership_thread.sql",
+      "sha256": "af2701e1465776b10711f4909d88de783906f4c521cf8c3ada20b605973abd2b",
+      "bytes": 3151
+    },
+    {
+      "path": "supabase/migrations/20260722224000_event_notification_retention_integrity.sql",
+      "sha256": "5885fc109f6315c1b952c3092437fcacd95567ccaad79d459d327efb6f0d549a",
+      "bytes": 1383
+    },
+    {
+      "path": "supabase/migrations/20260722233500_operational_retention_and_analytics.sql",
+      "sha256": "5994c7e805fd0fb9fa3c8a898f69419c4b35e44035cd2571058e3a00bd5032a1",
+      "bytes": 21419
+    },
+    {
+      "path": "supabase/migrations/20260722233600_event_retention_history_guard.sql",
+      "sha256": "a6eca8b9c4f5248bcc3d67771d584dcca0d3ac5579d81f0b34edad78dc4df711",
+      "bytes": 1767
+    },
+    {
+      "path": "supabase/migrations/20260723111020_v17_trigger_privilege_hardening.sql",
+      "sha256": "8593176ec87629d0ca15b3b32aa814d6dddb80e7651e870bf6e8abffb7198fd3",
+      "bytes": 829
+    },
+    {
+      "path": "supabase/migrations/20260724010000_native_employee_event_delivery.sql",
+      "sha256": "8f6557ded3e82e749e8b0b63806cfd2f657c883ae1566fea4157552aeec95797",
+      "bytes": 14925
+    },
+    {
+      "path": "supabase/migrations/20260724020000_event_messenger_cutover_deletion_semantics.sql",
+      "sha256": "796855768336a80a6d97bb790c05608c30d64786b95cbebf1dbf8a5c321a5ea3",
+      "bytes": 12801
+    },
+    {
+      "path": "supabase/migrations/20260724023000_msg_thread_deletion_operations_user_index.sql",
+      "sha256": "f01533a9afcc1fcdab06ba2eb508164de8a78cf51d60151782ea274aac54a778",
+      "bytes": 318
+    },
+    {
+      "path": "supabase/migrations/20260729150527_audit_defense_in_depth_hardening.sql",
+      "sha256": "420157f3073a3ea1b0055fc6e6246374a9babf2db576cda3bc4272a01e27cc4f",
+      "bytes": 2130
+    },
+    {
+      "path": "supabase/migrations/20260729203938_third_audit_recovery_gemini_gps.sql",
+      "sha256": "1a1bf9596e8dc813451475a3727b365b01199f7dce6ffb4c61ef48fedaf8b4b8",
+      "bytes": 12564
+    },
+    {
+      "path": "supabase/migrations/20260729215914_audit4_attendance_inspection_integrity.sql",
+      "sha256": "d56b21de71a1709b12ff6f482e6dae96f17ad2ccbd34c014d7a8dd8378098023",
+      "bytes": 7036
+    },
+    {
+      "path": "supabase/migrations/20260729225858_audit5_feedback_guest_approval_lifecycle.sql",
+      "sha256": "5e5c11f38b449bc988f64875acf534406b01d4dda6332c29c1f43c19a0ce916a",
+      "bytes": 10140
+    },
+    {
+      "path": "supabase/migrations/20260730142940_audit6_coverall_assignment_link_security.sql",
+      "sha256": "8e3c51cec409ec3f629bab7cb6e386bdb574294bd213866e64c69424234ff869",
+      "bytes": 2783
+    },
+    {
+      "path": "supabase/migrations/20260730143853_audit6_coverall_assignment_link_service_policy.sql",
+      "sha256": "2842209a168ba9eb328d5a16279fc4d01679dadd168954a011c1b6b929aac8ab",
+      "bytes": 268
+    },
+    {
+      "path": "supabase/migrations/20260730183500_disaster_recovery_backup_reader.sql",
+      "sha256": "7d65c3f3a518347bd6277722001fadddf1976da08042a76b1f9004bfffac7b1b",
+      "bytes": 899
+    },
+    {
+      "path": "supabase/migrations/20260730221607_production_availability_warm_bridge.sql",
+      "sha256": "79f94041a548ab7357e32ff87f00a4a4e4dbd7c2845d74750ea48e3ec9966d69",
+      "bytes": 1192
+    },
+    {
+      "path": "supabase/migrations/20260730222357_index_remaining_foreign_keys.sql",
+      "sha256": "a38e5a226b60159fc89f3a106ca7753b3a943339f376875ff66de789f990740d",
+      "bytes": 3290
+    },
+    {
+      "path": "supabase/migrations/20260731003221_deactivate_render_free_tier_warm_bridge.sql",
+      "sha256": "a9d7082101bdcef3f27bea1fde78728b70c834abbcbd1abc3f1e0c2aa3e070ff",
+      "bytes": 765
+    },
+    {
+      "path": "supabase/migrations/20260731141831_inspection_spot_check_policy.sql",
+      "sha256": "1cb39c82d5e4d22f43ee830ec1a56e7639de1733d67ffc6433602265113c534b",
+      "bytes": 671
+    },
+    {
+      "path": "supabase/migrations/20260731211500_native_employee_message_location_push.sql",
+      "sha256": "2346ecfcb0e66fafad46f1851b98fbece5542271a4f48842e35d012117f8b65b",
+      "bytes": 11581
+    },
+    {
+      "path": "supabase/migrations/20260801131340_custodial_atomic_offline_completion_identity.sql",
+      "sha256": "bee53b2acea9ab6e0d56e930b0a33db8269d87b14e63df1a4ae97326ee68f51b",
+      "bytes": 17321
+    },
+    {
+      "path": "supabase/migrations/20260801134430_reconcile_canonical_schema_security_metadata.sql",
+      "sha256": "d20ebb49c76ddd801ed7b8ee381fe79fcaf902f935e39f4b1408d36e19945e38",
+      "bytes": 8184
+    },
+    {
+      "path": "supabase/migrations/20260801164407_custodial_enrollment_resume_and_push_revocation.sql",
+      "sha256": "c7e62361943578a47d13ad5117b070cfd9686468ddea0d26ee4bc3732ae3a765",
+      "bytes": 30019
+    },
+    {
+      "path": "supabase/migrations/20260801195620_custodial_device_removal_operation.sql",
+      "sha256": "f23a5cd53292af904b27d5979c5af2e05bf8c85cc1de64c361f246bb68de8166",
+      "bytes": 9218
+    },
+    {
+      "path": "supabase/migrations/20260809125735_cleaning_inspection_24_hour_freshness.sql",
+      "sha256": "5629870fc9bfece9cec6f8a8182cca579c4070a8e9552039d4a1bb3035ae2052",
+      "bytes": 4134
+    },
+    {
+      "path": "supabase/migrations/20260810120000_retire_named_manager_shared_room_authority.sql",
+      "sha256": "7d1c2e952ebe09a5350c72d0e396db5bd611f1a077971e6fc40ed0fdb3b54d3a",
+      "bytes": 3718
+    },
+    {
+      "path": "supabase/migrations/20260810130000_harden_named_manager_retired_archive_and_concurrency.sql",
+      "sha256": "0b78e7a84fcb03bc1b58e0c4f07ac4ff0de826cd192256cb7bd214ea2598ebc0",
+      "bytes": 31437
+    },
+    {
+      "path": "supabase/migrations/20260810140000_finalize_named_manager_messenger_retirement_integrity.sql",
+      "sha256": "5bc2f12e1ebb0de1a4ab43df82f03d52e8dd6f8f3a432e78622b09b4bbc0a860",
+      "bytes": 53603
+    },
+    {
+      "path": "supabase/migrations/20260810143000_offline_actor_occurrence_reconciliation.sql",
+      "sha256": "6419d791845b257271c880f768dc8c9e8d6b6bc89b7296509d24650b313a7988",
+      "bytes": 14697
+    },
+    {
+      "path": "supabase/migrations/20260810150000_enforce_integrated_backend_authority.sql",
+      "sha256": "ed21f67236622e924979be1bacc3578c932af3284cd1dd86fd2b6a091d89cf1f",
+      "bytes": 46122
+    },
+    {
+      "path": "supabase/migrations/20260810160000_close_offline_authority_integrity_gaps.sql",
+      "sha256": "9f735a259cc103735e41aaab40339a57f135714205e4055fa0f1a650516d9a8e",
+      "bytes": 46511
+    },
+    {
+      "path": "supabase/migrations/20260810170000_finish_offline_authority_operational_closure.sql",
+      "sha256": "a860643a26c27319635ccb258de1f79a28e9fec9575d41226baf9799a9ea0275",
+      "bytes": 52197
+    },
+    {
+      "path": "supabase/migrations/20260810190000_final_integrated_backend_operational_correction.sql",
+      "sha256": "b7db33e260ccb34b478a406cf31a86aec1fcc5f4cbe59a7666bfe93607bb214c",
+      "bytes": 49952
+    },
+    {
+      "path": "supabase/migrations/20260810200000_static_weekly_scheduler_authority_integrated.sql",
+      "sha256": "22936a91bfd7cf0c2a87a7c7fed6b287b53b7b61674a6adf62b41d3986a034a9",
+      "bytes": 111129
+    },
+    {
+      "path": "supabase/migrations/20260810210000_static_weekly_scheduler_three_high_foundation_correction.sql",
+      "sha256": "b1c5f73ae49f29eaf3fe1f4c5608c8fc755ea74472479b7c7d80cd9668c9a37e",
+      "bytes": 61548
+    },
+    {
+      "path": "supabase/migrations/20260810220000_static_weekly_scheduler_complete_authority_correction.sql",
+      "sha256": "76aa63cc7169d7d622870c7a70f479e88bc326f1358a118db317130ac3b54392",
+      "bytes": 75752
+    },
+    {
+      "path": "supabase/migrations/20260810230000_static_weekly_scheduler_authority_closure_correction.sql",
+      "sha256": "b82af008a1e45646c945b684417d112d1c11ae72569457736d6c63c94ce32b74",
+      "bytes": 34885
+    },
+    {
+      "path": "supabase/migrations/20260812032055_static_weekly_manager_snapshot.sql",
+      "sha256": "dff09dc30f34206d66f888bc8db2680fc34ec452d2421923b9eb2b84a17831d7",
+      "bytes": 9679
+    },
+    {
+      "path": "supabase/migrations/20260812130000_static_weekly_employee_turnover.sql",
+      "sha256": "a02b7af05b89489f4887a0655be79231321ee88234c87ff93c2e8293f3d6f7e8",
+      "bytes": 58866
+    },
+    {
+      "path": "supabase/migrations/20260813035530_offline_scan_authority_snapshot.sql",
+      "sha256": "48d3272976876e418696fb7cc3294dce7ecb2fa6911b4468a56652ee6eb11cf9",
+      "bytes": 5801
+    },
+    {
+      "path": "supabase/migrations/20260813050000_offline_snapshot_operational_truth_closure.sql",
+      "sha256": "1afd5feef8ba060989d79aa40770a18ebf2a2470d4f2136df8b920bc3ffce159",
+      "bytes": 43057
+    },
+    {
+      "path": "supabase/migrations/20260813060000_release_canary_operational_recovery.sql",
+      "sha256": "215aff4e59fb80713a13e14212ab1949af6a22513568d59eec61c5debfeb1ced",
+      "bytes": 16011
+    },
+    {
+      "path": "supabase/migrations/20260813070000_operational_service_date_foundation.sql",
+      "sha256": "ee84f1d9ef3eb31746f3b61050bef4a9629331c3f72a1fde82db8b2e8123c5c6",
+      "bytes": 14747
+    },
+    {
+      "path": "supabase/migrations/20260813141806_custodial_operational_boundary_closure.sql",
+      "sha256": "6c4c0d7e0f386d9307b9c08e10cbd3269c35cbe8a7902c1eb68b8d8ba90fe16a",
+      "bytes": 5237
+    },
+    {
+      "path": "supabase/migrations/20260813173000_device_sync_actor_groups.sql",
+      "sha256": "9bef89e40a690c30c7dd6cf07ffc682fa9a560f1859f3ad6e3e49535ee1d8de1",
+      "bytes": 8129
+    },
+    {
+      "path": "supabase/migrations/20260813190000_release_phone_transport_and_offline_activation_closure.sql",
+      "sha256": "98f40bc9bdf6a848ba1f07567b9b5ed8aff32441bb2dd89d7ac5b34c91026ab6",
+      "bytes": 56245
+    },
+    {
+      "path": "supabase/migrations/20260813210000_custodial_u4_ops_closure.sql",
+      "sha256": "3fc7573beac21cf090fbf059c33ef59b472e88770382f7ff28d9f556a1e29f0b",
+      "bytes": 140857
+    },
+    {
+      "path": "supabase/migrations/20260814224034_reconcile_static_weekly_day_change_receipts.sql",
+      "sha256": "bb2acc717fab50bf1c255038a2b1d2706dcd7be98c4751b8dd9b2f8446dafe48",
+      "bytes": 47560
+    },
+    {
+      "path": "supabase/migrations/20260815160613_normalize_managed_production_schema_security.sql",
+      "sha256": "fcc15cab9a3c492f9958d91643e5c88f88f0917b31a3507d340c6fab67cb011a",
+      "bytes": 913
+    },
+    {
+      "path": "supabase/migrations/20260815163346_restore_explicit_public_schema_usage.sql",
+      "sha256": "3a3e8f394066a08baf0e9d986613829ccd025ba112bca223870f21e45ef9060f",
+      "bytes": 454
+    },
+    {
+      "path": "supabase/migrations/20260820120831_contain_release_recovery_ddl_authority.sql",
+      "sha256": "2b0ce3fad9200db8b8275b78313d5aefb5c618a0d7550eaa6239343016790506",
+      "bytes": 1804
+    },
+    {
+      "path": "supabase/migrations/20260820121025_revoke_residual_public_security_definer_execute.sql",
+      "sha256": "e4822a4386491178a3d7e347dfa1c348465108bd52c88c2a63d4266f9929cbfa",
+      "bytes": 1265
+    },
+    {
+      "path": "supabase/migrations/20260820121117_revoke_public_trigger_function_rpc_execute.sql",
+      "sha256": "203f69719dd0729fc336d9f21c33a8e16e2b2cc45d230808431e10e65409585f",
+      "bytes": 672
+    },
+    {
+      "path": "supabase/migrations/20260820125325_custodial_disaster_restore_generation_authority.sql",
+      "sha256": "315853219694bc7c05e26fd83b10f673acd561a4507bafb4229fa861cf004715",
+      "bytes": 5598
+    },
+    {
+      "path": "supabase/migrations/20260820133000_create_application_read_authority.sql",
+      "sha256": "46635ef8ad01fce1b8540545961c60e75be0f8a524fc7213ed08aca60a0dc5e0",
+      "bytes": 4750
+    },
+    {
+      "path": "supabase/migrations/20260820133100_retire_owner_sql_proxy.sql",
+      "sha256": "064a882c50bce17a2451ad223c306eaea9d36e1cca527449ce4f4afc3220a7b3",
+      "bytes": 465
+    },
+    {
+      "path": "supabase/migrations/20260820143000_bound_ops_manager_device_trust.sql",
+      "sha256": "0eeee019d724b4bba79170ebe223ec6cee5d3e5dec921f436447e310a1d3530f",
+      "bytes": 981
+    },
+    {
+      "path": "supabase/migrations/20260820143200_finalize_function_authority_recovery.sql",
+      "sha256": "d202ce1aca1d933130dc5a506ad4997be186218f7ce47e5b73aafa9fe2dfdb8e",
+      "bytes": 5366
+    },
+    {
+      "path": "supabase/migrations/20260820153000_append_only_cleaning_identity_corrections.sql",
+      "sha256": "37638e894bcd36a2b3d31b4f54a243d833d33fad923ca923e7d5821c46a8e3fe",
+      "bytes": 24473
+    },
+    {
+      "path": "supabase/migrations/20260820154000_late_gps_is_advisory_only.sql",
+      "sha256": "b6708def2b7a24178fbbc944d4ccba18fa82a54c1e24b2530d78c1738d75db0c",
+      "bytes": 10259
+    },
+    {
+      "path": "supabase/migrations/20260820154500_precise_terminal_writer_detection.sql",
+      "sha256": "b0b58afbda38eef898c16473c28135a621b9bb18baad31024d4dd86d234c4a12",
+      "bytes": 2616
+    },
+    {
+      "path": "supabase/migrations/20260820155000_rebind_release_recovery_inventory_to_current_authority.sql",
+      "sha256": "9e79fca19dc8a6b65578b3b9c7a8698be970ded9bbd760eaef3424db8b0136e6",
+      "bytes": 15999
+    },
+    {
+      "path": "supabase/migrations/20260822142500_grant_readonly_cron_catalog_observation.sql",
+      "sha256": "b732a81250383882d2b462339d3e6b6175c950ebd6c45eaedffe48e40ebe2e13",
+      "bytes": 2310
+    },
+    {
+      "path": "supabase/migrations/20260822150000_fence_application_reader_relation_authority.sql",
+      "sha256": "2baaca12c5b9a4b27cbdcc3a395401e569e093cd73d0ae9594e36164388fc050",
+      "bytes": 3161
+    },
+    {
+      "path": "supabase/migrations/20260822153000_bridge_cron_identity_and_rebind_recovery_acl.sql",
+      "sha256": "07b87d6aa82b63293f8b8c7161ab367c06b68e988df2a3e0fc5231f2b2e2aa0d",
+      "bytes": 6980
+    },
+    {
+      "path": "supabase/migrations/20260822170000_repair_runtime_read_and_scan_alert_authority.sql",
+      "sha256": "c6c11be7788e8f4044935c89f2ff1812da6bced6586f13c0bf3f98d3968ec486",
+      "bytes": 4396
+    },
+    {
+      "path": "supabase/migrations/20260822222500_correct_coverall_second_absence_policy.sql",
+      "sha256": "e794b31f26a115de0ee598848893322f0c423e02fa8d62e90e895107c15475d8",
+      "bytes": 10165
+    },
+    {
+      "path": "supabase/migrations/20260823024500_provision_static_weekly_runtime_identity.sql",
+      "sha256": "8b94b9a65bb58fb8739d171e19082398e7368cb8dc39684c7efec741649a5602",
+      "bytes": 2689
+    },
+    {
+      "path": "supabase/migrations/20260823060000_static_weekly_family_location_truth.sql",
+      "sha256": "ba48a19ad89c695b85dcc514f6130fa771773162808b8950906cc08aeeb5cd3b",
+      "bytes": 10767
+    },
+    {
+      "path": "supabase/migrations/20260823070000_static_weekly_service_mode_truth.sql",
+      "sha256": "42f6936a8ae372c3fb35c0a266171a50cbaaa6d9dedce1889a088c865d131009",
+      "bytes": 11275
+    },
+    {
+      "path": "supabase/migrations/20260823071000_static_weekly_solver_certificate_v5_authority.sql",
+      "sha256": "3ecd564f96f90df360788b75226cac7ba5016cc688e1c41aa9c723189bb938b2",
+      "bytes": 17007
+    },
+    {
+      "path": "supabase/migrations/20260823113624_static_weekly_end_of_day_window_parity.sql",
+      "sha256": "85e03f3801ca78de5096039276291c6c3e23137dd32cea36d5058fe00754fd26",
+      "bytes": 1964
+    },
+    {
+      "path": "supabase/migrations/20260823143000_static_weekly_registered_roster_bootstrap.sql",
+      "sha256": "e126b5d8da98ba33097142646e5f82ea2c8f7dc518a1250a55d8dc5d63cda9b0",
+      "bytes": 8839
+    },
+    {
+      "path": "supabase/migrations/20260824130000_static_weekly_memory_bounded_document_authority.sql",
+      "sha256": "c08e330d8611adeb3a2bbc5d43d2b3c608f281ba55b3a85ec8a8cdabd194f5e0",
+      "bytes": 10539
+    },
+    {
+      "path": "supabase/migrations/20260824130500_static_weekly_memory_bounded_validator_and_receipt.sql",
+      "sha256": "a92d355c21e064417a947d42c9d11350204dbe3d3d021b494a8893e797dc4e2a",
+      "bytes": 36647
+    },
+    {
+      "path": "supabase/migrations/20260824131000_static_weekly_manager_snapshot_authority_source.sql",
+      "sha256": "9d8e6af42a7bc55ce4300aea93591c0cddcac3223983b8a92c92f526d6d2a230",
+      "bytes": 9247
+    },
+    {
+      "path": "supabase/migrations/20260824131500_static_weekly_compact_document_consumers.sql",
+      "sha256": "e9424e5d641b06c2b7840d1c0bc2470233a0bd72639c1744f67fe1188334b59e",
+      "bytes": 20823
+    },
+    {
+      "path": "supabase/migrations/20260824132000_static_weekly_initial_contractor_snapshot.sql",
+      "sha256": "40da636d025b0a5f5a4f8e23b6824e5a2f6a018e95b3121e9703314ecbb4a30c",
+      "bytes": 2946
+    },
+    {
+      "path": "supabase/migrations/20260824170000_static_weekly_projection_compact_snapshot.sql",
+      "sha256": "03bb41c732c73f8ac2b82f406d36b03df025e1ad72bf0f05ab1853d1d324d3fd",
+      "bytes": 5563
+    },
+    {
+      "path": "supabase/migrations/20260824213000_static_weekly_operational_truth_cutover.sql",
+      "sha256": "ba2385840aa68073b0df771994ac97eceac9257323e81542861393613d2695e9",
+      "bytes": 38454
+    },
+    {
+      "path": "supabase/migrations/20260825134500_scan_alert_runtime_authority_closure.sql",
+      "sha256": "5d3b2bef6d70a501528494fe040c81654ea8aee74513d0f9c90cabce5c47a1ca",
+      "bytes": 2238
+    },
+    {
+      "path": "supabase/migrations/20260825173000_restore_application_reader_device_identity.sql",
+      "sha256": "d5cbc80464a802d6abc201bc9dcc22ad8c024c4c19906bc7e4bd836e27c1b62d",
+      "bytes": 5502
+    },
+    {
+      "path": "supabase/migrations/20260825173500_fence_application_reader_device_credentials.sql",
+      "sha256": "c47e59dd68b836c68227a1c18be069621aa454f770d3c6d7c04a96ba085f2fa3",
+      "bytes": 1552
+    },
+    {
+      "path": "supabase/migrations/20260825174500_rebind_application_reader_release_recovery.sql",
+      "sha256": "68f082382e9d9f05664e034716851121485d95d586b36c6b0714111b314be736",
+      "bytes": 23315
+    },
+    {
+      "path": "supabase/migrations/20260826020000_preserve_offline_work_across_manager_credential_recovery.sql",
+      "sha256": "c002a6969cffb359c61250c4b41414fc29a35a3ab1b0ea021aaf7ccbf54fc868",
+      "bytes": 27998
+    },
+    {
+      "path": "supabase/migrations/20260826114516_retire_legacy_daily_schedule_writers_after_static_weekly_cutover.sql",
+      "sha256": "62329525c73705bb253fc87cd2c31c9b29ecb89a5cce14b550d4b04dce727cbf",
+      "bytes": 17049
+    },
+    {
+      "path": "supabase/migrations/20260826155000_restore_application_reader_messenger_runtime.sql",
+      "sha256": "eb8188ba7b0bfb8ff7ed310bf0697d7dc7d6af848a350d843c86b5b64e1ddd3a",
+      "bytes": 12283
+    },
+    {
+      "path": "supabase/migrations/20260826160000_restore_application_reader_employee_events_runtime.sql",
+      "sha256": "5058addb210be6f20f96646d0050cf7d928edde9e5f8bfd0f571965089666379",
+      "bytes": 8335
+    },
+    {
+      "path": "supabase/migrations/20260827010500_static_weekly_vacant_roster_slots.sql",
+      "sha256": "0486d6d3d17e505e06ba21bdd1197009cc1305f6b8b1df3114adf60d93e45f1e",
+      "bytes": 35338
+    },
+    {
+      "path": "supabase/migrations/20260827024500_static_weekly_initial_draft_roster_hydration.sql",
+      "sha256": "be0ee60af8b1f6d9fad011625098657b2e268d43a5300b25f188bb57c9a18d07",
+      "bytes": 5837
+    },
+    {
+      "path": "supabase/migrations/20260827033500_static_weekly_registered_source_dated_status.sql",
+      "sha256": "886a3aedc334ee3f9fdf681a15cd930eb07ec005f74462cf1a2dbf2040568590",
+      "bytes": 5842
+    },
+    {
+      "path": "supabase/migrations/20260827150000_disaster_recovery_global_mutation_fence.sql",
+      "sha256": "468d9ca9f2c685fa220ac88d36debd55d1258dade93bac692b06e1e9c6a19bd2",
+      "bytes": 12284
+    },
+    {
+      "path": "supabase/migrations/20260827151000_restore_application_reader_feedback_runtime.sql",
+      "sha256": "85e463dc262b0001182969db7dfd6efb2bebcdd64368c784332659b1c2c3b8c5",
+      "bytes": 11093
+    },
+    {
+      "path": "supabase/migrations/20260827152000_adopt_outlook_event_sync_authority.sql",
+      "sha256": "27ee85fc8dba1365cbdcd7143d941242d7c281a072aa8d19b4db6375bde9de52",
+      "bytes": 6602
+    },
+    {
+      "path": "supabase/migrations/20260827153000_scope_release_health_identity_projection.sql",
+      "sha256": "f821899197b375bbd1a96dfeef11034a3e1ec5313a4b387c8a91e7a8e14cbc1a",
+      "bytes": 7899
+    },
+    {
+      "path": "supabase/migrations/20260914051527_messaging_read_horizon_and_send_idempotency.sql",
+      "sha256": "923cf50c1a0f4f3e971f20e01204cd882da53d2312d95c77cba2b34302cc667f",
+      "bytes": 17156
+    },
+    {
+      "path": "supabase/migrations/20260916010000_project_native_start_into_operational_truth.sql",
+      "sha256": "1c0ea0f3e131a100baa118ee08ef422d71a927b9968a37f04cb5ff888c0dfda2",
+      "bytes": 65512
+    },
+    {
+      "path": "supabase/migrations/20260918010000_align_two_internal_absences.sql",
+      "sha256": "78ae02d5b2d3cd989361abe40b9d99066011bc2059b6d04fd4fc5f5e37949905",
+      "bytes": 9974
+    },
+    {
+      "path": "supabase/migrations/20260918011000_pause_guest_notifications_when_disabled.sql",
+      "sha256": "d9f8bef965e092cf8b17fd9c37685c67c95bd57e4bcf8ac2d9f4d0a065f7baec",
+      "bytes": 3074
+    },
+    {
+      "path": "supabase/migrations/20260918012000_event_reminder_workday_and_owner_contract.sql",
+      "sha256": "1ebd66aa0b6d4eb0212bc8e80d4dd1878a36363ec4f7e1d34a96a92a0317b2b2",
+      "bytes": 19882
+    },
+    {
+      "path": "supabase/migrations/20260920010000_event_reminder_static_weekly_authority.sql",
+      "sha256": "58e03f2e327916b53191ead3ade40ba9373b580ccc1ad4116893bc5d8ead63c4",
+      "bytes": 16456
+    },
+    {
+      "path": "supabase/migrations/20260922050000_lunch_delivery_failure_manager_alert.sql",
+      "sha256": "e5ac20bf41779c54c4b9145b5f56d10b62ef8ce850c3b6132ddc55a4f07e70f2",
+      "bytes": 13997
+    },
+    {
+      "path": "supabase/migrations/20260922070000_completed_cleaning_reminder_cycles.sql",
+      "sha256": "e288d359cfbccc7e89e8ddbd395c4bb705235f4f4a1766838436b2986f36f712",
+      "bytes": 19265
+    },
+    {
+      "path": "supabase/migrations/20260922090000_verified_visit_reminder_state.sql",
+      "sha256": "273f8786beaf5567382f08b411816cc4fc688324c480bab7da672dba9ee730e2",
+      "bytes": 43363
+    },
+    {
+      "path": "supabase/migrations/20260922163000_static_weekly_lunch_publication.sql",
+      "sha256": "738e6bf8032cbefe9643888196262305e729c13467c533138e228ffc5afc16ab",
+      "bytes": 44609
+    },
+    {
+      "path": "supabase/migrations/20260922200000_lunch_notification_producer.sql",
+      "sha256": "578017a8fdd5402d9d592b14651c89ef89a5a9023888f39f3b715edb45388145",
+      "bytes": 19650
+    },
+    {
+      "path": "supabase/migrations/20260922235500_static_weekly_existing_employee_restore.sql",
+      "sha256": "c28bbb6ec36824c9100bbb18cdc8e07d69dcb45a82e26596b59726f86c31398b",
+      "bytes": 14822
+    },
+    {
+      "path": "supabase/migrations/20260923065000_static_weekly_vacate_roster_slot.sql",
+      "sha256": "9246b744dc81004e885e788d7e2a00ec5fa7286a8d6d2a2ab79e9c97d3728834",
+      "bytes": 43196
+    },
+    {
+      "path": "supabase/migrations/20260923121151_visitor_attendance_reader.sql",
+      "sha256": "f50364935b636627a0c3691841e0b932913ae2bcd1e661c87cf6cb169bcafbe0",
+      "bytes": 14059
+    },
+    {
+      "path": "supabase/migrations/20260924022250_release_selection_and_occurrence_guards.sql",
+      "sha256": "2e98f268ed876ec16064af02c8b4daafb8c4e44835101bd99796d968e602931d",
+      "bytes": 3311
+    },
+    {
+      "path": "supabase/migrations/20260924023930_notification_receipt_and_lunch_integrity.sql",
+      "sha256": "7156b75a986f329139c8edf5b8efc257be568480ee5e9beaaac094420f5b9cbc",
+      "bytes": 14285
+    },
+    {
+      "path": "supabase/migrations/20260924032226_bind_release_selection_guard_recovery.sql",
+      "sha256": "244a0de60deae538b0c3c76d15b51bb9e983044c5466660d0d4e537d04e16ad6",
+      "bytes": 4943
+    },
+    {
+      "path": "supabase/migrations/20260924042758_static_weekly_canonical_shift_end_derivation.sql",
+      "sha256": "a07dfc4fbb29c7c762daebad7f6e12725cebc7c395bb24b3dd38085c92f46ce5",
+      "bytes": 31251
+    },
+    {
+      "path": "supabase/migrations/20260924044035_static_weekly_atomic_roster_completion.sql",
+      "sha256": "b08cd44d3e9a656bfacb6f8066bac7d27118ecae8c98566910f5e7ebc65555e0",
+      "bytes": 12797
+    },
+    {
+      "path": "supabase/migrations/20260924053507_assigned_phone_activation_transport.sql",
+      "sha256": "c53fa85013799b9b5333e7272bd664fdec059fdba56de0f5ac9e8632b8e14372",
+      "bytes": 35992
+    },
+    {
+      "path": "supabase/migrations/20260924080839_custodial_legacy_installation_observation.sql",
+      "sha256": "b10bdd8df2acdf1e35e9fe7e0fc34137f912508ab56bd326042a309d978530e3",
+      "bytes": 19542
+    },
+    {
+      "path": "supabase/migrations/20260924161004_owner_oc24_cleaning_and_inspection_boundaries.sql",
+      "sha256": "4f4c956efc50e147e30c00a840e535623f4f841ea2e3bc0fae102cd885bc93d8",
+      "bytes": 8019
+    },
+    {
+      "path": "supabase/migrations/20260924172500_oc24_manual_contractor_lunch.sql",
+      "sha256": "7b9a36d1469a2920f3a45dd19112c44f1a13bbbf0c09951c17426f42aa7eeaa5",
+      "bytes": 4932
+    },
+    {
+      "path": "supabase/migrations/20260924201258_native_provider_durable_authority.sql",
+      "sha256": "fe4f617f2531cfc941624660138bbba2c3dff983e87cb04dafe04ff58dee7538",
+      "bytes": 20335
+    },
+    {
+      "path": "supabase/migrations/20260925015905_oc24_completion_selection_normalization.sql",
+      "sha256": "769070342011d4ceb28e5dfbbfd2e436e5a98dc7d02d160ac47e2d75fa120316",
+      "bytes": 6978
+    },
+    {
+      "path": "supabase/migrations/20260925020244_oc24_bound_legacy_completion_replay.sql",
+      "sha256": "a52245120109a50240a02b33de477281c47c389a028580820cdfea4fbcb1194d",
+      "bytes": 8117
+    },
+    {
+      "path": "supabase/migrations/20260925050718_static_weekly_staffing_command_ledger.sql",
+      "sha256": "acc2e14294425d221af49f8567d6995f3bed0b3c015ffa54b76a6809e4770a24",
+      "bytes": 50764
+    },
+    {
+      "path": "supabase/migrations/20260925054802_static_weekly_staffing_atomic_acceptance.sql",
+      "sha256": "34dbeb5ac62da3f507737d189a0f4c982a5187bdb34905cb87468f1776ed2e39",
+      "bytes": 49889
+    },
+    {
+      "path": "supabase/migrations/20260925190000_gps_exact_location_authority_boundary.sql",
+      "sha256": "4a524505fa7eadf9755153a1946a8e06d91dbd8ed8196a82aa9cd6f53cffbdf4",
+      "bytes": 9770
+    }
+  ],
+  "pg": [
+    {
+      "path": "node_modules/pg",
+      "version": "8.22.0",
+      "integrity": "sha512-8wih1vVIBMxoUM2oB4soJsD9tDnDpLv4OXBJ+EJzFsvycD+lfyIreC2gGHq78f8jbLLt+bvlPTFdFZfJkOuzAA=="
+    },
+    {
+      "path": "node_modules/pg-cloudflare",
+      "version": "1.4.0",
+      "integrity": "sha512-Vo7z/6rrQYxpNRylp4Tlob2elzbh+N/MOQbxFVWCxS7oEx6jF53GTJFxK2WWpKuBRkmiin4Mt+xofFDjx09R0A=="
+    },
+    {
+      "path": "node_modules/pg-connection-string",
+      "version": "2.14.0",
+      "integrity": "sha512-XwWDGcLRGCXAR8F/AM5bG7Q+A3Wm2s6QeEjlOKZLlH3UYcguiqCWKyWXVag5TLTIjR7oOJUY8kcADaZgWPyLeg=="
+    },
+    {
+      "path": "node_modules/pg-int8",
+      "version": "1.0.1",
+      "integrity": "sha512-WCtabS6t3c8SkpDBUlb1kjOs7l66xsGdKpIPZsg4wR+B3+u9UAum2odSsF9tnvxg80h4ZxLWMy4pRjOsFIqQpw=="
+    },
+    {
+      "path": "node_modules/pg-pool",
+      "version": "3.14.0",
+      "integrity": "sha512-gKtPkFdQPU3DksooVLi9LsjZxrsBUZIpa+7aVx+LV5pNh0KzP4Zleud2po+ConrxbuXGBJ6Hfer6hdgpIBpBaw=="
+    },
+    {
+      "path": "node_modules/pg-protocol",
+      "version": "1.15.0",
+      "integrity": "sha512-cq9sECI5s0+uPUXjbz8ioyPJni6RzsRib0US67i5IoTZKw8fNeYlVE7u8F4dG7vEJJtc5wdD1K189lCCUwqWTQ=="
+    },
+    {
+      "path": "node_modules/pg-types",
+      "version": "2.2.0",
+      "integrity": "sha512-qTAAlrEsl8s4OiEQY69wDvcMIdQN6wdz5ojQiOy6YRMuynxenON0O5oCpJI6lshc6scgAY8qvJ2On/p+CXY0GA=="
+    },
+    {
+      "path": "node_modules/pgpass",
+      "version": "1.0.5",
+      "integrity": "sha512-FdW9r/jQZhSeohs1Z3sI1yxFQNFvMcnmfuj4WBMUTxOrAyLMaTcE1aAMBiTlbMNaXvBCQuVi0R7hd8udDSP7ug=="
+    },
+    {
+      "path": "node_modules/postgres-array",
+      "version": "2.0.0",
+      "integrity": "sha512-VpZrUqU5A69eQyW2c5CA1jtLecCsN2U/bD6VilrFDWq5+5UIEVO7nazS3TEcHf1zuPYO/sqGvUvW62g86RXZuA=="
+    },
+    {
+      "path": "node_modules/postgres-bytea",
+      "version": "1.0.1",
+      "integrity": "sha512-5+5HqXnsZPE65IJZSMkZtURARZelel2oXUEO8rH83VS/hxH5vv1uHquPg5wZs8yMAfdv971IU+kcPUczi7NVBQ=="
+    },
+    {
+      "path": "node_modules/postgres-date",
+      "version": "1.0.7",
+      "integrity": "sha512-suDmjLVQg78nMK2UZ454hAG+OAW+HQPZ6n++TNDUX+L0+uUlLywnoxJKDou51Zm+zTCjrCl0Nq6J9C5hP9vK/Q=="
+    },
+    {
+      "path": "node_modules/postgres-interval",
+      "version": "1.2.0",
+      "integrity": "sha512-9ZhXKM/rw350N1ovuWHbGxnGh/SNJ4cnxHiM0rxE4VN41wsg8P8zWn9hv/buK00RP4WvlOyr/RBDiptyxVbkZQ=="
+    },
+    {
+      "path": "node_modules/split2",
+      "version": "4.2.0",
+      "integrity": "sha512-UcjcJOWknrNkF6PLX83qcHM6KHgVKNkV62Y8a5uYDVv9ydGQVwAHMKqHdJje1VTWpljG0WYpCDhrCdAOYH4TWg=="
+    },
+    {
+      "path": "node_modules/xtend",
+      "version": "4.0.2",
+      "integrity": "sha512-LKYU1iAXJXUgAXn9URjiu+MWhyUXHsvfp7mcuYm9dSUKK0/CjtrUwFAxD82/mCWbtLsGjFIad0wIsod4zrTAEQ=="
+    }
+  ]
+}

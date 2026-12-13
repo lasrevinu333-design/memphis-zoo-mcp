@@ -10,7 +10,23 @@ const bytes = readFileSync(new URL('./scheduler-repair-proof-source.json', impor
 assert.equal(digest(bytes), '59eb25b8f09f052d79696a719a8cbdcffe9c0e77698d6b84c7427d4b93cb9da8');
 const repairs = JSON.parse(bytes);
 
+// Keep the previous, independently hashed Scheduler proof intact.
+// The current gate also verifies the invocation, disk guard and runner files.
+const foundation='scripts/fixtures/current-foundation-source-successor.mjs';
+function precedingFoundation(path,source) {
+ if(path!==foundation||digest(source)!=='64e18be46b24ef9cd9e16de02db948805bdf3cf26604c09169f60e5c405e648b')return source;
+ const start=source.indexOf('// Verify the real invocation and its selector');
+ const end=source.indexOf('export function restoreCurrentFoundationProof(source){',start);
+ assert.ok(start>0&&end>start);
+ const original=(source.slice(0,start)+source.slice(end))
+  .replace(' source=originalCanonicalInvocation(source);\n','')
+  .replace("return originalCanonicalInvocation(source).replace(added,'');","return source.replace(added,'');");
+ assert.equal(digest(original),repairs[path].current);
+ return original;
+}
+
 export function restoreSchedulerRepairSource(path, source) {
+ source=precedingFoundation(path,source);
  const input = repairs[path];
  if (!input || digest(source) !== input.current) return source;
  const lines = source.match(/[^\n]*\n|[^\n]+$/g) || [];
@@ -23,7 +39,8 @@ export function restoreSchedulerRepairSource(path, source) {
 export function verifySchedulerRepairProofSources(root) {
  for (const [path, input] of Object.entries(repairs)) {
   const source = readFileSync(resolve(root, path), 'utf8');
-  assert.equal(digest(source), input.current, 'current Scheduler proof input: ' + path);
+  if(path===foundation)assert.equal(digest(source),'64e18be46b24ef9cd9e16de02db948805bdf3cf26604c09169f60e5c405e648b');
+  assert.equal(digest(precedingFoundation(path,source)), input.current, 'current Scheduler proof input: ' + path);
   assert.equal(digest(restoreSchedulerRepairSource(path, source)), input.previous);
  }
 }

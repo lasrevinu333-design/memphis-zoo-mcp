@@ -23,7 +23,26 @@ function restoreBeforeHandoutPackages(source, currentWorkflowDigest) {
  }
  return source;
 }
+// Verify the real invocation and its selector before checking the predecessor.
+// The older workflow proof remains exact, including the SQL command and limits.
+function originalCanonicalInvocation(source) {
+ assert.equal(sha(source),'8a134fc6bd5595bba45e3bd110323fe0e0e1eb5847412cbffd4accad478203bf','Unknown Scheduler gate');
+ const pins = [['scripts/sealed-canonical304-source-fixture-tests.mjs', '582194e7a49b38920e5af4570d69f87d1866b30ed4c22e205b338db8e8490400'],
+  ['scripts/run-scheduler-canonical304-fixture.mjs', '71a5c4f46637f5028c93918a9111fdf3258c390a13a1086c8f0525ad4d06cdd3'],
+  ['scripts/fixtures/sealed-canonical304-source-fixture.mjs', '5fe9589dc111431e759970a90fb5737266cfbb4ed23fdea7a79fcae1169dc34b']];
+ for (const [file,digest] of pins) {
+  assert.equal(sha(readFileSync(new URL('../../'+file,import.meta.url))),digest,file);
+ }
+ const exact='          node scripts/sealed-canonical304-source-fixture-tests.mjs\n          node --max-old-space-size=384 scripts/run-scheduler-canonical304-fixture.mjs --out "$RUNNER_TEMP/approved-manual-activation-sql"';
+ assert.equal(source.split(exact).length,2);
+ const disk="          ci_sql_parent=\"/mnt/custodial-sql-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}\"\n          test ! -e \"$ci_sql_parent\" && test ! -L \"$ci_sql_parent\" || exit 1\n          stat -c 'CI_SQL_PATH=%n device=%d mount=%m' /mnt /\n          findmnt --json --output TARGET,SOURCE,FSTYPE,MAJ:MIN\n          lsblk --json --output NAME,TYPE,FSTYPE,SIZE,MOUNTPOINTS\n          if [ \"$(stat -c %d /mnt)\" = \"$(stat -c %d /)\" ]; then\n            printf '%s\\n' '::error::Foundation database qualification requires an existing secondary disk. This runner exposes /mnt on its root disk; the guarded local fixture remains available. No root-disk or tmpfs fallback is permitted.' >&2\n            exit 1\n          fi\n          sudo install -d -m 0700 -o \"$(id -u)\" -g \"$(id -g)\" \"$ci_sql_parent\"\n          # Source-only fixtures also use Node's default temporary directory.\n          test \"$(realpath -e \"$ci_sql_parent\")\" = \"$ci_sql_parent\"\n          test \"$(stat -c '%d:%u:%a' \"$ci_sql_parent\")\" = \"$(stat -c %d /mnt):$(id -u):700\"\n          export TMPDIR=\"$ci_sql_parent\"\n";
+ assert.equal(source.split(disk).length,2);
+ const original=source.replace(disk,"").replace(exact,'          node --max-old-space-size=384 scripts/sealed-repair-canonical-database-tests.mjs --out "$RUNNER_TEMP/approved-manual-activation-sql"');
+ assert.equal(sha(original),'f83ed40dd48a3e41667ec8efe5a464ede232b9e6ed2d6c156e830690d53105ca');
+ return original;
+}
 export function restoreCurrentFoundationProof(source){
+ source=originalCanonicalInvocation(source);
  source = restoreBeforeHandoutPackages(source, 'f83ed40dd48a3e41667ec8efe5a464ede232b9e6ed2d6c156e830690d53105ca');
  assert.equal(sha(source),'50ff473e92806741673452014374bfc4b84623ae03dcb09e25d8e3417e7ff774');
  for(const[from,to]of [
@@ -37,7 +56,7 @@ export function currentFoundationReviewedRegressionView(source){
  // The added current suites are executed and hash-bound above. This one view
  // keeps today's seven input pins for the older dedicated-step mutation tests.
  restoreCurrentFoundationProof(source);assert.equal(source.split(added).length,2);
- return source.replace(added,'');
+ return originalCanonicalInvocation(source).replace(added,'');
 }
 export function restoreCurrentRepairWorkflowProof(source){
  source = restoreBeforeHandoutPackages(source, 'ded687e407478a3d95942f6bf7d14159d7862845746bf6576d54b324f2fa7bae');

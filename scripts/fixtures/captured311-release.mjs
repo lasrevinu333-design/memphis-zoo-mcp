@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {readFileSync,writeFileSync,mkdirSync,existsSync} from 'node:fs';
+import {readFileSync,writeFileSync,mkdirSync,existsSync,realpathSync,lstatSync} from 'node:fs';
 import {resolve,dirname} from 'node:path';
 import {createHash} from 'node:crypto';
 import {withCurrentMigrationSourceFixture} from './current-migration-source-fixtures.mjs';
@@ -10,7 +10,10 @@ export function withCaptured311ReleaseFixture(checkout,run){
  return withCurrentMigrationSourceFixture(checkout,311,async root=>{
   const retain=(file,sha256,original=file)=>{
    assert.match(file,/^release\/(?:[A-Za-z0-9_-]+\/)?[A-Za-z0-9_.-]+$/);
-   const bytes=readFileSync(resolve(checkout,original));
+   const source=resolve(checkout,original);
+   assert.equal(realpathSync(source),source);
+   assert.ok(lstatSync(source).isFile());
+   const bytes=readFileSync(source);
    assert.equal(createHash('sha256').update(bytes).digest('hex'),sha256);
    const target=resolve(root,file);
    if(existsSync(target))assert.deepEqual(readFileSync(target),bytes);
