@@ -5714,12 +5714,12 @@
       {
         "path": "scripts/gps-map-lane-history-tests.mjs",
         "mode": "100644",
-        "object_id": "8b8a75a1b119fe87dd5063cec5c85ca4a385fecd"
+        "object_id": "1f06210b151d88e1aa951bd8d1b69083687d2a6b"
       },
       {
         "path": "scripts/gps-native-history-source-tests.mjs",
         "mode": "100644",
-        "object_id": "6ff8192b5a2318dd575fe1d082699745cc547908"
+        "object_id": "e1aeb4f282c834b32cd0d958eefff6beea53d965"
       },
       {
         "path": "scripts/hash-backup-directory.mjs",
@@ -6249,7 +6249,7 @@
       {
         "path": "scripts/messaging-incremental-sync-tests.mjs",
         "mode": "100644",
-        "object_id": "7fc2ecf230c6e514d2d4cd515a9594b934ae16b3"
+        "object_id": "555ecbf9714be21603e3b5ec64f7caef8e33d83c"
       },
       {
         "path": "scripts/messaging-manager-authority-tests.mjs",
@@ -9224,7 +9224,7 @@
       {
         "path": "scripts/work-session-gps-order-source-tests.mjs",
         "mode": "100644",
-        "object_id": "cdea2c808d0429ef4b5d4c4dd215d6876b9d2695"
+        "object_id": "71f2605a6ac20a9eb1a365ccb5cdc6c22281463d"
       },
       {
         "path": "sql/2026-05-29_primate_pavillion_daily_nfc_postcheck.sql",
@@ -9899,7 +9899,7 @@
       {
         "path": "src/gps-map-history.js",
         "mode": "100644",
-        "object_id": "5521c9a2099c65255cf1bd32d9b5fcd1e4d72fe9"
+        "object_id": "d290be6c664d720f62628544ac822e7709997ca5"
       },
       {
         "path": "src/held-event-correction-canonical-adapter.js",
@@ -9909,7 +9909,7 @@
       {
         "path": "src/index.js",
         "mode": "100644",
-        "object_id": "aff938016481326b97043d2842f92479e44ddea6"
+        "object_id": "9a8f94d60fcfe573eea1e5f78fd18bd7197a998f"
       },
       {
         "path": "src/integrated-backend-authority-release-evidence.js",
@@ -10064,7 +10064,7 @@
       {
         "path": "src/messaging-api.js",
         "mode": "100644",
-        "object_id": "f79f2c9e036574f061edbbd70561902d1c634585"
+        "object_id": "61be4b4cbaa3b0638ec0ca9ab45a8b3974732964"
       },
       {
         "path": "src/messaging-original-outcome.js",
