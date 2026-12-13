@@ -2015,7 +2015,7 @@
       {
         "path": "scripts/phone-production-readiness-contract-tests.mjs",
         "mode": "100644",
-        "object_id": "ce5af1db8555a4ef7fa5e7ad915c5df8477ba49b"
+        "object_id": "fb46decacba5485f69a7115e037a3f72575e0164"
       },
       {
         "path": "scripts/phone-production-readiness-tests.mjs",
@@ -2025,7 +2025,7 @@
       {
         "path": "scripts/phone-production-readiness.mjs",
         "mode": "100644",
-        "object_id": "e35c870c580bf016e57ec927591381c5443a3088"
+        "object_id": "d90e38ba903ab1ce74d186c2e5f54f454c03d466"
       },
       {
         "path": "scripts/prepare-isolated-restore-target.mjs",
