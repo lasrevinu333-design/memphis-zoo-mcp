@@ -2015,17 +2015,17 @@
       {
         "path": "scripts/phone-production-readiness-contract-tests.mjs",
         "mode": "100644",
-        "object_id": "aade8bbbfe3ecd0265cd90ac794481c5e246e521"
+        "object_id": "ce5af1db8555a4ef7fa5e7ad915c5df8477ba49b"
       },
       {
         "path": "scripts/phone-production-readiness-tests.mjs",
         "mode": "100644",
-        "object_id": "c0bbbf8f0d278588d0efb3b59649868d973fa57c"
+        "object_id": "5edee073f5f7037f77de925b755d0e0ac25aa892"
       },
       {
         "path": "scripts/phone-production-readiness.mjs",
         "mode": "100644",
-        "object_id": "d208d568ec25ac4a177fed6935a600b299f680ac"
+        "object_id": "e35c870c580bf016e57ec927591381c5443a3088"
       },
       {
         "path": "scripts/prepare-isolated-restore-target.mjs",
