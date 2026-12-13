@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {dirname,resolve} from 'node:path';
-import {lstatSync,mkdtempSync,readdirSync,writeFileSync} from 'node:fs';
+import {readFileSync,lstatSync,mkdtempSync,readdirSync,writeFileSync} from 'node:fs';
 import {validateOwnedDiskParent} from './ci-fresh-owned-disk.mjs';
 import {exportCiFreshOnlyFailureEvidence} from './ci-fresh-only-replay.mjs';
 import {withSealedCanonical304SourceFixture} from './fixtures/sealed-canonical304-source-fixture.mjs';
@@ -26,7 +26,25 @@ await withSealedCanonical304SourceFixture(root,async(fixture,receipt)=>{
  console.log(JSON.stringify({status:'EXACT_HISTORICAL304_SOURCE_SELECTED',...receipt,SQL_executed:false}));
  const result=await withCanonical304KernelResourceDriver(fixture,async(driver,proof)=>{
   console.log(JSON.stringify(proof));
-  return spawnSync(process.execPath,[...process.execArgv,driver,'--out',out],
+  // On the dedicated four-vCPU Foundation runner, keep the fixture client
+  // on two distinct cores. PostgreSQL keeps its original Docker limits.
+  const command=[process.execPath,...process.execArgv,driver,'--out',out];
+  if(process.env.GITHUB_ACTIONS==='true' && process.env.GITHUB_EVENT_NAME==='push'
+      && process.env.GITHUB_REPOSITORY==='lasrevinu333-design/memphis-zoo-mcp'
+      && process.env.GITHUB_REF==='refs/heads/codex/custodial-429-rehearsal-preparation'
+      && process.env.GITHUB_RUN_ATTEMPT==='1'){
+   assert.equal(process.env.RUNNER_NAME,'custodial-foundation-zorin','Unexpected Foundation runner');
+   const siblings=cpu=>readFileSync('/sys/devices/system/cpu/cpu'+cpu+'/topology/thread_siblings_list','utf8').trim();
+   assert.notEqual(siblings(0),siblings(2),'Distinct cores required');
+   const placement=spawnSync('/usr/bin/taskset',['-c','0,2',process.execPath,'-p',
+    "require('node:fs').readFileSync('/proc/self/status','utf8').match(/^Cpus_allowed_list:\\s*(.+)$/m)[1]"],
+    {encoding:'utf8',timeout:5000});
+   assert.ok(!placement.error && !placement.signal && placement.status===0 && placement.stdout.trim()==='0,2',
+    'Actual CPU placement must be verified before the historical fixture starts');
+   command.unshift('/usr/bin/taskset','-c','0,2');
+   console.log(JSON.stringify({fixture:'canonical304',client_cpus:[0,2]}));
+  }
+  return spawnSync(command[0],command.slice(1),
    {cwd:fixture,env:{...process.env,TMPDIR:diskTmp},stdio:'inherit'});
  });
  if(result.error||result.signal||result.status!==0){
