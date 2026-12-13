@@ -117,6 +117,10 @@ jobs:
           fi
           command -v bwrap
           sudo install -d -m 0700 -o "$(id -u)" -g "$(id -g)" "$ci_sql_parent"
+          # Source-only fixtures also use Node's default temporary directory.
+          test "$(realpath -e "$ci_sql_parent")" = "$ci_sql_parent"
+          test "$(stat -c '%d:%u:%a' "$ci_sql_parent")" = "$(stat -c %d /mnt):$(id -u):700"
+          export TMPDIR="$ci_sql_parent"
           npm run --silent test:ci-workflows
           npm run --silent test:auth
           npm run --silent test:backup-source-binding
@@ -266,6 +270,10 @@ jobs:
           fi
           command -v bwrap
           sudo install -d -m 0700 -o "$(id -u)" -g "$(id -g)" "$ci_sql_parent"
+          # Source-only fixtures also use Node's default temporary directory.
+          test "$(realpath -e "$ci_sql_parent")" = "$ci_sql_parent"
+          test "$(stat -c '%d:%u:%a' "$ci_sql_parent")" = "$(stat -c %d /mnt):$(id -u):700"
+          export TMPDIR="$ci_sql_parent"
           # This starts only disposable worker-owned PostgreSQL containers and
           # includes the real independent-session concurrency/restart suite.
           TMPDIR="$ci_sql_parent" node scripts/run-sealed-legacy-scheduler-database-tests.mjs

@@ -1,4 +1,4 @@
-import {restoreUnifiedBackupWorkflow,beforeRecoveryFoundationRoute,recoveryFoundationSha} from './fixtures/unified-backup-ci-source-successor.mjs';
+import {restoreUnifiedBackupWorkflow,beforeRecoveryFoundationRoute,recoveryFoundationSha,beforeFoundationTemp,foundationTempSha} from './fixtures/unified-backup-ci-source-successor.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -64,7 +64,8 @@ test('changed job dependencies, missing checks or altered budgets cannot masquer
 
 test('recovery branch checks run only on the approved push path and require a second disk in each job',()=>{
  const name='foundation-security-gate.yml';
- const text=readFileSync(new URL('../.github/workflows/'+name,import.meta.url),'utf8');
+ const raw=readFileSync(new URL('../.github/workflows/'+name,import.meta.url),'utf8');
+ const text=beforeFoundationTemp(raw,name);
  assert.equal(createHash('sha256').update(text).digest('hex'),recoveryFoundationSha);
  const earlier=beforeRecoveryFoundationRoute(text,name);
  assert.notEqual(earlier,text);
@@ -85,4 +86,34 @@ test('recovery branch checks run only on the approved push path and require a se
    assert.notEqual(altered,text);
    assert.equal(beforeRecoveryFoundationRoute(altered,name),altered);
  }
+});
+
+test('both CI phases place implicit source fixtures under the checked private secondary volume',()=>{
+ const name='foundation-security-gate.yml';
+ const text=readFileSync(new URL('../.github/workflows/'+name,import.meta.url),'utf8');
+ assert.equal(createHash('sha256').update(text).digest('hex'),foundationTempSha);
+ const old=beforeFoundationTemp(text,name);
+ assert.equal(createHash('sha256').update(old).digest('hex'),recoveryFoundationSha);
+ assert.equal(beforeRecoveryFoundationRoute(text,name),beforeRecoveryFoundationRoute(old,name));
+ const priorJobs=jobs(old);
+ for(const [key,block] of Object.entries(jobs(text))){
+   const lines=block.split('\n');
+   const start=lines.findIndex(s=>s.includes('sudo install -d -m 0700'));
+   const step=lines.indexOf('          export TMPDIR="$ci_sql_parent"');
+   assert.ok(start>0 && step===start+4);
+   assert.equal(lines.filter(s=>s.includes('export TMPDIR=')).length,1);
+   assert.ok(lines[step-2].includes('realpath -e "$ci_sql_parent"'));
+   assert.ok(lines[step-1].includes('$(stat -c %d /mnt):$(id -u):700'));
+   assert.ok(block.indexOf('existing secondary disk')<block.indexOf('sudo install'));
+   assert.ok(block.indexOf('export TMPDIR=')<block.indexOf(key==='validate'?'npm run --silent test:ci-workflows':'TMPDIR="$ci_sql_parent" node'));
+   lines.splice(start+1,4);
+   assert.equal(lines.join('\n'),priorJobs[key]);
+ }
+ for(const value of ['export TMPDIR=','realpath -e','$(id -u):700','test ! -e "$ci_sql_parent"','needs: validate']){
+   const mutated=text.replace(value,'changed');
+   assert.notEqual(mutated,text);
+   assert.equal(beforeFoundationTemp(mutated,name),mutated);
+   assert.equal(beforeRecoveryFoundationRoute(mutated,name),mutated);
+ }
+ assert.equal(beforeFoundationTemp(text,'other.yml'),text);
 });

@@ -27,7 +27,23 @@ const securityWorkflowPins = {
 // Preserve both job bodies, command order and the independent secondary-disk
 // check. Reconstruct the prior routing only for this exact reviewed file.
 export const recoveryFoundationSha='c557fe7ab889074d4bb18d50874c939cbaded2cbeb8ebae727cd50420e9e1c48';
+// The secondary disk check, private directory creation and all original
+// commands must remain byte-exact. Reconstruct only the known predecessor.
+export const foundationTempSha='50ee720f88f0924b9d3ed933748063e4a33b35cf926da444dca67edb3aa7b0f6';
+export function beforeFoundationTemp(source,name) {
+  if (name !== 'foundation-security-gate.yml' || sha(source) !== foundationTempSha) return source;
+  const added = `          # Source-only fixtures also use Node's default temporary directory.
+          test "$(realpath -e "$ci_sql_parent")" = "$ci_sql_parent"
+          test "$(stat -c '%d:%u:%a' "$ci_sql_parent")" = "$(stat -c %d /mnt):$(id -u):700"
+          export TMPDIR="$ci_sql_parent"
+`;
+  assert.equal(source.split(added).length,3);
+  const old = source.replaceAll(added,'');
+  assert.equal(sha(old),recoveryFoundationSha);
+  return old;
+}
 export function beforeRecoveryFoundationRoute(source,name) {
+  source = beforeFoundationTemp(source,name);
   if (name !== 'foundation-security-gate.yml' || sha(source) !== recoveryFoundationSha) return source;
   const route = "(github.ref == 'refs/heads/codex/mod-full-name-20261114' || (github.repository == 'lasrevinu333-design/memphis-zoo-mcp' && github.repository_id == '1211694350' && github.actor_id == '274282025' && github.triggering_actor == github.actor && github.run_attempt == '1' && github.ref == 'refs/heads/codex/custodial-429-rehearsal-preparation'))";
   assert.equal(source.split(route).length, 3);
