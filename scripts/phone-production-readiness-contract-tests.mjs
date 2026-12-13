@@ -116,6 +116,18 @@ for (const patch of [
 ]) {
   assert.equal(evaluatePhoneReadiness([{ ...ready, ...patch }], options).ok, false, JSON.stringify(patch));
 }
+assert.match(PHONE_READINESS_QUERY, /isfinite\(expires_at\) and expires_at>now\(\)/);
+assert.match(PHONE_READINESS_QUERY, /not \(coalesce\(metadata_json,'\{\}'::jsonb\) \? 'retained_original_enrollment'\)/);
+assert.match(PHONE_READINESS_QUERY, /employee\.active and employee\.employee_code/);
+assert.equal(evaluatePhoneReadiness([{ ...ready, device_id: 'KIOSK_01' }], options).ok, false);
+for (const [maxStaleMinutes, limit] of [[15, 5], [3, 3]]) {
+  for (const extra of [0, 1]) {
+    const sync_updated_at = new Date(nowMs - limit * 60000 - extra);
+    const check = evaluatePhoneReadiness([{ ...ready, sync_updated_at }], { ...options, maxStaleMinutes });
+    assert.equal(check.ok, extra === 0);
+    assert.equal(check.max_queue_stale_minutes, limit);
+  }
+}
 const duplicates = evaluatePhoneReadiness([ready, { ...ready }], options);
 assert.equal(duplicates.ok, false);
 assert.equal(duplicates.ready_device_count, 0);

@@ -26,13 +26,15 @@ with expected(device_id) as (
 ), valid_credentials as (
   select device_id, credential_id, confirmed_at, last_used_at
   from public.device_auth_credentials
-  where confirmed_at <= now() and revoked_at is null and (expires_at is null or expires_at > now())
+  where isfinite(confirmed_at) and confirmed_at<=now() and revoked_at is null
+    and isfinite(expires_at) and expires_at>now()
+    and not (coalesce(metadata_json,'{}'::jsonb) ? 'retained_original_enrollment')
 )
 select
   e.device_id,
   d.id as device_pk,
   d.active,
-  d.assigned_employee_id,
+  employee.id as assigned_employee_id,
   d.assignment_epoch,
   d.last_seen_at,
   s.frontend_version,
@@ -74,6 +76,9 @@ select
      and n.assignment_epoch=d.assignment_epoch and n.acknowledged_at>=c.confirmed_at) as last_notification_ack_at
 from expected e
 left join public.devices d on d.device_id=e.device_id
+-- Use the employee eligibility rules of the native device transport.
+left join public.employees employee on employee.id=d.assigned_employee_id
+  and employee.active and employee.employee_code ~* '^EMP[0-9]+$'
 left join public.device_sync_status s on s.device_id=d.id
 -- The current transport writes attested receipts, not the legacy delivery
 -- timestamp. Pair the two actions on one record before choosing a delivery.
@@ -216,6 +221,9 @@ export function evaluatePhoneReadiness(rows, {
 } = {}) {
   if (!expectedRelease) throw new Error("expectedRelease is required");
   const freshnessCutoff = nowMs - maxStaleMinutes * 60_000;
+  // The manager phone-assignment reader expires pending-work counts in five minutes.
+  const queueMinutes = Math.min(5, maxStaleMinutes);
+  const queueCutoff = nowMs - queueMinutes * 60_000;
   const activityCutoff = nowMs - activityWindowHours * 60 * 60_000;
   const ids = new Set(), duplicates = new Set();
   for (const { device_id } of rows) {
@@ -224,12 +232,12 @@ export function evaluatePhoneReadiness(rows, {
   }
   const devices = rows.map((row) => {
     const gaps = [];
-    if (!row.device_id || duplicates.has(row.device_id)) gaps.push("expected device identifier is missing or duplicated");
+    if (!DEFAULT_EXPECTED_DEVICE_IDS.includes(row.device_id) || duplicates.has(row.device_id)) gaps.push("employee kiosk identifier is unknown or duplicated");
     if (!row.device_pk) gaps.push("device record is missing");
     if (row.active !== true) gaps.push("device is not active");
-    if (!row.assigned_employee_id) gaps.push("employee assignment is missing");
+    if (!row.assigned_employee_id) gaps.push("active employee assignment is missing");
     if (!recent(row.last_seen_at, freshnessCutoff, nowMs)) gaps.push(`device heartbeat is older than ${maxStaleMinutes} minutes`);
-    if (!recent(row.sync_updated_at, freshnessCutoff, nowMs)) gaps.push(`sync status is older than ${maxStaleMinutes} minutes`);
+    if (!recent(row.sync_updated_at, queueCutoff, nowMs)) gaps.push(`sync status is older than ${queueMinutes} minutes`);
     if (row.frontend_version !== expectedRelease) gaps.push(`frontend is ${row.frontend_version || "missing"}; expected ${expectedRelease}`);
     if (row.queue_count !== 0) gaps.push(`offline queue contains ${row.queue_count ?? "unknown"} item(s)`);
     if (row.retry_count !== 0 || row.queue_detail_empty !== true) gaps.push("offline queue details do not confirm an empty queue");
@@ -280,6 +288,7 @@ export function evaluatePhoneReadiness(rows, {
     evaluated_at: new Date(nowMs).toISOString(),
     expected_release: expectedRelease,
     max_stale_minutes: maxStaleMinutes,
+    max_queue_stale_minutes: queueMinutes,
     activity_window_hours: activityWindowHours,
     ready_device_count: devices.filter((device) => device.automated_ready).length,
     expected_device_count: devices.length,
