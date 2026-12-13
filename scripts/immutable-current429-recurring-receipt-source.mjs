@@ -25,7 +25,7 @@ const originalDefinitionHash='d2e502ffaa6767d8bd0f51e64e1998f2fecfa078a4c55538ec
 const sha=value=>createHash('sha256').update(value).digest('hex');
 
 function readInstalledSource() {
-  const source=readFileSync(installedSource,'utf8');
+  const source=readFileSync(installedSource);
   assert.equal(sha(source),'10238c293dda15a52321fa670f3763dd772ab6d976665cf306f737c613696b6d');
   return source;
 }
@@ -116,7 +116,9 @@ function bindFinishedRows(sql) {
 
 export function compileCurrent429RecurringReceiptSource() {
   const program=loadImmutableCurrentPostgresSource();
-  const source=readInstalledSource();
+  const installedBytes=readInstalledSource();
+  const source=installedBytes.toString('utf8');
+  assert.ok(installedBytes.equals(Buffer.from(source,'utf8')));
   const marker=`CREATE FUNCTION ${recurringReceiptIdentity}\n`;
   assert.equal(source.split(marker).length,2);
   assert.ok(source.includes(`CREATE CONSTRAINT TRIGGER ${trigger}\n AFTER INSERT ON ${qualifiedTable} DEFERRABLE INITIALLY DEFERRED\n FOR EACH ROW EXECUTE FUNCTION ${recurringReceiptIdentity};`));
@@ -199,7 +201,8 @@ export function compileCurrent429RecurringReceiptSource() {
   const assertCurrent=function() {
     assert.equal(arguments.length,0);
     checkProgram();
-    assert.equal(sha(readInstalledSource()),sha(source));
+    // Reopen and check the pinned digest on every call, then compare the actual bytes.
+    assert.ok(readInstalledSource().equals(installedBytes));
   };
   return Object.freeze({...program,recipes:Object.freeze([...program.recipes,recipe]),statements:Object.freeze(statements),assertCurrent});
 }
