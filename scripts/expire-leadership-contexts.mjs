@@ -9,6 +9,8 @@ const main='refs/heads/main';
 const locks=['memphis-zoo-production-restore','memphis-zoo-release-migration-plan',
   'memphis-zoo-application-mutation-admission','memphis-zoo-application-mutation-fence'];
 const batchLimit=10000;
+const maxBatches=60;
+const workBudgetMs=180_000;
 export function checkOrigin(env) {
   assert.equal(env.GITHUB_REPOSITORY,repository);
   assert.equal(env.GITHUB_REF,main);
@@ -50,7 +52,9 @@ export const expireSql=`
 
 export async function expire(client) {
   let removed=0;
-  for(let i=0;i<6;i++) {
+  const started=performance.now();
+  for(let i=0;i<maxBatches;i++) {
+    if(performance.now()-started>=workBudgetMs)return {removed,state:'time-budget'};
     await client.query('begin');
     try {
       await client.query("set local search_path=pg_catalog; set local lock_timeout='1s'; set local statement_timeout='12s'; set local idle_in_transaction_session_timeout='15s'");

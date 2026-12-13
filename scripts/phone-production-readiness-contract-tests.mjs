@@ -19,7 +19,7 @@ assert.doesNotMatch(PHONE_READINESS_QUERY, /coalesce\(se\.result,''\) not ilike 
 
 assert.match(PHONE_READINESS_QUERY, /order by coalesce\(p\.observed_at,p\.evaluated_at\) desc[\s\S]*?limit 1/i,
   "readiness must classify the newest proximity row rather than find an older favorable row");
-assert.match(PHONE_READINESS_QUERY, /case when latest\.result='near' and latest\.authoritative and latest\.authority_scope='surveyed_location_radius' then latest\.observed_at end/i);
+assert.match(PHONE_READINESS_QUERY, /case when latest\.result='near' and latest\.authoritative and latest\.authority_scope='surveyed_location_radius'[\s\S]+?then latest\.observed_at end/i);
 assert.doesNotMatch(PHONE_READINESS_QUERY, /latest\.result in \('near','ok'\)/i,
   "readiness must accept only the canonical proximity success result");
 assert.doesNotMatch(PHONE_READINESS_QUERY, /max\(p\.evaluated_at\)/i,
@@ -36,6 +36,7 @@ const ready = {
   frontend_version: "release-under-test",
   queue_count: 0,
   retry_count: 0,
+  queue_detail_empty: true,
   last_error: null,
   active_credentials: 1,
   active_push_registrations: 1,
@@ -85,13 +86,56 @@ assert.match(PHONE_READINESS_QUERY, /a\.device_id=c\.device_id and a\.credential
 assert.match(PHONE_READINESS_QUERY, /a\.success and a\.created_at <= c\.last_used_at/i);
 assert.match(PHONE_READINESS_QUERY, /a\.event_type in \('device_credential_confirmed','custodial_enrollment_operation_confirmed'\)/i);
 for (const field of ["last_seen_at", "sync_updated_at", "last_successful_auth_at",
-  "last_scan_at", "last_proximity_at", "last_notification_ack_at", "last_push_delivery_at"]) {
+  "last_scan_start_at", "last_scan_at", "last_proximity_at", "last_notification_ack_at", "last_push_delivery_at"]) {
   for (const value of [null, "invalid", new Date(nowMs - 86400001), new Date(nowMs + 1)]) {
     const result = evaluatePhoneReadiness([{ ...ready, [field]: value }], options);
     assert.equal(result.ok, false, field);
     assert.equal(result.devices[0].gaps.length, 1, field);
   }
 }
+
+assert.doesNotMatch(PHONE_READINESS_QUERY, /max\((start|finish)_event\.scanned_at\)/);
+assert.match(PHONE_READINESS_QUERY, /order by finish_event\.scanned_at desc,start_event\.scanned_at desc,context\.context_id\s+limit 1/);
+assert.match(PHONE_READINESS_QUERY, /start_evidence\.session_id=reconciliation\.session_id/);
+assert.match(PHONE_READINESS_QUERY, /finish_evidence\.session_id=reconciliation\.session_id/);
+assert.match(PHONE_READINESS_QUERY, /completed_session\.employee_id=context\.employee_id/);
+assert.match(PHONE_READINESS_QUERY, /finish_event\.location_id=context\.location_id/);
+assert.match(PHONE_READINESS_QUERY, /latest\.original_employee=d\.assigned_employee_id::text and latest\.original_epoch=d\.assignment_epoch::text/);
+assert.match(PHONE_READINESS_QUERY, /a\.client_session_id=latest\.session_uuid and a\.location_id=latest\.location_id/);
+assert.doesNotMatch(PHONE_READINESS_QUERY, /coalesce\(p\.observed_at,p\.evaluated_at\) as observed_at/);
+assert.match(PHONE_READINESS_QUERY, /c\.credential_id=n\.credential_id/);
+assert.match(PHONE_READINESS_QUERY, /s\.oldest_item_at is null and s\.queue_authority_groups='\[\]'::jsonb/);
+
+for (const patch of [
+  { last_scan_start_at: ready.last_scan_at },
+  { last_scan_start_at: new Date(Date.parse(ready.last_scan_at) + 1) },
+  { queue_count: false }, { queue_count: '' }, { queue_count: null },
+  { retry_count: 3 }, { retry_count: undefined }, { queue_detail_empty: false },
+  { queue_detail_empty: null }, { active_credentials: 'unknown' }, { active_push_registrations: true },
+  { device_id: '' }, { last_seen_at: [ready.last_seen_at] },
+]) {
+  assert.equal(evaluatePhoneReadiness([{ ...ready, ...patch }], options).ok, false, JSON.stringify(patch));
+}
+assert.match(PHONE_READINESS_QUERY, /isfinite\(expires_at\) and expires_at>now\(\)/);
+assert.match(PHONE_READINESS_QUERY, /not \(coalesce\(metadata_json,'\{\}'::jsonb\) \? 'retained_original_enrollment'\)/);
+assert.match(PHONE_READINESS_QUERY, /employee\.active and employee\.employee_code/);
+assert.equal(evaluatePhoneReadiness([{ ...ready, device_id: 'KIOSK_01' }], options).ok, false);
+for (const [maxStaleMinutes, limit] of [[15, 5], [3, 3]]) {
+  for (const extra of [0, 1]) {
+    const sync_updated_at = new Date(nowMs - limit * 60000 - extra);
+    const check = evaluatePhoneReadiness([{ ...ready, sync_updated_at }], { ...options, maxStaleMinutes });
+    assert.equal(check.ok, extra === 0);
+    assert.equal(check.max_queue_stale_minutes, limit);
+  }
+}
+const duplicates = evaluatePhoneReadiness([ready, { ...ready }], options);
+assert.equal(duplicates.ok, false);
+assert.equal(duplicates.ready_device_count, 0);
+const inverted = { ...native, native_displayed_at: new Date(Date.parse(native.native_received_at) - 1) };
+assert.equal(evaluatePhoneReadiness([inverted], options).ok, false);
+const redacted = evaluatePhoneReadiness([{ ...ready, last_error: "private detail" }], options);
+assert.equal(redacted.ok, false);
+assert.doesNotMatch(JSON.stringify(redacted), /private detail/);
 
 const noBoundScan = evaluatePhoneReadiness([{ ...ready, last_scan_start_at: null, last_scan_at: null }], {
   expectedRelease: ready.frontend_version,

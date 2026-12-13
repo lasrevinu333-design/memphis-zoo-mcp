@@ -14,7 +14,7 @@ function fixture({held=true,ok=true,ready=true,removed=0,failed=false}={}) {
     calls.push(q);
     if(q.includes('advisory'))return {rows:[{held}]};
     if(q===safetySql)return {rows:[{ok}]};
-    if(q===expireSql){if(failed)throw new Error('fixture failure');return {rows:[{ready,removed}]};}
+    if(q===expireSql){if(failed)throw new Error('fixture failure');return {rows:[{ready,removed:typeof removed==='function'?removed():removed}]};}
     return {rows:[]};
   }};
 }
@@ -30,8 +30,37 @@ test('honor pause and active leases',async()=>{
   const f=fixture({ready:false});assert.equal((await expire(f)).state,'paused-or-leased');assert.equal(f.calls.at(-1),'rollback');
 });
 test('bounded and repeatable',async()=>{
-  const f=fixture({removed:10000});assert.deepEqual(await expire(f),{state:'batch-limit',removed:60000});assert.equal(f.calls.filter(q=>q==='commit').length,6);
+  const f=fixture({removed:10000});assert.deepEqual(await expire(f),{state:'batch-limit',removed:600000});assert.equal(f.calls.filter(q=>q==='commit').length,60);
   assert.deepEqual(await expire(fixture()),{removed:0,state:'complete'});
+});
+test('a day of peak expired contexts drains through separately guarded transactions',async()=>{
+  let remaining=561810;
+  const f=fixture({removed:()=>{const n=Math.min(10000,remaining);remaining-=n;return n;}});
+  assert.deepEqual(await expire(f),{removed:561810,state:'complete'});
+  assert.equal(remaining,0);
+  assert.equal(f.calls.filter(q=>q==='commit').length,57);
+  assert.equal(f.calls.filter(q=>q===safetySql).length,57);
+  assert.equal(f.calls.filter(q=>q.includes('pg_try_advisory_xact_lock_shared')).length,57*4);
+});
+test('the clock budget stops at a committed batch boundary',async(t)=>{
+  const f=fixture({removed:10000});
+  const phases=[0,0,180000];
+  t.mock.method(performance,'now',()=>phases.shift());
+  assert.deepEqual(await expire(f),{removed:10000,state:'time-budget'});
+  assert.equal(f.calls.filter(q=>q==='begin').length,1);
+  assert.equal(f.calls.at(-1),'commit');
+});
+test('later contention yields with the committed count and no more deletion',async()=>{
+  const f=fixture({removed:10000});
+  const query=f.query.bind(f);
+  f.query=async(q,args)=>{
+    const result=await query(q,args);
+    if(q.includes('pg_try_advisory_xact_lock_shared') && f.calls.includes('commit'))return {rows:[{held:false}]};
+    return result;
+  };
+  assert.deepEqual(await expire(f),{removed:10000,state:'busy'});
+  assert.equal(f.calls.filter(q=>q===expireSql).length,1);
+  assert.equal(f.calls.at(-1),'rollback');
 });
 test('the read-only backup login is never used to remove expired rows',async()=>{
   const {readFileSync}=await import('node:fs');
