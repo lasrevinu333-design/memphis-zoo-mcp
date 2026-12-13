@@ -1,0 +1,372 @@
+{
+  "artifact": "production-migration-state.v2",
+  "mode": "migration_required",
+  "project_ref": "rqquvtjdmugpigbndmne",
+  "observed_production": {
+    "captured_at": "2026-09-22T11:06:41.482768-05:00",
+    "ledger_head": "20260920010000",
+    "source_migration_name": "event_reminder_static_weekly_authority",
+    "catalog_privilege_fingerprint": "750e7f040519f6d4555836cbd4d172a22f98911d5bab9918fa370238fff3f822",
+    "catalog_capture_format": "canonical_target.v1 expected-current; locked apply must recapture and compare exact catalog before DDL",
+    "catalog_capture_provenance": "Fresh authorized read-only 23-section catalog-array equality and ledger capture; see release/production-schema-observation-20260922.json. Target schedule slot count remains the separately dated prior observation, not a fresh roster publication.",
+    "catalog_counts": {
+      "extensions": 8,
+      "types": 0,
+      "sequences": 0,
+      "tables": 182,
+      "columns": 2078,
+      "constraints": 1074,
+      "indexes": 663,
+      "functions": 506,
+      "views": 33,
+      "triggers": 310,
+      "policies": 42,
+      "owned_scheduler_roles": 3,
+      "owned_scheduler_role_memberships": 3,
+      "privilege_bearing_roles": 4,
+      "role_memberships": 25,
+      "table_grants": 1527,
+      "column_grants": 43,
+      "sequence_grants": 0,
+      "routine_grants": 347,
+      "type_grants": 0,
+      "schema_grants": 9,
+      "default_privileges": 12,
+      "cron_jobs": 9
+    },
+    "public_function_count": 506,
+    "registered_source_count": 2,
+    "active_authority_key_count": 1,
+    "roster_slot_count": 22,
+    "roster_incumbency_count": 20,
+    "draft_version_count": 0,
+    "published_version_count": 2,
+    "publication_count": 2,
+    "command_receipt_count": 19,
+    "authority_revision": 19,
+    "projection_count": 4,
+    "occurrence_count": 1394,
+    "application_reader_identity_policy_count": 15,
+    "application_reader_credential_select": false,
+    "production_ledger_count": 230,
+    "source_authority_migration_count": 130,
+    "target_schedule_slot_count": 5,
+    "vacancy_functions_present": true,
+    "hydrated_initial_draft_reader_present": true,
+    "registered_source_dated_status_excluded": true,
+    "outlook_event_sync_table_present": true,
+    "target_schedule_slot_count_observed_at": "2026-09-19T02:19:26.738042Z"
+  },
+  "target": {
+    "source_migration_file": "20260925190000_gps_exact_location_authority_boundary.sql",
+    "source_migration_name": "gps_exact_location_authority_boundary",
+    "source_migration_version": "20260925190000",
+    "production_ledger_version": null,
+    "canonical_source_schema_fingerprint": "34f13666aac64ba95409d4f074581a791541e6a1a09f1d560598583c05882a45",
+    "public_function_count": 567,
+    "production_ledger_count": 253,
+    "source_authority_migration_count": 153,
+    "pending_migration_count": 23,
+    "registered_source_dated_status_excluded": true,
+    "expected_catalog_counts": {
+      "column_grants": 43,
+      "columns": 2232,
+      "constraints": 1204,
+      "cron_jobs": 9,
+      "default_privileges": 12,
+      "extensions": 8,
+      "functions": 567,
+      "indexes": 700,
+      "owned_scheduler_role_memberships": 3,
+      "owned_scheduler_roles": 3,
+      "policies": 43,
+      "privilege_bearing_roles": 4,
+      "role_memberships": 25,
+      "routine_grants": 383,
+      "schema_grants": 9,
+      "sequence_grants": 0,
+      "sequences": 0,
+      "table_grants": 1523,
+      "tables": 193,
+      "triggers": 338,
+      "type_grants": 0,
+      "types": 0,
+      "views": 33
+    }
+  },
+  "source_binding": {
+    "kind": "external_exact_head_release_attestation",
+    "rule": "The production approval package binds the exact backend commit/tree, twenty-three migration blobs, generated release evidence, exact frontend commit, fresh source catalog/ledger identity, backup and rehearsal before mutation."
+  },
+  "backup_evidence": {
+    "state": "fresh_verified_backup_required_after_fresh_source_capture_and_before_mutation",
+    "last_verified": {
+      "workflow_run_id": 33102836824,
+      "source_commit": "e679618b605c10ffc4055181797743cdf01978cb",
+      "artifact_name": "memphis-zoo-disaster-recovery-33102836824",
+      "artifact_sha256": "f3e7782513e3b046b04b246d509528a4b7e6cb814c7747ce6538c1b968dac8ba",
+      "archive_digest": "e3a545d1af72be16e592b6c24a53c92a7e69dc08e974774286e8f0007beffcbe",
+      "artifact_size_bytes": 10003179,
+      "restore_verification": "passed",
+      "completed_at": "2026-08-27T18:19:43.984Z"
+    }
+  },
+  "authorization": {
+    "production_mutation_required": true,
+    "sequence_policy": "apply_exact_ordered_pending_migrations_after_release_admission",
+    "rollback_policy": "forward-only; preserve fresh pre-change backup and all operational/history evidence; repair forward rather than delete evidence or re-enable retired writers"
+  },
+  "preconditions": [
+    "production project_ref equals rqquvtjdmugpigbndmne",
+    "production migration ledger is exactly 230 rows headed by 20260920010000 event_reminder_static_weekly_authority",
+    "locked production source catalog must freshly recapture and equal 750e7f040519f6d4555836cbd4d172a22f98911d5bab9918fa370238fff3f822 with the exact expected source counts before any DDL; a stale or mismatched catalog aborts the plan",
+    "a fresh encrypted backup with restore verification completes after the fresh source capture and before mutation",
+    "production exposes exactly 506 public functions and 347 non-owner routine grants before the twenty-three corrections",
+    "one active authority key, two active registered schedule sources, 22 roster slots, 20 incumbencies, zero draft, two published versions/publications, four projections, 1394 occurrences, 19 command receipts and authority revision 19 remain current",
+    "five target schedule positions remain represented without inventing staff identities",
+    "Outlook event-sync authority exists and its rows must remain unchanged by this plan",
+    "the exact backend commit/tree and exact frontend commit are externally attested"
+  ],
+  "prior_release_state": {
+    "ledger_head": "20260920010000",
+    "ledger_count": 230,
+    "schema_fingerprint": "750e7f040519f6d4555836cbd4d172a22f98911d5bab9918fa370238fff3f822",
+    "status": "September 22 read-only observed source; locked fresh source/catalog/ledger recapture remains mandatory before DDL"
+  },
+  "pending_migrations": [
+    {
+      "order": 1,
+      "phase": "lunch_delivery_failure_manager_alert",
+      "file": "20260922050000_lunch_delivery_failure_manager_alert.sql",
+      "source_migration_version": "20260922050000",
+      "sha256": "e5ac20bf41779c54c4b9145b5f56d10b62ef8ce850c3b6132ddc55a4f07e70f2"
+    },
+    {
+      "order": 2,
+      "phase": "completed_cleaning_reminder_cycles",
+      "file": "20260922070000_completed_cleaning_reminder_cycles.sql",
+      "source_migration_version": "20260922070000",
+      "sha256": "e288d359cfbccc7e89e8ddbd395c4bb705235f4f4a1766838436b2986f36f712"
+    },
+    {
+      "order": 3,
+      "phase": "verified_visit_reminder_state",
+      "file": "20260922090000_verified_visit_reminder_state.sql",
+      "source_migration_version": "20260922090000",
+      "sha256": "273f8786beaf5567382f08b411816cc4fc688324c480bab7da672dba9ee730e2"
+    },
+    {
+      "order": 4,
+      "phase": "static_weekly_lunch_publication",
+      "file": "20260922163000_static_weekly_lunch_publication.sql",
+      "source_migration_version": "20260922163000",
+      "sha256": "738e6bf8032cbefe9643888196262305e729c13467c533138e228ffc5afc16ab"
+    },
+    {
+      "order": 5,
+      "phase": "lunch_notification_producer",
+      "file": "20260922200000_lunch_notification_producer.sql",
+      "source_migration_version": "20260922200000",
+      "sha256": "578017a8fdd5402d9d592b14651c89ef89a5a9023888f39f3b715edb45388145"
+    },
+    {
+      "order": 6,
+      "phase": "static_weekly_existing_employee_restore",
+      "file": "20260922235500_static_weekly_existing_employee_restore.sql",
+      "source_migration_version": "20260922235500",
+      "sha256": "c28bbb6ec36824c9100bbb18cdc8e07d69dcb45a82e26596b59726f86c31398b"
+    },
+    {
+      "order": 7,
+      "phase": "static_weekly_vacate_roster_slot",
+      "file": "20260923065000_static_weekly_vacate_roster_slot.sql",
+      "source_migration_version": "20260923065000",
+      "sha256": "9246b744dc81004e885e788d7e2a00ec5fa7286a8d6d2a2ab79e9c97d3728834"
+    },
+    {
+      "order": 8,
+      "phase": "visitor_attendance_reader",
+      "file": "20260923121151_visitor_attendance_reader.sql",
+      "source_migration_version": "20260923121151",
+      "sha256": "f50364935b636627a0c3691841e0b932913ae2bcd1e661c87cf6cb169bcafbe0"
+    },
+    {
+      "order": 9,
+      "phase": "release_selection_and_occurrence_guards",
+      "file": "20260924022250_release_selection_and_occurrence_guards.sql",
+      "source_migration_version": "20260924022250",
+      "sha256": "2e98f268ed876ec16064af02c8b4daafb8c4e44835101bd99796d968e602931d"
+    },
+    {
+      "order": 10,
+      "phase": "notification_receipt_and_lunch_integrity",
+      "file": "20260924023930_notification_receipt_and_lunch_integrity.sql",
+      "source_migration_version": "20260924023930",
+      "sha256": "7156b75a986f329139c8edf5b8efc257be568480ee5e9beaaac094420f5b9cbc"
+    },
+    {
+      "order": 11,
+      "phase": "bind_release_selection_guard_recovery",
+      "file": "20260924032226_bind_release_selection_guard_recovery.sql",
+      "source_migration_version": "20260924032226",
+      "sha256": "244a0de60deae538b0c3c76d15b51bb9e983044c5466660d0d4e537d04e16ad6"
+    },
+    {
+      "order": 12,
+      "phase": "static_weekly_canonical_shift_end_derivation",
+      "file": "20260924042758_static_weekly_canonical_shift_end_derivation.sql",
+      "source_migration_version": "20260924042758",
+      "sha256": "a07dfc4fbb29c7c762daebad7f6e12725cebc7c395bb24b3dd38085c92f46ce5"
+    },
+    {
+      "order": 13,
+      "phase": "static_weekly_atomic_roster_completion",
+      "file": "20260924044035_static_weekly_atomic_roster_completion.sql",
+      "source_migration_version": "20260924044035",
+      "sha256": "b08cd44d3e9a656bfacb6f8066bac7d27118ecae8c98566910f5e7ebc65555e0"
+    },
+    {
+      "order": 14,
+      "phase": "assigned_phone_activation_transport",
+      "file": "20260924053507_assigned_phone_activation_transport.sql",
+      "source_migration_version": "20260924053507",
+      "sha256": "c53fa85013799b9b5333e7272bd664fdec059fdba56de0f5ac9e8632b8e14372"
+    },
+    {
+      "order": 15,
+      "phase": "custodial_legacy_installation_observation",
+      "file": "20260924080839_custodial_legacy_installation_observation.sql",
+      "source_migration_version": "20260924080839",
+      "sha256": "b10bdd8df2acdf1e35e9fe7e0fc34137f912508ab56bd326042a309d978530e3"
+    },
+    {
+      "order": 16,
+      "phase": "owner_oc24_cleaning_and_inspection_boundaries",
+      "file": "20260924161004_owner_oc24_cleaning_and_inspection_boundaries.sql",
+      "source_migration_version": "20260924161004",
+      "sha256": "4f4c956efc50e147e30c00a840e535623f4f841ea2e3bc0fae102cd885bc93d8"
+    },
+    {
+      "order": 17,
+      "phase": "oc24_manual_contractor_lunch",
+      "file": "20260924172500_oc24_manual_contractor_lunch.sql",
+      "source_migration_version": "20260924172500",
+      "sha256": "7b9a36d1469a2920f3a45dd19112c44f1a13bbbf0c09951c17426f42aa7eeaa5"
+    },
+    {
+      "order": 18,
+      "phase": "native_provider_durable_authority",
+      "file": "20260924201258_native_provider_durable_authority.sql",
+      "source_migration_version": "20260924201258",
+      "sha256": "fe4f617f2531cfc941624660138bbba2c3dff983e87cb04dafe04ff58dee7538"
+    },
+    {
+      "order": 19,
+      "phase": "oc24_completion_selection_normalization",
+      "file": "20260925015905_oc24_completion_selection_normalization.sql",
+      "source_migration_version": "20260925015905",
+      "sha256": "769070342011d4ceb28e5dfbbfd2e436e5a98dc7d02d160ac47e2d75fa120316"
+    },
+    {
+      "order": 20,
+      "phase": "oc24_bound_legacy_completion_replay",
+      "file": "20260925020244_oc24_bound_legacy_completion_replay.sql",
+      "source_migration_version": "20260925020244",
+      "sha256": "a52245120109a50240a02b33de477281c47c389a028580820cdfea4fbcb1194d"
+    },
+    {
+      "order": 21,
+      "phase": "static_weekly_staffing_command_ledger",
+      "file": "20260925050718_static_weekly_staffing_command_ledger.sql",
+      "source_migration_version": "20260925050718",
+      "sha256": "acc2e14294425d221af49f8567d6995f3bed0b3c015ffa54b76a6809e4770a24"
+    },
+    {
+      "order": 22,
+      "phase": "static_weekly_staffing_atomic_acceptance",
+      "file": "20260925054802_static_weekly_staffing_atomic_acceptance.sql",
+      "source_migration_version": "20260925054802",
+      "sha256": "34dbeb5ac62da3f507737d189a0f4c982a5187bdb34905cb87468f1776ed2e39"
+    },
+    {
+      "order": 23,
+      "phase": "gps_exact_location_authority_boundary",
+      "file": "20260925190000_gps_exact_location_authority_boundary.sql",
+      "source_migration_version": "20260925190000",
+      "sha256": "4a524505fa7eadf9755153a1946a8e06d91dbd8ed8196a82aa9cd6f53cffbdf4"
+    }
+  ],
+  "postconditions": [
+    "production ledger advances exactly twenty-three rows from 230 to 253, ending at 20260925190000 gps_exact_location_authority_boundary; no already-applied migration is replayed",
+    "complete public catalog and privilege fingerprint equals 34f13666aac64ba95409d4f074581a791541e6a1a09f1d560598583c05882a45 with the exact reviewed target counts",
+    "production exposes exactly 567 public functions and 383 non-owner routine grants after the corrections",
+    "ordinary full-attendance days retain the fixed weekly schedule; CoverAll is explicit named-manager capacity, not an automatic absence-count threshold",
+    "guest reporting OFF prevents queued guest notification dispatch without deleting pending/history records; staff Feedback remains separate",
+    "employee event reminders are generated at D-3, D-2 and event day at reminder-day shift start plus 15 minutes and final delivery revalidates current event-date ownership/assignment",
+    "governed event reminders require the current static-weekly projection, resolved employee availability and canonical ownership; missing, stale, ambiguous, unavailable or CoverAll facts do not fall back to retired daily schedules",
+    "existing publications, schedule history, employees, cleaning/ticket/inspection history, event history and production-only authority are not deleted or rewritten",
+    "no unexpected catalog, privilege, configuration or row diff exists",
+    "terminal lunch notification failures create idempotent named-manager alerts without exposing provider errors",
+    "five-minute overdue repeats resolve only after a valid distinct native Start and Finish visit; check-only visits preserve actual last-cleaned history",
+    "current lunch responsibilities are accepted atomically with the governed projection; malformed or stale lunch authority aborts publication without changing normal ownership or existing visit clocks",
+    "employee Schedule and physical reminder responsibility consume the same accepted lunch document; handoff keeps normal ownership and visit deadlines unchanged",
+    "accepted lunch start/end intents create stable scheduled jobs for the active assigned credential without claiming provider or handset receipt",
+    "Gregory Staples is restored only through the same historical employee identity 4f501293-2973-46ba-bf83-34d440d60407 and stable Option3 position 5d2d2a0e-230f-5b03-9867-2e4c2826871f; cancellation history remains append-only and no employee, Messenger, or phone identity is fabricated",
+    "Maurice and Tabitha positions become true vacancies through exact incumbent closure and employee deactivation; no replacement person or phone is invented, and a subsequent approved hire can fill the same position",
+    "the application reader can read the singleton aggregate visitor-attendance row through forced RLS without receiving mutation privilege; no employee timekeeping is introduced"
+  ],
+  "previous_observation": {
+    "captured_at": "2026-09-19T02:19:26.738042Z",
+    "ledger_head": "20260916010000",
+    "source_migration_name": "project_native_start_into_operational_truth",
+    "catalog_privilege_fingerprint": "81b3fa4316a772ab7553956e5b5c29a04c3d5583c6f32b2917c30eb19a011c32",
+    "catalog_capture_format": "canonical_target.v1 expected-current; locked apply must recapture and compare exact catalog before DDL",
+    "catalog_capture_provenance": "prior admitted canonical target plus fresh read-only ledger/critical-count verification on 2026-09-18; complete live catalog export was blocked by platform safety and was not bypassed",
+    "catalog_counts": {
+      "extensions": 8,
+      "types": 0,
+      "sequences": 0,
+      "tables": 182,
+      "columns": 2078,
+      "constraints": 1074,
+      "indexes": 663,
+      "functions": 503,
+      "views": 33,
+      "triggers": 310,
+      "policies": 42,
+      "owned_scheduler_roles": 3,
+      "owned_scheduler_role_memberships": 3,
+      "privilege_bearing_roles": 4,
+      "role_memberships": 25,
+      "table_grants": 1527,
+      "column_grants": 43,
+      "sequence_grants": 0,
+      "routine_grants": 344,
+      "type_grants": 0,
+      "schema_grants": 9,
+      "default_privileges": 12,
+      "cron_jobs": 9
+    },
+    "public_function_count": 503,
+    "registered_source_count": 2,
+    "active_authority_key_count": 1,
+    "roster_slot_count": 22,
+    "roster_incumbency_count": 20,
+    "draft_version_count": 0,
+    "published_version_count": 2,
+    "publication_count": 2,
+    "command_receipt_count": 18,
+    "authority_revision": 18,
+    "projection_count": 3,
+    "occurrence_count": 1080,
+    "application_reader_identity_policy_count": 15,
+    "application_reader_credential_select": false,
+    "production_ledger_count": 226,
+    "source_authority_migration_count": 126,
+    "target_schedule_slot_count": 5,
+    "vacancy_functions_present": true,
+    "hydrated_initial_draft_reader_present": true,
+    "registered_source_dated_status_excluded": true,
+    "outlook_event_sync_table_present": true
+  }
+}

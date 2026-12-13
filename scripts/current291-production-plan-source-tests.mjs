@@ -7,7 +7,7 @@ import {createHash} from 'node:crypto';
 import {assertCapturedTargetCatalog,assertReleaseWorkflowSource} from './release-migration-workflow-preflight.mjs';
 import {readMigrationReplayPlan} from './migration-replay-order.mjs';
 import {resolveReleaseMigrationSource} from './production-forward-source.mjs';
-const root=resolve(new URL('..',import.meta.url).pathname);
+function verifyReleaseProfile(root){
 const state=JSON.parse(readFileSync(resolve(root,'release/production-migration-state.json')));
 const binding=JSON.parse(readFileSync(resolve(root,'release/current291-staged-source-binding.json')));
 const plan=readMigrationReplayPlan(root);const checks=[];
@@ -245,4 +245,18 @@ check('normal apply preflight is before any client/query; transaction rollback b
  assert.ok(source.includes('await db.query("rollback")')||source.includes("await db.query('rollback')"));
 });
 console.log(JSON.stringify({status:'PASS_SOURCE_ONLY_NO_DB',checks,SQL_execution:false,production_authorized:false,target_facts_adopted:false}));
+}
+
+}
+const checkout=resolve(new URL('..',import.meta.url).pathname);
+if(process.argv[2]==='--historical-311'){
+ assert.equal(process.argv.length,3,'Only the complete 311-file fixture can be selected.');
+ const {withCaptured311ReleaseFixture}=await import('./fixtures/captured311-release.mjs');
+ await withCaptured311ReleaseFixture(checkout,async root=>{
+  verifyReleaseProfile(root);
+ });
+ console.log(JSON.stringify({scope:'sealed_historical_Build52_profile',current_checkout_apply_authorized:false}));
+}else{
+ assert.equal(process.argv.length,2,'Use --historical-311 for the sealed predecessor proof.');
+ verifyReleaseProfile(checkout);
 }
