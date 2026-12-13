@@ -89,6 +89,11 @@ test('independent runner check refuses active engines, mounts, unknown state and
     GITHUB_RUN_ID=123
     [[ $1 != identity ]] || RUNNER_NAME=other
     findmnt() { echo /dev/vdb1; }
+    # The real retention check pairs a mapper with a host mount. Model the
+    # whole pair here, so a mocked find cannot disagree with the live VM.
+    require_current429_retention() {
+      [[ $1 == /dev/mapper && $case != invalid_retention ]]
+    }
     find() { [[ $1 != /dev/mapper || $case != pending ]]; }
     mountpoint() {
       if [[ $case == bound ]]; then return 0; fi
@@ -104,7 +109,7 @@ test('independent runner check refuses active engines, mounts, unknown state and
     case=$1
     verify_current429_vm_restored
   `;
-  for(const mode of ['clean','identity','pending','bound','error','stopped','unknown','busy']) {
+  for(const mode of ['clean','identity','invalid_retention','pending','bound','error','stopped','unknown','busy']) {
     const r=spawnSync('bash',['-c',fixture,'runner',mode]);
     assert.equal(r.status,mode==='clean'?0:1,mode);
   }
