@@ -293,14 +293,30 @@ assert.deepEqual(recovered, { ok: true, value: "recovered" }, "a crashed compile
 const recoveredNestedPid = runtime.getReadiness().worker.nestedPid;
 assert.notEqual(recoveredNestedPid, firstNestedPid);
 
-await assert.rejects(runtime.compile({ behavior: "signal" }), (error) => {
-  assert.equal(error?.code, "static_weekly_compiler_worker_exited");
-  assert.equal(error?.diagnostic?.signal, "SIGABRT", "the parent preserves the exact child exit signal");
-  assert.match(error?.diagnostic?.stderrTail || "", /bounded compiler diagnostic marker/, "the parent retains only the bounded stderr tail for operations evidence");
-  return true;
-});
-const afterSignal = await runtime.compile({ value: "after-signal" });
-assert.deepEqual(afterSignal, { ok: true, value: "after-signal" }, "a signaled compiler lineage is replaced exactly once before the next request");
+// The host crash reporter can keep an aborted child alive longer than an IPC request.
+// Test signal capture separately from the short request and hang deadlines below.
+const signalRuntime = createStaticWeeklyCompilerRuntime({ workerUrl: fixture, initializationMilliseconds: 1_000, requestMilliseconds: 5_000, resourceLimits });
+let replacementPid;
+try {
+  await signalRuntime.initialize();
+  const signaledNestedPid = signalRuntime.getReadiness().worker.nestedPid;
+  assert.equal(processAlive(signaledNestedPid), true);
+  await assert.rejects(signalRuntime.compile({ behavior: "signal" }), (error) => {
+    assert.equal(error?.code, "static_weekly_compiler_worker_exited");
+    assert.equal(error?.diagnostic?.signal, "SIGABRT", "the parent preserves the exact child exit signal");
+    assert.match(error?.diagnostic?.stderrTail || "", /bounded compiler diagnostic marker/, "the parent retains only the bounded stderr tail for operations evidence");
+    return true;
+  });
+  const afterSignal = await signalRuntime.compile({ value: "after-signal" });
+  assert.deepEqual(afterSignal, { ok: true, value: "after-signal" }, "a signaled compiler lineage is replaced exactly once before the next request");
+  replacementPid = signalRuntime.getReadiness().worker.nestedPid;
+  assert.notEqual(replacementPid, signaledNestedPid);
+  await assertReaped(signaledNestedPid, "signal recovery must reap the old nested solver");
+  assert.equal(processAlive(replacementPid), true);
+} finally {
+  await signalRuntime.shutdown();
+}
+await assertReaped(replacementPid, "shutdown must reap the replacement after signal recovery");
 
 const timeoutRuntime = createStaticWeeklyCompilerRuntime({ workerUrl: fixture, initializationMilliseconds: 1_000, requestMilliseconds: 250, resourceLimits });
 await timeoutRuntime.initialize();
