@@ -5405,7 +5405,7 @@
       {
         "path": "scripts/fixtures/closure-304/current311-owned-rebuild.py.patch",
         "mode": "100644",
-        "object_id": "4ccd9ac95d46878ca938a4e6d9c11ecaf2fe3644"
+        "object_id": "3e95b8c7b70d1c84640688729094ba3be3988b42"
       },
       {
         "path": "scripts/fixtures/closure-304/gps-session.patch",
@@ -9595,7 +9595,7 @@
       {
         "path": "scripts/run-owned-closure-311.py",
         "mode": "100644",
-        "object_id": "01a38638b4bdf45ca37d646e10597092092cb9f1"
+        "object_id": "9b4b88e27d8e2a7473cb3e25ea52797236c1226f"
       },
       {
         "path": "scripts/run-private-backup-only-rehearsal.mjs",
