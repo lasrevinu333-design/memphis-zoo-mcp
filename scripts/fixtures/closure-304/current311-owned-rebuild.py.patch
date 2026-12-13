@@ -1,0 +1,32 @@
+--- original/current-qualification-rebuild.py
++++ disposable/current311-owned-rebuild.py
+@@ -93,0 +94,13 @@
++  if i+1==180:
++   assert row['name']=='20260929125440_custodial_recovery_inventory_closure.sql' and row['sha256']=='4631cebc6d4afd048fabca05244be481359cb27b20cdeb160c04c97f05ed7dd9'
++   own(cid,N)
++   fence_test=B/'scripts/historical180-fences.mjs'
++   assert hashlib.sha256(fence_test.read_bytes()).hexdigest()=='271219e4bf94585b5e3e9d982c041452e50c221756fee84887ca08fea8235661'
++   argv=['bwrap','--unshare-net','--unshare-pid','--die-with-parent','--ro-bind','/','/','--ro-bind','/run/docker.sock','/run/docker.sock','--tmpfs','/tmp','--dev','/dev','--proc','/proc','node',str(fence_test)]
++   fence_env={'PATH':'/usr/bin:/bin','HOME':'/tmp','LANG':'C.UTF-8','BUILD52_RECOVERY_TEST_DOCKER_CONTAINER':N,'BUILD52_RECOVERY_TEST_DATABASE':'postgres','OWNED_CONTAINER_ID':cid,'OWNED_CONTAINER_OWNER':owner}
++   fx=subprocess.run(argv,cwd=B,env=fence_env,text=True,capture_output=True,timeout=60)
++   (O/'HISTORICAL180.log').write_text(fx.stderr+fx.stdout)
++   own(cid,N)
++   assert fx.returncode==0,fx.stderr[-800:]
++   result['fence_tests']=json.loads(fx.stdout)
++   assert result['fence_tests']=={'marker':'HISTORICAL_180_RECOVERY_FENCE_PASS','checks':11}
+@@ -139,7 +152,2 @@
+-  allowed={'completion-taxonomy-database-tests.mjs','current-owned-scheduler-browser-tests.mjs','current-qualified-recovery-qualification-tests.mjs','current-qualified-final-closure-tests.mjs','accepted-seven-update-database-tests.mjs'}
+-  assert spec['script'] in allowed, 'Only the separately named current qualification consumers'
+-  if spec['script']=='accepted-seven-update-database-tests.mjs':
+-   original_args=[str(pathlib.Path(spec['runtime'])/'seven-result'),str(pathlib.Path(spec['runtime'])/'recorded-history.json')]
+-   assert spec['args'] in [original_args,original_args+['--current-week-regression']]
+-   assert hashlib.sha256(pathlib.Path(spec['args'][1]).read_bytes()).hexdigest()=='a760bc82ee4f15806e84b856a7b7d9920e86d737f89a56d72635da16972d6f65'
+-  else:assert spec['args']==[], 'Other qualification consumers retain no arbitrary arguments'
++  allowed={'current311-owned-closure.mjs'}
++  assert spec['script'] in allowed and spec['args']==[], 'Only the separately named current qualification consumers, without arbitrary arguments'
+@@ -156 +164 @@
+-  argv=['bwrap','--unshare-net','--unshare-pid','--die-with-parent','--ro-bind','/','/','--bind',str(runtime),str(runtime),'--ro-bind',str(runtime/'backend-deps/node_modules'),str(B/'node_modules'),*([] if spec['script'] in ['completion-taxonomy-database-tests.mjs','accepted-seven-update-database-tests.mjs'] else ['--ro-bind',str(runtime/'frontend-deps/node_modules'),str(frontend/'node_modules')]),'--ro-bind','/run/docker.sock','/run/docker.sock','--tmpfs','/tmp','--dev','/dev','--proc','/proc','node',str(B/'scripts'/spec['script']),*spec['args']]
++  argv=['bwrap','--unshare-net','--unshare-pid','--die-with-parent','--ro-bind','/','/','--bind',str(runtime),str(runtime),'--ro-bind',str(runtime/'backend-deps/node_modules'),str(B/'node_modules'),*([] if spec['script']=='completion-taxonomy-database-tests.mjs' else ['--ro-bind',str(runtime/'frontend-deps/node_modules'),str(frontend/'node_modules')]),'--ro-bind','/run/docker.sock','/run/docker.sock','--tmpfs','/tmp','--dev','/dev','--proc','/proc','node',str(B/'scripts'/spec['script']),*spec['args']]
+@@ -187 +195 @@
+-   with (O/'CONSUMER.log').open('w') as output:consumer=subprocess.run(argv,cwd=B,env=env,stdout=output,stderr=subprocess.STDOUT,timeout=1800 if spec['script']=='accepted-seven-update-database-tests.mjs' else 420)
++   with (O/'CONSUMER.log').open('w') as output:consumer=subprocess.run(argv,cwd=B,env=env,stdout=output,stderr=subprocess.STDOUT,timeout=420)
