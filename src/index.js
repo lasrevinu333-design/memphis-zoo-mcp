@@ -41,6 +41,7 @@ import { makeCompletionEvidenceReader } from "./completion-taxonomy-manager.js";
 import { hasCanonicalCompletionSelection } from "./completion-selection-read-boundary.js";
 import { makeManagerNotificationHistoryHandler } from "./manager-notification-history.js";
 import { installGpsMapContextRoute } from "./gps-map-context-route.js";
+import { offsiteDuringCleaning } from "./work-session-offsite.js";
 import { installAssignedPhoneLocationRoutes } from "./assigned-phone-location.js";
 import { createPlacesAdminRouter } from "./places-api.js";
 import { isMcpReadOnlyNoAuthEnabled, makeMcpConnectorMiddleware } from "./auth/mcp-connector-auth.js";
@@ -3184,18 +3185,27 @@ app.get("/dashboard-api/work-session-alerts", requireOpsManagerAuth, async (_req
         work.location_name,
         work.device_identifier,
         work.employee_name,
+        work.ended_at, work.employee_id, latest.ambiguous_capture,
+        greatest(25, public.get_setting_int('gps_max_accuracy_m', 100)) as max_accuracy,
+        greatest(2, public.get_setting_int('gps_max_human_speed_mps', 12)) as max_speed,
+        greatest(5, public.get_setting_int('gps_boundary_hysteresis_m', 15)) as boundary_m,
+        greatest(30, public.get_setting_int('gps_max_observation_age_seconds', 120)) as max_age_s,
         coalesce(latest.result, 'gps_unverified') as result,
         coalesce(latest.payload_json, '{}'::jsonb) as payload_json,
         latest.scanned_at
       from public.custodial_open_work() work
       left join lateral (
-        select se.result, se.payload_json, se.scanned_at
+        select se.result, se.payload_json, se.scanned_at,
+          count(*) over (partition by (se.payload_json->>'observed_at')::timestamptz) > 1 as ambiguous_capture
         from public.scan_events se
         where se.event_type = 'work_position_check'
+          and se.device_id = work.device_id and se.location_id = work.location_id
+          and se.device_identifier = work.device_identifier and se.location_code = work.location_code
           and (
-            se.session_id = work.session_id
-            or se.payload_json->>'session_uuid' = work.session_uuid
-            or (work.client_session_id is not null and se.payload_json->>'client_session_id' = work.client_session_id)
+            (work.source_kind = 'session' and se.session_id = work.session_id)
+            or (work.source_kind = 'native_offline_context' and se.session_id is null
+              and work.client_session_id is not null and se.payload_json->>'client_session_id' = work.client_session_id
+              and se.payload_json->>'session_uuid' = work.session_uuid)
           )
         -- Offline replay can arrive after a newer capture. Compare the stored
         -- phone capture instant first. Missing capture time stays unknown.
@@ -3221,6 +3231,10 @@ app.get("/dashboard-api/work-session-alerts", requireOpsManagerAuth, async (_req
       for (const key of ['session_id', 'session_uuid', 'client_session_id', 'session_status', 'started_at',
         'location_code', 'location_name', 'device_identifier', 'employee_name', 'result', 'scanned_at']) {
         if (Object.hasOwn(row, key)) alert[key] = row[key];
+      }
+      // A private advisory only. Never write a surveyed result or affect NFC admission.
+      if (['not_configured', 'location_uncalibrated'].includes(alert.result) && offsiteDuringCleaning(row)) {
+        alert.result = 'offsite_outside_zoo_campus';
       }
       return {...alert, payload_json};
     }
