@@ -44,7 +44,13 @@ try{
 let fixturePath;
 await withSealedCanonical304SourceFixture(root,async(fixture,receipt)=>{
  fixturePath=fixture;assert.equal(dirname(fixture),scratchRoot);assert.equal(receipt.historical_migrations,304);assert.equal(receipt.protected_source_refs,refs.size);
- assert.equal(receipt.genuine_predecessors,93);assert.equal(receipt.current319_or_production_admission,false);checks++;
+ assert.equal(receipt.genuine_predecessors,94);assert.equal(receipt.current319_or_production_admission,false);checks++;
+ // The sealed plan predates the current off-site privacy change.
+ const gps='src/gps-map-history.js';
+ const originalGps=readFileSync(resolve(fixture,gps));
+ assert.deepEqual(originalGps,readFileSync(resolve(root,'scripts/fixtures/sealed-repair/canonical304-predecessor',gps)));
+ assert.notDeepEqual(originalGps,readFileSync(resolve(root,gps)));
+ assert.equal(predecessors.files.find(row=>row.path===gps).git_commit,'5844c5e992314619b792f1f4a7117adb295115d2');checks++;
  const original=resolve(fixture,'scripts/fixtures/sealed-repair/CANONICAL304_PLAN.json');
  const archived=JSON.parse(readFileSync(original));
  const modulePath=resolve(fixture,'scripts/manual-period-repair-calendar-extension.mjs');

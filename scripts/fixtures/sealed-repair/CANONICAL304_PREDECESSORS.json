@@ -252,6 +252,12 @@
       "git_commit": "fdb409868b26dd453136d20e9cb3f742922f14a3"
     },
     {
+      "path": "src/gps-map-history.js",
+      "bytes": 10427,
+      "sha256": "9c6c43cfdb4147951bb2449922f0677f5f4b443dd8333ea65436dae956402727",
+      "git_commit": "5844c5e992314619b792f1f4a7117adb295115d2"
+    },
+    {
       "path": "src/index.js",
       "bytes": 172533,
       "sha256": "7add9f1beabd92c319390a43c1663fa0b3f7eac3627bb90720598c2d822eef12",
