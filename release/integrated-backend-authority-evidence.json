@@ -1047,6 +1047,11 @@
         "object_id": "117f5dea558fd391f4871c28106b61d101829a24"
       },
       {
+        "path": "release/current429-verified-deployment.json",
+        "mode": "100644",
+        "object_id": "8e5332934548aa442b34ce845dfb9fd134c51d77"
+      },
+      {
         "path": "release/cutover-declaration-correction-verification.json",
         "mode": "100644",
         "object_id": "742310709b507dcab7caeb3f75b63fa42757f36a"
@@ -1949,7 +1954,7 @@
       {
         "path": "release/schema-alignment-input.json",
         "mode": "100644",
-        "object_id": "a63c321422c23d8386047718c3a5d18cfbd18ad4"
+        "object_id": "3ab5f69316d317e6ec69f15b7dfd6546f3a4602e"
       },
       {
         "path": "release/schema-evidence/EIGHT_ACTIVE302_EXACT_CAPTURE_SOURCE_F85E.mjs",
@@ -13292,7 +13297,7 @@
         "object_id": "017e9f51b1e7e62fbf534830224101a49cfde99b"
       }
     ],
-    "authority_path_count": 2634,
+    "authority_path_count": 2635,
     "migration_path_count": 332,
     "generated_evidence_excluded_path": "release/integrated-backend-authority-evidence.json",
     "binding": "The executable cutover gate verifies one external Ed25519-signed release attestation, deterministically enumerates every tracked entry in its exact backend tree, rejects non-regular or symlink authority entries and forbidden index flags, compares every worktree byte sequence and mode with its exact tree blob and mode, and separately verifies this generated evidence file against the signed digest and exact tree blob."
