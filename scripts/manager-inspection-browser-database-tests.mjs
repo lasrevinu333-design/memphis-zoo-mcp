@@ -89,7 +89,7 @@ try {
   pool=new pg.Pool({...config,database});
   const probe = await pool.connect();
   try {
-    const ready = async () => (await probe.query('select ' + inspectionCallerReadinessSql + ' as ready')).rows[0].ready;
+    const ready = async () => (await probe.query('select ' + inspectionCallerReadinessSql + ' as ready', ['EXECUTE'])).rows[0].ready;
     assert.equal(await ready(), true, 'Both inspection migrations expose their required callers');
     await probe.query('begin');
     try {

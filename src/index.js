@@ -60,7 +60,7 @@ import {
   prepareVerifiedNativeOfflineWorkArguments,
   verifyNativeDeviceRequestAttestation,
 } from "./auth/device-credential-auth.js";
-import { runReadOnlySql as runSupabaseReadOnlySql, runReadOnlySnapshot } from "./supabase/read.js";
+import { runReadOnlySql as runSupabaseReadOnlySql, runReadOnlySnapshot, withReadOnlySnapshot } from "./supabase/read.js";
 import { readOriginalScanCompletion, SCAN_COMPLETION_READBACK_PATH } from './scan-completion-readback.js';
 import { installRetainedNativeEvidenceRoute } from "./native-retained-wire-intake.js";
 import { installNativePrivateCustodyExchangeRoute, installNativePrivateCustodyCurrentQueryRoute, installSameOriginalRecoveryTargetRoute } from "./native-private-custody-http-route.js";
@@ -2606,7 +2606,8 @@ async function serveHealthDependencies(req, res) {
   try {
     const canaryDeviceId = configuredReleaseCanaryDeviceId();
     const releaseMonitor = isReleaseMonitorRequest(req);
-    const rows = await runReadOnlySql(`
+    // The privilege name is data. Keep SQL validation and the dedicated read-only transaction intact.
+    const {rows} = await withReadOnlySnapshot(read => read(`
       select
         true as database_reachable,
         current_setting('transaction_read_only')::boolean as transaction_read_only,
@@ -2634,9 +2635,9 @@ async function serveHealthDependencies(req, res) {
           ('public.custodial_assign_employee_device_at_epoch(text,uuid,uuid,text,uuid,bigint)'),
           ('public.msg_set_memphis_thread_context_for_turn(uuid,uuid,uuid,text,text,text,text,date,text,jsonb)')
         ) as forward_routines(signature)
-        where has_function_privilege('service_role',to_regprocedure(signature),'EXECUTE')
-          and not coalesce(has_function_privilege('anon',to_regprocedure(signature),'EXECUTE'),false)
-          and not coalesce(has_function_privilege('authenticated',to_regprocedure(signature),'EXECUTE'),false)
+        where has_function_privilege('service_role',to_regprocedure(signature),$1::text)
+          and not coalesce(has_function_privilege('anon',to_regprocedure(signature),$1::text),false)
+          and not coalesce(has_function_privilege('authenticated',to_regprocedure(signature),$1::text),false)
         ) as current429_callers,
         ${inspectionCallerReadinessSql} as manager_inspection_callers,
         ${insightsDependencyReadinessSql} as insights_dependencies,
@@ -2646,7 +2647,7 @@ async function serveHealthDependencies(req, res) {
         (select count(*)::int from public.operational_notification_jobs where status = 'leased' and leased_until < now()) as expired_worker_leases,
         (select count(*)::int from public.operational_notification_jobs
           where status = 'leased' and leased_until < now() and attempts >= max_attempts) as exhausted_worker_leases
-    `);
+    `, ['EXECUTE']));
     const dependencies = rows?.[0] || {};
     let canaryPaused = null;
     let canaryControlInitialized = false;

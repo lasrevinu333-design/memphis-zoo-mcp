@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
+import {sanitizeReadOnlySql as checkDependencyRead} from '../src/supabase/read.js';
 import { currentWeekScheduleReadinessSql, insightsDependencyReadinessSql, inspectionCallerReadinessSql } from '../src/current429-rpc-readiness.js';
 import {randomBytes,randomUUID,timingSafeEqual} from 'node:crypto';
 import {setAllowedCorsOrigin,requireHealthDiagnostics,healthResponse,releaseMonitorAuthority,isReleaseMonitorRequest} from '../src/security-http-boundaries.js';
@@ -25,6 +26,14 @@ const context=vm.createContext({
  buildHealthPayload:(area,extra)=>({area,release_id:'SYNTHETIC-RELEASE-PRIVATE',...extra}),buildReleaseManifest:()=>({schema:{fingerprint:'SYNTHETIC-SCHEMA-PRIVATE'}}),APP_VERSION:'test',RELEASE_ID:'test',
  runCanaryChecks:async()=>{probes++;return {ok:true,private_canary:true};},collectBackendAuthorityHealth:async()=>{probes++;return {ok:true,private_authority:true};},
  authorityHttpFailure:()=>({status:503,body:{ok:false,error:'private failure'}}),console:{error(){}},});
+// Exercise the real query guard before returning the fixture's catalog result.
+context.withReadOnlySnapshot = inspect => inspect(async (sql, values) => {
+  checkDependencyRead(sql);
+  assert.equal(values.length, 1);
+  assert.equal(values[0], 'EXECUTE');
+  assert.equal(sql.match(/\$1::text\b/g)?.length, 7);
+  return { rows: await context.runReadOnlySql(sql) };
+});
 function evaluate(start,end){const a=source.indexOf(start),b=source.indexOf(end,a+start.length);assert.ok(a>=0&&b>a);vm.runInContext(source.slice(a,b),context);}
 evaluate('function safeStringEqual(', '\nfunction releaseCanaryConfigurationRequired(');
 evaluate('function requireReleaseSchemaIdentityToken(', '\nlet _feedbackLinkSecretGenerated');

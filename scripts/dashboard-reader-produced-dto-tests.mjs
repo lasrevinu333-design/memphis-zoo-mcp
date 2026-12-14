@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import vm from 'node:vm';
+import {sanitizeReadOnlySql as checkDependencyRead} from '../src/supabase/read.js';
 import { currentWeekScheduleReadinessSql, insightsDependencyReadinessSql, inspectionCallerReadinessSql } from '../src/current429-rpc-readiness.js';
 import {requireHealthDiagnostics,healthResponse,isReleaseMonitorRequest} from '../src/security-http-boundaries.js';
 import { publicOperationsDashboard } from '../src/public-operations-viewer.js';
@@ -82,6 +83,14 @@ const context = vm.createContext({
       || sql.includes('custodial_release_identity.read_current_original_dashboard_completions_v1()')) return [];
     assert.fail(`Unreviewed shipping SQL reached DTO fixture: ${sql.slice(0, 80)}`);
   },
+});
+// Exercise the real query guard before returning the fixture's catalog result.
+context.withReadOnlySnapshot = inspect => inspect(async (sql, values) => {
+  checkDependencyRead(sql);
+  assert.equal(values.length, 1);
+  assert.equal(values[0], 'EXECUTE');
+  assert.equal(sql.match(/\$1::text\b/g)?.length, 7);
+  return { rows: await context.runReadOnlySql(sql) };
 });
 context.runReadOnlySnapshot = async queries => {
   assert.equal(queries.length,4);

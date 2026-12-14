@@ -7,17 +7,17 @@ const apiRoutines = [
   'custodial_named_insights_archive_v1',
 ];
 
-// Used by the API dependency probe and the database integration test. This only reads the catalog.
+// Used by the API dependency probe and the database integration test. Bind $1 to the function privilege name in both catalog expressions.
 export const inspectionCallerReadinessSql = `(select count(*) = 3 from (values
   ('public.custodial_manager_inspection_v1(uuid,uuid,text,text,text,text,jsonb)', 'service_role'),
   ('public.custodial_leadership_inspection_v1(uuid,uuid,text,text,jsonb)', 'static_weekly_control_plane'),
   ('public.custodial_inspection_feedback_job_v1(uuid,uuid,text)', 'service_role')
 ) as inspections(signature, caller)
-where has_function_privilege(caller, to_regprocedure(signature), 'EXECUTE')
+where has_function_privilege(caller, to_regprocedure(signature), $1::text)
   and not exists (
     select 1 from unnest(array['anon', 'authenticated', 'service_role', 'static_weekly_control_plane',
       'custodial_application_reader', 'static_weekly_release_operator']) as other(role_name)
-    where role_name <> caller and has_function_privilege(role_name, to_regprocedure(signature), 'EXECUTE')
+    where role_name <> caller and has_function_privilege(role_name, to_regprocedure(signature), $1::text)
   )
 )`;
 
@@ -25,9 +25,9 @@ export const insightsDependencyReadinessSql = `(select
   (select count(*)=2 from (values
     ('public.custodial_named_insights_archive_v1(uuid,text,text,jsonb)','service_role'),
     ('public.custodial_leadership_insights_archive_v1(uuid,uuid,text,text,jsonb)','static_weekly_control_plane')
-  ) f(signature,caller) where has_function_privilege(caller,to_regprocedure(signature),'EXECUTE')
+  ) f(signature,caller) where has_function_privilege(caller,to_regprocedure(signature),$1::text)
     and not exists(select from unnest(array['anon','authenticated','custodial_application_reader','static_weekly_release_operator','service_role','static_weekly_control_plane']) r
-      where r<>caller and has_function_privilege(r,to_regprocedure(signature),'EXECUTE')))
+      where r<>caller and has_function_privilege(r,to_regprocedure(signature),$1::text)))
   and (select count(*)=2 from unnest(array['public.v_insights_cleaning_session_facts','public.v_insights_cleaning_performance_comparison']) v
     where has_table_privilege('service_role',to_regclass(v),'SELECT') and not exists(
       select from unnest(array['anon','authenticated','custodial_application_reader','static_weekly_release_operator','static_weekly_control_plane']) r
