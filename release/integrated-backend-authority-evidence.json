@@ -3799,7 +3799,12 @@
       {
         "path": "scripts/fixtures/canonical304-calendar-successor.mjs",
         "mode": "100644",
-        "object_id": "35ecfa9be5c76d2ff2126db0da9d034122fec192"
+        "object_id": "9467311ba3d666e9fab90a249828cc010c92653f"
+      },
+      {
+        "path": "scripts/fixtures/canonical304-staffed-range.mjs",
+        "mode": "100644",
+        "object_id": "84a82939d8c94e53b66e1a79f1e059fdb08a7ce1"
       },
       {
         "path": "scripts/fixtures/captured311-release.mjs",
@@ -8029,7 +8034,7 @@
       {
         "path": "scripts/sealed-canonical304-source-fixture-tests.mjs",
         "mode": "100644",
-        "object_id": "50f6b06878901f28092dd4d9c87c081049fd5803"
+        "object_id": "ac258eb86b0a220524e17cfbdb2ca53ef8e6420d"
       },
       {
         "path": "scripts/sealed-repair-canonical-database-tests.mjs",
@@ -13287,7 +13292,7 @@
         "object_id": "017e9f51b1e7e62fbf534830224101a49cfde99b"
       }
     ],
-    "authority_path_count": 2633,
+    "authority_path_count": 2634,
     "migration_path_count": 332,
     "generated_evidence_excluded_path": "release/integrated-backend-authority-evidence.json",
     "binding": "The executable cutover gate verifies one external Ed25519-signed release attestation, deterministically enumerates every tracked entry in its exact backend tree, rejects non-regular or symlink authority entries and forbidden index flags, compares every worktree byte sequence and mode with its exact tree blob and mode, and separately verifies this generated evidence file against the signed digest and exact tree blob."
