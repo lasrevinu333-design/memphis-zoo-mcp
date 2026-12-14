@@ -1,4 +1,5 @@
 import './backup-launcher-source-binding-tests.mjs';
+import './current433-backup-declaration-tests.mjs';
 import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import {createHash} from 'node:crypto';
 import {bindBackupSchemaExtension,verifyArchivedSchemaExtension} from './backup-release-schema-binding.mjs';
 import {ledgerMetadataDigest,validateBackupLedgerDeclarationV2} from './backup-ledger-binding-v2.mjs';
@@ -200,7 +201,7 @@ test('428 provenance declares observation only and retains exact existing data/r
 });
 
 
-const installed429=JSON.parse(fs.readFileSync(new URL('../release/production-backup-source-extension-v2.active.json',import.meta.url),'utf8'));
+const installed429=JSON.parse(fs.readFileSync(new URL('../release/production-backup-source-extension-v2.ledger429.active.json',import.meta.url),'utf8'));
 test('429 capture binds the installed Messenger repair and preserves the complete 428 baseline',()=>{
  assert.equal(validateBackupLedgerDeclarationV2(installed429),true);
  assert.deepEqual(installed429.ledger.slice(0,-1),native428.ledger);

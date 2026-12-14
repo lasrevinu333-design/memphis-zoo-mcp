@@ -36,8 +36,17 @@ test('source selects only reviewed active v2 and preserves inactive candidate an
  assert.match(read('scripts/production-backup.mjs'),/production-backup-source-extension-v2\.active\.json/);
  const active=JSON.parse(read('release/production-backup-source-extension-v2.active.json'));
  assert.equal(active.activation_status,'active');
- assert.equal(active.observed_catalog_fingerprint,'52104aa4ab0ada870ac17d6ad7d3bc014a374873c7ca0c54e179e01b632e0f3d');
- assert.equal(active.observed_ledger_count,429);assert.equal(active.observed_ledger_head,'20261122145828');
+ const prior429=JSON.parse(read('release/production-backup-source-extension-v2.ledger429.active.json'));
+ assert.equal(prior429.observed_catalog_fingerprint,'52104aa4ab0ada870ac17d6ad7d3bc014a374873c7ca0c54e179e01b632e0f3d');
+ assert.equal(prior429.observed_ledger_count,429);assert.equal(prior429.observed_ledger_head,'20261122145828');
+ if(active.observed_ledger_count===429)assert.deepEqual(active,prior429);
+ else{
+  assert.ok([433,437].includes(active.observed_ledger_count));
+  assert.equal(active.observed_ledger_head,active.observed_ledger_count===433?'20261126010802':'20261130160100');
+  if(active.observed_ledger_count===437)assert.equal(read('release/disaster-recovery-runtime-contract.json'),read('release/disaster-recovery-runtime-contract-437.json'));
+  assert.deepEqual(active.ledger.slice(0,429),prior429.ledger);
+  assert.equal(active.deployed_release.migration_head,active.observed_ledger_head);
+ }
  const previous428=JSON.parse(read('release/production-backup-source-extension-v2.native428.active.json'));assert.equal(previous428.observed_ledger_count,428);
  const previous426=JSON.parse(read('release/production-backup-source-extension-v2.basecamp426.active.json'));assert.equal(previous426.observed_ledger_count,426);assert.equal(previous426.observed_catalog_fingerprint,'1569d0087224a6fe4f26e9763fdd7a8587d8c8a0ac76a74ac17c09a638c6fdc8');
  const previous425=JSON.parse(read('release/production-backup-source-extension-v2.messenger425.active.json'));assert.equal(previous425.observed_ledger_count,425);assert.equal(previous425.observed_catalog_fingerprint,'819f49a7c344f973e409513355bd76156dd16379ff7dcf9f7b6a71d432febe0f');
