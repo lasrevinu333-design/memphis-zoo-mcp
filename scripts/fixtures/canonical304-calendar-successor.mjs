@@ -13,12 +13,16 @@ const calendarDriver='scripts/sealed-repair-canonical-calendar-database-tests.mj
 // Exact scripts/manual-period-repair-database-extension.mjs from
 // bc2d753ba6149aaae23f34a3731de6420b241d6e, kept beside its predecessor.
 const calendarModule='scripts/manual-period-repair-calendar-extension.mjs';
+const staffedModule='scripts/manual-period-repair-calendar-staffed-extension.mjs';
+const selector='scripts/fixtures/canonical304-staffed-range.mjs';
 const pins=new Map([
+ [staffedModule,'60cc17da21285eb7f38a067e39dfe4d42fc76b6ef2cf6151546db09811d4f109'],
+ [selector,'492cf526761944189893cd69358ab82dce4a6a672146976cbc870fa426dd1c95'],
  [originalPlan,'4d0ce42a8777bb6493e14ed43207cacd03a80463204c3f9e98182d487c7c4c2d'],
  [originalDriver,'fbf7fce4da266a3dd07cae3c1fc9edc6fdaef3a8c2836a0034dab6e01a67da51'],
  [calendarModule,'ae86dd8d6a71bb85a92a356774cf8c503ace5d8e29f5842782ac48f3e79d20a9'],
  [calendarDriver,'321839b978ed2fd0154856cb7e5d6c62ee14b88647e1cf7084573898d82ce283'],
- [calendarPlan,'e96c587dfa68dd6e71c02d906b89a11cfea447fbf63f23116a819ce1ebd1132a'],
+ [calendarPlan,'e587befab7ea3a143f8b4fff7fc0b05775ea69df4c31b288d7feecead9aa6bd5'],
 ]);
 function reference(path,bytes){
  const sha256=createHash('sha256').update(bytes).digest('hex');
@@ -42,15 +46,21 @@ export function prepareCanonical304CalendarSuccessor(fixture){
  const source=read(originalDriver).toString('utf8');
  assert.equal(source.split(originalPlan).length,2);
  const driver=Buffer.from(source.replace(originalPlan,calendarPlan));
- const extension=reference(calendarModule,read(calendarModule));
+ const prior=read(calendarModule);
+ const fixed='employeeId:week.referenceBindings.people[0].employeeId,startDate:add(origin,6),endDate:add(origin,8)';
+ assert.equal(prior.toString('utf8').split(fixed).length,2);
+ const staffed=Buffer.from("import {staffedRangeEmployee} from './fixtures/canonical304-staffed-range.mjs';\n"+
+  prior.toString('utf8').replace(fixed,'employeeId:staffedRangeEmployee(week,origin),startDate:add(origin,6),endDate:add(origin,8)'));
+ const extension=reference(staffedModule,staffed);
  const manual=plan.modules.filter(row=>row.id==='manual_period');
  assert.equal(manual.length,1);
  assert.equal(manual[0].path,'scripts/manual-period-repair-database-extension.mjs');
  Object.assign(manual[0],extension);
- plan.protectedSources.push(reference(originalPlan,initial),reference(calendarDriver,driver),extension);
+ plan.protectedSources.push(reference(originalPlan,initial),reference(calendarDriver,driver),
+  reference(calendarModule,prior),reference(selector,read(selector)),extension);
  const encoded=Buffer.from(JSON.stringify(plan,null,2)+'\n');
  const ref=reference(calendarPlan,encoded);
- for(const [name,bytes] of [[calendarPlan,encoded],[calendarDriver,driver]]){
+ for(const [name,bytes] of [[calendarPlan,encoded],[calendarDriver,driver],[staffedModule,staffed]]){
   writeFileSync(resolve(fixture,name),bytes,{flag:'wx',mode:0o600});
  }
  const verify=()=>{for(const name of pins.keys())read(name);};

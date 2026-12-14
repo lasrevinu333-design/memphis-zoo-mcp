@@ -6,6 +6,8 @@ import {fileURLToPath} from 'node:url';
 import {execFileSync} from 'node:child_process';
 import {prepareCanonical304CalendarSuccessor} from './fixtures/canonical304-calendar-successor.mjs';
 import {verifyCanonical304Predecessors,withSealedCanonical304SourceFixture} from './fixtures/sealed-canonical304-source-fixture.mjs';
+import {staffedRangeEmployee} from './fixtures/canonical304-staffed-range.mjs';
+import {readApprovedManualWeek} from '../src/approved-manual-week.js';
 const root=resolve(fileURLToPath(new URL('../',import.meta.url)));
 const {predecessors,refs}=verifyCanonical304Predecessors(root);let checks=1;
 // The source verifier creates two disposable copies of the checked-out tree.
@@ -64,14 +66,27 @@ await withSealedCanonical304SourceFixture(root,async(fixture,receipt)=>{
  const originalDriver=readFileSync(resolve(fixture,'scripts/sealed-repair-canonical-database-tests.mjs'),'utf8');
  assert.equal(readFileSync(selected.driver,'utf8'),originalDriver.replace('CANONICAL304_PLAN.json','CANONICAL304_CALENDAR_PLAN.json'));
  assert.deepEqual(plan.protectedSources.slice(0,archived.protectedSources.length),archived.protectedSources);
- assert.equal(plan.protectedSources.length,archived.protectedSources.length+3);
+ assert.equal(plan.protectedSources.length,archived.protectedSources.length+5);
  assert.deepEqual(plan.modules,archived.modules.map(row=>row.id==='manual_period'?{...row,...selected.extension}:row));
  assert.deepEqual({...plan,modules:archived.modules,protectedSources:archived.protectedSources},archived);
  assert.deepEqual(JSON.parse(readFileSync(original)),archived);checks++;
  assert.throws(()=>prepareCanonical304CalendarSuccessor(fixture),{code:'EEXIST'});checks++;
  execFileSync(process.execPath,['--check',selected.driver],{cwd:fixture});
  execFileSync(process.execPath,['--test','scripts/manual-period-staffing-history-tests.mjs'],{cwd:fixture});checks++;
- for(const path of [original,selected.driver,modulePath,resolve(fixture,selected.plan.path)]){
+ const week=readApprovedManualWeek();
+ for(let i=0;i<7;i++){
+  const date='2026-12-'+(13+i);
+  const person=week.referenceBindings.people.find(p=>p.employeeId===staffedRangeEmployee(week,date));
+  for(const day of [i+6,i+7,i+8]){
+   assert.ok(week.days.find(row=>row.weekday===day%7).employees.some(e=>e.name===person.approvedName));
+  }
+ }
+ assert.equal(staffedRangeEmployee(week,'2026-12-13'),week.referenceBindings.people[0].employeeId);
+ assert.notEqual(staffedRangeEmployee(week,'2026-12-14'),week.referenceBindings.people[0].employeeId);
+ assert.throws(()=>staffedRangeEmployee({...week,referenceBindings:{people:week.referenceBindings.people.slice(0,1)}},'2026-12-14'),/Three scheduled shifts/);
+ execFileSync(process.execPath,['--check',selected.extension.path],{cwd:fixture});
+ for(const path of [original,selected.driver,modulePath,resolve(fixture,selected.extension.path),
+     resolve(fixture,'scripts/fixtures/canonical304-staffed-range.mjs'),resolve(fixture,selected.plan.path)]){
   const retained=readFileSync(path);
   try{writeFileSync(path,Buffer.concat([retained,Buffer.from(' ')]));
    assert.throws(selected.verify,/Unexpected canonical304 calendar input/);checks++;
