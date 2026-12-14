@@ -4869,7 +4869,7 @@
       {
         "path": "scripts/fixtures/sealed-canonical304-source-fixture.mjs",
         "mode": "100644",
-        "object_id": "2cd422b15342daf34a670d8b903ee35c95c2d9df"
+        "object_id": "4a33c5c1a50a90fcb6ae3eb8fdd51ba5a8046498"
       },
       {
         "path": "scripts/fixtures/sealed-repair/CANONICAL304_PLAN.json",
@@ -4879,7 +4879,7 @@
       {
         "path": "scripts/fixtures/sealed-repair/CANONICAL304_PREDECESSORS.json",
         "mode": "100644",
-        "object_id": "2bf0dcd6f8c072edf57cccf107b661da7206b702"
+        "object_id": "3105e3d0f3ef087cad3cd54770a99f3f55f0be4a"
       },
       {
         "path": "scripts/fixtures/sealed-repair/F01_regression.sql",
@@ -5130,6 +5130,11 @@
         "path": "scripts/fixtures/sealed-repair/canonical304-predecessor/src/gps-map-context-route.js",
         "mode": "100644",
         "object_id": "352c386be5b1c2fc878c2a02965fac49d7ccf6dc"
+      },
+      {
+        "path": "scripts/fixtures/sealed-repair/canonical304-predecessor/src/gps-map-history.js",
+        "mode": "100644",
+        "object_id": "5521c9a2099c65255cf1bd32d9b5fcd1e4d72fe9"
       },
       {
         "path": "scripts/fixtures/sealed-repair/canonical304-predecessor/src/index.js",
@@ -8024,7 +8029,7 @@
       {
         "path": "scripts/sealed-canonical304-source-fixture-tests.mjs",
         "mode": "100644",
-        "object_id": "b9b2120db26dad62db956975ccfa2e4c7ad2ab43"
+        "object_id": "50f6b06878901f28092dd4d9c87c081049fd5803"
       },
       {
         "path": "scripts/sealed-repair-canonical-database-tests.mjs",
@@ -13282,7 +13287,7 @@
         "object_id": "017e9f51b1e7e62fbf534830224101a49cfde99b"
       }
     ],
-    "authority_path_count": 2632,
+    "authority_path_count": 2633,
     "migration_path_count": 332,
     "generated_evidence_excluded_path": "release/integrated-backend-authority-evidence.json",
     "binding": "The executable cutover gate verifies one external Ed25519-signed release attestation, deterministically enumerates every tracked entry in its exact backend tree, rejects non-regular or symlink authority entries and forbidden index flags, compares every worktree byte sequence and mode with its exact tree blob and mode, and separately verifies this generated evidence file against the signed digest and exact tree blob."
