@@ -48,6 +48,6 @@
       "ledger_count": 437,
       "ledger_head": "20261130160100"
     },
-    "binding_sha256": "380107f67f4189e57de7b6c1fcd6ecf44448d3cb898ff5b989bd32a4141b8503"
+    "binding_sha256": null
   }
 }
