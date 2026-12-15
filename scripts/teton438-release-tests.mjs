@@ -108,3 +108,23 @@ test('the December 15 capture requires all 83 Storage migrations including inlin
   const badRows=[{id:82,name:valid.lastName,hash:'0'.repeat(40)}];
   assert.throws(()=>officialStorageForArchive('67238f11fcf47050248653733271bef8bf04c516ecea9939238dcd70d3a2138f',valid.profile,badRows));
 });
+
+test('the 437 source is required for the new Storage path and refused on the historical one', async()=>{
+  const {checkTetonMigrations,checkTetonSource,checkSource}=await import('./current429-storage-metadata.mjs');
+  const {witnessedPins}=await import('./current437-teton-forward-source.mjs');
+  const pins=witnessedPins();
+  const binding={archive_digest:pins.archive_digest,source_identity:pins.archive_source_identity,project_ref:pins.project_ref,
+    summary:{format:'memphis-zoo-disaster-recovery.v4',storage_bucket_count:3,storage_object_count:1,storage_bytes:146239}};
+  const profile={sourceBinding:binding,source_profile:'immutable-private-fresh-postgres',owner_profile:{id:'immutable-private-current-postgres',actor:'postgres'}};
+  checkTetonSource(binding,profile);
+  assert.throws(()=>checkSource(binding,profile));
+  for (const field of Object.keys(binding.source_identity)) {
+    const changed=structuredClone(binding);changed.source_identity[field]='other';
+    assert.throws(()=>checkTetonSource(changed,{...profile,sourceBinding:changed}));
+  }
+  for (const changed of [{...binding,archive_digest:'0'.repeat(64)},{...binding,project_ref:'other'},
+    {...binding,summary:{...binding.summary,storage_bytes:146238}}])
+    assert.throws(()=>checkTetonSource(changed,{...profile,sourceBinding:changed}));
+  for (const size of [82,83,84])assert.throws(()=>checkTetonMigrations(Array.from({length:size},(_,id)=>({
+    name:'fixture',hash:'a'.repeat(40),id:String(id),executed_at:'2026-12-15 19:47:34.650021'}))));
+});

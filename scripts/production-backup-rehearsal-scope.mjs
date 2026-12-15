@@ -9,7 +9,14 @@ import {requireSigningKey} from './disaster-recovery-crypto.mjs';
 
 // Detached provenance/result DATA only. Neither function admits SQL, restores
 // rows, resumes an app or signs candidate migration/runtime attestations.
+const tetonLauncher='8bdc62b464a7a5a9a4f4461eedb374f83fa55ee4';
+const tetonBackup='49631473940';
 const IMMUTABLE_BACKUP_LAUNCHERS=Object.freeze({
+ [tetonLauncher]:Object.freeze({
+  repository:'lasrevinu333-design/memphis-zoo-mcp',
+  toolCommit:'47e4d61a3d9706e9fad1c25652539334409f5277',
+  workflowSha256:'769d949381e13982b5456b1cd1e3c9db06ac60350f85863a62db00650c0f1d53',
+ }),
  'b478a2fd0df91b9945947168e680abebfd7cbd07':Object.freeze({
   repository:'lasrevinu333-design/memphis-zoo-mcp',
   toolCommit:'75c5ef7badbd4e0298830a53460ec38aaf404c20',
@@ -29,6 +36,15 @@ export function assertBackupOnlySourceBinding({summary,run,backupRunId,repositor
   assert.equal(run.repository.full_name,repository);
   assert.equal(run.status,'completed');assert.equal(run.conclusion,'success');
   assert.match(run.head_sha,/^[a-f0-9]{40}$/);assert.match(summary.source_identity.backup_tool_commit,/^[a-f0-9]{40}$/);
+  if (String(backupRunId)===tetonBackup || run.head_sha===tetonLauncher) {
+    assert.equal(String(backupRunId),tetonBackup);
+    assert.equal(run.head_sha,tetonLauncher);
+    assert.equal(run.head_branch,'main');
+    assert.equal(run.workflow_id,323295591);
+    assert.equal(run.run_attempt,1);
+    assert.equal(run.event,'workflow_dispatch');
+    assert.equal(summary.source_identity.backup_tool_commit,IMMUTABLE_BACKUP_LAUNCHERS[tetonLauncher].toolCommit);
+  }
   if(run.head_sha!==summary.source_identity.backup_tool_commit){
     // A launcher run and its immutable checkout are separate Git identities.
     // Admit only this verified published pair and its complete exact workflow;
@@ -114,7 +130,15 @@ if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)) {
           {encoding:'utf8',maxBuffer:2*1024*1024});
       }
       assertBackupOnlySourceBinding({summary,run,backupRunId:process.env.BACKUP_RUN_ID,repository:process.env.GITHUB_REPOSITORY,launcherWorkflowSource});
-      if (mode==='source-binding' && process.env.PRIVATE_CURRENT429_FORWARD_CAPTURE==='true') {
+      if (mode==='source-binding' && process.env.TETON438_CAPTURE==='true') {
+        assert.equal(process.env.PRIVATE_CURRENT429_FORWARD_CAPTURE,'true');
+        assert.equal(process.env.PRIVATE_REHEARSAL_SECONDARY_VM,'true');
+        assert.equal(process.env.OFFICIAL_LOCAL_STORAGE_PROVIDER,'true');
+        assert.equal(process.env.BACKUP_RUN_ID,tetonBackup);
+        const {preflightTetonStorage}=await import('./current429-storage-metadata.mjs');
+        await preflightTetonStorage(archive);
+        console.log('Signed 437 source and 83 Storage migrations verified before private import. Provider readback pending.');
+      } else if (mode==='source-binding' && process.env.PRIVATE_CURRENT429_FORWARD_CAPTURE==='true') {
         assert.equal(process.env.BACKUP_RUN_ID,'47982306332');
         const {preflightStorage}=await import('./current429-storage-metadata.mjs');
         await preflightStorage(archive);

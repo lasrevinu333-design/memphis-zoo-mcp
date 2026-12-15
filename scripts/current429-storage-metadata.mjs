@@ -1,3 +1,5 @@
+import {witnessedPins,readVerifiedCurrent437TetonForwardQualificationSource} from './current437-teton-forward-source.mjs';
+import {officialStorageForArchive} from './run-official-local-storage-rehearsal.mjs';
 import { createInterface } from 'node:readline';
 import {
   openVerifiedRestoreTableData, decodeRestoreTableRowLine,
@@ -22,6 +24,10 @@ function requireMatch(condition) {
 }
 
 export function checkSource(binding, profile) {
+  checkExactSource(binding,profile,source);
+}
+
+function checkExactSource(binding,profile,source) {
   requireMatch(binding.archive_digest === source.archive_digest && profile.sourceBinding === binding
     && profile.source_profile === 'immutable-private-fresh-postgres'
     && profile.owner_profile?.id === 'immutable-private-current-postgres' && profile.owner_profile.actor === 'postgres'
@@ -133,4 +139,35 @@ export async function preflightStorage(archive) {
   } catch {
     throw new Error('Signed Storage preflight refused before import. Check archive identity, actor, private buckets, object owners and size.');
   }
+}
+
+// The 437 backup was captured after Supabase installed inline path helpers.
+// Keep the old 429 check exclusive to its own archive and launcher.
+export function checkTetonSource(binding,profile) {
+  const pins=witnessedPins();
+  requireMatch(pins.backup_run_id==='49631473940' && binding.project_ref===pins.project_ref);
+  checkExactSource(binding,profile,{archive_digest:pins.archive_digest,...pins.archive_source_identity});
+}
+
+export function checkTetonMigrations(rows) {
+  requireMatch(Array.isArray(rows) && rows.length===83);
+  const typed=rows.map(row=>{
+    requireMatch(Object.keys(row).sort().join(',')==='executed_at,hash,id,name'
+      && typeof row.id==='string' && /^(0|[1-9][0-9]?)$/.test(row.id)
+      && typeof row.executed_at==='string' && /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?$/.test(row.executed_at));
+    // PostgreSQL text timestamps use a space. row_to_json uses T. Never
+    // pass through JS Date, which would lose the last three decimal digits.
+    return {...row,id:Number(row.id),executed_at:row.executed_at.replace(' ','T')};
+  }).sort((a,b)=>a.id-b.id);
+  return officialStorageForArchive(witnessedPins().archive_digest,'immutable-private-fresh-postgres',typed);
+}
+
+export async function preflightTetonStorage(archive) {
+  const binding=readVerifiedArchiveSourceBinding(archive);
+  checkTetonSource(binding,freshLocalStorageArchiveBinding(archive));
+  readVerifiedCurrent437TetonForwardQualificationSource(archive).assertCurrent();
+  requirePinnedStorageShape(await projectVerifiedRows(archive,expected));
+  checkTetonMigrations(await readOriginalRows(archive,'migrations',83));
+  assertVerifiedStorageUploadCurrent(archive);
+  requireMatch(readVerifiedArchiveSourceBinding(archive)===binding);
 }
