@@ -1,5 +1,6 @@
+import { renderChecks } from "./observer-constraint-rendering.js";
 import assert from "node:assert/strict";
-import { captureSchemaCatalog, fingerprintSchemaCatalog, SCHEMA_CATALOG_NAMES,
+import { captureSchemaCatalog, fingerprintSchemaCatalog, SCHEMA_CATALOG_QUERIES, SCHEMA_CATALOG_NAMES,
   APPLICATION_PRIVATE_DEFAULT_PRIVILEGES_QUERY } from "../scripts/schema-fingerprint-catalog.mjs";
 import { withReadOnlySnapshot } from "./supabase/read.js";
 
@@ -18,7 +19,7 @@ export async function observeProductionSchemaIdentity({ pool } = {}) {
       assert.equal(result.row_limit_truncated, false, "schema identity read was row-truncated");
       assert.equal(result.response_truncated, false, "schema identity read was byte-truncated");
       assert.ok(Array.isArray(result.rows), "schema identity read returned no rows");
-      return { rows: result.rows };
+      return { rows: sql === SCHEMA_CATALOG_QUERIES.constraints ? await renderChecks(result.rows, read) : result.rows };
     },
   }), { pool, maxRows: 250_000, maxResponseBytes: 100_000_000 });
   const { fingerprint } = fingerprintSchemaCatalog(inventory);
