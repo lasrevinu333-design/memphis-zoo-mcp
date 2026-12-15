@@ -6,7 +6,7 @@ import {fileURLToPath} from 'node:url';
 import {execFileSync} from 'node:child_process';
 import {prepareCanonical304CalendarSuccessor} from './fixtures/canonical304-calendar-successor.mjs';
 import {verifyCanonical304Predecessors,withSealedCanonical304SourceFixture} from './fixtures/sealed-canonical304-source-fixture.mjs';
-import {staffedRangeEmployee} from './fixtures/canonical304-staffed-range.mjs';
+import {staffedRangeEmployee,coverAllTuesday} from './fixtures/canonical304-staffed-range.mjs';
 import {readApprovedManualWeek} from '../src/approved-manual-week.js';
 const root=resolve(fileURLToPath(new URL('../',import.meta.url)));
 const {predecessors,refs}=verifyCanonical304Predecessors(root);let checks=1;
@@ -73,6 +73,21 @@ await withSealedCanonical304SourceFixture(root,async(fixture,receipt)=>{
  assert.throws(()=>prepareCanonical304CalendarSuccessor(fixture),{code:'EEXIST'});checks++;
  execFileSync(process.execPath,['--check',selected.driver],{cwd:fixture});
  execFileSync(process.execPath,['--test','scripts/manual-period-staffing-history-tests.mjs'],{cwd:fixture});checks++;
+ const generated=readFileSync(resolve(fixture,selected.extension.path),'utf8');
+ assert.ok(generated.includes('coverAllTuesday(origin,historical.projections[0].week_end)'));
+ assert.ok(generated.includes('assert.deepEqual(historicalAfter,historical)'));
+ assert.equal(coverAllTuesday('2026-12-15','2026-12-20'),'2026-12-22');
+ assert.equal(coverAllTuesday('2026-12-14','2026-12-13'),'2026-12-15');
+ assert.equal(coverAllTuesday('2026-12-16','2026-12-20'),'2026-12-22');
+ assert.throws(()=>coverAllTuesday('2026-12-15','2026-12-21'));
+ assert.throws(()=>coverAllTuesday('2026-12-15','2026-12-13'));
+ assert.throws(()=>coverAllTuesday('2026-02-29','2026-03-01'));
+ for(let i=0;i<1461;i++){
+  const ms=Date.UTC(2026,0,1)+i*86400000,day=offset=>new Date(ms+offset*86400000).toISOString().slice(0,10);
+  const end=day(5-((new Date(ms).getUTCDay()+5)%7));
+  const expected=Array.from({length:14},(_,j)=>day(j)).find(x=>x>end&&new Date(x+'T12:00Z').getUTCDay()===2);
+  assert.equal(coverAllTuesday(day(0),end),expected);checks++;
+ }
  const week=readApprovedManualWeek();
  for(let i=0;i<7;i++){
   const date='2026-12-'+(13+i);
