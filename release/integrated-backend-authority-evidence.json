@@ -208,6 +208,11 @@
         "object_id": "7848110b372ceb4f4b81597072db5fdd8b6fc1fe"
       },
       {
+        "path": ".github/workflows/production-backup-teton438-rehearsal.yml",
+        "mode": "100644",
+        "object_id": "72d74103ecf8b9ff937be8e3f44119a546d900cc"
+      },
+      {
         "path": ".github/workflows/production-database-credential-bridge.yml",
         "mode": "100644",
         "object_id": "cb4c7a80689004ca0a2ad876bac768693088ae2c"
@@ -1186,6 +1191,16 @@
         "path": "release/current291-staged-source-binding.json",
         "mode": "100644",
         "object_id": "117f5dea558fd391f4871c28106b61d101829a24"
+      },
+      {
+        "path": "release/current437-teton-plan.json",
+        "mode": "100644",
+        "object_id": "df8de5158189f3ef458adf13b2323047ac1985bf"
+      },
+      {
+        "path": "release/current437-teton-source-pins.json",
+        "mode": "100644",
+        "object_id": "6d5c8d561671ce689d1fc6e63b995ea13c3bf070"
       },
       {
         "path": "release/cutover-declaration-correction-verification.json",
@@ -2968,6 +2983,11 @@
         "object_id": "017d713e60a2488e9f9cce042216999ba7853afa"
       },
       {
+        "path": "release/pending-reviewed-sql/20261214131300_teton_weekly_and_manager_browser.sql",
+        "mode": "100644",
+        "object_id": "fe0c84e823c54b8d6c93aed12ae7b7572a82bd4e"
+      },
+      {
         "path": "release/pending-schema/full-hour-source298.json",
         "mode": "100644",
         "object_id": "85a5e5fabf3d20de26a894cb434174ad9a1cc010"
@@ -2975,7 +2995,7 @@
       {
         "path": "release/production-backup-source-extension-v2.active.json",
         "mode": "100644",
-        "object_id": "2e19d98576b4b1613474c8a6dd58c716eaf63df3"
+        "object_id": "1560d44469649aefe4dd1fcd4faa1c24424ad7be"
       },
       {
         "path": "release/production-backup-source-extension-v2.basecamp426.active.json",
@@ -4028,6 +4048,11 @@
         "object_id": "9a893915356fa0d17d753110e5de9a1801225277"
       },
       {
+        "path": "scripts/apply-teton438-plan.mjs",
+        "mode": "100644",
+        "object_id": "32de807e70f3d67e9ef9d9c36a76f2e40c9d5f30"
+      },
+      {
         "path": "scripts/approved-initial-current-predecessor-tests.mjs",
         "mode": "100644",
         "object_id": "54b8c2cc49cf4a2dee39597772af732c79bb6abb"
@@ -4390,7 +4415,7 @@
       {
         "path": "scripts/canonical304-kernel-resource-view.mjs",
         "mode": "100644",
-        "object_id": "f6494deb1b7ae3ff40da87ebac093556ad8d5752"
+        "object_id": "192229f6aecef2f35a0fcd37b06056b0769d998d"
       },
       {
         "path": "scripts/capture-private-json-stdin.mjs",
@@ -4401,6 +4426,11 @@
         "path": "scripts/capture-schema-catalog-stdin.mjs",
         "mode": "100644",
         "object_id": "503bd2982921fd8c2aea831c650f3746012b5a54"
+      },
+      {
+        "path": "scripts/capture-teton438.mjs",
+        "mode": "100644",
+        "object_id": "5306cb461a4e0ee82abbffc1edcd7f284602ac3f"
       },
       {
         "path": "scripts/ci-fresh-only-replay.mjs",
@@ -4735,7 +4765,7 @@
       {
         "path": "scripts/current428-forward-qualification-source.mjs",
         "mode": "100644",
-        "object_id": "758a4282c34ef19195434b1220221d285b6575c2"
+        "object_id": "a229b72efd4f3dd22c65b77858ed0118dd9878f4"
       },
       {
         "path": "scripts/current428-forward-readback-tests.mjs",
@@ -4780,7 +4810,7 @@
       {
         "path": "scripts/current429-rehearsal-tests.mjs",
         "mode": "100644",
-        "object_id": "9b201846bbb88580f5936df8f6e8b1ff05b7f3a5"
+        "object_id": "34f9be7d57017a8af68c5de183d48a4eaaa22393"
       },
       {
         "path": "scripts/current429-review-tests.mjs",
@@ -4816,6 +4846,11 @@
         "path": "scripts/current433-backup-declaration.mjs",
         "mode": "100644",
         "object_id": "693d8f0880d98a405a51a1ef065ba397f9523c39"
+      },
+      {
+        "path": "scripts/current437-teton-forward-source.mjs",
+        "mode": "100644",
+        "object_id": "49ebe40fa3f06861412117a3ac174988e867be39"
       },
       {
         "path": "scripts/custodial-atomic-commit-database-tests.mjs",
@@ -5050,7 +5085,7 @@
       {
         "path": "scripts/disaster-recovery-storage.mjs",
         "mode": "100644",
-        "object_id": "73fa86b6cb0fb1759acd39c28238668f6eb2308e"
+        "object_id": "305950f36a326a2590192852d2b03b5b4af7da41"
       },
       {
         "path": "scripts/employee-events-bigint-auth-tests.mjs",
@@ -5443,9 +5478,19 @@
         "object_id": "fb0b9bc54b5e752829f93ff7012b69e37b25a3e1"
       },
       {
+        "path": "scripts/fixtures/canonical304-calendar-successor.mjs",
+        "mode": "100644",
+        "object_id": "9467311ba3d666e9fab90a249828cc010c92653f"
+      },
+      {
         "path": "scripts/fixtures/canonical304-events-coverall-inverse.json",
         "mode": "100644",
         "object_id": "569f7bc809ac9ee8cb9f291a108aef854182413e"
+      },
+      {
+        "path": "scripts/fixtures/canonical304-staffed-range.mjs",
+        "mode": "100644",
+        "object_id": "84a82939d8c94e53b66e1a79f1e059fdb08a7ce1"
       },
       {
         "path": "scripts/fixtures/captured311-release.mjs",
@@ -6045,7 +6090,7 @@
       {
         "path": "scripts/fixtures/foundation-pc-runner-source-successor.mjs",
         "mode": "100644",
-        "object_id": "307fa3bf37866ad774749670faf16fa0947948e4"
+        "object_id": "f8e932f7f5cb15679cc47c60ac227bd0e8e36c64"
       },
       {
         "path": "scripts/fixtures/full-hour-lunch-source.mjs",
@@ -6395,7 +6440,7 @@
       {
         "path": "scripts/fixtures/rehearsal-shell-source.mjs",
         "mode": "100644",
-        "object_id": "ac1b77ac099677c6f00463e15656e1aca10660fa"
+        "object_id": "7d3a68416a58a8ed86b1d22b6ff35f638682220d"
       },
       {
         "path": "scripts/fixtures/release-migration-original23-literal.txt",
@@ -6455,7 +6500,7 @@
       {
         "path": "scripts/fixtures/reminder-timing-source-successor.mjs",
         "mode": "100644",
-        "object_id": "c509d8e11fd46c1f13618e12e76d4fb0acc25355"
+        "object_id": "6a17df87e33ecff42ff7d0d65e4cb346d24928bb"
       },
       {
         "path": "scripts/fixtures/resource-observation-r44-source.mjs",
@@ -7063,6 +7108,16 @@
         "object_id": "0e8899380987adf9157eabcbc15e31ae8e51daf6"
       },
       {
+        "path": "scripts/fixtures/teton438-pg17-functions.json",
+        "mode": "100644",
+        "object_id": "473b4b179bb4f39432079509d3a3ee577f478de0"
+      },
+      {
+        "path": "scripts/fixtures/teton438-source-inverse.json",
+        "mode": "100644",
+        "object_id": "7f2c04e744dd07405cd33d9cffc01125cca11e52"
+      },
+      {
         "path": "scripts/fixtures/ticket-cohort/regression.sql",
         "mode": "100644",
         "object_id": "f51691f989d12513616acac4115b81bacd8c7a60"
@@ -7270,7 +7325,7 @@
       {
         "path": "scripts/immutable-context-batch-source.mjs",
         "mode": "100644",
-        "object_id": "9a94904dabe60a3cd477571d5c542539f3903e3f"
+        "object_id": "0f64e003bdf56fd5bc40f8dd2a3413614560c9db"
       },
       {
         "path": "scripts/immutable-current-absence-order-tests.mjs",
@@ -7460,17 +7515,17 @@
       {
         "path": "scripts/immutable-current429-check-evidence.mjs",
         "mode": "100644",
-        "object_id": "739c5ef6306de97dee5a0c2261aa3c4bde837ad8"
+        "object_id": "24c0adb082a9d9ed2c9c23728fa621e5242506ab"
       },
       {
         "path": "scripts/immutable-current429-realtime-types.mjs",
         "mode": "100644",
-        "object_id": "7fef667f140b97416832c2c061b114f0f6471b56"
+        "object_id": "c8fdb12947f1672866bf72e35b63ef997d7472ce"
       },
       {
         "path": "scripts/immutable-current429-recurring-receipt-source.mjs",
         "mode": "100644",
-        "object_id": "b99254a9fc4e1297ab7c00af9e0d5054845ea597"
+        "object_id": "edb8589d5e086960c11c547a61ccb218b8ee3d7d"
       },
       {
         "path": "scripts/immutable-fresh-legacy-completion-check.mjs",
@@ -7515,7 +7570,7 @@
       {
         "path": "scripts/immutable-private-data-import.mjs",
         "mode": "100644",
-        "object_id": "642ee6486833948bdd3c972b393b7e3eed402d37"
+        "object_id": "b2cea4a6147f49f921ce013f4c3e2f931a758837"
       },
       {
         "path": "scripts/immutable-private-domain-source.mjs",
@@ -7908,9 +7963,19 @@
         "object_id": "eb3b2fbfe67f2fe65e3b197ba80f9653430fd289"
       },
       {
+        "path": "scripts/manual-period-repair-calendar-extension.mjs",
+        "mode": "100644",
+        "object_id": "4c230ed500251f9876b2cf0235af55d6a571609d"
+      },
+      {
         "path": "scripts/manual-period-repair-database-extension.mjs",
         "mode": "100644",
         "object_id": "55924867de9c12b84d75c36449b9c8bd93358703"
+      },
+      {
+        "path": "scripts/manual-period-staffing-history-tests.mjs",
+        "mode": "100644",
+        "object_id": "8619d44f9d527e320de44f136bb2ec6bf219be15"
       },
       {
         "path": "scripts/manual-repeat-memory-database-extension.mjs",
@@ -8988,6 +9053,11 @@
         "object_id": "413106dc2a8ccde9fdee3593c86dc3714e5ebfa0"
       },
       {
+        "path": "scripts/prepare-teton438-context.sh",
+        "mode": "100644",
+        "object_id": "debea0a17951f13e69197e41109134c2df71256d"
+      },
+      {
         "path": "scripts/private-backup-only-rehearsal-tests.mjs",
         "mode": "100644",
         "object_id": "c9c47d58aede982b6bc151cba848ba2c0c7ae822"
@@ -9020,7 +9090,7 @@
       {
         "path": "scripts/private-context-cost-source-proof.mjs",
         "mode": "100644",
-        "object_id": "0bae354ff149a1f37a02fc2258645f2fcce20213"
+        "object_id": "9b7436649cfd50bf46660063d64e5bd6d337b983"
       },
       {
         "path": "scripts/private-context-cost-tests.mjs",
@@ -9650,7 +9720,7 @@
       {
         "path": "scripts/run-official-local-storage-rehearsal.mjs",
         "mode": "100644",
-        "object_id": "12e5f51484ba3b3a8f9e3df53be99e5cc22784b4"
+        "object_id": "fdd26f487069ecf220d1ee66c1c02c7ea8e2c289"
       },
       {
         "path": "scripts/run-owned-closure-311.py",
@@ -9685,7 +9755,7 @@
       {
         "path": "scripts/run-sealed-canonical304-fixture.mjs",
         "mode": "100644",
-        "object_id": "9ce361e2a0c3924534570bf5c1fa5a50740c53fe"
+        "object_id": "25cd760ddc69b7ec12fa8421674a837647d2f45d"
       },
       {
         "path": "scripts/run-sealed-legacy-scheduler-database-tests.mjs",
@@ -9696,6 +9766,11 @@
         "path": "scripts/run-specialized-lunch-receipt-database-tests.mjs",
         "mode": "100644",
         "object_id": "b77d47312665d0809a796cc474fda06706a3c071"
+      },
+      {
+        "path": "scripts/run-teton438-rehearsal.mjs",
+        "mode": "100644",
+        "object_id": "0251dfd82598e6be4099114f44d2d49887daacf8"
       },
       {
         "path": "scripts/same-original-completion-read-store-tests.mjs",
@@ -9925,7 +10000,7 @@
       {
         "path": "scripts/sealed-canonical304-source-fixture-tests.mjs",
         "mode": "100644",
-        "object_id": "71b96c8a526ad8a068ed33d948fd3a818a70eb3b"
+        "object_id": "049858e6bf47c19ae6f0fe2c1e9cf55d864b6210"
       },
       {
         "path": "scripts/sealed-repair-canonical-database-tests.mjs",
@@ -9976,6 +10051,11 @@
         "path": "scripts/shared-events-recovery-database-tests.mjs",
         "mode": "100644",
         "object_id": "da05b5579476d05b090cd26461e57b00c334ad5e"
+      },
+      {
+        "path": "scripts/sign-teton438-rehearsal.mjs",
+        "mode": "100644",
+        "object_id": "b4392387319db0de9690de971a0bc39ba514d84e"
       },
       {
         "path": "scripts/six-person-absence-fixture-contract-tests.mjs",
@@ -11048,6 +11128,56 @@
         "object_id": "cbd856d475ab9d6b23594ab475271f26b417040a"
       },
       {
+        "path": "scripts/teton438-pg17-catalog.json",
+        "mode": "100644",
+        "object_id": "9270ff9420650475b7f305d2df42a85b880afbce"
+      },
+      {
+        "path": "scripts/teton438-promotion.mjs",
+        "mode": "100644",
+        "object_id": "bc015a650aba61bf3eb617e425d33dc173df80fb"
+      },
+      {
+        "path": "scripts/teton438-readback.mjs",
+        "mode": "100644",
+        "object_id": "16f4853b09e22ac0af0d448e5a795680568f67d4"
+      },
+      {
+        "path": "scripts/teton438-rehearsal-provenance.mjs",
+        "mode": "100644",
+        "object_id": "dddff1bdc82f8cba8a84c4eb8837819690bdf5f0"
+      },
+      {
+        "path": "scripts/teton438-release-tests.mjs",
+        "mode": "100644",
+        "object_id": "02316800ded7ca5c859d9aefd2a1cfb5435c9863"
+      },
+      {
+        "path": "scripts/teton438-release.mjs",
+        "mode": "100644",
+        "object_id": "ddc0f4131d53638e84215c4f0486b125e7713297"
+      },
+      {
+        "path": "scripts/teton438-review-tests.mjs",
+        "mode": "100644",
+        "object_id": "d738b204e1c9a8620f758c446b44da398c37e74d"
+      },
+      {
+        "path": "scripts/teton438-review.mjs",
+        "mode": "100644",
+        "object_id": "eb02474b2f860efc3a77be5c969982a0ed162764"
+      },
+      {
+        "path": "scripts/teton438-source-history.mjs",
+        "mode": "100644",
+        "object_id": "ff1129b095019f06ca4553c168a39bc0aae0b872"
+      },
+      {
+        "path": "scripts/teton438-target.mjs",
+        "mode": "100644",
+        "object_id": "0aae8837abb4d163f1bfd9292f0884630cfae5a4"
+      },
+      {
         "path": "scripts/thursday-notification-presentation-tests.mjs",
         "mode": "100644",
         "object_id": "3708ab6e7a642eae8f989fba3ef1c925bdd5fc45"
@@ -11111,6 +11241,11 @@
         "path": "scripts/verify-isolated-source-lease-state.mjs",
         "mode": "100644",
         "object_id": "7bf901b855236890d2327ede95c30892ed1a5575"
+      },
+      {
+        "path": "scripts/verify-teton438-rehearsal.mjs",
+        "mode": "100644",
+        "object_id": "fe4f0da4048c62c8e6530689510ef5f1b750b391"
       },
       {
         "path": "scripts/visitor-attendance-boundary-tests.mjs",
@@ -15153,13 +15288,18 @@
         "object_id": "8ad0df84506e4c3a30e1284527e46fb0e99d92fe"
       },
       {
+        "path": "supabase/migrations/20261214131300_teton_weekly_and_manager_browser.sql",
+        "mode": "100644",
+        "object_id": "fe0c84e823c54b8d6c93aed12ae7b7572a82bd4e"
+      },
+      {
         "path": "tmp/write_probe.txt",
         "mode": "100644",
         "object_id": "017e9f51b1e7e62fbf534830224101a49cfde99b"
       }
     ],
-    "authority_path_count": 3006,
-    "migration_path_count": 322,
+    "authority_path_count": 3034,
+    "migration_path_count": 323,
     "generated_evidence_excluded_path": "release/integrated-backend-authority-evidence.json",
     "binding": "The executable cutover gate verifies one external Ed25519-signed release attestation, deterministically enumerates every tracked entry in its exact backend tree, rejects non-regular or symlink authority entries and forbidden index flags, compares every worktree byte sequence and mode with its exact tree blob and mode, and separately verifies this generated evidence file against the signed digest and exact tree blob."
   },
@@ -16135,6 +16275,9 @@
     },
     {
       "name": "20261120010931_messenger_direct_intent_cleanup.sql"
+    },
+    {
+      "name": "20261214131300_teton_weekly_and_manager_browser.sql"
     }
   ],
   "release_boundary": "Prepare distinct minimum-32-character backend, native-route, and employee-device credential secrets before cutover; configure database digests immediately after the migrations that create each configuration function, retain the bridge backend artifact through the scan-snapshot phase, require manager-code recovery without phone-local work loss for any device-credential generation mismatch, and require the executable health/restoration probes before traffic changes."
