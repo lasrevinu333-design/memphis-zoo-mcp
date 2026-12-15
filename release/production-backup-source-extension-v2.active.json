@@ -6,14 +6,14 @@
   "application_upgrade_claimed": false,
   "deployed_release": {
     "release_id": "release-2026.07.19.custodial-v3.12",
-    "backend_commit": "fc2b989d19246ffd447c4c7cfb2590ac19bbcd27",
-    "frontend_commit": "6fae503111ef21c40a309913965c3b963043aa01",
-    "migration_head": "20260920010000",
-    "migration_manifest_sha256": "8af6170072e7971f0526538f9477f6ef2063a046190cf414b04db31b9c81ea3e"
+    "backend_commit": "401ce6f35c41fbe50ab91da1a02506e4aea35742",
+    "frontend_commit": "1fbbec2fcd982c178ba3d5a0cfcd6bd8e47c20c3",
+    "migration_head": "20261130160100",
+    "migration_manifest_sha256": "e71df8b49f9b2c409231a4aff7d2a536fa59c364ca2d4f423eee149f16b8a635"
   },
-  "observed_ledger_count": 429,
-  "observed_ledger_head": "20261122145828",
-  "observed_catalog_fingerprint": "52104aa4ab0ada870ac17d6ad7d3bc014a374873c7ca0c54e179e01b632e0f3d",
+  "observed_ledger_count": 437,
+  "observed_ledger_head": "20261130160100",
+  "observed_catalog_fingerprint": "92614a0dd598ecc261d634e00819cd045bb42acb50418b7222471559b08fc850",
   "ledger": [
     {
       "version": "20260514224806",
@@ -3017,9 +3017,65 @@
       "statement_sha256": [
         "a8db20178acede676f293afb6de21b0af23f297ce3809a40425aabdb3d89f29a"
       ]
+    },
+    {
+      "version": "20261126010759",
+      "name": "rebind_installed_gps_and_dashboard_restore_inventory",
+      "statement_sha256": [
+        "a765fd1ae80601543fc8995f74c6e3780ddb4915ece679d9ebbed6d6eda0b63f"
+      ]
+    },
+    {
+      "version": "20261126010800",
+      "name": "custodial_feedback_create_current_employee",
+      "statement_sha256": [
+        "6d2a67a70a7491223f3fd8ef07020f63c56fcb12d22f2511b5f008617c821175"
+      ]
+    },
+    {
+      "version": "20261126010801",
+      "name": "custodial_phone_assignment_epoch_and_initial_fill",
+      "statement_sha256": [
+        "2e3599a820939bc09fad971511eaf93dc319605c57963cc120b9aca18d8f3f45"
+      ]
+    },
+    {
+      "version": "20261126010802",
+      "name": "msg_set_memphis_thread_context_for_turn",
+      "statement_sha256": [
+        "ddf25785324f8c3b2e28d239705e1162e3630d58752f965905d0a1acf9cfbe8a"
+      ]
+    },
+    {
+      "version": "20261129170000",
+      "name": "manager_inspections",
+      "statement_sha256": [
+        "ef086ca41e286c2027fc863f835b4e6f1ac5cb6ae27dd1a5a8e0cffbf6cebe27"
+      ]
+    },
+    {
+      "version": "20261129170100",
+      "name": "manager_inspection_feedback",
+      "statement_sha256": [
+        "c7bbbe047eb2364a0ada74a50096cb5d7f29401d973cdc18664f64d45ce14249"
+      ]
+    },
+    {
+      "version": "20261130160000",
+      "name": "insights_selected_test_records",
+      "statement_sha256": [
+        "d311aa0457d531e7ffaf9f12e0d0d14ec316129f24c70dcb782775de34c4fca1"
+      ]
+    },
+    {
+      "version": "20261130160100",
+      "name": "manager_inspection_history_pages",
+      "statement_sha256": [
+        "315b1817511a2a1898a2bf89aafcbe743e953eefb7fdb855146c8cb3e7cb740a"
+      ]
     }
   ],
-  "ledger_sha256": "abc5633aace4c2993ac4acefe61c7f8f56de561a33a15564e382a0a235f6012a",
+  "ledger_sha256": "3511f022c90c4fc606163b7c271c008b7c2467c5f9fb121fd4a0a4006f7fa305",
   "historical_baseline": [
     {
       "version": "20260514224806",
@@ -5593,7 +5649,71 @@
       "source_location": "retained_installed",
       "source_file": "20261122145828_custodial_messenger_direct_open_v82.sql",
       "sql_sha256": "a8db20178acede676f293afb6de21b0af23f297ce3809a40425aabdb3d89f29a"
+    },
+    {
+      "ledger_version": "20261126010759",
+      "ledger_name": "rebind_installed_gps_and_dashboard_restore_inventory",
+      "statement_index": 0,
+      "source_location": "retained_installed",
+      "source_file": "20261126010759_rebind_installed_gps_and_dashboard_restore_inventory.sql",
+      "sql_sha256": "a765fd1ae80601543fc8995f74c6e3780ddb4915ece679d9ebbed6d6eda0b63f"
+    },
+    {
+      "ledger_version": "20261126010800",
+      "ledger_name": "custodial_feedback_create_current_employee",
+      "statement_index": 0,
+      "source_location": "retained_installed",
+      "source_file": "20261126010800_custodial_feedback_create_current_employee.sql",
+      "sql_sha256": "6d2a67a70a7491223f3fd8ef07020f63c56fcb12d22f2511b5f008617c821175"
+    },
+    {
+      "ledger_version": "20261126010801",
+      "ledger_name": "custodial_phone_assignment_epoch_and_initial_fill",
+      "statement_index": 0,
+      "source_location": "retained_installed",
+      "source_file": "20261126010801_custodial_phone_assignment_epoch_and_initial_fill.sql",
+      "sql_sha256": "2e3599a820939bc09fad971511eaf93dc319605c57963cc120b9aca18d8f3f45"
+    },
+    {
+      "ledger_version": "20261126010802",
+      "ledger_name": "msg_set_memphis_thread_context_for_turn",
+      "statement_index": 0,
+      "source_location": "retained_installed",
+      "source_file": "20261126010802_msg_set_memphis_thread_context_for_turn.sql",
+      "sql_sha256": "ddf25785324f8c3b2e28d239705e1162e3630d58752f965905d0a1acf9cfbe8a"
+    },
+    {
+      "ledger_version": "20261129170000",
+      "ledger_name": "manager_inspections",
+      "statement_index": 0,
+      "source_location": "retained_installed",
+      "source_file": "20261129170000_manager_inspections.sql",
+      "sql_sha256": "ef086ca41e286c2027fc863f835b4e6f1ac5cb6ae27dd1a5a8e0cffbf6cebe27"
+    },
+    {
+      "ledger_version": "20261129170100",
+      "ledger_name": "manager_inspection_feedback",
+      "statement_index": 0,
+      "source_location": "retained_installed",
+      "source_file": "20261129170100_manager_inspection_feedback.sql",
+      "sql_sha256": "c7bbbe047eb2364a0ada74a50096cb5d7f29401d973cdc18664f64d45ce14249"
+    },
+    {
+      "ledger_version": "20261130160000",
+      "ledger_name": "insights_selected_test_records",
+      "statement_index": 0,
+      "source_location": "retained_installed",
+      "source_file": "20261130160000_insights_selected_test_records.sql",
+      "sql_sha256": "d311aa0457d531e7ffaf9f12e0d0d14ec316129f24c70dcb782775de34c4fca1"
+    },
+    {
+      "ledger_version": "20261130160100",
+      "ledger_name": "manager_inspection_history_pages",
+      "statement_index": 0,
+      "source_location": "retained_installed",
+      "source_file": "20261130160100_manager_inspection_history_pages.sql",
+      "sql_sha256": "315b1817511a2a1898a2bf89aafcbe743e953eefb7fdb855146c8cb3e7cb740a"
     }
   ],
-  "source_bindings_sha256": "d50fb0c6b3c72c928ab26db046cf6b3d2a3dd3d193df129c88fda6d119e6f967"
+  "source_bindings_sha256": "a393de3eda45c31863a3255ac8e2d142d279028b4c0cb5acc17b0b2485ab8f36"
 }
