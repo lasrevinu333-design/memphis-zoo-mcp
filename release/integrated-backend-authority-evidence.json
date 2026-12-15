@@ -213,6 +213,11 @@
         "object_id": "87baf6e5131a538e35deeb3b54f5bbd4b0fd13ec"
       },
       {
+        "path": ".github/workflows/production-backup-teton438-rehearsal.yml",
+        "mode": "100644",
+        "object_id": "861ae45996b821f183dcb543064dd54df9de8959"
+      },
+      {
         "path": ".github/workflows/production-database-credential-bridge.yml",
         "mode": "100644",
         "object_id": "2c3ebbf23a681bf86fda5440c294190915ff47df"
@@ -220,7 +225,7 @@
       {
         "path": ".github/workflows/production-disaster-recovery-backup.yml",
         "mode": "100644",
-        "object_id": "f07a95f13a3c258a91621cb4e93aa6e99019b3a6"
+        "object_id": "f8fe629865f41156928c139e6bb7829114420931"
       },
       {
         "path": ".github/workflows/production-release-deployment-record.yml",
@@ -1930,7 +1935,7 @@
       {
         "path": "scripts/observe-production-release-availability.mjs",
         "mode": "100644",
-        "object_id": "7b44681d2ea7d74f0b0ec393e0af57b3e8bc1404"
+        "object_id": "411239fe0c8818f6ecbcb93005dac7804ada6982"
       },
       {
         "path": "scripts/oc24-candidate-diagnostics-proof.mjs",
@@ -5808,7 +5813,7 @@
         "object_id": "017e9f51b1e7e62fbf534830224101a49cfde99b"
       }
     ],
-    "authority_path_count": 1136,
+    "authority_path_count": 1137,
     "migration_path_count": 294,
     "generated_evidence_excluded_path": "release/integrated-backend-authority-evidence.json",
     "binding": "The executable cutover gate verifies one external Ed25519-signed release attestation, deterministically enumerates every tracked entry in its exact backend tree, rejects non-regular or symlink authority entries and forbidden index flags, compares every worktree byte sequence and mode with its exact tree blob and mode, and separately verifies this generated evidence file against the signed digest and exact tree blob."
