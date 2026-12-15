@@ -5370,7 +5370,7 @@
       {
         "path": "scripts/final-closure-database-isolated-tests.mjs",
         "mode": "100644",
-        "object_id": "17155f23a51d3a26dc7dc943b427e272a74744b6"
+        "object_id": "a132474664ee02d57d2de1beb93ef5f1f1af0e37"
       },
       {
         "path": "scripts/final-closure-historical-source-tests.mjs",
@@ -5480,7 +5480,7 @@
       {
         "path": "scripts/fixtures/canonical304-calendar-successor.mjs",
         "mode": "100644",
-        "object_id": "9467311ba3d666e9fab90a249828cc010c92653f"
+        "object_id": "63ec5dda47bfebc13ffc15efd6edb17e672270b3"
       },
       {
         "path": "scripts/fixtures/canonical304-events-coverall-inverse.json",
@@ -5490,7 +5490,7 @@
       {
         "path": "scripts/fixtures/canonical304-staffed-range.mjs",
         "mode": "100644",
-        "object_id": "84a82939d8c94e53b66e1a79f1e059fdb08a7ce1"
+        "object_id": "7b142d56ef34c620a3056c121435e43700d6d1f3"
       },
       {
         "path": "scripts/fixtures/captured311-release.mjs",
@@ -7170,7 +7170,7 @@
       {
         "path": "scripts/foundation-current429-plan-tests.mjs",
         "mode": "100644",
-        "object_id": "b9e0fe3a56358962264273fcd3de55ec855b8269"
+        "object_id": "4c6348f4bf1f3b16f71d69972f458f549ba0993b"
       },
       {
         "path": "scripts/foundation-repair-tests.mjs",
@@ -8165,7 +8165,7 @@
       {
         "path": "scripts/messenger-direct-intent-route-tests.mjs",
         "mode": "100644",
-        "object_id": "be8e674f4cba75b694b6ac9804c2294e50920e68"
+        "object_id": "c291a143845f5366549356988178406c78c1137e"
       },
       {
         "path": "scripts/messenger-recipient-directory-tests.mjs",
@@ -10000,7 +10000,7 @@
       {
         "path": "scripts/sealed-canonical304-source-fixture-tests.mjs",
         "mode": "100644",
-        "object_id": "049858e6bf47c19ae6f0fe2c1e9cf55d864b6210"
+        "object_id": "f2995c0c38eafb3be6dc3063a8016b0d36e47ff6"
       },
       {
         "path": "scripts/sealed-repair-canonical-database-tests.mjs",
