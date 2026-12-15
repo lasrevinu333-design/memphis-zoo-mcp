@@ -615,7 +615,7 @@
       {
         "path": "release/disaster-recovery-runtime-contract.json",
         "mode": "100644",
-        "object_id": "40c824d5870979e290164fe348e64be3c2b52e98"
+        "object_id": "45e51917fcb994f038c6cad8ff8d372f2cb1d42f"
       },
       {
         "path": "release/fresh-only-replay/BOOTSTRAP.sql",
@@ -1815,7 +1815,7 @@
       {
         "path": "release/production-backup-source-extension-v2.active.json",
         "mode": "100644",
-        "object_id": "2e19d98576b4b1613474c8a6dd58c716eaf63df3"
+        "object_id": "1560d44469649aefe4dd1fcd4faa1c24424ad7be"
       },
       {
         "path": "release/production-backup-source-extension-v2.basecamp426.active.json",
