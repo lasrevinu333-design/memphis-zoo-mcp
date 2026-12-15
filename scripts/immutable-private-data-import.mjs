@@ -2368,7 +2368,7 @@ async function inspectOrdinaryTables(options, catalogOnly) {
     }
     check = 'SOURCE_ROW_BUDGET';
     const largeOriginal = declaredRows > 65536n
-      && original.sourceBinding.archive_digest === current429BackupDigest
+      && [current429BackupDigest,'67238f11fcf47050248653733271bef8bf04c516ecea9939238dcd70d3a2138f'].includes(original.sourceBinding.archive_digest)
       && ownerProfile.id === 'immutable-private-current-postgres' && ownerProfile.actor === 'postgres'
       && selected.every(table => table.data_encoding === postgresTextColumnsLineEncoding)
       && declaredRows <= BigInt(original.sourceBinding.summary.database_row_count);
@@ -2453,7 +2453,7 @@ async function inspectOrdinaryTables(options, catalogOnly) {
     };
     if (catalogOnly) {
       check = 'CATALOG_SCOPE';
-      if (original.sourceBinding.archive_digest !== current429BackupDigest
+      if (![current429BackupDigest,'67238f11fcf47050248653733271bef8bf04c516ecea9939238dcd70d3a2138f'].includes(original.sourceBinding.archive_digest)
           || ownerProfile.id !== 'immutable-private-current-postgres' || ownerProfile.actor !== 'postgres') refuse();
       check = 'CATALOG_TABLE_SHAPES';
       for (const table of selected) {

@@ -1,0 +1,11 @@
+{
+  "file": "20261214131300_teton_weekly_and_manager_browser.sql",
+  "version": "20261214131300",
+  "sql_sha256": "b2c77ff04067be2f38a15062624276b7cc47dad7118da5315c99e392c9a48343",
+  "inner_body_sha256": "c1db40bf0ba37c95eb8bf36e5dcb08e1122ef5aa184e530ded1c14b33fad6efd",
+  "plan_sha256": "9ba55eb48f4b05100977cc78f5ddc0cd682d6103e63ead9df6b180cac4b246a6",
+  "source_count": 437,
+  "source_head": "20261130160100",
+  "target_count": 438,
+  "target_head": "20261214131300"
+}

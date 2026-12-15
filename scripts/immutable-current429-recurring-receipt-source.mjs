@@ -8,13 +8,13 @@ import {removeContextBatch} from './immutable-context-batch-source.mjs';
 import {projectDeferredOriginalIndex} from './immutable-current-live-data-source.mjs';
 import {loadImmutableCurrentPostgresSource} from './immutable-private-postgres-source.mjs';
 
-import {compileReinstatedCompletionAuthority} from './immutable-current429-check-evidence.mjs';
+import {compileReinstatedCompletionAuthority,compileTeton438CompletionAuthority} from './immutable-current429-check-evidence.mjs';
 export const current429BackupDigest='b9af0fe84aea83d1e9143198ee4f0ed00f8c58a338121297ca013fd74ea9191f';
 const december6ArchiveDigest='fa2f8f53d8535e13c9be82d101a433cc44aaa4e9dcc0c3b49c0ed108fdc7a4ce';
 const november30ArchiveDigest='14d1aed54b83374d44f9c1a7de758625e0dcb6637be1d3142af04fccbdef7e62';
 const november25ArchiveDigest='f305655a56e2538b41a21293f76750c752ec063196cac452ad11d9fe9865c489';
 export function hasCurrent429ReceiptSource(digest) {
-  return digest === current429BackupDigest || digest === december6ArchiveDigest || digest === november30ArchiveDigest || digest === november25ArchiveDigest;
+  return digest === '67238f11fcf47050248653733271bef8bf04c516ecea9939238dcd70d3a2138f' || digest === current429BackupDigest || digest === december6ArchiveDigest || digest === november30ArchiveDigest || digest === november25ArchiveDigest;
 }
 export const recurringReceiptIdentity='custodial_coverall.reconcile_manual_delivery_after_recurring_receipt()';
 const table='recurring_materialization_receipts';
@@ -211,9 +211,10 @@ export function readVerifiedCurrent429RecurringReceiptSource(archive) {
   const binding=readVerifiedArchiveSourceBinding(archive);
   assert.ok(hasCurrent429ReceiptSource(binding.archive_digest));
   const program=compileCurrent429RecurringReceiptSource();
-  if(binding.archive_digest!==current429BackupDigest)return program;
+  const teton=binding.archive_digest==='67238f11fcf47050248653733271bef8bf04c516ecea9939238dcd70d3a2138f';
+  if(!teton && binding.archive_digest!==current429BackupDigest)return program;
   const statements=[...program.statements];
-  statements[9]=compileReinstatedCompletionAuthority(statements[9]);
+  statements[9]=(teton?compileTeton438CompletionAuthority:compileReinstatedCompletionAuthority)(statements[9]);
   program.assertCurrent();
   assert.equal(readVerifiedArchiveSourceBinding(archive),binding);
   return Object.freeze({...program,statements:Object.freeze(statements)});

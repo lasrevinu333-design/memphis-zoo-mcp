@@ -1,0 +1,88 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {release} from './teton438-release.mjs';
+import {assertTeton438Catalog,checkTeton438Target} from './teton438-target.mjs';
+import {readCurrent437TetonPlan} from './current437-teton-forward-source.mjs';
+import {verifyCurrent429Result as verify} from './verify-teton438-rehearsal.mjs';
+import {compileCurrent429RecurringReceiptSource,hasCurrent429ReceiptSource} from './immutable-current429-recurring-receipt-source.mjs';
+import {compileTeton438CompletionAuthority} from './immutable-current429-check-evidence.mjs';
+import {officialStorageForArchive} from './run-official-local-storage-rehearsal.mjs';
+const read = path => JSON.parse(readFileSync(new URL(path,import.meta.url)));
+const metadata = read('./teton438-pg17-catalog.json');
+const definitions=read('./fixtures/teton438-pg17-functions.json');
+const pair=Object.fromEntries(Object.entries(metadata).map(([phase,{functions,routine_grants}])=>
+  [phase,{functions:functions.map(({definition_sha256,...row})=>({...row,definition:definitions[row.function_name+':'+phase]})),
+    routine_grants, tables:[{schema_name:'public',table_name:'synthetic_control'}]}]));
+const ledger=Array.from({length:437},(_,i)=>({version:i===436?'20261130160100':String(i+1).padStart(14,'0'),name:'synthetic',statements:['synthetic']}));
+const entry=readCurrent437TetonPlan().pending[0];
+const targetLedger=[...ledger,{version:entry.version,name:entry.file.slice(15,-4),statements:[entry.sql]}];
+for(const phase of ['before','after']){
+  pair[phase].functions.push({schema_name:'custodial_leadership_private',function_name:'execute',definition:definitions['execute:'+phase],owner_name:'migration_owner'});
+}
+const fake=(k,authority)=>({all_sha256:k.repeat(64),gps:{other_inventory_sha256:k.repeat(64)},census:{other_rows_sha256:k.repeat(64)},
+  owner:{total:7820,matched:1,rights:1,identity:'1'.repeat(64),intact:'2'.repeat(64),authority}});
+const registry=fake('a','075a72969b50ddded398a13bde16447dae60d2dc293fcf9cf74b467b60c50b13');
+const updated=fake('b','a43c513f12ff66cae0b04f1701297101bb6f9e31cef25163355cfc8de0de45d4');
+test('real catalog shapes admit precisely the measured Teton change',()=>{
+   const result=checkTeton438Target({ledger,catalog:pair.before,registry},{ledger:targetLedger,catalog:pair.after,registry:updated});
+   assert.equal(result.original_rows,437);assert.match(result.ledger_sha256,/^[a-f0-9]{64}$/);
+});
+test('unrelated DDL, owner, grant, body, existing comments, ledger, and inventory drift all refuse',()=>{
+  for (const mutate of [x=>x.tables.pop(),x=>x.functions[0].comment='unexpected',x=>x.functions[1].owner_name='other',
+    x=>x.functions[1].definition+=' ',x=>x.routine_grants.pop(),x=>x.routine_grants[1].grantee='PUBLIC',x=>x.functions.push(x.functions[0])]){
+    const changed=structuredClone(pair.after);mutate(changed);assert.throws(()=>assertTeton438Catalog(pair.before,changed));
+  }
+  const original={ledger,catalog:pair.before,registry};
+  const tgt={ledger:targetLedger,catalog:pair.after,registry:updated};
+  assert.throws(()=>checkTeton438Target(original,{...tgt,registry:{all_sha256:'b'.repeat(64)}}));
+  for(const edit of [x=>x.registry.owner.intact='3'.repeat(64),x=>x.registry.owner.rights=0,x=>x.registry.owner.identity='5'.repeat(64),x=>x.registry.owner.authority=registry.owner.authority,
+    x=>x.catalog.functions.at(-1).definition+=' ',x=>x.catalog.functions.at(-1).owner_name='wrong']){
+   const bad=structuredClone(tgt);edit(bad);assert.throws(()=>checkTeton438Target(original,bad));
+  }
+  const different=structuredClone(targetLedger);different[2].statements[0]+=' ';
+  assert.throws(()=>checkTeton438Target(original,{...tgt,ledger:different}));
+  assert.throws(()=>verify({receipt:'{}',candidate:'0'.repeat(40),tree:'0'.repeat(40),runId:'1'}));
+});
+test('exact archived import program enforces fresh digest and all original scope limits',()=>{
+  const prior=compileCurrent429RecurringReceiptSource().statements[9];
+  const rebound=compileTeton438CompletionAuthority(prior);
+  assert.equal(rebound.sql.split("ctx.archive_digest='"+release.archiveDigest+"'").length,4);
+  assert.ok(rebound.sql.includes("current_user='postgres' AND session_user='postgres'"));
+  assert.ok(rebound.sql.includes("current_setting('cron.launch_active_jobs',true)='off'"));
+  assert.ok(hasCurrent429ReceiptSource(release.archiveDigest));assert.ok(!hasCurrent429ReceiptSource('0'.repeat(64)));
+  assert.throws(()=>officialStorageForArchive(release.archiveDigest,'immutable-private-fresh-postgres',[{id:1,name:'fixture',hash:'0'}]));
+});
+test('hosted verifier accepts only matching, complete Teton VM evidence; signing and apply stay closed to a unit receipt',async()=>{
+ const {summarizeCurrentWeekCoverage}=await import('./current428-rollback-target.mjs');
+ const {verifySignedCurrent429Receipt:verifyEnvelope,beginCurrent429ApplyTransaction:begin,releaseCurrent429ApplicationLocks:unlock}=await import('./apply-teton438-plan.mjs');
+ const week=Array.from({length:7},(_,i)=>({today:'2026-12-09',service_date:'2026-12-'+String(7+i).padStart(2,'0'),
+   governed:true,projection_status:'current',roster_employees:2,current_employees:2,normal_assignments:3,
+   assignment_differences:0,employees_missing_assignments:0,lunch_coverage_current:true,employee_days_sha256:'a'.repeat(64),
+   reader_execute:true,coverage_version:2,capacity_rows:0,invalid_capacity_rows:0,explicit_off_day:false}));
+ const cap={filesystem_type:'ext4',free_bytes:14*1024**3,free_inodes:80000};const phase={pgdata:cap,wal:cap};
+ const candidate='a'.repeat(40),tree='b'.repeat(40),runId='123';
+ const plan=readCurrent437TetonPlan();
+ const result={source_commit:candidate,source_tree:tree,qualification_run_id:runId,backup_run_id:release.runId,archive_digest:release.archiveDigest,
+   ok:true,scope:'backup_only',provider_verified:true,isolated_reconciliation_observed:true,cleanup_checked:true,
+   completed_at:'2026-12-10T12:00:00Z',disposable_database_restore_outcome:'RESULT_RETURNED',production_restore_performed:false,
+   scratch:{layout:'owned_local_volume',volume_removed:true,samples:2,minimum_bytes:12*1024**3,minimum_inodes:64*1024,admission:phase,minimum:phase,final:phase},
+   current428_baseline:{scope:'original_owner_paused_restore_readback',archive_digest:release.archiveDigest,ledger_count:437,ledger_head:release.sourceHead,restored_recipes:52,registry_rows:7820,forwards_applied:false,reconciliation_required:true,open_discrepancies:[],application_data_tables:99,application_data_sha256:'c'.repeat(64)},
+   teton438_target_capture:{scope:'isolated_teton438_rollback_target',archive_digest:release.archiveDigest,candidate_commit:candidate,candidate_tree:tree,
+    plan_sha256:plan.plan_sha256,rollback_verified:true,production_written:false,original_data_preserved:true,application_tables_preserved:99,
+    target:{teton_delta_verified:true,checked_routine_and_grant_delta:true,recovery_inventory_exact:true,event_guards_preserved:true,event_guard_sha256:'d'.repeat(64),
+      registry_sha256:'e'.repeat(64),ledger_count:438,ledger_head:plan.expected_target_ledger_head,ledger_sha256:'f'.repeat(64),catalog:{fingerprint:'a'.repeat(64)},
+      current_chicago_week:week,current_chicago_week_coverage:summarizeCurrentWeekCoverage(week,{requireVersion2:true})}}};
+ const validate=r=>verify({receipt:JSON.stringify(r),candidate,tree,runId});
+ assert.deepEqual(validate(result),result);
+ for(const change of [r=>r.provider_verified=false,r=>r.source_tree='0'.repeat(40),r=>r.cleanup_checked=false,r=>r.current428_baseline.open_discrepancies.push('open'),
+    r=>r.teton438_target_capture.application_tables_preserved--,r=>r.teton438_target_capture.rollback_verified=false,
+    r=>r.teton438_target_capture.target.registry_sha256=null,r=>r.teton438_target_capture.target.ledger_count=437,r=>r.teton438_target_capture.target.teton_delta_verified=false]){
+   const r=structuredClone(result);change(r);assert.throws(()=>validate(r));
+ }
+ assert.throws(()=>verifyEnvelope({receipt:JSON.stringify(result),envelope:{},candidate,tree,runId,attempt:'1'}));
+ const steps=[];const query=async(text,params)=>{steps.push(params?.[0]??text);return {rows:[{unlocked:true}]};};
+ await begin(query,async()=>({rowCount:1,rows:[{name:'fixture'}]}));await unlock(query);
+ assert.ok(steps.indexOf('memphis-static-weekly-authority')<steps.indexOf('begin isolation level serializable'));
+ assert.equal(steps.filter(s=>s==='memphis-static-weekly-authority').length,2);
+});

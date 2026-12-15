@@ -369,7 +369,7 @@ test('backup lookup requires exactly one unexpired artifact across all GitHub CL
 });
 
 test('selected week backup admission checks the signed v2 migration head field',()=>{
-  const declaration=JSON.parse(readFileSync(new URL('../release/production-backup-source-extension-v2.active.json',import.meta.url),'utf8'));
+  const declaration=JSON.parse(readFileSync(new URL('../release/production-backup-source-extension-v2.ledger429.active.json',import.meta.url),'utf8'));
   const metadata={
     sourceBinding:{archive_digest:current429.archiveDigest,project_ref:declaration.project_ref,source_identity:{
       backup_tool_commit:current429.producerCommit,backup_tool_tree:current429.producerTree,
@@ -563,7 +563,7 @@ test('current employee coverage accepts verified CoverAll and explicit off days,
 
 test('the recorded migration statements reconstruct the exact Inspections app manifest', () => {
   const release = new URL('../release/', import.meta.url);
-  const retained = JSON.parse(readFileSync(new URL('production-backup-source-extension-v2.active.json', release)));
+  const retained = JSON.parse(readFileSync(new URL('production-backup-source-extension-v2.ledger429.active.json', release)));
   const installed = retained.ledger.slice(-17).map(({version, name, statement_sha256}) => {
     const sql = readFileSync(new URL('installed-source/' + version + '_' + name + '.sql', release), 'utf8');
     assert.deepEqual(statement_sha256, [createHash('sha256').update(sql).digest('hex')]);

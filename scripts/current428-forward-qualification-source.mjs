@@ -79,7 +79,9 @@ export function readCurrent428SourceInventory(ledgerContract) {
  const present=readdirSync(new URL('../supabase/migrations/',import.meta.url)).filter(name=>name.endsWith('.sql')).sort();
  assert.equal(legacy.length,311);
  assert.equal(new Set(declared).size,322);
- assert.deepEqual(present,declared,'Current source inventory contains a missing or unclassified migration');
+ const successor='20261214131300_teton_weekly_and_manager_browser.sql';
+ sourceFile({file:successor,sha256:'b2c77ff04067be2f38a15062624276b7cc47dad7118da5315c99e392c9a48343'});
+ assert.deepEqual(present,[...declared,successor].sort(),'Current source inventory contains a missing or unclassified migration');
  for(const file of legacy)sourceFile({file:file.name,sha256:file.sha256});
  const installed=[];
  const pending=[];

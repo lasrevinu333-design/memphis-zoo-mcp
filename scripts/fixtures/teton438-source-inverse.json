@@ -1,0 +1,116 @@
+{
+  "immutable-private-data-import.mjs": [
+    "d3091675885a12a1442504ca0f15ffb9d19df9b09b93643af3cb61eef8b0db23",
+    "d1ff09c1cb16f616702c04f275863800c57f57b46b975fa87dd308bb2e3a5875",
+    [
+      [
+        177092,
+        177243,
+        "      if (![current429BackupDigest,'67238f11fcf47050248653733271bef8bf04c516ecea9939238dcd70d3a2138f'].includes(original.sourceBinding.archive_digest)\n",
+        "      if (original.sourceBinding.archive_digest !== current429BackupDigest\n"
+      ],
+      [
+        170942,
+        171091,
+        "      && [current429BackupDigest,'67238f11fcf47050248653733271bef8bf04c516ecea9939238dcd70d3a2138f'].includes(original.sourceBinding.archive_digest)\n",
+        "      && original.sourceBinding.archive_digest === current429BackupDigest\n"
+      ]
+    ]
+  ],
+  "run-official-local-storage-rehearsal.mjs": [
+    "cef08e14aeab6f9a2de65b689e697ff3db04119516dd422fb5ddb9b57c6606a4",
+    "dd3fa74d25c18d2c8ce7aa827c475a64089a54dfd0963c2243bcda338780117b",
+    [
+      [
+        83972,
+        84176,
+        "    assertPinnedPgResources(boundedPg,pgid,pgName,a.source_profile,{diskScratch:[diskScratchArchiveDigest,'67238f11fcf47050248653733271bef8bf04c516ecea9939238dcd70d3a2138f'].includes(s.archive_digest)});\n",
+        "    assertPinnedPgResources(boundedPg,pgid,pgName,a.source_profile,{diskScratch:s.archive_digest===diskScratchArchiveDigest});\n"
+      ],
+      [
+        77571,
+        77781,
+        "    if(secondaryVm)insist([diskScratchArchiveDigest,'67238f11fcf47050248653733271bef8bf04c516ecea9939238dcd70d3a2138f'].includes(s.archive_digest),'Secondary VM requires the exact authorized signed archive.');\n",
+        "    if(secondaryVm)insist(s.archive_digest===diskScratchArchiveDigest,'Secondary VM requires the exact authorized signed archive.');\n"
+      ],
+      [
+        68516,
+        68709,
+        "  if(secondaryVm)insist([diskScratchArchiveDigest,'67238f11fcf47050248653733271bef8bf04c516ecea9939238dcd70d3a2138f'].includes(intent.archive_digest) && expires-approved===secondaryVmIntentMs,\n",
+        "  if(secondaryVm)insist(intent.archive_digest===diskScratchArchiveDigest && expires-approved===secondaryVmIntentMs,\n"
+      ],
+      [
+        10337,
+        10464,
+        "  if ([diskScratchArchiveDigest,'67238f11fcf47050248653733271bef8bf04c516ecea9939238dcd70d3a2138f'].includes(archiveDigest)) {\n",
+        "  if (archiveDigest===diskScratchArchiveDigest) {\n"
+      ]
+    ]
+  ],
+  "disaster-recovery-storage.mjs": [
+    "624444a887caf1aabcdb02ee4c685815cd93c3a2639c5cb8ef24033acaa3d020",
+    "6ca071beb2d9344c950b289cb95da02d3c9c1b5973d75c81528cb509bffc1688",
+    [
+      [
+        90972,
+        91101,
+        "  return [hostedStorage82Archive,'67238f11fcf47050248653733271bef8bf04c516ecea9939238dcd70d3a2138f'].includes(e.archive_digest);\n",
+        "  return e.archive_digest===hostedStorage82Archive;\n"
+      ]
+    ]
+  ],
+  "immutable-current429-recurring-receipt-source.mjs": [
+    "71f5155a6bf073483ff830060ddf7d9ffa39dfc517fb7b56448f2d228aabb0e6",
+    "a2955ba95300891f40d12c071c4eda982df6f4293f6e6ff28ca8b1948fc0af1e",
+    [
+      [
+        16194,
+        16306,
+        "  statements[9]=(teton?compileTeton438CompletionAuthority:compileReinstatedCompletionAuthority)(statements[9]);\n",
+        "  statements[9]=compileReinstatedCompletionAuthority(statements[9]);\n"
+      ],
+      [
+        15964,
+        16150,
+        "  const teton=binding.archive_digest==='67238f11fcf47050248653733271bef8bf04c516ecea9939238dcd70d3a2138f';\n  if(!teton && binding.archive_digest!==current429BackupDigest)return program;\n",
+        "  if(binding.archive_digest!==current429BackupDigest)return program;\n"
+      ],
+      [
+        1182,
+        1420,
+        "  return digest === '67238f11fcf47050248653733271bef8bf04c516ecea9939238dcd70d3a2138f' || digest === current429BackupDigest || digest === december6ArchiveDigest || digest === november30ArchiveDigest || digest === november25ArchiveDigest;\n",
+        "  return digest === current429BackupDigest || digest === december6ArchiveDigest || digest === november30ArchiveDigest || digest === november25ArchiveDigest;\n"
+      ],
+      [
+        601,
+        732,
+        "import {compileReinstatedCompletionAuthority,compileTeton438CompletionAuthority} from './immutable-current429-check-evidence.mjs';\n",
+        "import {compileReinstatedCompletionAuthority} from './immutable-current429-check-evidence.mjs';\n"
+      ]
+    ]
+  ],
+  "immutable-current429-check-evidence.mjs": [
+    "c3e67c01cbd2f8f18988894ab04b1a60d255e201f5b720d216fd563b40024aa4",
+    "336b51d2f1aa52e0590decd88b692d6688862cf1d00d06634a12b24f5fdc8c08",
+    [
+      [
+        4749,
+        5428,
+        "\nexport function compileTeton438CompletionAuthority(statement) {\n  const older=compileReinstatedCompletionAuthority(statement);\n  const from=\"ctx.archive_digest='b9af0fe84aea83d1e9143198ee4f0ed00f8c58a338121297ca013fd74ea9191f'\";\n  const to=\"ctx.archive_digest='67238f11fcf47050248653733271bef8bf04c516ecea9939238dcd70d3a2138f'\";\n  assert.equal(older.sourceSha256,'60410f9839ecb201fda0e59be4f13164d96cd926a8e568e77db786ea30d0b981');\n  assert.equal(older.sql.split(from).length,4);\n  const sql=older.sql.replaceAll(from,to);\n  assert.equal(sql.split(to).length,4);\n  assert.equal(sql.replaceAll(to,from),older.sql);\n  return Object.freeze({...older,sql,sourceSha256:sha(sql)});\n}\n",
+        ""
+      ]
+    ]
+  ],
+  "immutable-current429-realtime-types.mjs": [
+    "fe461d002ee0016ecb73b6541f2c717bd1ff5925ff0fbd9f89febbbaf7e08294",
+    "0eda27afe5e51fb952544c87e179216d569526c65f0486340b472cba71d5b137",
+    [
+      [
+        881,
+        1112,
+        "  return digest === 'ce8ea158f6aacf4e828c1cb8feace05518c2c818cdcc89b843131dd5257b885d' || digest === current429ApplicationSchemaSha256 || digest === december6ApplicationSchemaSha256 || digest === november30ApplicationSchemaSha256;\n",
+        "  return digest === current429ApplicationSchemaSha256 || digest === december6ApplicationSchemaSha256 || digest === november30ApplicationSchemaSha256;\n"
+      ]
+    ]
+  ]
+}

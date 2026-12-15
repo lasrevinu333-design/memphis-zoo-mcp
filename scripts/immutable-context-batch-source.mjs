@@ -1,3 +1,4 @@
+import {beforeTeton438} from './teton438-source-history.mjs';
 // Offline reconstruction only. No archive capability, runtime selector or client.
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
@@ -50,6 +51,7 @@ export function removeContextBatch(program) {
 }
 
 export function removeContextBatchConsumer(source) {
+  source=beforeTeton438('immutable-private-data-import.mjs',source);
   assert.equal(arguments.length, 1);
   const proof = inverse(new URL('../release/installed-source/20261207_context_batch_consumer_inverse.json', import.meta.url),
     '4ec9a40f192db964f214b25315d768af8068feeb00fb8d94c5cbdb2ad5a7dea4');

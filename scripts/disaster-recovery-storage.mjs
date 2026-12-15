@@ -1295,7 +1295,7 @@ const hostedStorage82Archive = 'b9af0fe84aea83d1e9143198ee4f0ed00f8c58a338121297
 const hostedStorage82Image = 'sha256:6db2bcb401c919e612b99204ef9984707a0a943ef62f56c2d93693e455fab8bb';
 const hostedStorage82FullHash = 'ba5cb04224f3031affe55996654623c682adde187a3e7b2610cdcd00126bee11';
 function matchesHostedStorage82Archive(e) {
-  return e.archive_digest===hostedStorage82Archive;
+  return [hostedStorage82Archive,'67238f11fcf47050248653733271bef8bf04c516ecea9939238dcd70d3a2138f'].includes(e.archive_digest);
 }
 const freshStorageHash = value => createHash("sha256").update(value).digest("hex");
 function freshStorageRefuse() { throw Object.assign(new Error("Fresh local Storage provider binding is unavailable."), {code:"FRESH_LOCAL_STORAGE_PROVIDER_UNAVAILABLE",outcome:"UNKNOWN",retry_safe:false}); }

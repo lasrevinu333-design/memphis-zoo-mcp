@@ -1,0 +1,99 @@
+{
+  "before": {
+    "functions": [
+      {
+        "comment": null,
+        "definition_sha256": "83cbf831852c5a8c81e60727085f121dceac6ed30e4ce2104a1be3123c9aa514",
+        "function_name": "reconcile_manual_application_date",
+        "identity_arguments": "p_date date",
+        "owner_name": "migration_owner",
+        "schema_name": "custodial_coverall"
+      }
+    ],
+    "routine_grants": [
+      {
+        "function_name": "reconcile_manual_application_date",
+        "grantee": "migration_owner",
+        "grantor": "migration_owner",
+        "identity_arguments": "p_date date",
+        "is_grantable": false,
+        "privilege_type": "EXECUTE",
+        "schema_name": "custodial_coverall"
+      }
+    ]
+  },
+  "after": {
+    "functions": [
+      {
+        "comment": null,
+        "definition_sha256": "66b6b78e75a3be9a94fd525486daf961d4f4da746517841c05a1a59b36b574aa",
+        "function_name": "reconcile_manual_application_date",
+        "identity_arguments": "p_date date",
+        "owner_name": "migration_owner",
+        "schema_name": "custodial_coverall"
+      },
+      {
+        "comment": null,
+        "definition_sha256": "01c494b9d2d7937134adec7931f940f8ff7fa092873ed2553afb417eeb853427",
+        "function_name": "teton_weekly_subarea",
+        "identity_arguments": "",
+        "owner_name": "migration_owner",
+        "schema_name": "custodial_coverall"
+      },
+      {
+        "comment": null,
+        "definition_sha256": "092bcd46c582837b8ed8416422f50d3a87dcbb915bb404b156643f885c6223c2",
+        "function_name": "teton_weekly_view_items",
+        "identity_arguments": "p_view jsonb, p_week_start date, p_primary_windows jsonb",
+        "owner_name": "migration_owner",
+        "schema_name": "custodial_coverall"
+      },
+      {
+        "comment": null,
+        "definition_sha256": "50258338bb8d45a0312c46fafa0b8bf62ec63c459d038eaa67a10e6b14896f1b",
+        "function_name": "with_weekly_teton_reminder",
+        "identity_arguments": "p_view jsonb",
+        "owner_name": "migration_owner",
+        "schema_name": "custodial_coverall"
+      }
+    ],
+    "routine_grants": [
+      {
+        "function_name": "reconcile_manual_application_date",
+        "grantee": "migration_owner",
+        "grantor": "migration_owner",
+        "identity_arguments": "p_date date",
+        "is_grantable": false,
+        "privilege_type": "EXECUTE",
+        "schema_name": "custodial_coverall"
+      },
+      {
+        "function_name": "teton_weekly_subarea",
+        "grantee": "migration_owner",
+        "grantor": "migration_owner",
+        "identity_arguments": "",
+        "is_grantable": false,
+        "privilege_type": "EXECUTE",
+        "schema_name": "custodial_coverall"
+      },
+      {
+        "function_name": "teton_weekly_view_items",
+        "grantee": "migration_owner",
+        "grantor": "migration_owner",
+        "identity_arguments": "p_view jsonb, p_week_start date, p_primary_windows jsonb",
+        "is_grantable": false,
+        "privilege_type": "EXECUTE",
+        "schema_name": "custodial_coverall"
+      },
+      {
+        "function_name": "with_weekly_teton_reminder",
+        "grantee": "migration_owner",
+        "grantor": "migration_owner",
+        "identity_arguments": "p_view jsonb",
+        "is_grantable": false,
+        "privilege_type": "EXECUTE",
+        "schema_name": "custodial_coverall"
+      }
+    ]
+  }
+}

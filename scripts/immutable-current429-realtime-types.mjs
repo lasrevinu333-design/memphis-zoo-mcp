@@ -11,7 +11,7 @@ const november30ApplicationSchemaSha256 = '892604621863b4c54baa6c35ab4cf2ff3255c
 // Historical restore readers still require the preceding dumps. The forward
 // release selects only the current archive and its matching schema digest.
 export function hasSignedRealtimeSchema(digest) {
-  return digest === current429ApplicationSchemaSha256 || digest === december6ApplicationSchemaSha256 || digest === november30ApplicationSchemaSha256;
+  return digest === 'ce8ea158f6aacf4e828c1cb8feace05518c2c818cdcc89b843131dd5257b885d' || digest === current429ApplicationSchemaSha256 || digest === december6ApplicationSchemaSha256 || digest === november30ApplicationSchemaSha256;
 }
 
 const shapes = {

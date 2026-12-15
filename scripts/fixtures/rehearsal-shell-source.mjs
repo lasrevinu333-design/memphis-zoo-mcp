@@ -1,3 +1,4 @@
+import {beforeTeton438} from '../teton438-source-history.mjs';
 // Static-test view of the shell executed in the current rehearsal step.
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
@@ -287,6 +288,7 @@ function beforeOwnerReview(source) {
 
 // Project only the four reviewed, byte-exact inputs into their December 6 fixtures.
 export function beforeContextCleanupBackup(source) {
+  for (const name of ['run-official-local-storage-rehearsal.mjs','immutable-private-data-import.mjs','disaster-recovery-storage.mjs']) source=beforeTeton438(name,source);
   source = beforeOwnerReview(source);
   if (digest(source)==='dd3fa74d25c18d2c8ce7aa827c475a64089a54dfd0963c2243bcda338780117b') {
     const raw=readFileSync(new URL('../../release/installed-source/20261210_official_storage82_worker_inverse.json',import.meta.url),'utf8');

@@ -61,3 +61,15 @@ export function compileReinstatedCompletionAuthority(statement){
   assert.equal(sha(sql),corrected);
   return Object.freeze({...statement,sql,sourceSha256:corrected});
 }
+
+export function compileTeton438CompletionAuthority(statement) {
+  const older=compileReinstatedCompletionAuthority(statement);
+  const from="ctx.archive_digest='b9af0fe84aea83d1e9143198ee4f0ed00f8c58a338121297ca013fd74ea9191f'";
+  const to="ctx.archive_digest='67238f11fcf47050248653733271bef8bf04c516ecea9939238dcd70d3a2138f'";
+  assert.equal(older.sourceSha256,'60410f9839ecb201fda0e59be4f13164d96cd926a8e568e77db786ea30d0b981');
+  assert.equal(older.sql.split(from).length,4);
+  const sql=older.sql.replaceAll(from,to);
+  assert.equal(sql.split(to).length,4);
+  assert.equal(sql.replaceAll(to,from),older.sql);
+  return Object.freeze({...older,sql,sourceSha256:sha(sql)});
+}

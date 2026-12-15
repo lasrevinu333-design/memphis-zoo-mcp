@@ -7,7 +7,7 @@ import {readFileSync,lstatSync,mkdtempSync,readdirSync,writeFileSync} from 'node
 import {validateOwnedDiskParent} from './ci-fresh-owned-disk.mjs';
 import {exportCiFreshOnlyFailureEvidence} from './ci-fresh-only-replay.mjs';
 import {withSealedCanonical304SourceFixture} from './fixtures/sealed-canonical304-source-fixture.mjs';
-import {withCanonical304KernelResourceDriver} from './canonical304-kernel-resource-view.mjs';
+import {withStaffedCalendarDriver} from './canonical304-kernel-resource-view.mjs';
 assert.equal(process.argv.length,4);assert.equal(process.argv[2],'--out');
 const out=resolve(process.argv[3]);assert.equal(out,process.argv[3],'Exact absolute evidence output required');
 assert.equal(lstatSync(out,{throwIfNoEntry:false}),undefined,'New evidence path only; never reuse a consumed rehearsal');
@@ -24,7 +24,7 @@ writeFileSync(resolve(diskTmp,'EXPLICIT_PRIVATE_TMPDIR.json'),JSON.stringify({sc
 const root=resolve(fileURLToPath(new URL('../',import.meta.url)));
 await withSealedCanonical304SourceFixture(root,async(fixture,receipt)=>{
  console.log(JSON.stringify({status:'EXACT_HISTORICAL304_SOURCE_SELECTED',...receipt,SQL_executed:false}));
- const result=await withCanonical304KernelResourceDriver(fixture,async(driver,proof)=>{
+ const result=await withStaffedCalendarDriver(fixture,async(driver,proof)=>{
   console.log(JSON.stringify(proof));
   // On the dedicated four-vCPU Foundation runner, keep the fixture client
   // on two distinct cores. PostgreSQL keeps its original Docker limits.
