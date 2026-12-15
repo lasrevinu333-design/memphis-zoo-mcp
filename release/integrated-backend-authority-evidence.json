@@ -780,22 +780,22 @@
       {
         "path": "release/operational-live-api-receipt.json",
         "mode": "100644",
-        "object_id": "f274507e6887487088aea9b01b313ed0a98eb3c7"
+        "object_id": "e1702b4402194765f8b26318ddf862e8a5ccf94e"
       },
       {
         "path": "release/operational-live-approved-target.json",
         "mode": "100644",
-        "object_id": "81e78d98d5429d1cec8196ef2d03a52a7eef78ef"
+        "object_id": "c116c963a3b55790f696a0ef6af2915b5cd8e748"
       },
       {
         "path": "release/operational-live-health-contract/health-route.txt",
         "mode": "100644",
-        "object_id": "9b00f11c04be73cf1b94ccf7b77028295d5afcf0"
+        "object_id": "eb1685371c22ab2e699f834a6ea7ae062cfee0e0"
       },
       {
         "path": "release/operational-live-health-contract/security-http-boundaries.mjs",
         "mode": "100644",
-        "object_id": "d2202d2d87a2a490dfa6dbd5e043452f098ba525"
+        "object_id": "a288ad852a17c01b0fd1f3893220949e40f84777"
       },
       {
         "path": "release/production-backup-source-extension.json",
@@ -1025,7 +1025,7 @@
       {
         "path": "scripts/approved-operational-dependency-tests.mjs",
         "mode": "100644",
-        "object_id": "04bba30257118ce25ca5a9417ddd8da9d0a42fce"
+        "object_id": "346b7861e2a663034b83dcf7aa2a3c726cf8ad94"
       },
       {
         "path": "scripts/approved-operational-live-target-tests.mjs",
