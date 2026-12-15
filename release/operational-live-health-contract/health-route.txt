@@ -1,8 +1,13 @@
-app.get(["/health", "/health/dependencies"], requireHealthDiagnostics(requireOpsManagerAuth), async (req, res) => {
+app.get(["/health", "/health/dependencies"], requireHealthDiagnostics(requireOpsManagerAuth), serveHealthDependencies);
+app.get("/admin-api/release-monitor/dependencies", requireReleaseSchemaIdentityToken, serveHealthDependencies);
+async function serveHealthDependencies(req, res) {
+  res.setHeader('Cache-Control','private, no-store');
   setPublicDashboardCors(res, req);
   try {
     const canaryDeviceId = configuredReleaseCanaryDeviceId();
-    const rows = await runReadOnlySql(`
+    const releaseMonitor = isReleaseMonitorRequest(req);
+    // The privilege name is data. Keep SQL validation and the dedicated read-only transaction intact.
+    const {rows} = await withReadOnlySnapshot(read => read(`
       select
         true as database_reachable,
         current_setting('transaction_read_only')::boolean as transaction_read_only,
@@ -21,11 +26,28 @@ app.get(["/health", "/health/dependencies"], requireHealthDiagnostics(requireOps
         to_regclass('public.msg_message_audit') is not null as message_audit_table,
         to_regprocedure('public.tool_finish_session_exact(text,text,uuid,timestamp with time zone)') is not null as exact_finish_rpc,
         to_regprocedure('public.msg_ensure_ops_manager_user(uuid)') is not null as manager_messaging_rpc,
-        to_regprocedure('public.claim_operational_notification_jobs(text,integer,integer)') is not null as worker_claim_rpc,
+        exists(select 1 from pg_proc p cross join lateral aclexplode(p.proacl) acl
+          join pg_roles r on r.oid=acl.grantee
+          where p.oid=to_regprocedure('public.claim_operational_notification_jobs_v2(text,integer,integer,boolean)')
+          and r.rolname='service_role') as worker_claim_rpc,
+        (select count(*) = 3 from (values
+          ('public.custodial_feedback_create_current_employee(jsonb)'),
+          ('public.custodial_assign_employee_device_at_epoch(text,uuid,uuid,text,uuid,bigint)'),
+          ('public.msg_set_memphis_thread_context_for_turn(uuid,uuid,uuid,text,text,text,text,date,text,jsonb)')
+        ) as forward_routines(signature)
+        where has_function_privilege('service_role',to_regprocedure(signature),$1::text)
+          and not coalesce(has_function_privilege('anon',to_regprocedure(signature),$1::text),false)
+          and not coalesce(has_function_privilege('authenticated',to_regprocedure(signature),$1::text),false)
+        ) as current429_callers,
+        ${inspectionCallerReadinessSql} as manager_inspection_callers,
+        ${insightsDependencyReadinessSql} as insights_dependencies,
+        ${releaseMonitor ? currentWeekScheduleReadinessSql + ' as current_week_schedule_ready,' : ''}
         (select count(*)::int from public.operational_notification_jobs where status in ('pending','leased')) as notification_backlog,
         (select count(*)::int from public.operational_notification_jobs where status = 'dead') as notification_dead_letters,
-        (select count(*)::int from public.operational_notification_jobs where status = 'leased' and leased_until < now()) as expired_worker_leases
-    `);
+        (select count(*)::int from public.operational_notification_jobs where status = 'leased' and leased_until < now()) as expired_worker_leases,
+        (select count(*)::int from public.operational_notification_jobs
+          where status = 'leased' and leased_until < now() and attempts >= max_attempts) as exhausted_worker_leases
+    `, ['EXECUTE']));
     const dependencies = rows?.[0] || {};
     let canaryPaused = null;
     let canaryControlInitialized = false;
@@ -44,6 +66,9 @@ app.get(["/health", "/health/dependencies"], requireHealthDiagnostics(requireOps
       "exact_finish_rpc",
       "manager_messaging_rpc",
       "worker_claim_rpc",
+      "current429_callers",
+      "manager_inspection_callers",
+      "insights_dependencies",
     ].every((key) => dependencies[key] === true);
     const readAuthorityReady = dependencies.transaction_read_only === true
       && dependencies.dedicated_reader_member === true
@@ -54,6 +79,7 @@ app.get(["/health", "/health/dependencies"], requireHealthDiagnostics(requireOps
     const ok = dependencies.database_reachable === true
       && readAuthorityReady
       && requiredSchemaPresent
+      && (!releaseMonitor || dependencies.current_week_schedule_ready === true)
       && canaryReady
       && deviceCredentialSecret.ready === true;
     res.status(ok ? 200 : 503).json(healthResponse(req, buildHealthPayload("dependencies", {
@@ -62,6 +88,10 @@ app.get(["/health", "/health/dependencies"], requireHealthDiagnostics(requireOps
       database_reachable: dependencies.database_reachable === true,
       read_authority_ready: readAuthorityReady,
       required_schema_present: requiredSchemaPresent,
+      current429_callers_ready: dependencies.current429_callers === true,
+      insights_dependencies_ready: dependencies.insights_dependencies === true,
+      manager_inspection_callers_ready: dependencies.manager_inspection_callers === true,
+      ...(releaseMonitor ? {current_week_schedule_ready: dependencies.current_week_schedule_ready === true} : {}),
       release_canary: {
         configured: Boolean(canaryDeviceId),
         device_identifier: canaryDeviceId,
@@ -74,6 +104,7 @@ app.get(["/health", "/health/dependencies"], requireHealthDiagnostics(requireOps
         backlog: Number(dependencies.notification_backlog || 0),
         dead_letters: Number(dependencies.notification_dead_letters || 0),
         expired_leases: Number(dependencies.expired_worker_leases || 0),
+        exhausted_leases: Number(dependencies.exhausted_worker_leases || 0),
       },
       schema_fingerprint: buildReleaseManifest({ appVersion: APP_VERSION, releaseId: RELEASE_ID }).schema.fingerprint,
     })));
@@ -86,4 +117,4 @@ app.get(["/health", "/health/dependencies"], requireHealthDiagnostics(requireOps
       error: "Dependency verification failed.",
     })));
   }
-});
+}
