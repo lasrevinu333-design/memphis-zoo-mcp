@@ -54,7 +54,7 @@ try{
  profile.deferred[0].sha256=sha(previous);profile.deferred[0].bytes=previous.length;
  assert.equal(sha(JSON.stringify(profile,null,2)+'\n'),'46077a4a1905a8249de45d3440011d0b16f294ead973ece82dfdc14ddcd4b37e');
  const {readdirSync}=await import('node:fs');const names=readdirSync(new URL('supabase/migrations/',root)).filter(n=>n.endsWith('.sql')).sort();
- assert.equal(names.length,322);assert.equal(historicalMigrationNames(root.pathname,names).length,315);
+ assert.equal(names.length,323);assert.equal(historicalMigrationNames(root.pathname,names).length,315);
  assert.doesNotMatch(tail.toString(),/\b(?:insert into|update|delete from|truncate) public\.msg_/i);
  console.log(JSON.stringify({status:'PASS_EXACT_MESSENGER_RECOVERY_SOURCE_DEPENDENCY',originalMigrationPreserved:true,historicalForwardFixturePreserved:true,actualSQL:false,production:false}));
 }

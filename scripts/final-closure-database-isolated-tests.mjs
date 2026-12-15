@@ -21,18 +21,18 @@ const pin=(file,digest)=>{
 };
 const input=pin('supabase/canonical/migration-replay-order.json','84ac9ee339abf929a2d50c411b0c69b4cb05699f71fa13ee9ddb17606cd5dabe');
 const rows=JSON.parse(input).phases.flatMap(x=>x.files);
-// Preparation keeps 311 canonical entries and 11 later SQL files.
+// Preparation keeps 311 canonical entries and 12 later SQL files.
 // Bind the full checkout, but reconstruct only the attested historical profiles.
 assert.equal(rows.length,311);
 const files=readdirSync('supabase/migrations').filter(name=>name.endsWith('.sql')).sort();
-assert.equal(files.length,322);
+assert.equal(files.length,323);
 const inventory=files.map(name=>{
   const file=join('supabase/migrations',name);
   assert(lstatSync(file).isFile());
   return [name,createHash('sha256').update(readFileSync(file)).digest('hex')];
 });
 assert.equal(createHash('sha256').update(JSON.stringify(inventory)).digest('hex'),
-  '485f99bd3fcb5b9aeb63bad47d5df28333fb9ae6f4a0bf55c8ee7a8f3a72f36e','Unexpected preparation SQL inventory');
+  '929378a3c19875768cc9868f70ac3c4527781884796e80a963655c8d72c66b82','Unexpected preparation SQL inventory');
 for(const row of rows)pin('supabase/migrations/'+row.name,row.sha256);
 const phase=process.env.GITHUB_RUN_ID;
 let parent=process.env.TMPDIR;

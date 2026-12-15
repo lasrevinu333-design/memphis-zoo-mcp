@@ -5,7 +5,7 @@ import {tmpdir} from 'node:os';
 import {dirname,resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {selectCanonical304Source,verifyCanonical304Predecessors,withSealedCanonical304SourceFixture} from './fixtures/sealed-canonical304-source-fixture.mjs';
-import {staffedRangeEmployee} from './fixtures/canonical304-staffed-range.mjs';
+import {staffedRangeEmployee,coverAllTuesday} from './fixtures/canonical304-staffed-range.mjs';
 import {readApprovedManualWeek} from '../src/approved-manual-week.js';
 import {withStaffedCalendarDriver} from './canonical304-kernel-resource-view.mjs';
 import {execFileSync} from 'node:child_process';
@@ -70,8 +70,23 @@ await withSealedCanonical304SourceFixture(root,async(fixture,receipt)=>{
  let local;
  await withStaffedCalendarDriver(fixture,async(driver,proof)=>{
   local=driver;
+  const generated=readFileSync(resolve(fixture,'scripts/manual-period-repair-calendar-staffed-extension.mjs'),'utf8');
+  assert.ok(generated.includes('coverAllTuesday(origin,historical.projections[0].week_end)'));
+  assert.ok(generated.includes('assert.deepEqual(historicalAfter,historical)'));
+  assert.equal(coverAllTuesday('2026-12-15','2026-12-20'),'2026-12-22');
+  assert.equal(coverAllTuesday('2026-12-14','2026-12-13'),'2026-12-15');
+  assert.equal(coverAllTuesday('2026-12-16','2026-12-20'),'2026-12-22');
+  assert.throws(()=>coverAllTuesday('2026-12-15','2026-12-21'));
+  assert.throws(()=>coverAllTuesday('2026-12-15','2026-12-13'));
+  assert.throws(()=>coverAllTuesday('2026-02-29','2026-03-01'));
+  for(let i=0;i<1461;i++){
+   const ms=Date.UTC(2026,0,1)+i*86400000,day=offset=>new Date(ms+offset*86400000).toISOString().slice(0,10);
+   const end=day(5-((new Date(ms).getUTCDay()+5)%7));
+   const expected=Array.from({length:14},(_,j)=>day(j)).find(x=>x>end&&new Date(x+'T12:00Z').getUTCDay()===2);
+   assert.equal(coverAllTuesday(day(0),end),expected);checks++;
+  }
   assert.ok(proof.original_SQL_and_OOM_checks_unchanged);
-  assert.equal(proof.calendar_plan_sha256,'e587befab7ea3a143f8b4fff7fc0b05775ea69df4c31b288d7feecead9aa6bd5');
+  assert.equal(proof.calendar_plan_sha256,'8dc38f368bf01803c3f8d0aa8a225071b42021fcb790c374b4c10368e59f87c4');
   assert.equal(proof.resource_observer_only_successor,false);
   assert.ok(readFileSync(driver,'utf8').includes('CANONICAL304_CALENDAR_PLAN.json'));
   execFileSync(process.execPath,['--check',driver],{cwd:fixture});

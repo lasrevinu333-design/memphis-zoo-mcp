@@ -1,5 +1,5 @@
 // Foundation is testing a pre-apply checkout. Its 311-file release capture
-// belongs to the old release, never to the current 322-file source directory.
+// belongs to the old release, never to the current 323-file source directory.
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
@@ -8,6 +8,7 @@ import {tmpdir} from 'node:os';
 import {resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {current429, readInspectionReleasePlan} from './current429-forward-qualification-source.mjs';
+import {readCurrent437TetonPlan,witnessedPins} from './current437-teton-forward-source.mjs';
 import {stageHistoricalReleasePlan} from './fixtures/stage-historical-release-plan.mjs';
 import {readMigrationReplayPlan} from './migration-replay-order.mjs';
 import {assertCapturedTargetCatalog, assertReleaseWorkflowSource} from './release-migration-workflow-preflight.mjs';
@@ -26,12 +27,12 @@ function input(name) {
 function verifyCheckout() {
   const directory = 'supabase/migrations';
   const files = readdirSync(directory).sort();
-  assert.equal(files.length,322);
+  assert.equal(files.length,323);
   const inventory = files.map(name => {
     assert.match(name,/^[0-9]{14}_[a-zA-Z0-9_]+\.sql$/);
     return [name,sha(input(directory+'/'+name))];
   });
-  assert.equal(sha(JSON.stringify(inventory)),'485f99bd3fcb5b9aeb63bad47d5df28333fb9ae6f4a0bf55c8ee7a8f3a72f36e');
+  assert.equal(sha(JSON.stringify(inventory)),'929378a3c19875768cc9868f70ac3c4527781884796e80a963655c8d72c66b82');
   const capture = input('release/production-migration-state.json');
   assert.equal(sha(capture),'3862997b6ef4c68614adca4e137c7ad34fceafa6122551e3c70d0a067ca9765f');
   const state = JSON.parse(capture);
@@ -41,7 +42,7 @@ function verifyCheckout() {
   assert.equal(state.target.source_authority_migration_count,311);
   const names = new Set(JSON.parse(replay).phases.flatMap(p=>p.files.map(f=>f.name)));
   assert.equal(names.size,311);
-  assert.equal(files.filter(name=>!names.has(name)).length,11);
+  assert.equal(files.filter(name=>!names.has(name)).length,12);
   // Normal apply must continue refusing this historical capture on this tree.
   const refusal = {code:'migration_replay_order_invalid',message:'The replay manifest omits or adds a migration.'};
   assert.throws(()=>readMigrationReplayPlan(root),refusal);
@@ -53,7 +54,14 @@ function verifyCheckout() {
   assert.equal(plan.pending.length,8);
   assert.equal(plan.expected_target_ledger_count,437);
   assert.equal(plan.plan_sha256,'7608a0e85ec69508b5ae63477428eba875c88a96d58760a3b67d0f898e5d608a');
-  return plan.plan_sha256;
+  const next = readCurrent437TetonPlan(), pins = witnessedPins();
+  assert.equal(pins.predecessor_plan_sha256,plan.plan_sha256);
+  assert.equal(pins.pending_plan_sha256,next.plan_sha256);
+  assert.equal(next.expected_target_ledger_count,438);
+  assert.equal(next.pending.length,1);
+  assert.deepEqual(inventory.at(-1),[next.pending[0].file,next.pending[0].sha256]);
+  assert.equal(sha(JSON.stringify(inventory.slice(0,-1))),'485f99bd3fcb5b9aeb63bad47d5df28333fb9ae6f4a0bf55c8ee7a8f3a72f36e');
+  return next.plan_sha256;
 }
 
 const plan = verifyCheckout();
@@ -69,5 +77,5 @@ assert.deepEqual(receipts[1],{scope:'sealed_historical_Build52_profile',current_
 const original = stageHistoricalReleasePlan(root,process.argv[2]);
 assert.equal(verifyCheckout(),plan);
 console.log(JSON.stringify({status:'HISTORICAL_SQL_INPUTS_SELECTED',...original,
-  checkout_files:322,retained_source_files:311,old_capture_rejected_on_checkout:true,
+  checkout_files:323,retained_source_files:311,old_capture_rejected_on_checkout:true,
   current_plan_sha256:plan,current_plan_applied:false,production_authorized:false}));
