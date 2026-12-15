@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+import {createHash} from 'node:crypto';
+import {stableJson} from './disaster-recovery-crypto.mjs';
 import {readMonitoredApplication} from './monitored-application.mjs';
 import {verifyExactPagesAssets} from './verify-exact-pages-assets.mjs';
 import assert from "node:assert/strict";
@@ -24,12 +26,13 @@ function requiredEnv(name) {
 }
 
 // The installed recovery key can attest an observed operational revision.
-// The integrated release keeps the standard, stricter trust roots.
+// The final check also requires the exact two recorded signatures and their signed 437 binding.
 const observationRecoveryRoot = Object.freeze({
   keyId: 'memphis-release-recovery-20260928-v1',
   publicKeySpkiSha256: 'a0af17f2aabc006af0a5ea3d80e2ccbab0650c1689f7ed828ec7aeb1075c5190',
 });
-function readReadonlyExternalAttestation(path, {integrated = false} = {}) {
+const recorded = Object.freeze({"binding":"380107f67f4189e57de7b6c1fcd6ecf44448d3cb898ff5b989bd32a4141b8503","backend":"21176c8715bc162cedd6cf33ec38f6434cd0d64fd45511077d56057b7fe73ffd","scheduler":"85ee80d58f0d99c9a8b67fa549b6ed487e1051426a9d83d001138d419460f010"});
+function readReadonlyExternalAttestation(path, {integrated = false, role, target} = {}) {
   assert.ok(isAbsolute(path), "LIVE_RELEASE_ATTESTATION_INPUT must be an absolute external path");
   const entry = lstatSync(path);
   assert.equal(entry.isSymbolicLink(), false, "LIVE_RELEASE_ATTESTATION_INPUT must not be a symlink");
@@ -39,7 +42,18 @@ function readReadonlyExternalAttestation(path, {integrated = false} = {}) {
   assert.ok(outsideRoot(real), "LIVE_RELEASE_ATTESTATION_INPUT must be outside this worktree");
   const publicKeyPem = requiredEnv("MEMPHIS_RELEASE_ATTESTATION_PUBLIC_KEY").replaceAll("\\n", "\n");
   const record = JSON.parse(readFileSync(real, "utf8"));
-  const trustRoot = !integrated && record.signature?.key_id === observationRecoveryRoot.keyId
+  if (integrated) {
+    assert.ok(role === 'backend' || role === 'scheduler');
+    assert.equal(target?.profileQualification, 'SIGNED_CURRENT429_POST_APPLY_READBACK');
+    assert.equal(target.profileSha256, recorded.binding);
+    assert.equal(target.forward.run_id, '49283051392');
+    assert.equal(target.forward.rehearsal_run_id, '49200406603');
+    assert.equal(target.forward.run_attempt, '1');
+    assert.equal(target.forward.target_ledger_count, 437);
+    assert.equal(createHash('sha256').update(stableJson(record)).digest('hex'), recorded[role],
+      'Attestation differs from the verified recorded service');
+  }
+  const trustRoot = record.signature?.key_id === observationRecoveryRoot.keyId
     ? observationRecoveryRoot : undefined;
   return assertExactReleaseAttestation(record, { publicKeyPem, trustRoot });
 }
@@ -146,8 +160,10 @@ assert.equal(authorityHealth.data?.release_canary?.paused, false, "authority hea
 check='signed_scheduler_readiness';
 assertSchedulerObservation(schedulerReady,schedulerAttestation,attestation);
 check='integrated_release_signer';
-readReadonlyExternalAttestation(requiredEnv('LIVE_RELEASE_ATTESTATION_INPUT'), {integrated:true});
-if (schedulerInput) readReadonlyExternalAttestation(schedulerInput, {integrated:true});
+assert.deepEqual(readReadonlyExternalAttestation(requiredEnv('LIVE_RELEASE_ATTESTATION_INPUT'),
+  {integrated:true,role:'backend',target:schemaTarget}), attestation);
+assert.deepEqual(readReadonlyExternalAttestation(schedulerInput,
+  {integrated:true,role:'scheduler',target:schemaTarget}), schedulerAttestation);
 report.integrated_release='verified';
 console.log(JSON.stringify({ ok: true, release_id: attestation.release_id, backend_commit_sha: attestation.backend_commit_sha,
   backend_tree_sha: attestation.backend_tree_sha, backend_evidence_sha256: attestation.backend_evidence_sha256,

@@ -1,0 +1,45 @@
+name: Teton weekly and manager browser rehearsal and release
+on:
+  workflow_dispatch:
+    inputs:
+      backup_run_id:
+        description: Successful post-record 437 production backup
+        required: true
+        type: string
+      rehearsal_scope:
+        required: true
+        type: choice
+        default: teton_weekly
+        options: [teton_weekly]
+      private_current429_forward_capture:
+        description: Select the isolated Teton forward-capture route
+        type: boolean
+        default: false
+      current429_candidate_commit:
+        description: Exact approved Teton and manager release commit
+        type: string
+        required: true
+      deploy_current429_if_verified:
+        description: Select separate protected promotion of an earlier signed rehearsal
+        type: boolean
+        default: false
+      signed_rehearsal_run_id:
+        description: Prior signed rehearsal ID for a separate reviewed promotion only
+        type: string
+        default: ''
+      use_secondary_drive_vm:
+        description: Require the owned secondary-drive VM
+        type: boolean
+        default: false
+      official_local_storage_provider:
+        description: Require the official local Storage provider
+        type: boolean
+        default: false
+permissions: {}
+jobs:
+  branch_required:
+    runs-on: ubuntu-24.04
+    steps:
+      - run: |
+          echo 'Select the reviewed Teton candidate branch. This registration has no release authority.'
+          exit 1
