@@ -86,3 +86,25 @@ test('hosted verifier accepts only matching, complete Teton VM evidence; signing
  assert.ok(steps.indexOf('memphis-static-weekly-authority')<steps.indexOf('begin isolation level serializable'));
  assert.equal(steps.filter(s=>s==='memphis-static-weekly-authority').length,2);
 });
+
+test('the December 15 capture requires all 83 Storage migrations including inline helpers', async()=>{
+  const {assertHostedStorage83Evidence,assertHostedStorage82Evidence,validatePinnedOfficialImage,validatePinnedOfficialMirror}=await import('./run-official-local-storage-rehearsal.mjs');
+  const pinned='docker.io/supabase/storage-api@sha256:61b8cc47f8b3dc7130a6e8a7c4859e85f3b62c28fbdf786da6104605b790dd2c';
+  const valid={profile:'immutable-private-fresh-postgres',count:83,
+    fullHash:'03b38af388f5c07fd946c39205a9b5db1b63e87e21d666751fbbf0c17d7525e0',
+    loaderHash:'d345e752eb5ea8fb67dcbf7a38d810bbfefba1eb1742a382760bbb16fa45e3b1',
+    lastName:'inline-path-helper-functions'};
+  assert.deepEqual(assertHostedStorage83Evidence(valid),{image:pinned,freezeAt:valid.lastName});
+  assert.throws(()=>assertHostedStorage82Evidence(valid));
+  for(const change of [{count:82},{count:84},{fullHash:valid.loaderHash},{loaderHash:valid.fullHash},
+    {lastName:'s3-multipart-uploads-parts-index'},{profile:'immutable-private-fresh-supabase-admin'}])
+    assert.throws(()=>assertHostedStorage83Evidence({...valid,...change}));
+  const meta={id:'sha256:'+'b'.repeat(64),repo_digests:[pinned.slice('docker.io/'.length)],user:''};
+  for (const check of [validatePinnedOfficialMirror,validatePinnedOfficialImage]) {
+    assert.equal(check(meta,pinned),meta.id);
+    assert.throws(()=>check({...meta,user:'other'},pinned));
+    assert.throws(()=>check({...meta,repo_digests:[]},pinned));
+  }
+  const badRows=[{id:82,name:valid.lastName,hash:'0'.repeat(40)}];
+  assert.throws(()=>officialStorageForArchive('67238f11fcf47050248653733271bef8bf04c516ecea9939238dcd70d3a2138f',valid.profile,badRows));
+});

@@ -12,6 +12,9 @@ import { createInterface } from 'node:readline';
 import { createServer, createConnection, isIP } from 'node:net';
 
 export const IMAGE = 'docker.io/supabase/storage-api@sha256:528ec49c3c32561908b07ee91bced7f8456f3b688164e341eaa422441767a0bd';
+const hostedStorage83Image = 'docker.io/supabase/storage-api@sha256:61b8cc47f8b3dc7130a6e8a7c4859e85f3b62c28fbdf786da6104605b790dd2c';
+const archived83FullHash = '03b38af388f5c07fd946c39205a9b5db1b63e87e21d666751fbbf0c17d7525e0';
+const official83LoaderHash = 'd345e752eb5ea8fb67dcbf7a38d810bbfefba1eb1742a382760bbb16fa45e3b1';
 const hostedStorageImage = 'docker.io/supabase/storage-api@sha256:6db2bcb401c919e612b99204ef9984707a0a943ef62f56c2d93693e455fab8bb';
 const archived82FullHash = 'ba5cb04224f3031affe55996654623c682adde187a3e7b2610cdcd00126bee11';
 const official82LoaderHash = '4b10cf7e709c51b93e6a55e414e1f827069049715ce7dbef2bd601b2627f1c51';
@@ -37,14 +40,21 @@ export function assertHostedStorage82Evidence({profile,count,fullHash,loaderHash
     'Archived Storage migration tuples differ from the approved hosted release.');
   return Object.freeze({image:hostedStorageImage,freezeAt:lastName});
 }
+export function assertHostedStorage83Evidence({profile,count,fullHash,loaderHash,lastName}){
+  insist(profile==='immutable-private-fresh-postgres' && count===83 && fullHash===archived83FullHash
+    && loaderHash===official83LoaderHash && lastName==='inline-path-helper-functions',
+    'Archived Storage migration tuples differ from the required 83-row profile.');
+  return Object.freeze({image:hostedStorage83Image,freezeAt:lastName});
+}
 // On the host, rows come from the authenticated archive, cast by the same
 // PostgreSQL table. The mounted worker repeats this on the restored database.
 export function officialStorageForArchive(archiveDigest, profile, rows) {
   insist(/^[a-f0-9]{64}$/.test(archiveDigest) && Array.isArray(rows) && rows.length>0
     && rows.length<=1024 && Number.isSafeInteger(rows.at(-1)?.id) && typeof rows.at(-1).name==='string',
     'Original Storage migration inventory required.');
-  if ([diskScratchArchiveDigest,'67238f11fcf47050248653733271bef8bf04c516ecea9939238dcd70d3a2138f'].includes(archiveDigest)) {
-    return assertHostedStorage82Evidence({profile,count:rows.length,fullHash:hash(stable(rows)),
+  if (archiveDigest===diskScratchArchiveDigest || archiveDigest==='67238f11fcf47050248653733271bef8bf04c516ecea9939238dcd70d3a2138f') {
+    const verify=archiveDigest===diskScratchArchiveDigest?assertHostedStorage82Evidence:assertHostedStorage83Evidence;
+    return verify({profile,count:rows.length,fullHash:hash(stable(rows)),
       loaderHash:hash(stable(rows.map(({id,name,hash})=>({id,name,hash})))),lastName:rows.at(-1).name});
   }
   if (profile==='native-text-v4-fresh-supabase-admin')
@@ -170,13 +180,13 @@ export function assertPinnedPgResources(value,cid,name,profile,{diskScratch=fals
   return true;
 }
 export function validatePinnedOfficialImage(value, expected=IMAGE){
-  insist(expected===IMAGE || expected===hostedStorageImage,'Reviewed official Storage image required.');
+  insist(expected===IMAGE || expected===hostedStorageImage || expected===hostedStorage83Image,'Reviewed official Storage image required.');
   insist(/^sha256:[a-f0-9]{64}$/.test(value.id) && Array.isArray(value.repo_digests) && value.repo_digests.some(ref=>ref===expected || ref===expected.slice('docker.io/'.length))
     && (value.user===null || value.user===''),'Pinned registry reference and official default-root image required.');
   return value.id;
 }
 export function validatePinnedOfficialMirror(value, expected=IMAGE){
-  insist(expected===IMAGE || expected===hostedStorageImage,'Reviewed official Storage image required.');
+  insist(expected===IMAGE || expected===hostedStorageImage || expected===hostedStorage83Image,'Reviewed official Storage image required.');
   insist(/^sha256:[a-f0-9]{64}$/.test(value.id) && Array.isArray(value.repo_digests)
     && value.repo_digests.some(ref=>ref===expected || ref===expected.slice('docker.io/'.length))
     && (value.user===null || value.user===''),'Exact official DockerHub mirror identity required.');
@@ -845,7 +855,7 @@ async function host(){
       return h+'.'+p+'.'+createHmac('sha256',secret).update(h+'.'+p).digest('base64url');};
     const serviceKey=jwt('service_role'),internal=new URL(databaseUrl);internal.hostname=alias;internal.port='5432';internal.username='supabase_storage_admin';
     const gateUrl=new URL(internal);gateUrl.username=a.expected_session_user;
-    const migrationProof=providerImage===hostedStorageImage
+    const migrationProof=providerImage===hostedStorageImage || providerImage===hostedStorage83Image
       ? {archived_migrations_full_tuple_sha256:migrationsHash,archived_migration_count:migrationCount}
       : {archived_migrations_74_full_tuple_sha256:migrationsHash};
     const config={DATABASE_URL:internal.href,CUSTODIAL_GATE_DATABASE_URL:gateUrl.href,AUTH_JWT_SECRET:secret,SERVICE_KEY:serviceKey,ANON_KEY:jwt('anon'),TENANT_ID:s.project_ref,PROJECT_REF:s.project_ref,

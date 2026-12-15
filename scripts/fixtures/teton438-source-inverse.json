@@ -18,44 +18,104 @@
     ]
   ],
   "run-official-local-storage-rehearsal.mjs": [
-    "cef08e14aeab6f9a2de65b689e697ff3db04119516dd422fb5ddb9b57c6606a4",
+    "759e63c90e178e5e79c4a8a7bd593b74e579175a1fd65f0b48839f382375d449",
     "dd3fa74d25c18d2c8ce7aa827c475a64089a54dfd0963c2243bcda338780117b",
     [
       [
-        83972,
-        84176,
+        88031,
+        88131,
+        "    const migrationProof=providerImage===hostedStorageImage || providerImage===hostedStorage83Image\n",
+        "    const migrationProof=providerImage===hostedStorageImage\n"
+      ],
+      [
+        84912,
+        85116,
         "    assertPinnedPgResources(boundedPg,pgid,pgName,a.source_profile,{diskScratch:[diskScratchArchiveDigest,'67238f11fcf47050248653733271bef8bf04c516ecea9939238dcd70d3a2138f'].includes(s.archive_digest)});\n",
         "    assertPinnedPgResources(boundedPg,pgid,pgName,a.source_profile,{diskScratch:s.archive_digest===diskScratchArchiveDigest});\n"
       ],
       [
-        77571,
-        77781,
+        78511,
+        78721,
         "    if(secondaryVm)insist([diskScratchArchiveDigest,'67238f11fcf47050248653733271bef8bf04c516ecea9939238dcd70d3a2138f'].includes(s.archive_digest),'Secondary VM requires the exact authorized signed archive.');\n",
         "    if(secondaryVm)insist(s.archive_digest===diskScratchArchiveDigest,'Secondary VM requires the exact authorized signed archive.');\n"
       ],
       [
-        68516,
-        68709,
+        69456,
+        69649,
         "  if(secondaryVm)insist([diskScratchArchiveDigest,'67238f11fcf47050248653733271bef8bf04c516ecea9939238dcd70d3a2138f'].includes(intent.archive_digest) && expires-approved===secondaryVmIntentMs,\n",
         "  if(secondaryVm)insist(intent.archive_digest===diskScratchArchiveDigest && expires-approved===secondaryVmIntentMs,\n"
       ],
       [
-        10337,
-        10464,
-        "  if ([diskScratchArchiveDigest,'67238f11fcf47050248653733271bef8bf04c516ecea9939238dcd70d3a2138f'].includes(archiveDigest)) {\n",
-        "  if (archiveDigest===diskScratchArchiveDigest) {\n"
+        21062,
+        21202,
+        "  insist(expected===IMAGE || expected===hostedStorageImage || expected===hostedStorage83Image,'Reviewed official Storage image required.');\n",
+        "  insist(expected===IMAGE || expected===hostedStorageImage,'Reviewed official Storage image required.');\n"
+      ],
+      [
+        20536,
+        20676,
+        "  insist(expected===IMAGE || expected===hostedStorageImage || expected===hostedStorage83Image,'Reviewed official Storage image required.');\n",
+        "  insist(expected===IMAGE || expected===hostedStorageImage,'Reviewed official Storage image required.');\n"
+      ],
+      [
+        11102,
+        11431,
+        "  if (archiveDigest===diskScratchArchiveDigest || archiveDigest==='67238f11fcf47050248653733271bef8bf04c516ecea9939238dcd70d3a2138f') {\n    const verify=archiveDigest===diskScratchArchiveDigest?assertHostedStorage82Evidence:assertHostedStorage83Evidence;\n    return verify({profile,count:rows.length,fullHash:hash(stable(rows)),\n",
+        "  if (archiveDigest===diskScratchArchiveDigest) {\n    return assertHostedStorage82Evidence({profile,count:rows.length,fullHash:hash(stable(rows)),\n"
+      ],
+      [
+        10190,
+        10628,
+        "export function assertHostedStorage83Evidence({profile,count,fullHash,loaderHash,lastName}){\n  insist(profile==='immutable-private-fresh-postgres' && count===83 && fullHash===archived83FullHash\n    && loaderHash===official83LoaderHash && lastName==='inline-path-helper-functions',\n    'Archived Storage migration tuples differ from the required 83-row profile.');\n  return Object.freeze({image:hostedStorage83Image,freezeAt:lastName});\n}\n",
+        ""
+      ],
+      [
+        935,
+        1262,
+        "const hostedStorage83Image = 'docker.io/supabase/storage-api@sha256:61b8cc47f8b3dc7130a6e8a7c4859e85f3b62c28fbdf786da6104605b790dd2c';\nconst archived83FullHash = '03b38af388f5c07fd946c39205a9b5db1b63e87e21d666751fbbf0c17d7525e0';\nconst official83LoaderHash = 'd345e752eb5ea8fb67dcbf7a38d810bbfefba1eb1742a382760bbb16fa45e3b1';\n",
+        ""
       ]
     ]
   ],
   "disaster-recovery-storage.mjs": [
-    "624444a887caf1aabcdb02ee4c685815cd93c3a2639c5cb8ef24033acaa3d020",
+    "83f09018a6c2055578542dca1ed7634731bda160817b21fe4c7028ca7af2c3e6",
     "6ca071beb2d9344c950b289cb95da02d3c9c1b5973d75c81528cb509bffc1688",
     [
       [
-        90972,
-        91101,
-        "  return [hostedStorage82Archive,'67238f11fcf47050248653733271bef8bf04c516ecea9939238dcd70d3a2138f'].includes(e.archive_digest);\n",
-        "  return e.archive_digest===hostedStorage82Archive;\n"
+        106256,
+        106348,
+        "  return (matchesHostedStorage82Archive(binding) || matchesHostedStorage83Archive(binding))\n",
+        "  return matchesHostedStorage82Archive(binding)\n"
+      ],
+      [
+        101399,
+        101578,
+        "    || p.origin!==origin.origin || !/^[a-f0-9]{64}$/.test(p.container_id) || p.image_digest!==(hosted83?hostedStorage83Image:hosted82?hostedStorage82Image:freshLocalStorageImage)\n",
+        "    || p.origin!==origin.origin || !/^[a-f0-9]{64}$/.test(p.container_id) || p.image_digest!==(hosted82?hostedStorage82Image:freshLocalStorageImage)\n"
+      ],
+      [
+        100756,
+        100959,
+        "  if(hosted83 && (e.source_profile!==\"immutable-private-fresh-postgres\" || p.archived_migration_count!==83\n    || p.archived_migrations_full_tuple_sha256!==hostedStorage83FullHash))freshStorageRefuse();\n",
+        ""
+      ],
+      [
+        100268,
+        100479,
+        "  const hosted83=matchesHostedStorage83Archive(e);\n  const migrationFields=hosted82 || hosted83?[\"archived_migrations_full_tuple_sha256\",\"archived_migration_count\"]:[\"archived_migrations_74_full_tuple_sha256\"];\n",
+        "  const migrationFields=hosted82?[\"archived_migrations_full_tuple_sha256\",\"archived_migration_count\"]:[\"archived_migrations_74_full_tuple_sha256\"];\n"
+      ],
+      [
+        91228,
+        91370,
+        "}\nfunction matchesHostedStorage83Archive(e) {\n  return e.archive_digest==='67238f11fcf47050248653733271bef8bf04c516ecea9939238dcd70d3a2138f';\n",
+        ""
+      ],
+      [
+        90724,
+        90928,
+        "const hostedStorage83Image = 'sha256:61b8cc47f8b3dc7130a6e8a7c4859e85f3b62c28fbdf786da6104605b790dd2c';\nconst hostedStorage83FullHash = '03b38af388f5c07fd946c39205a9b5db1b63e87e21d666751fbbf0c17d7525e0';\n",
+        ""
       ]
     ]
   ],

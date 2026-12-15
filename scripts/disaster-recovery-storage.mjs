@@ -1292,10 +1292,15 @@ const freshLocalStorageImage = "sha256:528ec49c3c32561908b07ee91bced7f8456f3b688
 // This signed recurring archive carries the hosted 82-row Storage schema.
 // Older archives keep their original provider envelope and image pin.
 const hostedStorage82Archive = 'b9af0fe84aea83d1e9143198ee4f0ed00f8c58a338121297ca013fd74ea9191f';
+const hostedStorage83Image = 'sha256:61b8cc47f8b3dc7130a6e8a7c4859e85f3b62c28fbdf786da6104605b790dd2c';
+const hostedStorage83FullHash = '03b38af388f5c07fd946c39205a9b5db1b63e87e21d666751fbbf0c17d7525e0';
 const hostedStorage82Image = 'sha256:6db2bcb401c919e612b99204ef9984707a0a943ef62f56c2d93693e455fab8bb';
 const hostedStorage82FullHash = 'ba5cb04224f3031affe55996654623c682adde187a3e7b2610cdcd00126bee11';
 function matchesHostedStorage82Archive(e) {
-  return [hostedStorage82Archive,'67238f11fcf47050248653733271bef8bf04c516ecea9939238dcd70d3a2138f'].includes(e.archive_digest);
+  return e.archive_digest===hostedStorage82Archive;
+}
+function matchesHostedStorage83Archive(e) {
+  return e.archive_digest==='67238f11fcf47050248653733271bef8bf04c516ecea9939238dcd70d3a2138f';
 }
 const freshStorageHash = value => createHash("sha256").update(value).digest("hex");
 function freshStorageRefuse() { throw Object.assign(new Error("Fresh local Storage provider binding is unavailable."), {code:"FRESH_LOCAL_STORAGE_PROVIDER_UNAVAILABLE",outcome:"UNKNOWN",retry_safe:false}); }
@@ -1392,13 +1397,16 @@ export function validateFreshLocalStorageProviderData(options){
     || !/^mz_schema_rebuild_[a-zA-Z0-9_]+$/.test(h.database_name) || !/^[1-9][0-9]{0,9}$/.test(h.database_oid)
     || h.session_user!==e.expected_session_user || h.database_owner!==e.expected_database_owner)freshStorageRefuse();
   const hosted82=matchesHostedStorage82Archive(e);
-  const migrationFields=hosted82?["archived_migrations_full_tuple_sha256","archived_migration_count"]:["archived_migrations_74_full_tuple_sha256"];
+  const hosted83=matchesHostedStorage83Archive(e);
+  const migrationFields=hosted82 || hosted83?["archived_migrations_full_tuple_sha256","archived_migration_count"]:["archived_migrations_74_full_tuple_sha256"];
   const p=freshStorageClosed(b.provider,["origin","container_id","image_digest","namespace","config_sha256","service_key_sha256","jwt_secret_sha256","database","backend","restore_method","archived_storage_inventory_sha256",...migrationFields,"file_backend_namespace_sha256"]);
+  if(hosted83 && (e.source_profile!=="immutable-private-fresh-postgres" || p.archived_migration_count!==83
+    || p.archived_migrations_full_tuple_sha256!==hostedStorage83FullHash))freshStorageRefuse();
   if(hosted82 && (e.source_profile!=="immutable-private-fresh-postgres" || p.archived_migration_count!==82
     || p.archived_migrations_full_tuple_sha256!==hostedStorage82FullHash))freshStorageRefuse();
   const origin=new URL(p.origin);
   if(origin.protocol!=="http:" || origin.hostname!=="127.0.0.1" || !origin.port || Number(origin.port)<1024 || origin.username || origin.password || origin.pathname!=="/" || origin.search || origin.hash
-    || p.origin!==origin.origin || !/^[a-f0-9]{64}$/.test(p.container_id) || p.image_digest!==(hosted82?hostedStorage82Image:freshLocalStorageImage)
+    || p.origin!==origin.origin || !/^[a-f0-9]{64}$/.test(p.container_id) || p.image_digest!==(hosted83?hostedStorage83Image:hosted82?hostedStorage82Image:freshLocalStorageImage)
     || !/^mz_schema_rebuild_[a-zA-Z0-9_]+$/.test(p.namespace) || p.backend!=="file" || p.restore_method!=="official-file-backend-archived-version-v1"
     || p.archived_storage_inventory_sha256!==e.archived_storage_inventory_sha256 || typeof o.serviceKey!=="string" || o.serviceKey.length<32 || o.serviceKey.length>16384
     || p.service_key_sha256!==freshStorageHash(o.serviceKey) || typeof o.jwtSecret!=="string" || Buffer.byteLength(o.jwtSecret)<32 || Buffer.byteLength(o.jwtSecret)>16384 || o.jwtSecret===o.intentVerifyKey || p.jwt_secret_sha256!==freshStorageHash(o.jwtSecret))freshStorageRefuse();
@@ -1451,7 +1459,7 @@ const freshPrivateObjectOriginalSql = `
     left join storage.buckets as b on b.id = o.bucket_id`;
 
 function immutableCurrentOwnerlessScope(binding) {
-  return matchesHostedStorage82Archive(binding)
+  return (matchesHostedStorage82Archive(binding) || matchesHostedStorage83Archive(binding))
     && binding.source_profile === 'immutable-private-fresh-postgres'
     && binding.owner_profile?.id === 'immutable-private-current-postgres'
     && binding.owner_profile.actor === 'postgres';
