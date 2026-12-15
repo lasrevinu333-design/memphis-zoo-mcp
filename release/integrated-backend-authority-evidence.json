@@ -2623,6 +2623,56 @@
         "object_id": "2cca95a28b1cff0f380b1715ace030bee5c638fc"
       },
       {
+        "path": "scripts/fixtures/release-plan-23/inventory.json",
+        "mode": "100644",
+        "object_id": "3de2229fb9e89e01ba6523b0d7a831aa275de9b0"
+      },
+      {
+        "path": "scripts/fixtures/release-plan-23/release/production-migration-state.json.source",
+        "mode": "100644",
+        "object_id": "a33ff25ba012e01d4bd62eb6153edd98b42c9f46"
+      },
+      {
+        "path": "scripts/fixtures/release-plan-23/scripts/apply-release-migration-plan.mjs.source",
+        "mode": "100644",
+        "object_id": "107bb297a16dfdddf2bc933b1eba0706a71b382e"
+      },
+      {
+        "path": "scripts/fixtures/release-plan-23/scripts/disaster-recovery-crypto.mjs.source",
+        "mode": "100644",
+        "object_id": "6b966639d2ce940d2203096d6b1912d709c97eb3"
+      },
+      {
+        "path": "scripts/fixtures/release-plan-23/scripts/release-migration-plan-database-tests.mjs.source",
+        "mode": "100644",
+        "object_id": "14c9085f735ba5b85022d427ea2c3f5255e741c1"
+      },
+      {
+        "path": "scripts/fixtures/release-plan-23/scripts/release-migration-rehearsal-provenance.mjs.source",
+        "mode": "100644",
+        "object_id": "463925a2408056a23c4e613acd37cd3f00096b37"
+      },
+      {
+        "path": "scripts/fixtures/release-plan-23/scripts/run-production-backup-migration-rehearsal.sh.source",
+        "mode": "100644",
+        "object_id": "e7aaba8470eea20a81cb3f5a70b0afe74493ed36"
+      },
+      {
+        "path": "scripts/fixtures/release-plan-23/scripts/schema-fingerprint-catalog.mjs.source",
+        "mode": "100644",
+        "object_id": "c42386aee13511b50bb76366bd7a9b11e246beac"
+      },
+      {
+        "path": "scripts/fixtures/release-plan-23/supabase/canonical/schema-fingerprint-input.json.gz",
+        "mode": "100644",
+        "object_id": "abaf9ab100768fe3dc1a2f6bb9ecdd2669adceb0"
+      },
+      {
+        "path": "scripts/fixtures/stage-historical-release-plan.mjs",
+        "mode": "100644",
+        "object_id": "9dc27d4f4ee1f489e6432edb6b6e09f5e816f514"
+      },
+      {
         "path": "scripts/fixtures/static-weekly-compiler-runtime-test-worker.mjs",
         "mode": "100644",
         "object_id": "ede0fc76cb2cb39e8e54bbf8974686bbaf19049b"
@@ -3410,7 +3460,7 @@
       {
         "path": "scripts/release-migration-plan-database-isolated-tests.sh",
         "mode": "100644",
-        "object_id": "9aace796a93a518f8c7de3306e1f1bc154ad2010"
+        "object_id": "1a7c90dce6b6060e35e8a628816262b27b963cad"
       },
       {
         "path": "scripts/release-migration-plan-database-tests.mjs",
@@ -6978,7 +7028,7 @@
         "object_id": "017e9f51b1e7e62fbf534830224101a49cfde99b"
       }
     ],
-    "authority_path_count": 1370,
+    "authority_path_count": 1380,
     "migration_path_count": 294,
     "generated_evidence_excluded_path": "release/integrated-backend-authority-evidence.json",
     "binding": "The executable cutover gate verifies one external Ed25519-signed release attestation, deterministically enumerates every tracked entry in its exact backend tree, rejects non-regular or symlink authority entries and forbidden index flags, compares every worktree byte sequence and mode with its exact tree blob and mode, and separately verifies this generated evidence file against the signed digest and exact tree blob."
