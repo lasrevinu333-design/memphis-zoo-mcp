@@ -4830,7 +4830,7 @@
       {
         "path": "scripts/current429-storage-metadata.mjs",
         "mode": "100644",
-        "object_id": "66e314ac70d85089a2a50e6595b6fc663e4ce78a"
+        "object_id": "18e8b6d2a6ec680676c459c0e0f408c98cac2c3d"
       },
       {
         "path": "scripts/current429-vm-scratch.sh",
@@ -5085,7 +5085,7 @@
       {
         "path": "scripts/disaster-recovery-storage.mjs",
         "mode": "100644",
-        "object_id": "305950f36a326a2590192852d2b03b5b4af7da41"
+        "object_id": "ff03d3173bf949dccde5e362642df41f1f9ffc07"
       },
       {
         "path": "scripts/employee-events-bigint-auth-tests.mjs",
@@ -7115,7 +7115,7 @@
       {
         "path": "scripts/fixtures/teton438-source-inverse.json",
         "mode": "100644",
-        "object_id": "7f2c04e744dd07405cd33d9cffc01125cca11e52"
+        "object_id": "56af0e0355ab5c87396b62c85f3ecbf60bbb4eb5"
       },
       {
         "path": "scripts/fixtures/ticket-cohort/regression.sql",
@@ -9145,7 +9145,7 @@
       {
         "path": "scripts/production-backup-rehearsal-scope.mjs",
         "mode": "100644",
-        "object_id": "3129739152bd0f496f213bdfa9dfa00b37a2bf95"
+        "object_id": "7148f1b056d69ca96fd2bfb5bb3d913629fcdd28"
       },
       {
         "path": "scripts/production-backup-source-preflight-tests.mjs",
@@ -9720,7 +9720,7 @@
       {
         "path": "scripts/run-official-local-storage-rehearsal.mjs",
         "mode": "100644",
-        "object_id": "fdd26f487069ecf220d1ee66c1c02c7ea8e2c289"
+        "object_id": "bce907430efddd122f36dbbe78bf2ee30d6423ef"
       },
       {
         "path": "scripts/run-owned-closure-311.py",
@@ -11150,7 +11150,7 @@
       {
         "path": "scripts/teton438-release-tests.mjs",
         "mode": "100644",
-        "object_id": "02316800ded7ca5c859d9aefd2a1cfb5435c9863"
+        "object_id": "eacc5b35416bbca70b97262ca43cd6e521237e7f"
       },
       {
         "path": "scripts/teton438-release.mjs",
@@ -11170,7 +11170,7 @@
       {
         "path": "scripts/teton438-source-history.mjs",
         "mode": "100644",
-        "object_id": "ff1129b095019f06ca4553c168a39bc0aae0b872"
+        "object_id": "f6cb1c4a35415846ad410fbe50489acd6a41e05a"
       },
       {
         "path": "scripts/teton438-target.mjs",
