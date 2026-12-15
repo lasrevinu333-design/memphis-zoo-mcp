@@ -3799,12 +3799,12 @@
       {
         "path": "scripts/fixtures/canonical304-calendar-successor.mjs",
         "mode": "100644",
-        "object_id": "9467311ba3d666e9fab90a249828cc010c92653f"
+        "object_id": "63ec5dda47bfebc13ffc15efd6edb17e672270b3"
       },
       {
         "path": "scripts/fixtures/canonical304-staffed-range.mjs",
         "mode": "100644",
-        "object_id": "84a82939d8c94e53b66e1a79f1e059fdb08a7ce1"
+        "object_id": "7b142d56ef34c620a3056c121435e43700d6d1f3"
       },
       {
         "path": "scripts/fixtures/captured311-release.mjs",
@@ -8039,7 +8039,7 @@
       {
         "path": "scripts/sealed-canonical304-source-fixture-tests.mjs",
         "mode": "100644",
-        "object_id": "ac258eb86b0a220524e17cfbdb2ca53ef8e6420d"
+        "object_id": "85b449eeb3d5aa83a89a298aa01c28daede93132"
       },
       {
         "path": "scripts/sealed-repair-canonical-database-tests.mjs",
