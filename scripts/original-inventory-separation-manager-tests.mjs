@@ -3,7 +3,6 @@ import {EventEmitter} from 'node:events';
 import {createHmac,createHash} from 'node:crypto';
 import {installOriginalInventorySeparationManagerComposition as install} from '../src/original-inventory-separation-manager-composition.js';
 import {createOpsManagerSession} from '../src/auth/shared-access-auth.js';
-import {recoveryTargetFields} from '../src/same-original-recovery-wire.js';
 import * as wire from '../src/original-inventory-separation-wire.js';
 import {pathToFileURL} from 'node:url';
 import {createOriginalInventoryManifestFixture,originalInventoryManifestPins} from './native-original-inventory-manifest-tests.mjs';
@@ -12,7 +11,12 @@ import {createOriginalInventoryManifestFixture,originalInventoryManifestPins} fr
 // signed actor rows, inventory and SQL responses are explicitly SYNTHETIC.
 // This does not qualify SQL, complete inventory, native ACK or a real manager.
 const id=n=>'96000000-0000-4000-8000-'+String(n).padStart(12,'0'),sha=c=>c.repeat(64);
-function fixture(joinOptions=null){
+const manifestReader='custodial_original_inventory_separation_manifest_v1';
+const reviewReader='custodial_original_inventory_separation_review_v1';
+const approvalWriter='custodial_original_inventory_separation_issue_v1';
+const statusReader='custodial_original_inventory_separation_status_v1';
+
+function fixture(joinOptions={}){
  const env={NODE_ENV:'production',OPS_MANAGER_AUTH_REQUIRED:'true',
   OPS_MANAGER_SESSION_SECRET:'synthetic-inventory-manager-session-secret-01',
   DEVICE_CREDENTIAL_SECRET:'synthetic-inventory-security-cookie-secret-02'};
@@ -21,11 +25,12 @@ function fixture(joinOptions=null){
  const hash=(purpose,value)=>createHmac('sha256',env.DEVICE_CREDENTIAL_SECRET).update(purpose+':'+value).digest('hex');
  const manager={manager_id:id(40),display_name:'Synthetic Owner',system_key:'eric_custodial_manager',
   is_system_principal:false,roles:['CUSTODIAL_MANAGER','SECURITY_ADMIN'],active:true,revoked_at:null};
- const credential={credential_id:id(41),device_id:'inventory-manager-fixture',manager_id:manager.manager_id,manager,
+ const actorSlot=joinOptions.actorSlot??0;
+ const credential={credential_id:id(41+actorSlot),device_id:'inventory-manager-fixture-'+actorSlot,manager_id:manager.manager_id,manager,
   max_access_level:'full_access',created_at:new Date(now-1000).toISOString(),
   expires_at:new Date(now+86400000).toISOString(),revoked_at:null};
  const config={password_hash:sha('a'),password_version:1,sessions_revoked_at:null};
- const session={session_id:id(42),manager_id:manager.manager_id,credential_id:credential.credential_id,
+ const session={session_id:id(42+actorSlot),manager_id:manager.manager_id,credential_id:credential.credential_id,
   password_version:1,token_hash:hash('device-security-session',secret),csrf_hash:hash('device-security-csrf',csrf),
   created_at:new Date(now-1000).toISOString(),expires_at:new Date(now+900000).toISOString(),revoked_at:null};
  const signed=createOpsManagerSession({credentialId:credential.credential_id,deviceId:credential.device_id,
@@ -33,67 +38,57 @@ function fixture(joinOptions=null){
  const headers={authorization:'Bearer '+signed.token,cookie:'memphis_device_security_session='+session.session_id+'.'+secret,
   'x-device-security-csrf':csrf};
  const issuer={manager_id:manager.manager_id,manager_credential_id:credential.credential_id,manager_device_id:credential.device_id};
- const target=Object.fromEntries(recoveryTargetFields.map(key=>[key,
-  ['operation_id','separation_id','canonical_device_pk','employee_id','credential_id','original_generation_id'].includes(key)?id(1):
-  ['assignment_epoch','separation_authority_revision'].includes(key)?'7':key==='engine_revision'?'0':
-  key==='canonical_device_id'?'KIOSK_08':sha('a')]));
+ const manifest=createOriginalInventoryManifestFixture();
+ manifest.native_request_id=id(2);
+ const target=manifest.original_target,manifestUtf8='\n '+JSON.stringify(manifest)+'\t';
+ const expected=originalInventoryManifestPins(manifest,Buffer.from(manifestUtf8));
+ const observedAt=new Date(now).toISOString().replace('Z','000Z');
+ const expiresAt=new Date(now+60000).toISOString().replace('Z','000Z');
  const review={schema:'custodial.original-inventory-separation-review.v1',state:'COMPLETE_ORIGINAL_INVENTORY_REVIEW_ONLY',
-  purpose:wire.inventorySeparationPurpose,native_request_id:id(2),original_target:target,
+  purpose:wire.inventorySeparationPurpose,native_request_id:manifest.native_request_id,original_target:target,
   original_employee_label:'Fixture employee',original_device_label:'Fixture Kiosk 08',
-  registration_receipt_sha256:sha('b'),inventory_manifest_sha256:sha('c'),review_sha256:sha('d'),issuer,
-  native_namespaces:wire.inventorySeparationNativeNamespaces.map(namespace=>({namespace,record_count:1,accepted_exact_original_count:0,unresolved_retained_count:1})),
-  browser_summary:{declared_domains:8,record_count:4,accepted_exact_original_count:1,unresolved_retained_count:3,frame_sha256:sha('e'),part_set_sha256:sha('f')},
-  retained_key_family_count:2,reviewed_at:'2026-10-16T11:50:00.000000Z',expires_at:'2026-10-16T11:55:00.000000Z',
+  registration_receipt_sha256:sha('b'),inventory_manifest_sha256:expected.manifest_sha256,review_sha256:sha('d'),issuer,
+  native_namespaces:joinOptions.namespaceOrder==='wire'?wire.inventorySeparationNativeNamespaces.map(
+   namespace=>structuredClone(manifest.native_namespaces.find(row=>row.namespace===namespace))):structuredClone(manifest.native_namespaces),
+  browser_summary:{declared_domains:manifest.browser_domains.length,record_count:manifest.browser_records.length,
+   accepted_exact_original_count:manifest.browser_accepted_exact_original_count,unresolved_retained_count:manifest.browser_unresolved_retained_count,
+   frame_sha256:manifest.browser_value_frame.frame_sha256,part_set_sha256:manifest.browser_part_set_sha256},
+  retained_key_family_count:manifest.retained_key_families.length,reviewed_at:observedAt,expires_at:expiresAt,
   limits:{...wire.inventorySeparationDeniedEffects}};
- const original={schema:'custodial.original-inventory-separation-request.v1',request_id:id(3),native_request_id:id(2),
+ const original={schema:'custodial.original-inventory-separation-request.v1',request_id:id(3+actorSlot),native_request_id:manifest.native_request_id,
   expected_review_sha256:review.review_sha256,expected_inventory_manifest_sha256:review.inventory_manifest_sha256,
-  expected_registration_receipt_sha256:review.registration_receipt_sha256,expected_separation_authority_revision:'7',
+  expected_registration_receipt_sha256:review.registration_receipt_sha256,expected_separation_authority_revision:target.separation_authority_revision,
   expected_manager_id:issuer.manager_id,expected_manager_credential_id:issuer.manager_credential_id,
   expected_manager_device_id:issuer.manager_device_id,decision:wire.inventorySeparationPurpose,
   manager_confirmation:wire.inventorySeparationConfirmation};
  const receipt={schema:'custodial.original-inventory-separation-receipt.v1',state:'INVENTORY_ACK_RECORDED_LOGICAL_SEPARATION_ONLY',
-  approval_id:id(4),original_request:original,original_request_sha256:sha('a'),original_target:target,issuer,
+  approval_id:id(4+actorSlot),original_request:original,original_request_sha256:sha('a'),original_target:target,issuer,
   inventory_manifest_sha256:review.inventory_manifest_sha256,registration_receipt_sha256:review.registration_receipt_sha256,
   approved_at:review.reviewed_at,expires_at:review.expires_at,receipt_sha256:sha('b'),retry_safe:false,
   purpose_admission_id:'exact-original-retained-inventory-separation.v1',
   limits:{...wire.inventorySeparationDeniedEffects,inventory_acknowledged:true,finalizer_allowed:true}};
- let source=null;
- if(joinOptions){
-  const manifest=createOriginalInventoryManifestFixture();manifest.native_request_id=original.native_request_id;
-  for(const key of recoveryTargetFields)target[key]=manifest.original_target[key];
-  const manifestUtf8='\n '+JSON.stringify(manifest)+'\t';
-  const expected=originalInventoryManifestPins(manifest,Buffer.from(manifestUtf8));
-  source={schema:'custodial.original-inventory-manifest-manager-source.v1',
-   state:'CURRENT_MANAGER_ORIGINAL_MANIFEST_DATA_ONLY_NOT_REVIEW_OR_ACK',manifest_utf8:manifestUtf8,
-   expected_original:expected,original_registration_receipt_sha256:review.registration_receipt_sha256,
-   observed_at:new Date(now).toISOString().replace('Z','000Z'),
-   current_until:new Date(now+60000).toISOString().replace('Z','000Z'),transaction_authority:false,
-   limits:{...wire.inventorySeparationDeniedEffects}};
-  review.native_namespaces=joinOptions.namespaceOrder==='wire'?wire.inventorySeparationNativeNamespaces.map(
-   namespace=>structuredClone(manifest.native_namespaces.find(row=>row.namespace===namespace))):structuredClone(manifest.native_namespaces);
-  review.browser_summary={declared_domains:manifest.browser_domains.length,record_count:manifest.browser_records.length,
-   accepted_exact_original_count:manifest.browser_accepted_exact_original_count,
-   unresolved_retained_count:manifest.browser_unresolved_retained_count,frame_sha256:manifest.browser_value_frame.frame_sha256,
-   part_set_sha256:manifest.browser_part_set_sha256};
-  review.retained_key_family_count=manifest.retained_key_families.length;
-  review.inventory_manifest_sha256=expected.manifest_sha256;
-  review.reviewed_at=new Date(now).toISOString().replace('Z','000Z');
-  review.expires_at=new Date(now+60000).toISOString().replace('Z','000Z');
-  original.expected_inventory_manifest_sha256=review.inventory_manifest_sha256;
-  original.expected_separation_authority_revision=target.separation_authority_revision;
-  receipt.inventory_manifest_sha256=review.inventory_manifest_sha256;
-  receipt.approved_at=review.reviewed_at;receipt.expires_at=review.expires_at;
- }
- const calls=[],registrations=[];let beforeRpc=()=>{},afterRpc=()=>{},requestRow,badRawHash=false,sourceMissing=false;
- const db={async rpc(name,args){calls.push({name,args});await beforeRpc(name,args,requestRow);
-  if(!name.endsWith('review_v1')&&(!joinOptions||!name.endsWith('manifest_v1')))receipt.original_request_sha256=badRawHash?sha('0'):
-   createHash('sha256').update(args.p_original_utf8,'utf8').digest('hex');
-  const value=joinOptions&&name.endsWith('manifest_v1')?(sourceMissing?null:source):name.endsWith('review_v1')?review:receipt;
-  const data=joinOptions?(name.endsWith('manifest_v1')||joinOptions.rpcFormat!=='string'?value:JSON.stringify(value)):
-   JSON.stringify(value);
+ const source={schema:'custodial.original-inventory-manifest-manager-source.v1',
+  state:'CURRENT_MANAGER_ORIGINAL_MANIFEST_DATA_ONLY_NOT_REVIEW_OR_ACK',manifest_utf8:manifestUtf8,
+  expected_original:expected,original_registration_receipt_sha256:review.registration_receipt_sha256,
+  observed_at:observedAt,current_until:expiresAt,transaction_authority:false,
+  limits:{...wire.inventorySeparationDeniedEffects}};
+ const calls=[],registrations=[];
+ let beforeRpc=()=>{},afterRpc=()=>{},requestRow,badRawHash=false,sourceMissing=false;
+ const db={async rpc(name,args){
+  calls.push({name,args});
+  await beforeRpc(name,args,requestRow);
+  let data;
+  if(name===manifestReader)data=sourceMissing?null:source;
+  else if(name===reviewReader)data=review;
+  else if(name===approvalWriter||name===statusReader){
+   receipt.original_request_sha256=badRawHash?sha('0'):createHash('sha256').update(args.p_original_utf8,'utf8').digest('hex');
+   data=receipt;
+  }else throw Error('Unexpected synthetic inventory RPC');
+  if(name!==manifestReader&&joinOptions.rpcFormat==='string')data=JSON.stringify(data);
   await afterRpc(name,args,requestRow);
-  const response=joinOptions?{data,error:null,count:null,status:200,statusText:'OK'}:{data,error:null};
-  return joinOptions?.transformRpcResult?joinOptions.transformRpcResult(name,response):response;}};
+  const response={data,error:null,count:null,status:200,statusText:'OK'};
+  return joinOptions.transformRpcResult?joinOptions.transformRpcResult(name,response):response;
+ }};
  const trustedDeviceStore={async find(){return structuredClone(credential);}};
  const securityStore={async getManager(){return structuredClone(manager);},async getDeviceSecurityConfig(){return structuredClone(config);},
   async findDeviceSecuritySession(){return structuredClone(session);}};
@@ -126,25 +121,26 @@ function fixture(joinOptions=null){
 }
 const cases=[];
 function test(name,run){cases.push([name,run]);}
-test('new inventory review uses actual manager auth and one fixed reader',async()=>{
+test('inventory review uses actual manager auth and both fixed readers',async()=>{
  const f=fixture(),{res}=await f.invoke('preview');assert.equal(res.statusCode,200);
  assert.deepEqual(res.body.data,f.review);assert.deepEqual(res.body.data.limits,wire.inventorySeparationDeniedEffects);
- assert.deepEqual(f.calls.map(c=>c.name),['custodial_original_inventory_separation_review_v1']);
+ assert.deepEqual(f.calls.map(c=>c.name),[manifestReader,reviewReader]);
 });
 test('explicit confirm keeps exact original UTF8 and fixed authenticated SQL parameters',async()=>{
  const f=fixture(),{res,raw}=await f.invoke('confirm');assert.equal(res.statusCode,200);
- assert.deepEqual(f.calls.map(c=>c.name),['custodial_original_inventory_separation_review_v1','custodial_original_inventory_separation_issue_v1']);
- assert.equal(f.calls[1].args.p_original_utf8,raw.toString('utf8'));
- assert.equal(f.calls[1].args.p_security_session,f.session.session_id);
- assert.match(f.calls[1].args.p_signed_sha,/^[a-f0-9]{64}$/);
+ assert.deepEqual(f.calls.map(c=>c.name),[manifestReader,reviewReader,approvalWriter]);
+ const {args}=f.calls[2];
+ assert.equal(args.p_original_utf8,raw.toString('utf8'));
+ assert.equal(args.p_security_session,f.session.session_id);
+ assert.match(args.p_signed_sha,/^[a-f0-9]{64}$/);
  assert.equal(res.body.data.limits.key_removal,false);assert.equal(res.body.data.limits.work_accepted,false);
 });
 test('lost issue reply stays UNKNOWN; original status does not reissue or rereview',async()=>{
  const f=fixture();f.after(name=>{if(name.endsWith('issue_v1'))throw new Error('lost after possible commit');});
  const first=await f.invoke('confirm');assert.equal(first.res.statusCode,503);assert.equal(first.res.body.retry_safe,false);
  f.after(()=>{});const outcome=await f.invoke('originalStatus');assert.equal(outcome.res.statusCode,200);
- assert.deepEqual(f.calls.map(c=>c.name),['custodial_original_inventory_separation_review_v1','custodial_original_inventory_separation_issue_v1','custodial_original_inventory_separation_status_v1']);
- assert.equal(f.calls[1].args.p_original_utf8,f.calls[2].args.p_original_utf8);
+ assert.deepEqual(f.calls.map(c=>c.name),[manifestReader,reviewReader,approvalWriter,statusReader]);
+ assert.equal(f.calls[2].args.p_original_utf8,f.calls[3].args.p_original_utf8);
 });
 test('same actor but changed password-session binding during review refuses before issue',async()=>{
  const f=fixture();f.after(name=>{if(name.endsWith('review_v1'))f.session.expires_at=new Date(Date.parse(f.session.expires_at)+1).toISOString();});
@@ -161,8 +157,9 @@ test('withdrawn manager and missing confirm CSRF never reach SQL',async()=>{
  const g=fixture();assert.equal((await g.invoke('confirm',{headers:{'x-device-security-csrf':''}})).res.statusCode,403);assert.equal(g.calls.length,0);
 });
 test('changed review pins and foreign returned original refuse without substitution',async()=>{
- const f=fixture();f.review.inventory_manifest_sha256=sha('f');
- assert.equal((await f.invoke('confirm')).res.statusCode,409);assert.equal(f.calls.length,1);
+ const f=fixture();f.original.expected_inventory_manifest_sha256=sha('f');
+ assert.equal((await f.invoke('confirm')).res.statusCode,409);
+ assert.deepEqual(f.calls.map(c=>c.name),[manifestReader,reviewReader]);
  const g=fixture();g.receipt.original_request={...g.original,request_id:id(99)};
  const {res}=await g.invoke('confirm');assert.equal(res.statusCode,503);assert.equal(res.body.outcome,'UNKNOWN');
 });
@@ -174,11 +171,19 @@ test('exact route and raw parser refuse suffix, duplicate keys and declared-leng
 });
 test('request bytes mutated while reading inventory cannot reach writer',async()=>{
  const f=fixture();f.after((name,args,row)=>{if(name.endsWith('review_v1'))row.req.scanAuthorityRawBody[0]=33;});
- assert.equal((await f.invoke('confirm')).res.statusCode,403);assert.equal(f.calls.length,1);
+ assert.equal((await f.invoke('confirm')).res.statusCode,403);
+ assert.deepEqual(f.calls.map(c=>c.name),[manifestReader,reviewReader]);
 });
-test('missing or malformed manifest never promotes registration-only DATA',async()=>{
+test('missing manifest stops before review and issue',async()=>{
+ const f=fixture();f.missingSource();
+ const {res}=await f.invoke('confirm');
+ assert.equal(res.statusCode,503);assert.equal(res.body.retry_safe,false);
+ assert.deepEqual(f.calls.map(c=>c.name),[manifestReader]);
+});
+test('joined manifest cannot promote registration-only DATA into a review',async()=>{
  const f=fixture();f.review.state='REGISTERED_REQUEST_ONLY_NOT_ACK';
- assert.equal((await f.invoke('confirm')).res.statusCode,503);assert.equal(f.calls.length,1);
+ assert.equal((await f.invoke('confirm')).res.statusCode,503);
+ assert.deepEqual(f.calls.map(c=>c.name),[manifestReader,reviewReader]);
 });
 test('closed normal composition rejects caller authority and alternate RPC dependencies',async()=>{
  const f=fixture(),app={use(){},get(){},post(){}};
@@ -270,7 +275,7 @@ test('MANIFEST_JOIN_mismatched_review_pin_or_summary_never_issues',async()=>{
   r=>{r.browser_summary.record_count++;r.browser_summary.unresolved_retained_count++;},
   r=>r.browser_summary.frame_sha256=sha('0'),r=>r.browser_summary.part_set_sha256=sha('0'),
   r=>r.registration_receipt_sha256=sha('0'),r=>r.inventory_manifest_sha256=sha('0'),
-  r=>r.retained_key_family_count++,r=>r.original_target.operation_id=id(99)
+  r=>r.retained_key_family_count++,r=>r.original_target.operation_id=id(99),r=>r.original_target.employee_id=id(98)
  ]){
   const f=fixture({rpcFormat:'object'});f.after(name=>{if(name.endsWith('manifest_v1'))mismatch(f.review);});
   const {res}=await f.invoke('confirm');assert.equal(res.statusCode,503);
@@ -287,6 +292,65 @@ test('MANIFEST_JOIN_lost_issue_reply_status_uses_only_original',async()=>{
  assert.equal(f.calls.filter(x=>x.name.endsWith('issue_v1')).length,1);
  assert.equal(f.calls[before].args.p_original_utf8,f.calls.find(x=>x.name.endsWith('issue_v1')).args.p_original_utf8);
  assert.equal(outcome.res.body.data.original_request_sha256,createHash('sha256').update(outcome.raw).digest('hex'));
+});
+test('competing manager confirmations recover only the original recorded decision',async()=>{
+ let persisted=null,decisions=0;
+ // Model the SQL lock and original-only status at the existing private RPC.
+ // Both HTTP requests still pass through the actual auth, parser and store.
+ const transformRpcResult=(name,response)=>{
+  if(name===approvalWriter){
+   if(persisted)return {...response,data:null,error:{code:'23505'}};
+   persisted=structuredClone(response.data);
+   decisions++;
+   throw Error('synthetic response loss after the first decision');
+  }
+  if(name===statusReader){
+   const matches=response.data.original_request_sha256===persisted?.original_request_sha256
+    &&response.data.issuer.manager_credential_id===persisted.issuer.manager_credential_id;
+   return {...response,data:matches?persisted:null};
+  }
+  return response;
+ };
+ const first=fixture({transformRpcResult});
+ const second=fixture({actorSlot:100,transformRpcResult});
+ assert.equal(first.original.native_request_id,second.original.native_request_id);
+ assert.equal(first.original.expected_inventory_manifest_sha256,second.original.expected_inventory_manifest_sha256);
+ assert.notEqual(first.original.request_id,second.original.request_id);
+ assert.notEqual(first.credential.credential_id,second.credential.credential_id);
+
+ const firstAtWriter=Promise.withResolvers(),secondAtWriter=Promise.withResolvers();
+ const releaseFirst=Promise.withResolvers(),releaseSecond=Promise.withResolvers();
+ first.before(async name=>{if(name===approvalWriter){firstAtWriter.resolve();await releaseFirst.promise;}});
+ second.before(async name=>{if(name===approvalWriter){secondAtWriter.resolve();await releaseSecond.promise;}});
+ const firstRequest=first.invoke('confirm'),secondRequest=second.invoke('confirm');
+ await Promise.all([firstAtWriter.promise,secondAtWriter.promise]);
+ assert.equal(decisions,0);
+ releaseFirst.resolve();
+ const firstResult=await firstRequest;
+ releaseSecond.resolve();
+ const secondResult=await secondRequest;
+ for(const [f,result] of [[first,firstResult],[second,secondResult]]){
+  assert.equal(result.res.statusCode,503);
+  assert.equal(result.res.body.retry_safe,false);
+  assert.deepEqual(f.calls.map(c=>c.name),[manifestReader,reviewReader,approvalWriter]);
+  assert.equal(f.calls[2].args.p_original_utf8,result.raw.toString('utf8'));
+  assert.equal(f.calls[2].args.p_credential,f.credential.credential_id);
+ }
+ assert.equal(decisions,1);
+
+ first.missingSource();second.missingSource();
+ const recovered=await first.invoke('originalStatus'),unknown=await second.invoke('originalStatus');
+ assert.equal(recovered.res.statusCode,200);
+ assert.deepEqual(recovered.res.body.data,persisted);
+ assert.equal(unknown.res.statusCode,503);
+ assert.equal(unknown.res.body.retry_safe,false);
+ for(const [f,result] of [[first,firstResult],[second,secondResult]]){
+  assert.deepEqual(f.calls.slice(3).map(c=>c.name),[statusReader]);
+  assert.equal(f.calls[3].args.p_original_utf8,result.raw.toString('utf8'));
+ }
+ assert.equal((await second.invoke('originalStatus',{raw:firstResult.raw})).res.statusCode,403);
+ assert.equal(second.calls.length,4);
+ assert.equal(decisions,1);
 });
 test('MANIFEST_JOIN_finite_microsecond_and_utc_offset_expiry_pins',async()=>{
  for(const format of [
