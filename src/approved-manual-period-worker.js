@@ -1,7 +1,7 @@
 import {validateApprovedManualLunchPrior} from './approved-manual-lunch-retention.js';
 import {captureStaticWeeklyPreparationData} from './static-weekly-staffing-preview.js';
 import {postgresJsonbContentDigest as digest} from './static-weekly-schedule-program.js';
-import {readApprovedManualWeekForSource} from './accepted-manual-week-selection.js';
+import {assertAcceptedSevenWorkerSource,readApprovedManualWeekForSource} from './accepted-manual-week-selection.js';
 import {solveApprovedManualAbsencePeriod} from './approved-manual-absence.js';
 import {prepareApprovedManualPeriodProjection} from './approved-manual-period-projection.js';
 import {approvedManualEmploymentPeriod,approvedManualEmploymentChanges,assertApprovedManualEmploymentProjection} from './approved-manual-employment-integration.js';
@@ -63,6 +63,7 @@ export async function prepareApprovedManualPeriodWorkerData(input,deadline){
  const captured=captureApprovedManualPeriodWorkerInput(input),week=readApprovedManualWeekForSource(captured.source),
   employment=captured.employmentByDate?approvedManualEmploymentPeriod({frameStart:captured.frameStart,expectedRevision:captured.expectedRevision,employmentByDate:captured.employmentByDate}):null,
   changes=employment?approvedManualEmploymentChanges({week,changes:captured.changes,employment}):captured.changes;
+ assertAcceptedSevenWorkerSource(week,captured.source);
  let period=await solveApprovedManualAbsencePeriod({week,source:captured.source,ownerConfig:captured.ownerConfig,
    frameStart:captured.frameStart,changes,priorDays:captured.priorDays},{deadline});
  if(employment){const {periodDraftDigest,...body}=period;const next={...body,employmentRevisionVector:employment.revisionVector};period={...next,periodDraftDigest:digest(next)};}

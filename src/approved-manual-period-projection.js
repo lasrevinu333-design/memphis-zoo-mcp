@@ -11,7 +11,7 @@ import {createFullHourLunchPolicy} from './static-weekly-lunch-policy.js';
 import {deriveFixedStaticWeeklyOwnershipWitness} from './static-weekly-fixed-ownership.js';
 import {deriveLunchCoverageFromPreparedProblem} from './static-weekly-lunch-derivation.js';
 import {serializePreparedStaticWeeklyLunchAuthorityDocument} from './static-weekly-lunch-authority-adapter.js';
-import {prepareApprovedManualAbsenceDay,validateApprovedManualAbsenceProposal,readApprovedManualAbsenceObjective,
+import {prepareApprovedManualDatedAbsenceDay,validateApprovedManualAbsenceProposal,readApprovedManualAbsenceObjective,
  applyApprovedManualCoverAllSubstitute} from './approved-manual-absence.js';
 
 const clone=structuredClone,minute=t=>Number(t.slice(0,2))*60+Number(t.slice(3,5)),
@@ -98,7 +98,7 @@ export function prepareApprovedManualPeriodProjection({week,source,ownerConfig,p
    continue;
   }
   assert.ok(['ABSENCE','COVERALL'].includes(item.kind));
-  const fresh=prepareApprovedManualAbsenceDay({week,source,ownerConfig,serviceDate:item.serviceDate,absentPersonIds:item.input.absentPersonIds,preStartPersonIds:item.input.preStartPersonIds||[]});
+  const fresh=prepareApprovedManualDatedAbsenceDay({week,source,ownerConfig,serviceDate:item.serviceDate,absentPersonIds:item.input.absentPersonIds,preStartPersonIds:item.input.preStartPersonIds||[]});
   assert.equal(fresh.inputDigest,item.input.inputDigest);sameDigest(item.input,'inputDigest');sameDigest(item.plan,'planDigest');
   validateApprovedManualAbsenceProposal({input:fresh,plan:item.plan,proposal});
   let selected=item.plan,roster=fresh.roster;

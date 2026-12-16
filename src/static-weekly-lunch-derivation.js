@@ -123,7 +123,12 @@ function costForArea(area, slotId, context, anchors, edges, onCallScope) {
   const onCall=isAcceptedSevenOnCallLunch({...onCallScope,covererSlotId:slotId,
     covererPersonId:context.person?.personId,entries:area.entries});
   for(const entry of area.entries) {
-    if (((entry.work.restrictedSlotIds||[]).includes(slotId)&&!onCall)
+    // The seven-person source can carry the scheduling restriction in the
+    // scoped marker after lowering inherited custody. Relief still needs the
+    // exact lunch decision. The earlier retained policies use their old view.
+    const restrictedForLunch = (entry.work.restrictedSlotIds||[]).includes(slotId)
+      || (onCallScope.authority && entry.work.normalAssignmentRestrictedSlotIds?.includes(slotId));
+    if ((restrictedForLunch&&!onCall)
       || entry.locations.some(location=>restricted.has(location))
       || entry.work.requiredQualifications.some(value=>!qualified.has(value))) return null;
   }

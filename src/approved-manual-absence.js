@@ -34,7 +34,70 @@ export function readApprovedManualAbsenceObjective(){
 // personal eligibility, qualifications and the bounded local HiGHS worker.
 // This returns DATA only: it cannot authorize a publication, edit a weekly
 // baseline, invent employee availability, book contractors or issue receipts.
-export function prepareApprovedManualAbsenceDay({week,source,ownerConfig,serviceDate,absentPersonIds,preStartPersonIds=[]}){
+export function prepareApprovedManualAbsenceDay(context){
+ return prepareAbsenceDay(context,false);
+}
+
+// Rebuild a dated plan from the current source, never from caller-supplied
+// lunch offsets. Retain the ordinary appointments whenever they work.
+export function prepareApprovedManualDatedAbsenceDay(context){
+ return prepareAbsenceDay(context,true);
+}
+
+// On this seven-person week the shifts, appointments and permitted relief
+// windows use half hours. The center of the hour can be 30 minutes before,
+// exactly at, or 30 minutes after the midpoint of the actual shift.
+function lunchOptions(roster){
+ let choices=[{windows:[],changed:0,minutes:0}];
+ for(const person of roster){
+  const start=minute(person.shift.start),end=minute(person.shift.end),midpoint=(start+end)/2;
+  const original=minute(person.lunch.start);
+  choices=choices.flatMap(choice=>[midpoint-30,midpoint-60,midpoint]
+   .filter(t=>Number.isInteger(t)&&start<=t&&t+60<=end)
+   .map(t=>({windows:[...choice.windows,{start:time(t),end:time(t+60)}],
+    changed:choice.changed+Number(t!==original),minutes:choice.minutes+Math.abs(t-original)})));
+ }
+ return choices.filter(c=>c.changed).sort((a,b)=>a.changed-b.changed||a.minutes-b.minutes);
+}
+
+// One helper must cover a recipient for the entire hour. For each area an
+// owner can change only when that employee leaves. Check these requirements
+// together before invoking the existing weighted solver on one candidate.
+function hasLunchCoverage(input){
+ if(input.issues.length||fixedLunchConflict(input))return false;
+ const helpers=new Map(),relief=new Set(input.reliefEligibility);
+ const appointments=input.lunches.toSorted((a,b)=>a.candidateSlotIds.length-b.candidateSlotIds.length);
+ const bySlot=new Map(input.roster.map(p=>[p.slotId,p]));
+ function ownersAvailable(){
+  for(const {code} of input.groups){
+   let prior=null;
+   for(const phase of input.phases){
+    const area=phase.areas.find(a=>a.code===code);
+    const canTransfer=!prior||prior.some(id=>!contains(bySlot.get(id).shift,phase.window));
+    const available=area.eligibleSlotIds.filter(id=>(canTransfer||prior.includes(id))
+     &&(!overlaps(bySlot.get(id).lunch,phase.window)
+      ||permitsRelief(relief,phase.index+':'+code+':'+helpers.get(id),id)));
+    if(!available.length)return false;
+    prior=available;
+   }
+  }
+  return true;
+ }
+ function assign(index){
+  if(index===appointments.length)return ownersAvailable();
+  const lunch=appointments[index];
+  for(const helper of lunch.candidateSlotIds){
+   if(appointments.slice(0,index).some(a=>helpers.get(a.recipientSlotId)===helper&&overlaps(a.window,lunch.window)))continue;
+   helpers.set(lunch.recipientSlotId,helper);
+   if(assign(index+1))return true;
+   helpers.delete(lunch.recipientSlotId);
+  }
+  return false;
+ }
+ return assign(0);
+}
+
+function prepareAbsenceDay({week,source,ownerConfig,serviceDate,absentPersonIds,preStartPersonIds=[]},dated){
  assert.match(serviceDate,/^\d{4}-\d{2}-\d{2}$/);
  const date=new Date(serviceDate+'T12:00:00Z');assert.equal(date.toISOString().slice(0,10),serviceDate);
  const weekday=date.getUTCDay(),day=week.days.find(d=>d.weekday===weekday),version=source.version||source.versions?.[0];
@@ -109,41 +172,52 @@ export function prepareApprovedManualAbsenceDay({week,source,ownerConfig,service
   });
   return{index,window,areas,onShiftSlotIds:onShift.map(p=>p.slotId).sort()};
  });
- const lunches=remaining.map(p=>{
-  const candidates=remaining.filter(c=>c.slotId!==p.slotId&&contains(c.shift,p.lunch)&&!overlaps(c.lunch,p.lunch));
-  if(!candidates.length)issues.push({code:'NO_FULL_HOUR_LUNCH_HELPER',window:p.lunch,recipientSlotId:p.slotId,
-   constraint:'A named helper must be on shift and outside their own lunch for the entire scheduled hour'});
-  return{recipientSlotId:p.slotId,window:structuredClone(p.lunch),candidateSlotIds:candidates.map(c=>c.slotId).sort()};
- });
- const boundaries=new Set([minute(checkedWindow.start),minute(checkedWindow.end)]);
- for(const phase of phases){boundaries.add(minute(phase.window.start));boundaries.add(minute(phase.window.end));}
- for(const p of remaining){for(const window of [p.shift,p.lunch]){boundaries.add(minute(window.start));boundaries.add(minute(window.end));}}
- const edges=[...boundaries].filter(m=>m>=minute(checkedWindow.start)&&m<=minute(checkedWindow.end)).sort((a,b)=>a-b),slices=[];
- for(let i=0;i<edges.length-1;i++){
-  const start=edges[i],end=edges[i+1],phase=phases.find(p=>activeAt(p.window,start)),
-   available=remaining.filter(p=>activeAt(p.shift,start)&&!activeAt(p.lunch,start));
-  assert.ok(phase);if(!available.length)issues.push({code:'NO_AVAILABLE_EMPLOYEE',window:{start:time(start),end:time(end)},groups:groups.map(g=>g.code),constraint:'All remaining employees are off shift or on their static lunches'});
-  slices.push({index:i,phase:phase.index,window:{start:time(start),end:time(end)},minutes:end-start,
-   availableSlotIds:available.map(p=>p.slotId).sort(),lunchRecipientSlotIds:remaining.filter(p=>activeAt(p.lunch,start)).map(p=>p.slotId).sort()});
- }
- const reliefEligibility=[],authority=validateAcceptedSevenOnCallLunch(version);
- for(const phase of phases)for(const area of phase.areas)for(const p of remaining){
-  if(!eligible(p,area.work,inherited))continue;
-  const key=`${phase.index}:${area.code}:${p.slotId}`;
-  if(!authority||!area.work.restrictedSlotIds?.includes(p.slotId)){
-   reliefEligibility.push(key);
-   continue;
+ const authority=validateAcceptedSevenOnCallLunch(version),access=prepareApprovedManualAccessProposal(week);
+ function appointments(remaining,issues){
+  const lunches=remaining.map(p=>{
+   const candidates=remaining.filter(c=>c.slotId!==p.slotId&&contains(c.shift,p.lunch)&&!overlaps(c.lunch,p.lunch));
+   if(!candidates.length)issues.push({code:'NO_FULL_HOUR_LUNCH_HELPER',window:p.lunch,recipientSlotId:p.slotId,
+    constraint:'A named helper must be on shift and outside their own lunch for the entire scheduled hour'});
+   return{recipientSlotId:p.slotId,window:structuredClone(p.lunch),candidateSlotIds:candidates.map(c=>c.slotId).sort()};
+  });
+  const boundaries=new Set([minute(checkedWindow.start),minute(checkedWindow.end)]);
+  for(const phase of phases){boundaries.add(minute(phase.window.start));boundaries.add(minute(phase.window.end));}
+  for(const p of remaining){for(const window of [p.shift,p.lunch]){boundaries.add(minute(window.start));boundaries.add(minute(window.end));}}
+  const edges=[...boundaries].filter(m=>m>=minute(checkedWindow.start)&&m<=minute(checkedWindow.end)).sort((a,b)=>a-b),slices=[];
+  for(let i=0;i<edges.length-1;i++){
+   const start=edges[i],end=edges[i+1],phase=phases.find(p=>activeAt(p.window,start)),
+    available=remaining.filter(p=>activeAt(p.shift,start)&&!activeAt(p.lunch,start));
+   assert.ok(phase);if(!available.length)issues.push({code:'NO_AVAILABLE_EMPLOYEE',window:{start:time(start),end:time(end)},groups:groups.map(g=>g.code),constraint:'All remaining employees are off shift or on their static lunches'});
+   slices.push({index:i,phase:phase.index,window:{start:time(start),end:time(end)},minutes:end-start,
+    availableSlotIds:available.map(p=>p.slotId).sort(),lunchRecipientSlotIds:remaining.filter(p=>activeAt(p.lunch,start)).map(p=>p.slotId).sort()});
   }
-  // Inherited issue custody does not grant blanket permission for lunch relief.
-  // Use the same recipient, time, room and identity checks as the final loan.
-  for(const lunch of lunches)if(isAcceptedSevenOnCallLunch({authority,dayOfWeek:weekday,
-   normalOwnerSlotId:lunch.recipientSlotId,window:lunch.window,covererSlotId:p.slotId,
-   covererPersonId:p.personId,sourceNamedCovererSlotId:p.slotId,entries:[{work:area.work}]}))
-   reliefEligibility.push(key+':'+lunch.recipientSlotId);
+  const reliefEligibility=[];
+  for(const phase of phases)for(const area of phase.areas)for(const p of remaining){
+   if(!eligible(p,area.work,inherited))continue;
+   const key=`${phase.index}:${area.code}:${p.slotId}`;
+   if(!authority||!area.work.restrictedSlotIds?.includes(p.slotId)){
+    reliefEligibility.push(key);
+    continue;
+   }
+   // Inherited issue custody does not grant blanket permission for lunch relief.
+   // Use the same recipient, time, room and identity checks as the final loan.
+   for(const lunch of lunches)if(isAcceptedSevenOnCallLunch({authority,dayOfWeek:weekday,
+    normalOwnerSlotId:lunch.recipientSlotId,window:lunch.window,covererSlotId:p.slotId,
+    covererPersonId:p.personId,sourceNamedCovererSlotId:p.slotId,entries:[{work:area.work}]}))
+    reliefEligibility.push(key+':'+lunch.recipientSlotId);
+  }
+  const body={...common,status:issues.length?'COVERAGE_CONSTRAINTS_UNRESOLVED':'PREPARED_FOR_EXPLICIT_OBJECTIVE',
+   roster:remaining,groups,phases,lunches,slices,reliefEligibility,issues,access,
+   conservedRatingTotal:136,priorityWeight:0,weeklyBaselineChanged:false,solverInvoked:false};
+  return body;
  }
- const body={...common,status:issues.length?'COVERAGE_CONSTRAINTS_UNRESOLVED':'PREPARED_FOR_EXPLICIT_OBJECTIVE',
-  roster:remaining,groups,phases,lunches,slices,reliefEligibility,issues,access:prepareApprovedManualAccessProposal(week),
-  conservedRatingTotal:136,priorityWeight:0,weeklyBaselineChanged:false,solverInvoked:false};
+ let body=appointments(remaining,issues);
+ if(dated&&authority&&!issues.some(i=>i.code==='NO_ELIGIBLE_OWNER')&&!hasLunchCoverage(body)){
+  for(const choice of lunchOptions(remaining)){
+   const trial=appointments(remaining.map((p,i)=>({...p,lunch:choice.windows[i]})),[]);
+   if(hasLunchCoverage(trial)){body=trial;break;}
+  }
+ }
  return{...body,inputDigest:digest(body)};
 }
 
@@ -519,6 +593,27 @@ export function applyApprovedManualCoverAllSubstitute({acceptedPlan,input,propos
  return{...body,overlayDigest:digest(body)};
 }
 
+// These are necessary conditions from the day model. A lunch needs a
+// full-hour helper, simultaneous lunches cannot share one, and a forced
+// owner must be able to transfer each area to their own eligible helper.
+// All other cases still need the complete solve.
+function fixedLunchConflict(input){
+ const lunches=new Map(input.lunches.map(l=>[l.recipientSlotId,l])),relief=new Set(input.reliefEligibility);
+ for(const {window,phase,lunchRecipientSlotIds:recipients} of input.slices){
+  if(!recipients.length)continue;
+  const helpers=new Set(recipients.flatMap(id=>lunches.get(id).candidateSlotIds));
+  if(helpers.size<recipients.length)return{code:'OVERLAPPING_LUNCH_HELPERS',window};
+  const groups=[];
+  for(const {code,eligibleSlotIds} of input.phases[phase].areas){
+   if(eligibleSlotIds.length!==1||!recipients.includes(eligibleSlotIds[0]))continue;
+   const [owner]=eligibleSlotIds,loan=lunches.get(owner);
+   if(!loan.candidateSlotIds.some(slot=>permitsRelief(relief,phase+':'+code+':'+slot,owner)))
+    groups.push(code);
+  }
+  if(groups.length)return{code:'NO_ELIGIBLE_LUNCH_RELIEF',window,groups};
+ }
+}
+
 // Compose the existing day engine over one aligned coverage period. The
 // authenticated owner must supply normalized ACCEPTED facts and any original
 // accepted day basis. This pure DATA adapter has no SQL, signing or authority.
@@ -530,7 +625,7 @@ export async function solveApprovedManualAbsencePeriod({week,source,ownerConfig,
   dates=Array.from({length:7},(_,i)=>new Date(Date.parse(date(frameStart)+'T12:00:00Z')+i*86400000).toISOString().slice(0,10)),
   current=()=>{if(signal?.aborted||performance.now()>=deadline)throw Object.assign(Error('The dated preparation deadline elapsed; no publication was produced'),{code:'approved_manual_period_deadline_exceeded'});},
   fail=(serviceDate,reason)=>({serviceDate,reason}),sourceDigest=digest(source),before=digest({week,source,ownerConfig,changes,priorDays}),
-  byDate=new Map(),previous=new Map(),issues=[],prepared=[],days=[],solvedDates=[],reusedDates=[];
+  byDate=new Map(),previous=new Map(),issues=[],closingGaps=[],prepared=[],days=[],solvedDates=[],reusedDates=[];
  current();assert.equal(source.serviceDate,frameStart);assert.deepEqual(source.exceptions,[],
   'Pass the exact normal source separately from normalized accepted absence facts');
  assert.equal(digest(proposal),digest(readApprovedManualAbsenceObjective()));
@@ -564,7 +659,7 @@ export async function solveApprovedManualAbsencePeriod({week,source,ownerConfig,
     ||prior.input.absentPersonIds.some(id=>!absent.includes(id))||!change.substitute){
     issues.push(fail(serviceDate,'THIRD_ABSENCE_NEEDS_THE_ACCEPTED_TWO_ABSENCE_PLAN_AND_CONFIRMED_COVERALL'));continue;
    }
-   const basis=prepareApprovedManualAbsenceDay({week,source,ownerConfig,serviceDate,absentPersonIds:prior.input.absentPersonIds,preStartPersonIds:prior.input.preStartPersonIds||[]});
+   const basis=prepareApprovedManualDatedAbsenceDay({week,source,ownerConfig,serviceDate,absentPersonIds:prior.input.absentPersonIds,preStartPersonIds:prior.input.preStartPersonIds||[]});
    validatePrior(prior,basis);const added=absent.filter(id=>!basis.absentPersonIds.includes(id));assert.equal(added.length,1);
    try{
     const overlay=applyApprovedManualCoverAllSubstitute({acceptedPlan:prior.plan,input:basis,proposal,source,
@@ -573,17 +668,32 @@ export async function solveApprovedManualAbsencePeriod({week,source,ownerConfig,
    }catch(error){if(error?.code!=='ERR_ASSERTION')throw error;issues.push(fail(serviceDate,'CONFIRMED_COVERALL_HOURS_OR_RELIEF_DO_NOT_COVER_THE_RETAINED_PLAN'));}
    continue;
   }
-  const input=prepareApprovedManualAbsenceDay({week,source,ownerConfig,serviceDate,absentPersonIds:absent,preStartPersonIds:change?.preStartPersonIds||[]});
+  const input=prepareApprovedManualDatedAbsenceDay({week,source,ownerConfig,serviceDate,absentPersonIds:absent,preStartPersonIds:change?.preStartPersonIds||[]});
   if(input.status==='UNCHANGED_APPROVED_DAY'){prepared.push({serviceDate,kind:'NORMAL',approvedDay:input.day});continue;}
+  const normalEnd=week.days.find(day=>day.weekday===input.weekday).checkedWindow.end;
+  if(input.checkedWindow.end<normalEnd)closingGaps.push({serviceDate,code:'NO_STAFF_THROUGH_NORMAL_CLOSE',
+   window:{start:input.checkedWindow.end,end:normalEnd}});
   if(input.status!=='PREPARED_FOR_EXPLICIT_OBJECTIVE'){
    issues.push({serviceDate,reason:'STATIC_HOURS_OR_FULL_HOUR_COVERAGE_UNRESOLVED',constraints:structuredClone(input.issues||[])});continue;
   }
   if(prior&&prior.input?.inputDigest===input.inputDigest){
    validatePrior(prior,input);prepared.push({serviceDate,kind:'ABSENCE',input,plan:structuredClone(prior.plan),reused:true});
-  }else prepared.push({serviceDate,kind:'ABSENCE',input});
+  }else{
+   const conflict=fixedLunchConflict(input);
+   if(conflict)issues.push({serviceDate,reason:'COVERAGE_CONSTRAINTS_UNRESOLVED',constraints:[conflict]});
+   else prepared.push({serviceDate,kind:'ABSENCE',input});
+  }
  }
  const result=(status,extra={})=>{
   assert.equal(digest({week,source,ownerConfig,changes,priorDays}),before,'Dated composition mutated its source or original basis');
+  // Known closing gaps remain reviewable even when a different date stops
+  // preparation. These diagnostics do not alter a successfully prepared plan.
+  for(const {serviceDate,...gap} of closingGaps)if(status==='COVERAGE_CONSTRAINTS_UNRESOLVED'){
+   const issue=issues.find(item=>item.serviceDate===serviceDate);
+   if(issue)issue.constraints=[...(issue.constraints||[]),gap];
+   else issues.push({serviceDate,reason:'NO_STAFF_THROUGH_NORMAL_CLOSE',constraints:[gap]});
+  }
+  issues.sort((a,b)=>a.serviceDate.localeCompare(b.serviceDate));
   const body={schema:'custodial.approved-manual-period-adjustments.v1',status,frameStart,frameEnd:dates[6],sourceDigest,
    manifestSha256:week.manifestSha256,manualDataDigest:week.dataDigest,acceptedFactsDigest:digest(changes),
    formulaObjectiveDigest:digest(proposal),days,issues,solvedDates,reusedDates,solverInvoked:solvedDates.length>0,
@@ -596,7 +706,9 @@ export async function solveApprovedManualAbsencePeriod({week,source,ownerConfig,
   if(item.kind==='ABSENCE'&&!item.plan){
    const plan=await solveApprovedManualAbsenceAdjustment(item.input,{proposal,deadline,signal});current();solvedDates.push(item.serviceDate);
    if(plan.status!=='COMPLETE_APPROVED_FORMULA_ADJUSTMENT_DRAFT'){
-    issues.push(fail(item.serviceDate,plan.status));return result('COVERAGE_CONSTRAINTS_UNRESOLVED');
+    issues.push({...fail(item.serviceDate,plan.status),
+     ...(plan.status==='COVERAGE_CONSTRAINTS_UNRESOLVED'?{constraints:structuredClone(plan.issues||[])}:{})});
+    return result('COVERAGE_CONSTRAINTS_UNRESOLVED');
    }
    item.plan=plan;
   }
