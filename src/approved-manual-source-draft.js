@@ -3,7 +3,7 @@ import {createHash} from 'node:crypto';
 import {canonicalJson} from './static-weekly-schedule-model.js';
 import {postgresJsonbContentDigest as digest} from './static-weekly-schedule-program.js';
 import {splitPreservedWorkloadBudget} from './static-weekly-shift-end-coverage.js';
-import {prepareApprovedManualCompilerData} from './approved-manual-compiler-data.js';
+import {prepareApprovedManualCompilerData,currentProximity} from './approved-manual-compiler-data.js';
 import {prepareApprovedManualOwnerConfig} from './approved-manual-owner-config.js';
 import {assertNormalOwnerEligibility} from './static-weekly-owner-eligibility.js';
 
@@ -29,7 +29,9 @@ export function prepareApprovedManualSourceDraft({week,referenceBytes}){
     rows.sort((a,b)=>a.window.start.localeCompare(b.window.start));
     const seeds=version.assignments.filter(r=>r.dayOfWeek===rows[0].dayOfWeek&&r.locationCodeSnapshot===rows[0].locationCodeSnapshot);
     assert.ok(seeds.length,'No retained physical/eligibility source for approved group');
-    const seed=seeds.find(r=>r.window.start==='09:45')||seeds[0],eligibility=fields(seed,ELIGIBILITY);
+    // Use the last retained source interval for provenance, independently
+    // of the new assignment windows. All intervals must agree on eligibility.
+    const seed=seeds.reduce((last,row)=>row.window.start>last.window.start?row:last),eligibility=fields(seed,ELIGIBILITY);
     for(const other of seeds)assert.equal(canonicalJson(fields(other,ELIGIBILITY)),canonicalJson(eligibility),'Retained group eligibility differs by old phase');
     const budget=seeds.reduce((n,r)=>{assert.ok(Number.isSafeInteger(r.serviceEffortMinutes)&&r.serviceEffortMinutes>0);return n+r.serviceEffortMinutes;},0),
       allocated=splitPreservedWorkloadBudget(budget,rows.map(r=>r.window)),
@@ -94,7 +96,7 @@ export function prepareApprovedManualSourceDraft({week,referenceBytes}){
     manualGroupRatingAuthority:clone(parts.groupRatingAuthority),
     manualPolicyDeltaSha256:week.policyDelta.sha256,manualNormalRestrictionAuthority:clone(ownerConfig.manualNormalRestrictionAuthority),
     manualAreaScopeDefinitions:{EDUCATION:clone(week.referenceBindings.approvedEducationScope)},
-  },slots:clone(source.slots),exceptions:[],proximity:clone(source.proximity)};
+  },slots:clone(source.slots),exceptions:[],proximity:currentProximity(week,source.proximity)};
   const body={schema:'custodial.approved-manual-source-draft.v1',manualDataDigest:week.dataDigest,
     policyDeltaSha256:week.policyDelta.sha256,sourceDraft,ownerConfig,budgetBindings,restrictionConflicts,restrictionClassifications,
     activationApprovalRecorded:week.activation.ownerApproved,registrationEligible:false,receiptEligible:false,published:false,

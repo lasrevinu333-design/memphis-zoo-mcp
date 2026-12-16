@@ -2213,19 +2213,33 @@ export function createStaticWeeklyControlPlane({
                 await call(client,'static_weekly_coverall_bind_actor',[operation,actor.managerId,
                   requireUuid(manager.credential_id,'static_manual_coverall_current_credential_required'),manager.device_id,manager.access_level]);
                 requirePrincipal(command);meter.checkpoint();
-                retainedCancellationDays=coverallBasis.retainedDays.filter(r=>r.serviceDate>=semantic.startDate&&r.serviceDate<=semantic.endDate);
-                if(!retainedCancellationDays.length)throw fail('static_manual_coverall_retained_cancellation_basis_required');
+                const choice=coverallBasis.choice;
+                if(choice.operationId!==semantic.targetAbsenceId||!Array.isArray(choice.days))
+                  throw fail('static_manual_coverall_retained_cancellation_basis_changed');
+                // The absence range can include dates with no confirmed shift.
+                // Require one exact retained witness per linked date in this frame.
+                const scope=date=>date>=weekStart&&date<=manualBasis.frameEnd&&date>=semantic.startDate&&date<=semantic.endDate;
+                const selected=choice.days.filter(d=>scope(d.serviceDate));
+                const selectedByDate=new Map(selected.map(d=>[d.serviceDate,d]));
+                retainedCancellationDays=coverallBasis.retainedDays.filter(r=>scope(r.serviceDate));
+                if(selectedByDate.size!==selected.length||retainedCancellationDays.length!==selectedByDate.size
+                  ||new Set(retainedCancellationDays.map(r=>r.serviceDate)).size!==selectedByDate.size)
+                  throw fail('static_manual_coverall_retained_cancellation_basis_required');
                 const days=new Map(manualWorkerInput.priorDays.map(d=>[d.serviceDate,d]));
                 for(const r of retainedCancellationDays){
-                  if(r.publicationId!==publicationId||r.sourceId!==manualBasis.sourceId||r.dayBasis?.kind!=='ABSENCE'
-                    ||r.dayBasis.serviceDate!==r.serviceDate||r.dayBasis.input?.absentPersonIds?.length!==2
+                  const day=selectedByDate.get(r.serviceDate);
+                  if(!day||day.publicationId!==publicationId||day.sourceId!==manualBasis.sourceId
+                    ||r.publicationId!==day.publicationId||r.sourceId!==day.sourceId||r.projectionId!==day.retainedProjectionId
+                    ||r.envelopeIdentity!==day.retainedEnvelopeIdentity||r.dayBasis?.plan?.planDigest!==day.retainedPlanDigest
+                    ||r.dayBasis?.kind!=='ABSENCE'||r.dayBasis.serviceDate!==r.serviceDate||r.dayBasis.input?.absentPersonIds?.length!==2
                     ||r.dayBasis.input.sourceDigest!==manualBasis.normalSourceDigest||!/^[a-f0-9]{64}$/.test(r.envelopeIdentity??'')
                     ||!coverallBasis.normalSources.some(x=>x.sourceId===r.sourceId&&x.publicationId===publicationId
                       &&postgresJsonbContentDigest(x.source)===manualBasis.normalSourceDigest))
                     throw fail('static_manual_coverall_retained_cancellation_basis_changed');
                   days.set(r.serviceDate,clone(r.dayBasis));
                 }
-                manualWorkerInput=captureApprovedManualPeriodWorkerInput({...manualWorkerInput,priorDays:[...days.values()].sort((a,b)=>a.serviceDate.localeCompare(b.serviceDate))});
+                if(retainedCancellationDays.length)
+                  manualWorkerInput=captureApprovedManualPeriodWorkerInput({...manualWorkerInput,priorDays:[...days.values()].sort((a,b)=>a.serviceDate.localeCompare(b.serviceDate))});
               }
             }else{
               overlay=createStaffingWeekPreviewInput({operationId:operation,managerId:actor.managerId,

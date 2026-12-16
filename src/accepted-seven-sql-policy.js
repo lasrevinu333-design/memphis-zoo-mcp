@@ -1,3 +1,4 @@
+import {currentRouting} from './approved-manual-compiler-data.js';
 // DATA for the existing SQL validators. This never registers a source or
 // changes the accepted week, the optimizer formula, or historical policies.
 import assert from 'node:assert/strict';
@@ -13,7 +14,7 @@ export function prepareAcceptedSevenSqlPolicy(week){
  assert.equal(week.acceptedStaticPattern.artifactSha256,ACCEPTED_SEVEN_SHA256);
  const bindings=new Map(week.referenceBindings.groups.map(g=>[g.approvedGroup,g]));
  const groups=week.ratings.map(r=>({code:bindings.get(r.group).referenceCode,name:r.group,
-  points:r.score,locationId:bindings.get(r.group).primaryLocationId})).sort((a,b)=>a.code.localeCompare(b.code));
+  points:r.score,locationId:currentRouting(week,bindings.get(r.group)).primaryLocationId})).sort((a,b)=>a.code.localeCompare(b.code));
  assert.equal(groups.length,23);assert.equal(groups.reduce((n,g)=>n+g.points,0),136);
  const days=week.days.map(day=>Object.fromEntries(dayFields.map(key=>{
   assert.ok(Object.hasOwn(day,key));return [key,structuredClone(day[key])];

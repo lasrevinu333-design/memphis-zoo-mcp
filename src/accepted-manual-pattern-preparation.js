@@ -1,3 +1,4 @@
+import {currentProximity} from './approved-manual-compiler-data.js';
 // Fixed accepted-pattern DATA for a normal native source/template update.
 // No first-enrollment capacity mapping, new capacity identities or optimizer.
 import assert from 'node:assert/strict';
@@ -29,7 +30,7 @@ export function prepareAcceptedManualPatternSourceData({week,referenceBytes,curr
   'The existing normal positions must remain identical');
  const typed=current.slots.filter(s=>s.kind==='CONTRACTOR_CAPACITY');assert.equal(typed.length,8);
  for(const s of typed)assert.deepEqual(s.incumbencies,[],'Existing native nonemployee capacity must stay nonemployee');
- assert.deepEqual(raw.proximity,current.proximity,'Do not silently replace current travel facts');
+ assert.deepEqual(raw.proximity,currentProximity(week,current.proximity),'Do not silently replace current travel facts');
  // Reuse the already registered native capacity slots, not the historical
  // predecessor's pseudo-employees or eight freshly generated replacements.
  raw.slots=clone(current.slots);

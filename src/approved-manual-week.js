@@ -7,6 +7,7 @@ import {fileURLToPath} from 'node:url';
 import {createHash} from 'node:crypto';
 import {postgresJsonbContentDigest} from './static-weekly-schedule-program.js';
 import {serviceDateWeekday} from './static-weekly-schedule-model.js';
+import {currentRouting} from './approved-manual-compiler-data.js';
 import {validateApprovedManualBindings} from './approved-manual-bindings.js';
 import {validateApprovedManualPolicyDelta} from './approved-manual-policy-delta.js';
 
@@ -191,7 +192,7 @@ export function previewApprovedManualDay(week,{day,serviceDate,time}) {
   }
   const people=new Map(week.referenceBindings.people.map(p=>[p.approvedName,p])),groups=new Map(week.referenceBindings.groups.map(g=>[g.approvedGroup,g]));
   const owners=[...live.values()].map(row=>({...row,employeeId:people.get(row.employee).employeeId,
-    slotId:people.get(row.employee).slotId,locationCode:groups.get(row.group).referenceCode,locationId:groups.get(row.group).primaryLocationId}));
+    slotId:people.get(row.employee).slotId,locationCode:groups.get(row.group).referenceCode,locationId:currentRouting(week,groups.get(row.group)).primaryLocationId}));
   return {...common,status:'APPROVED_PLANNING_PREVIEW_ONLY',owners,
     zooWideCoverage:phase.zooWideCoverage,createsMandatoryInheritedCleaningRoutes:false};
 }

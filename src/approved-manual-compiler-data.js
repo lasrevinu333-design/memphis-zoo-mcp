@@ -8,6 +8,43 @@ import {createFullHourLunchPolicy} from './static-weekly-lunch-policy.js';
 const clone=structuredClone;
 const freeze=value=>{if(value&&typeof value==='object'){for(const v of Object.values(value))freeze(v);Object.freeze(value);}return value;};
 
+// Physical scan membership follows the two reopened exhibits. Keep the
+// approved week, workload and the stored parent group identities immutable.
+export function currentRouting(week,group){
+  if(week.dataDigest!=='fe0257dbd8cb4dd2f63c4da1997342067945e87a6ce516aee0698debef5d9a58')return group;
+  let member;
+  switch(group.referenceCode){
+    case 'CAT_COUNTRY': // CATX
+      assert.equal(group.primaryLocationId,'6bab7a02-7053-4dc3-88b2-784b15e48d4a');
+      member={locationId:'e7b43219-6b61-4c08-aabf-9205dc16efdb',locationNameSnapshot:'Cat Country'};
+      break;
+    case 'PRIMATE_CANYON': // PRCX
+      assert.equal(group.primaryLocationId,'0da4b781-f2d2-49c5-af9a-a81e607a85e2');
+      member={locationId:'bba5732d-2851-4b19-b06c-45d57da46af0',locationNameSnapshot:'Primate Canyon'};
+      break;
+    default:return group;
+  }
+  assert.deepEqual(group.retainedServiceModes,['response_only_no_clean']);
+  assert.deepEqual(group.includedLocations,[]);
+  return {...group,primaryLocationId:member.locationId,includedLocations:[member],retainedServiceModes:['scan_tracked']};
+}
+
+// Replace both ends of each directed edge by the single verified physical
+// member of the same exhibit. Do not infer a missing edge or change a cost.
+export function currentProximity(week,edges){
+  const transfer=new Map();
+  for(const parent of week.referenceBindings.groups){
+    const selected=currentRouting(week,parent);
+    if(selected!==parent)transfer.set(parent.primaryLocationId,selected.primaryLocationId);
+  }
+  if(!transfer.size)return clone(edges);
+  assert.equal(transfer.size,2);
+  const ids=new Set(edges.flatMap(e=>[e.fromLocationId,e.toLocationId]));
+  for(const [from,to] of transfer)assert.ok(ids.has(from)&&!ids.has(to),'Stale or ambiguous exhibit route');
+  return edges.map(edge=>({...edge,fromLocationId:transfer.get(edge.fromLocationId)??edge.fromLocationId,
+    toLocationId:transfer.get(edge.toLocationId)??edge.toLocationId}));
+}
+
 export function prepareApprovedManualCompilerData(week){
   assert.equal(week?.schema,'custodial.approved-manual-week-data.v1');
   const {dataDigest,...body}=week;
@@ -15,7 +52,7 @@ export function prepareApprovedManualCompilerData(week){
   assert.equal(week.activation.state,'HELD');assert.equal(week.activation.published,false);
   assert.equal(week.runtimeBinding.registeredSourceId,null);assert.equal(week.receiptEligible,false);
   const people=new Map(week.referenceBindings.people.map(p=>[p.approvedName,p])),
-    groups=new Map(week.referenceBindings.groups.map(g=>[g.approvedGroup,g])),
+    groups=new Map(week.referenceBindings.groups.map(g=>[g.approvedGroup,currentRouting(week,g)])),
     ratings=new Map(week.ratings.map(r=>[r.group,r.score])),assignments=[],availability=[],loans=[],closing={};
   for(const day of week.days){
     for(const person of day.employees){

@@ -1,3 +1,5 @@
+import {validateAcceptedSevenOnCallLunch,isAcceptedSevenOnCallLunch} from './accepted-seven-on-call-lunch.js';
+import {currentRouting} from './approved-manual-compiler-data.js';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {postgresJsonbContentDigest as digest} from './static-weekly-schedule-program.js';
@@ -14,6 +16,10 @@ const time=m=>`${String(Math.floor(m/60)).padStart(2,'0')}:${String(m%60).padSta
 const inherited='INHERITED_ALERTS_AND_ISSUES_ONLY';
 const tammyCore=['TETON','NORTH_WEST_PASSAGE','EAST_END_RESTROOMS'];
 const preferredCore={KAREN:['ZAMBEZI','PRIMATE_PAVILLION'],KATHY:['EAST_ADMIN','WEST_ADMIN']};
+// A restricted helper may be available to one named recipient only.
+function permitsRelief(keys,areaKey,recipient){
+ return keys.has(areaKey)||keys.has(areaKey+':'+recipient);
+}
 export function readApprovedManualAbsenceObjective(){
  const objective=JSON.parse(readFileSync(new URL('../config/schedules/manual-approved-20261030/absence-objective-proposal.json',import.meta.url),'utf8'));
  assert.equal(objective.approval,'OWNER_APPROVED');assert.equal(objective.ownerApproval?.confirmed,true);
@@ -64,7 +70,7 @@ export function prepareApprovedManualAbsenceDay({week,source,ownerConfig,service
  if(absent.size>=3)return{...common,status:'MANAGER_COVERALL_DECISION_REQUIRED',solverInvoked:false,
   reason:'Retain the accepted one/two-absence adjustment and request a manager-confirmed CoverAll substitute with verified actual hours. Do not reshuffle everyone for the third absence.'};
  const remaining=roster.filter(p=>!absent.has(p.personId)),groups=week.ratings.map(r=>{
-  const b=groupBinding.get(r.group);return{code:b.referenceCode,name:r.group,points:r.score,locationId:b.primaryLocationId};
+  const b=groupBinding.get(r.group);return{code:b.referenceCode,name:r.group,points:r.score,locationId:currentRouting(week,b).primaryLocationId};
  }).sort((a,b)=>a.code.localeCompare(b.code)),issues=[];
  // Full-site custody starts once the remaining scheduled crew has arrived
  // and lasts to their actual final static departure. Absence never extends
@@ -120,9 +126,21 @@ export function prepareApprovedManualAbsenceDay({week,source,ownerConfig,service
   slices.push({index:i,phase:phase.index,window:{start:time(start),end:time(end)},minutes:end-start,
    availableSlotIds:available.map(p=>p.slotId).sort(),lunchRecipientSlotIds:remaining.filter(p=>activeAt(p.lunch,start)).map(p=>p.slotId).sort()});
  }
- const reliefEligibility=[];
- for(const phase of phases)for(const area of phase.areas)for(const p of remaining)
-  if(eligible(p,area.work,inherited))reliefEligibility.push(`${phase.index}:${area.code}:${p.slotId}`);
+ const reliefEligibility=[],authority=validateAcceptedSevenOnCallLunch(version);
+ for(const phase of phases)for(const area of phase.areas)for(const p of remaining){
+  if(!eligible(p,area.work,inherited))continue;
+  const key=`${phase.index}:${area.code}:${p.slotId}`;
+  if(!authority||!area.work.restrictedSlotIds?.includes(p.slotId)){
+   reliefEligibility.push(key);
+   continue;
+  }
+  // Inherited issue custody does not grant blanket permission for lunch relief.
+  // Use the same recipient, time, room and identity checks as the final loan.
+  for(const lunch of lunches)if(isAcceptedSevenOnCallLunch({authority,dayOfWeek:weekday,
+   normalOwnerSlotId:lunch.recipientSlotId,window:lunch.window,covererSlotId:p.slotId,
+   covererPersonId:p.personId,sourceNamedCovererSlotId:p.slotId,entries:[{work:area.work}]}))
+   reliefEligibility.push(key+':'+lunch.recipientSlotId);
+ }
  const body={...common,status:issues.length?'COVERAGE_CONSTRAINTS_UNRESOLVED':'PREPARED_FOR_EXPLICIT_OBJECTIVE',
   roster:remaining,groups,phases,lunches,slices,reliefEligibility,issues,access:prepareApprovedManualAccessProposal(week),
   conservedRatingTotal:136,priorityWeight:0,weeklyBaselineChanged:false,solverInvoked:false};
@@ -188,7 +206,7 @@ export async function solveApprovedManualAbsenceAdjustment(input,{proposal=readA
    const lunch=input.lunches.find(l=>l.recipientSlotId===slot);
    for(const coverer of lunch.candidateSlotIds){
     const h=helpers.get(slot+':'+coverer);
-    if(!relief.has(key(slice.phase,area.code,coverer))){constraint([[1,y],[1,h]],'<=',1);continue;}
+    if(!permitsRelief(relief,key(slice.phase,area.code,coverer),slot)){constraint([[1,y],[1,h]],'<=',1);continue;}
     // A product of two binary decisions is integral under these three rows;
     // a redundant binary declaration makes the bounded solve much harder.
     const v=variable('relief');bounds.push(` 0 <= ${v} <= 1`);constraint([[1,v],[-1,y]],'<=',0);constraint([[1,v],[-1,h]],'<=',0);
@@ -295,6 +313,7 @@ export async function solveApprovedManualAbsenceAdjustment(input,{proposal=readA
 // Validate full decoded ownership/relief independently of LP construction and
 // solver objective claims. This deliberately confers no SQL or approval power.
 export function validateApprovedManualAbsenceCoverage({plan,input,proposal}){
+ const permittedRelief=new Set(input.reliefEligibility);
  const {inputDigest,...inputBody}=input;assert.equal(digest(inputBody),inputDigest,'Absence input changed after preparation');
  assert.equal(input.formulaObjectiveDigest,digest(readApprovedManualAbsenceObjective()));
  assert.equal(plan.inputDigest,input.inputDigest);assert.equal(plan.proposalDigest,digest(proposal));
@@ -340,7 +359,7 @@ export function validateApprovedManualAbsenceCoverage({plan,input,proposal}){
    const normal=phase.owners[group.code],onLunch=activeAt(bySlot.get(normal).lunch,minute(slice.window.start)),
     lunch=onLunch?plan.lunchPlans.find(l=>l.recipientSlotId===normal):null,expected=lunch?lunch.covererSlotId:normal,
     actual=selected.owners[group.code];assert.equal(actual,expected);assert.ok(points.has(actual),'Owner absent, off shift or on lunch');
-   if(onLunch)assert.ok(input.reliefEligibility.includes(`${slice.phase}:${group.code}:${actual}`),'Helper lacks inherited custody eligibility');
+   if(onLunch)assert.ok(permitsRelief(permittedRelief,`${slice.phase}:${group.code}:${actual}`,normal),'Helper lacks inherited custody eligibility');
    if(bySlot.get(actual).owner.key==='TAMMY'){
     assert.ok([...tammyCore,'CHINA'].includes(group.code),'Tammy received an unauthorized extra area');
     if(group.code==='CHINA')tammyChinaExtraMinutes+=slice.minutes;
@@ -440,6 +459,7 @@ export function applyApprovedManualCoverAllSubstitute({acceptedPlan,input,propos
   const a=lunchPlans[i],b=lunchPlans[j];
   assert.ok(a.covererSlotId!==b.covererSlotId||!overlaps(a.window,b.window),'CoverAll lunch creates overlapping helper appointments');
  }
+ const permittedRelief=new Set(input.reliefEligibility);
  const edges=new Set([minute(checkedWindow.start),minute(checkedWindow.end)]);
  for(const p of phaseOwners)for(const t of Object.values(p.window))edges.add(minute(t));
  for(const p of roster)for(const w of [p.shift,p.lunch])for(const t of Object.values(w))edges.add(minute(t));
@@ -459,7 +479,12 @@ export function applyApprovedManualCoverAllSubstitute({acceptedPlan,input,propos
     assert.ok((area.work.requiredQualifications||[]).every(q=>template.qualifications.includes(q))&&!template.restrictions.includes(area.work.locationId),'CoverAll source qualifications/restrictions do not permit these duties');
     assert.ok(!(area.work.restrictedSlotIds||[]).includes(capacity.id));
    }else if(onLunch){
-    assert.ok(input.reliefEligibility.includes(`${sourcePhaseIndex}:${group.code}:${actual.slotId}`),'The named helper cannot inherit this area');
+    // A replacement keeps the original seat's exact approved relief appointment.
+    // A different helper, window or area cannot inherit that appointment.
+    const retained=group.code==='HERPETARIUM'&&normal.slotId===capacity.id&&sameLunch
+     &&shift.start===replaced.shift.start&&shift.end===replaced.shift.end&&actual.slotId===oldLunch.covererSlotId
+     &&oldLunch.areas.includes(group.code)&&acceptedPlan.coverage.some(c=>activeAt(c.window,start)&&c.owners[group.code]===actual.slotId);
+    assert.ok(permitsRelief(permittedRelief,`${sourcePhaseIndex}:${group.code}:${actual.slotId}`,retained?replaced.slotId:normal.slotId),'The named helper cannot inherit this area');
     const original=input.roster.find(p=>p.slotId===actual.slotId);
     if(original.owner.key==='TAMMY'&&group.code==='CHINA'){
      const prior=acceptedPlan.coverage.find(c=>activeAt(c.window,start));

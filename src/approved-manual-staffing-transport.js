@@ -41,6 +41,16 @@ export function approvedManualStaffingWorkerInput({basis,week,actor,operationId,
  let changes=facts.changes;
  if(typedFacts.typedDays.length){
   if(employment)changes=approvedManualEmploymentChanges({week,changes,employment:approvedManualEmploymentPeriod({frameStart,expectedRevision,employmentByDate:basis.employmentByDate})});
+  const semantic=basis.originalCommand.semanticBody;
+  if(semantic.commandKind==='cancel_absence'){
+   for(const {serviceDate,overlay} of typedFacts.typedDays){
+    if(serviceDate<semantic.startDate||serviceDate>semantic.endDate||!overlay?.absentPersonIds.includes(semantic.employeeId))continue;
+    const current=changes.find(day=>day.serviceDate===serviceDate);
+    if(!current?.absentPersonIds.includes(semantic.employeeId))
+     throw Object.assign(new Error('The confirmed CoverAll shift on '+serviceDate+' depends on this absence. A coverage decision is required before ending the absence.'),
+      {code:'static_manual_coverall_retained_absence_conflict'});
+   }
+  }
   changes=applyApprovedManualTypedCoverAllChanges(changes,typedFacts);
  }
  return captureApprovedManualPeriodWorkerInput({schema:employment?'custodial.approved-manual-period-worker-input.v2':'custodial.approved-manual-period-worker-input.v1',source:basis.normalSource,

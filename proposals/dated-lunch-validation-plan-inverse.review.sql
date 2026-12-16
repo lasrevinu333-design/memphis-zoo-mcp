@@ -1,10 +1,10 @@
--- Audit 106 dated lunch validation review. Apply after the exact Audit 98 reader.
+-- Scheduler 107 dated lunch validation review. Apply after the exact Audit 98 reader.
 -- The existing dated fingerprint incorporates the changed validator definition.
 -- Existing admission evidence stays immutable and older rows still replay every check.
 BEGIN;
 SET LOCAL lock_timeout = '5s';
 
-DO $audit106$
+DO $audit107$
 DECLARE
  validator regprocedure := to_regprocedure('custodial_coverall.assert_dated_staffing_lunch(uuid,jsonb,jsonb,uuid,date)');
  definition text;
@@ -60,7 +60,10 @@ begin
    if r->>'responsibility_id' is distinct from fresh then raise exception 'Manual native canonical physical responsibility key differs';end if;
    expected_evidence:='[]';cost:=0;
    for target in select distinct w#>>'{work_snapshot,locationId}' from jsonb_array_elements(r->'segments') s
-    join jsonb_array_elements(projection_assignments) w on w->'plan_work_id'=s->'planWorkId' and w->'service_date'=r->'service_date'
+    join lateral jsonb_array_elements(
+      case when duty_positions is null then projection_assignments
+           else jsonb_build_array(projection_assignments->((duty_positions->>(s->>'planWorkId'))::integer)) end) w
+      on w->'plan_work_id'=s->'planWorkId' and w->'service_date'=r->'service_date'
     order by 1 loop
     if not proximity_examined then
      proximity_examined:=true;
@@ -83,7 +86,9 @@ begin
      end if;
     end if;
     with current_anchors as (
-     select distinct w#>>'{work_snapshot,locationId}' id from jsonb_array_elements(projection_assignments) w
+     select distinct w#>>'{work_snapshot,locationId}' id from jsonb_array_elements(
+      case when duties_by_slot is null then projection_assignments
+           else duties_by_slot->(jsonb_build_array(r->'service_date',r->'coverer_slot_id')::text) end) w
       where w->'service_date'=r->'service_date' and w->'owner_slot_id'=r->'coverer_slot_id'
        and w#>>'{work_snapshot,window,start}'<loan->>'coverage_end' and loan->>'coverage_start'<w#>>'{work_snapshot,window,end}'
     ), anchors as (
@@ -135,22 +140,52 @@ begin
  end dated_lunch_lineage;$before$;
  successor constant text := $after$ perform public.static_weekly_manual_assert_lunch_lineage(p_envelope,p_document,p_publication,p_week);$after$;
 BEGIN
- IF public.static_weekly_digest_text(pg_get_functiondef(validator)) IS DISTINCT FROM '0010b2cdf69b62c0f362993aac2578bd21ce3ae42e54660b7fb2a51dc2e2ca72'
+ IF public.static_weekly_digest_text(pg_get_functiondef(validator)) IS DISTINCT FROM '1d92e71acb4cb2394c574e0a28d88f771667b4e3b28aa099d8ea2c71f00be8d9'
   OR public.static_weekly_digest_text(pg_get_functiondef(to_regprocedure('public.static_weekly_manual_assert_lunch_lineage(jsonb,jsonb,uuid,date)')))
      IS DISTINCT FROM 'fac6e58c83148ad0824991ac59327275b2c8c47cd0c11e3867e9367d5b012a7b'
   OR public.static_weekly_digest_text(pg_get_functiondef(to_regprocedure('custodial_coverall.require_current_staffing_lunch_proof(uuid,jsonb)')))
      IS DISTINCT FROM '05fcf426c1ecfdc83c67d54d00a8740c6f076599070f7cf63854f0878d861312'
   OR public.static_weekly_digest_text(pg_get_functiondef(to_regprocedure('custodial_coverall.dated_staffing_lunch_fingerprint()')))
      IS DISTINCT FROM 'fca1db8988640c7ab2701c40ba27a0c26d94af743b9943fc49eb3b5691d0fb00'
- THEN RAISE EXCEPTION 'Audit 106 requires the exact reviewed dated lunch validator and continuity reader' USING ERRCODE='55000'; END IF;
+ THEN RAISE EXCEPTION 'Scheduler 107 requires the exact reviewed dated lunch validator and continuity reader' USING ERRCODE='55000'; END IF;
 
  definition:=pg_get_functiondef(validator);
  IF length(definition)-length(replace(definition,predecessor,''))<>length(predecessor)
- THEN RAISE EXCEPTION 'Audit 106 dated lunch validation seam differs' USING ERRCODE='55000'; END IF;
+ THEN RAISE EXCEPTION 'Scheduler 107 dated lunch validation seam differs' USING ERRCODE='55000'; END IF;
+ definition:=replace(definition,$lhs0$begin
+ -- Detach the complete JSONB roots for the duration of this validation.
+ p_envelope:=p_envelope#>'{}';p_document:=p_document#>'{}';
+ perform public.static_weekly_assert_exact_object(p_document,$lhs0$,$rhs0$begin
+ perform public.static_weekly_assert_exact_object(p_document,$rhs0$);
+ definition:=replace(definition,$lhs1$ proof_window jsonb;proof_available boolean;
+ duty_positions jsonb;duties_by_slot jsonb;checked_loans jsonb;$lhs1$,$rhs1$ proof_window jsonb;proof_available boolean;$rhs1$);
+ definition:=replace(definition,$lhs2$ -- Reuse lookups only within this validator call. Keep the original scan
+ -- for missing, non-string or duplicate identifiers. The original predicates
+ -- still check the complete assignment, service date, owner and overlap.
+ select case when count(*)=count(distinct a->>'plan_work_id')
+               and bool_and(jsonb_typeof(a->'plan_work_id')='string')
+             then jsonb_object_agg(a->>'plan_work_id',ord-1) filter(where a->>'plan_work_id' is not null) end
+   into duty_positions
+   from jsonb_array_elements(projection_assignments) with ordinality as w(a,ord);
+ select case when bool_and(keys_valid) then jsonb_object_agg(group_key,work_rows) end
+   into duties_by_slot from (
+    select jsonb_build_array(a->'service_date',a->'owner_slot_id')::text group_key,
+      bool_and((jsonb_typeof(a->'service_date')='string' and jsonb_typeof(a->'owner_slot_id')='string') is true) keys_valid,
+      jsonb_agg(jsonb_build_object('service_date',a->'service_date','owner_slot_id',a->'owner_slot_id',
+        'work_snapshot',jsonb_build_object('locationId',a#>'{work_snapshot,locationId}',
+          'window',a#>'{work_snapshot,window}'))) work_rows
+    from jsonb_array_elements(projection_assignments) a group by 1
+   ) grouped;
+ checked_loans:=p_document->'loans';
+ for responsibility in select value from jsonb_array_elements(p_document->'responsibilities') loop$lhs2$,$rhs2$ for responsibility in select value from jsonb_array_elements(p_document->'responsibilities') loop$rhs2$);
+ definition:=replace(definition,$lhs3$  select value into loan from jsonb_array_elements(checked_loans) where$lhs3$,$rhs3$  select value into loan from jsonb_array_elements(p_document->'loans') where$rhs3$);
+ definition:=replace(definition,$lhs4$   select value into base_work from jsonb_array_elements(
+    case when duty_positions is null then projection_assignments
+         else jsonb_build_array(projection_assignments->((duty_positions->>(segment->>'planWorkId'))::integer)) end)$lhs4$,$rhs4$   select value into base_work from jsonb_array_elements(projection_assignments)$rhs4$);
  EXECUTE replace(definition,predecessor,successor);
 
  IF public.static_weekly_digest_text(pg_get_functiondef(validator)) IS DISTINCT FROM '215d461be4b6dfee43ab4e42c81bf7101e00f8dd7d7790c3043b2c6ee28711f3'
- THEN RAISE EXCEPTION 'Audit 106 dated lunch validator postimage differs' USING ERRCODE='55000'; END IF;
-END $audit106$;
+ THEN RAISE EXCEPTION 'Scheduler 107 dated lunch validator postimage differs' USING ERRCODE='55000'; END IF;
+END $audit107$;
 
 COMMIT;

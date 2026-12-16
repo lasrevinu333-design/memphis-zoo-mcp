@@ -180,7 +180,21 @@ export function prepareApprovedManualPeriodProjection({week,source,ownerConfig,p
   // Its scoped view cannot alter the fixed-owner model or stored work facts.
   lunchProblem=problem.version.manualGroupRatingAuthority?.acceptedSevenOnCallLunch?problem:
    {...problem,work:problem.work.map(w=>approvedManualInheritedEligibility(w,ownerConfig,'INHERITED_ALERTS_AND_ISSUES_ONLY'))},
-  lunch=deriveLunchCoverageFromPreparedProblem(lunchProblem,witness.assignments);
+  retainedLunchSeats=new Map();
+ // This map derives exclusively from the revalidated two-absence day and its
+ // exact substitution, never from a client-provided helper or work label.
+ for(const {kind,day,input,plan,overlay} of changedDays.values()){
+  if(kind!=='COVERALL')continue;
+  const seat=input.roster.find(r=>r.personId===overlay.replacedPersonId);
+  const old=plan.lunchPlans.find(l=>l.recipientSlotId===seat.slotId);
+  const next=overlay.lunchPlans.find(l=>l.recipientSlotId===overlay.substitute.slotId);
+  if(overlay.substitute.shift.start===seat.shift.start&&overlay.substitute.shift.end===seat.shift.end
+   &&old.covererSlotId===next.covererSlotId&&old.window.start===next.window.start&&old.window.end===next.window.end
+   &&old.areas.includes('HERPETARIUM')&&next.areas.includes('HERPETARIUM')){
+   retainedLunchSeats.set(`${day}\0${next.recipientSlotId}`,{slotId:seat.slotId,covererSlotId:old.covererSlotId,window:old.window});
+  }
+ }
+ const lunch=deriveLunchCoverageFromPreparedProblem(lunchProblem,witness.assignments,retainedLunchSeats);
  assert.equal(lunch.status,'PLANNED',JSON.stringify(lunch.lunches.filter(l=>l.status!=='PLANNED').map(l=>({slot:l.normalOwnerSlotId,reason:l.reason}))));
  const byWork=new Map(problem.work.map(w=>[w.key,w])),byRaw=new Map(assignments.map(w=>[`${w.dayOfWeek}:${w.workId}`,w])),
   projectionAssignments=witness.assignments.map(row=>{
