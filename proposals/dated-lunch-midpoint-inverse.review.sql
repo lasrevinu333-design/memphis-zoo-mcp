@@ -13,7 +13,7 @@ DECLARE
   <<midpoint_lunch>>
   declare
    change jsonb; replaced text; crew text[]; original integer[]; starts integer[]; ends integer[];
-   trial integer[]; width integer; gap_count integer; local_day text; chosen boolean;
+   trial integer[]; width integer; gap_count integer; local_day text; chosen boolean; reserve text;
   begin
    for change in select value from jsonb_array_elements(a->'datedDayBases') loop
     local_day:=change->>'serviceDate';
@@ -22,10 +22,10 @@ DECLARE
     -- original retained-day checks separately bind the seat and its lunch.
     select array_agg(slot_key order by position_no),array_agg(old_start order by position_no),
            array_agg(shift_start order by position_no),array_agg(shift_end order by position_no),
-           count(*) filter (where off_duty)
-     into crew,original,starts,ends,gap_count
+           count(*) filter (where off_duty),max(slot_key) filter (where is_tammy)
+     into crew,original,starts,ends,gap_count,reserve
     from (
-     select case when not unavailable then av->>'slotId' end slot_key,position_no,
+     select case when not unavailable then av->>'slotId' end slot_key,position_no,member->>'name'='Tammy Miller' is_tammy,
       (extract(epoch from (av#>>'{lunch,start}')::time)/60)::int old_start,
       (extract(epoch from (av#>>'{shift,start}')::time)/60)::int shift_start,
       (extract(epoch from (av#>>'{shift,end}')::time)/60)::int shift_end,unavailable off_duty
@@ -43,63 +43,66 @@ DECLARE
      from generate_subscripts(crew,1) j where crew[j] is not null;
     width:=cardinality(crew);
     if width is null or width not between 2 and 5 or gap_count not between 1 and 2 then continue; end if;
-    -- Keep the fixed lunches when possible. Otherwise minimize moved
-    -- employees, then minutes, with the accepted week order breaking ties.
-    for trial in
-     with recursive possibilities(times,rank_order,moves,minutes_moved) as (
-      select array[]::int[],array[]::int[],0,0
-      union all
-      select times||slot_start,rank_order||preference,moves+(slot_start<>original[pos])::int,
-             minutes_moved+abs(slot_start-original[pos])
-      from possibilities
-      cross join lateral (select cardinality(times)+1 as pos) step
-      cross join (values (1,30),(2,60),(3,0)) as offsets(preference,delta)
-      cross join lateral (select (starts[pos]+ends[pos])/2-delta as slot_start) proposed
-      where pos<=width and slot_start>=starts[pos] and slot_start+60<=ends[pos]
-     ), candidates as (
-      select original as times,array[]::int[] as rank_order,0 as moves,0 as minutes_moved
-      union all select * from possibilities where cardinality(times)=width and moves>0
-     )
-     select times from candidates order by moves,minutes_moved,rank_order
-    loop
-     -- Every recipient needs one different colleague for all 60 minutes.
-     -- The same helper may handle two lunches only when they do not overlap.
-     with recursive matching(helpers) as (
-      select array[]::int[]
-      union all
-      select helpers||helper from matching
-      cross join lateral (select cardinality(helpers)+1 as pos) step
-      cross join generate_series(1,width) helper
-      where pos<=width and helper<>pos and starts[helper]<=trial[pos] and ends[helper]>=trial[pos]+60
-       and abs(trial[pos]-trial[helper])>=60
-       and not exists(select from generate_subscripts(helpers,1) prior_index
-        where helpers[prior_index]=helper and abs(trial[pos]-trial[prior_index])<60)
-     ) select exists(select from matching where cardinality(helpers)=width) into chosen;
-     if not chosen then continue; end if;
-     if trial is distinct from original then
-      select jsonb_agg(case when av->>'serviceDate'=local_day and av->>'status'='working'
-        and pos is not null and trial[pos]<>original[pos]
-       then jsonb_set(av,'{lunch}',jsonb_build_object(
-         'start',to_char(time '00:00'+trial[pos]*interval '1 min','HH24:MI'),
-         'end',to_char(time '00:00'+(trial[pos]+60)*interval '1 min','HH24:MI')),false)
-       else av end order by seq)
-      into expected_availability
-      from jsonb_array_elements(expected_availability) with ordinality v(av,seq)
-      cross join lateral (select array_position(crew,av->>'slotId') as pos) target;
-     end if;
-     exit;
-    end loop;
+    -- Prefer complete coverage with Tammy kept in reserve. Within each
+    -- pass minimize moved lunches, then minutes, then use accepted week order.
+    <<relief_priority>>
+    for attempt in (case when reserve is not null and width>2 then 1 else 2 end)..2 loop
+     for trial in
+      with recursive possibilities(times,rank_order,moves,minutes_moved) as (
+       select array[]::int[],array[]::int[],0,0
+       union all
+       select times||slot_start,rank_order||preference,moves+(slot_start<>original[pos])::int,
+              minutes_moved+abs(slot_start-original[pos])
+       from possibilities
+       cross join lateral (select cardinality(times)+1 as pos) step
+       cross join (values (1,30),(2,60),(3,0)) as offsets(preference,delta)
+       cross join lateral (select (starts[pos]+ends[pos])/2-delta as slot_start) proposed
+       where pos<=width and slot_start>=starts[pos] and slot_start+60<=ends[pos]
+      ), candidates as (
+       select original as times,array[]::int[] as rank_order,0 as moves,0 as minutes_moved
+       union all select * from possibilities where cardinality(times)=width and moves>0
+      )
+      select times from candidates order by moves,minutes_moved,rank_order
+     loop
+      -- Every recipient needs one different colleague for all 60 minutes.
+      -- The same helper may handle two lunches only when they do not overlap.
+      with recursive matching(helpers) as (
+       select array[]::int[]
+       union all
+       select helpers||helper from matching
+       cross join lateral (select cardinality(helpers)+1 as pos) step
+       cross join generate_series(1,width) helper
+       where pos<=width and (attempt=2 or crew[helper]<>reserve) and helper<>pos and starts[helper]<=trial[pos] and ends[helper]>=trial[pos]+60
+        and abs(trial[pos]-trial[helper])>=60
+        and not exists(select from generate_subscripts(helpers,1) prior_index
+         where helpers[prior_index]=helper and abs(trial[pos]-trial[prior_index])<60)
+      ) select exists(select from matching where cardinality(helpers)=width) into chosen;
+      if not chosen then continue; end if;
+      if trial is distinct from original then
+       select jsonb_agg(case when av->>'serviceDate'=local_day and av->>'status'='working'
+         and pos is not null and trial[pos]<>original[pos]
+        then jsonb_set(av,'{lunch}',jsonb_build_object(
+          'start',to_char(time '00:00'+trial[pos]*interval '1 min','HH24:MI'),
+          'end',to_char(time '00:00'+(trial[pos]+60)*interval '1 min','HH24:MI')),false)
+        else av end order by seq)
+       into expected_availability
+       from jsonb_array_elements(expected_availability) with ordinality v(av,seq)
+       cross join lateral (select array_position(crew,av->>'slotId') as pos) target;
+      end if;
+      exit relief_priority;
+     end loop;
+    end loop relief_priority;
    end loop;
   end midpoint_lunch;
  end if;
 $logic$;
 BEGIN
  FOR entry IN SELECT * FROM (VALUES
-  ('public.static_weekly_manual_assert_native_projection(uuid,uuid,jsonb)','832fc421c3597842296c84b647e30ac1948d2eef7d7415545413ce031c0b624a','07db3490ebc678212abbb532f983b619c223d9d08e329a28bcc6bb0011d9124d'),
-  ('public.static_weekly_manual_assert_recurring_projection(uuid,uuid,jsonb,jsonb)','3ab06cceb64002eb069601e67a89454a4b1e48f5f851a2e4c54d0d7776f18e87','3a68eaa2804a12bf7d0d37f7446fc21a6b48c29ecf8fe557c07a1c8608baf72b'),
-  ('public.static_weekly_manual_assert_initial_employment_projection(uuid,uuid,jsonb,jsonb)','cd851f59ccb43025146f8863e7f3ad327ceb9cc0539136cfab13875764c98cb9','2842e1677947de5e238b347b8033cc2b553567bd9b761a88c193fc8556dbc4b4'),
-  ('public.static_weekly_coverall_assert_native_projection(uuid,uuid,jsonb)','e1612b5918284c270ee4f598911c389a69833cbae76967be5918cc619b86eee1','ce555862174766f6810d2d3c8f5dad28761ca640312639462268648780139150'),
-  ('custodial_coverall.assert_dated_staffing_baseline(uuid,uuid,jsonb,jsonb)','687a1359071aac22fb7695901398b73be96e673e420cface2c3dcfca152b8731','401bef76f8e48d8b974fdad8f5cdf62af5e24c714962287cae55565a10eea6df')
+  ('public.static_weekly_manual_assert_native_projection(uuid,uuid,jsonb)','b1e88173b35ddbb1b8d7be3d3f620666bef65c0825c55f65074e61694f99f0ec','07db3490ebc678212abbb532f983b619c223d9d08e329a28bcc6bb0011d9124d'),
+  ('public.static_weekly_manual_assert_recurring_projection(uuid,uuid,jsonb,jsonb)','ed72efbee9a59b32b0784b3fd9f2b36afb849ec5399d6faffcdec5bf81a30475','3a68eaa2804a12bf7d0d37f7446fc21a6b48c29ecf8fe557c07a1c8608baf72b'),
+  ('public.static_weekly_manual_assert_initial_employment_projection(uuid,uuid,jsonb,jsonb)','878464d54010d02a69bdbe371d4e38c3273fd930768eb3b7eaf42bf95120e36b','2842e1677947de5e238b347b8033cc2b553567bd9b761a88c193fc8556dbc4b4'),
+  ('public.static_weekly_coverall_assert_native_projection(uuid,uuid,jsonb)','b4527fc454229d63311147dbaa620e12a53e9aeb339e0f73af41bc4159d64eda','ce555862174766f6810d2d3c8f5dad28761ca640312639462268648780139150'),
+  ('custodial_coverall.assert_dated_staffing_baseline(uuid,uuid,jsonb,jsonb)','8044972746f6d9616a137f733f4dc4a5db8f1d6edb55a91b7157f82c8440af0c','401bef76f8e48d8b974fdad8f5cdf62af5e24c714962287cae55565a10eea6df')
  ) as required(signature,preimage,postimage) LOOP
   active:=pg_get_functiondef(entry.signature::regprocedure);
   IF public.static_weekly_digest_text(active) IS DISTINCT FROM entry.preimage

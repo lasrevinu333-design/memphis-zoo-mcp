@@ -63,7 +63,7 @@ function lunchOptions(roster){
 // One helper must cover a recipient for the entire hour. For each area an
 // owner can change only when that employee leaves. Check these requirements
 // together before invoking the existing weighted solver on one candidate.
-function hasLunchCoverage(input){
+function hasLunchCoverage(input,reserve=null){
  if(input.issues.length||fixedLunchConflict(input))return false;
  const helpers=new Map(),relief=new Set(input.reliefEligibility);
  const appointments=input.lunches.toSorted((a,b)=>a.candidateSlotIds.length-b.candidateSlotIds.length);
@@ -87,6 +87,7 @@ function hasLunchCoverage(input){
   if(index===appointments.length)return ownersAvailable();
   const lunch=appointments[index];
   for(const helper of lunch.candidateSlotIds){
+   if(helper===reserve)continue;
    if(appointments.slice(0,index).some(a=>helpers.get(a.recipientSlotId)===helper&&overlaps(a.window,lunch.window)))continue;
    helpers.set(lunch.recipientSlotId,helper);
    if(assign(index+1))return true;
@@ -212,11 +213,17 @@ function prepareAbsenceDay({week,source,ownerConfig,serviceDate,absentPersonIds,
   return body;
  }
  let body=appointments(remaining,issues);
- if(dated&&authority&&!issues.some(i=>i.code==='NO_ELIGIBLE_OWNER')&&!hasLunchCoverage(body)){
+ // For dated exceptions prefer a complete hour without Tammy as relief.
+ // Keep the least-disruptive legal fallback if every option needs her.
+ const reserve=remaining.length>2?remaining.find(p=>p.owner.key==='TAMMY')?.slotId:null;
+ if(dated&&authority&&!issues.some(i=>i.code==='NO_ELIGIBLE_OWNER')&&!hasLunchCoverage(body,reserve)){
+  let selected=reserve&&hasLunchCoverage(body)?body:null;
   for(const choice of lunchOptions(remaining)){
    const trial=appointments(remaining.map((p,i)=>({...p,lunch:choice.windows[i]})),[]);
-   if(hasLunchCoverage(trial)){body=trial;break;}
+   if(hasLunchCoverage(trial,reserve)){selected=trial;break;}
+   if(reserve&&!selected&&hasLunchCoverage(trial))selected=trial;
   }
+  if(selected)body=selected;
  }
  return{...body,inputDigest:digest(body)};
 }
