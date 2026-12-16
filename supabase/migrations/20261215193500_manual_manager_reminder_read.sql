@@ -50,7 +50,9 @@ begin
  -- A device reconnect may create several intents for a single employee view.
  -- Match the employee reader. A repeat adapter or dated recurring operation
  -- alone cannot establish acceptance of this exact projection and lunch.
- if p.week_start>=date '2026-12-28' and
+ -- A service week can begin midweek. The weekly Teton key belongs to
+ -- the publication frame. Hospital restrooms belong to the actual Monday.
+ if p.week_end>=date '2026-12-28' and
     ((p.compiler_version<>'approved-manual-repeat-v1'
       and p.projection_envelope#>'{semantic_snapshot,recurringOperation}' is null)
      or exists(select from custodial_coverall.manual_application_bindings b
@@ -89,8 +91,10 @@ begin
    where v.service_date::text in (select day from verified)
     and item->>'coverage_purpose'='reminder' and item->>'service_mode'='reminder_only'
     and item->'is_schedule_only_reminder'='true'::jsonb and item->'nfc_required'='false'::jsonb
-    and item->>'weekly_work_id' in ('TETON/GRIZZLY_UNDERWATER_VIEWING/'||p.week_start::text,
-       'HOSPITAL_RESTROOMS/'||p.week_start::text)
+    and ((p.week_start>=date '2026-12-28'
+          and item->>'weekly_work_id'='TETON/GRIZZLY_UNDERWATER_VIEWING/'||p.week_start::text)
+      or (v.service_date>=date '2027-01-04' and extract(isodow from v.service_date)=1
+          and item->>'weekly_work_id'='HOSPITAL_RESTROOMS/'||v.service_date::text))
     and not exists(select from views other where other.service_date=v.service_date
      and other.employee_id=v.employee_id and other.view_digest<>v.view_digest)
   )
