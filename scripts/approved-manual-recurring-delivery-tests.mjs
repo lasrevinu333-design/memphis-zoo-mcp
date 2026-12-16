@@ -3,8 +3,9 @@ import {readFileSync} from 'node:fs';
 import {randomUUID,createHash} from 'node:crypto';
 import {assertManualScheduleDeliveryOrigin} from '../src/approved-manual-device-delivery.js';
 import {readRecurringNotificationPlan} from '../src/recurring-notification-plan.js';
-const base=new URL('../release/worker2-manual-recurring-device-continuity-20261030/source01/',import.meta.url);
-const before=readFileSync(new URL('before/approved-manual-device-delivery.sql',base),'utf8');
+// Compare against the actual retained migrations, independent of any former worker directory.
+const installed=readFileSync(new URL('../supabase/migrations/20261031125902_approved_manual_native_operations.sql',import.meta.url),'utf8');
+const prior=readFileSync(new URL('../supabase/migrations/20261022071830_recurring_normal_notification_plan.sql',import.meta.url),'utf8');
 const sql=readFileSync(new URL('../proposals/approved-manual-device-delivery.sql',import.meta.url),'utf8');
 const sha=x=>createHash('sha256').update(x).digest('hex');
 function functions(text){
@@ -18,14 +19,16 @@ function functions(text){
  }
  return rows;
 }
-const old=functions(before),now=functions(sql),checks=[];
+assert.equal(sha(installed),'10238c293dda15a52321fa670f3763dd772ab6d976665cf306f737c613696b6d');
+assert.equal(sha(prior),'f3083dba31b1973cd42692362ceda5e4c08d505c063ceb505c75214dd4e16c95');
+const startOfDelivery=installed.indexOf('-- Source-only proposal. Install AFTER current coverall/native accepted authority.');
+const endOfDelivery=installed.indexOf('end $function$;',installed.indexOf('CREATE OR REPLACE FUNCTION public.static_weekly_v27_ack_device_schedule_delivery(',startOfDelivery));
+assert.ok(startOfDelivery>=0 && endOfDelivery>startOfDelivery);
+const frozen=functions(installed.slice(startOfDelivery,endOfDelivery+'end $function$;'.length)),now=functions(sql),checks=[];
 async function test(name,fn){await fn();checks.push(name);console.log('PASS '+name);}
 
-await test('Main syntax-corrected040812 predecessor is frozen, and every unaffected existing delivery function is byte-literal',()=>{
- assert.equal(sha(before),'040812f6289fcf3a9fc17c5b187aac40bcaad62794c5f5a40269649cbca5ccab');
- const changed=['custodial_coverall.reconcile_manual_application_date','custodial_coverall.read_manual_application_target'];
- for(const [name,definition]of old){assert.ok(now.has(name),name);if(!changed.includes(name))assert.equal(now.get(name),definition,name);}
- assert.deepEqual([...now.keys()].filter(k=>!old.has(k)).sort(),['custodial_coverall.manual_recurring_projection_accepted','custodial_coverall.reconcile_manual_delivery_after_recurring_receipt','public.static_weekly_v27_ack_device_schedule_delivery'].sort());
+await test('All 17 delivery functions match the independently pinned native operations migration literally',()=>{
+ assert.equal(frozen.size,17);assert.deepEqual(now,frozen);
 });
 await test('private typed proof requires real operation+receipt ownership and exact native staged envelope/lunch, not a prepared flag',()=>{
  const proof=now.get('custodial_coverall.manual_recurring_projection_accepted');
@@ -59,18 +62,28 @@ await test('same stored projection can retain another genuine normal request; NE
  assert.match(sql,/AFTER INSERT ON custodial_coverall\.recurring_materialization_receipts DEFERRABLE INITIALLY DEFERRED/);
 });
 await test('old staffing acceptance predicate remains literal while typed current reads recheck actual retained receipts',()=>{
- const oldReconcile=old.get('custodial_coverall.reconcile_manual_application_date'),next=now.get('custodial_coverall.reconcile_manual_application_date');
+ const oldReconcile=frozen.get('custodial_coverall.reconcile_manual_application_date'),next=now.get('custodial_coverall.reconcile_manual_application_date');
  const a=oldReconcile.indexOf('  select 1 from public.static_weekly_staffing_commands command'),z=oldReconcile.indexOf("  then raise exception 'Prepared native document",a);
- assert.ok(next.includes(oldReconcile.slice(a,z)));
+ assert.ok(a>=0 && z>a && next.includes(oldReconcile.slice(a,z)));
  assert.match(next,/v_recurring_accepted:=custodial_coverall\.manual_recurring_projection_accepted/);
  assert.match(now.get('custodial_coverall.read_manual_application_target'),/not custodial_coverall\.manual_recurring_projection_accepted\(t\.operation_id,a\.projection_id,a\.projection_authority_revision\)/);
  assert.match(sql,/REVOKE ALL ON FUNCTION %s FROM PUBLIC,anon,authenticated,service_role,static_weekly_control_plane/);
 });
 await test('v27 original token/principal/clock/reservations/ACK tail is literal and only the manual table lock branch is added',()=>{
- const original=readFileSync(new URL('static_weekly_v27_ack_device_schedule_delivery.Source301.sql',base),'utf8').trimEnd();
- const changed=now.get('public.static_weekly_v27_ack_device_schedule_delivery');
- const start=original.indexOf(" if p_target_type='SCHEDULE' then\n"),end=original.indexOf(" else\n  perform 1 from public.static_weekly_recurring_terminal_intents",start);
- const added=readFileSync(new URL('V27_ACK_INSERTED_MANUAL_LOCK_BRANCH.txt',base),'utf8');
+ const key='public.static_weekly_v27_ack_device_schedule_delivery';
+ const changed=now.get(key),header=frozen.get(key).split('AS $function$')[0];
+ const source=prior.slice(prior.indexOf('create function '+key+'('));
+ assert.ok(source.startsWith('create function '+key+'('));
+ const body=source.split(' as $ack$')[1].split('$ack$')[0];
+ const original=header+'AS $function$'+body+'$function$';
+ // pg_get_functiondef includes the terminal newline. Use the original migration guard.
+ const expected='faa0f55d4896f4363000c5953a2fef8caa864d5db77902a9bf047071d55f3ff2';
+ assert.equal(sha(original+'\n'),expected);assert.ok(sql.includes("IS DISTINCT FROM '"+expected+"'"));
+ const schedule=" if p_target_type='SCHEDULE' then\n",terminal=" else\n  perform 1 from public.static_weekly_recurring_terminal_intents";
+ const start=original.indexOf(schedule),end=original.indexOf(terminal,start);
+ const a=changed.indexOf(schedule),z=changed.indexOf(terminal,a);
+ assert.ok(start>=0 && end>start && a>=0 && z>a);
+ const added=changed.slice(a,z);
  assert.equal(changed.replace(added,original.slice(start,end)),original);
  assert.match(added,/custodial_coverall\.manual_application_intents/);assert.match(added,/for share of p nowait/);assert.match(added,/Ambiguous original manual\/recurring intent owner/);
  assert.ok(added.includes(original.slice(start+" if p_target_type='SCHEDULE' then\n".length,end)), 'original legacy locks literal');
