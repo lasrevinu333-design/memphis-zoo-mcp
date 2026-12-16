@@ -1,3 +1,4 @@
+import {ACCEPTED_SEVEN_DATA_DIGEST} from './accepted-seven-manual-week.js';
 import {validateApprovedManualCoverAllFacts} from './approved-manual-coverall-facts.js';
 import {approvedManualInheritedEligibility} from './approved-manual-inherited-eligibility.js';
 import {validateApprovedManualLunchPrior,retainApprovedManualLunchIdentities} from './approved-manual-lunch-retention.js';
@@ -43,6 +44,26 @@ export function bridgeApprovedManualTypedCapacityForFeasibility({wire,typedFacts
   assertExceptionCommand(derived);next.exceptions.push(derived);
  }
  assert.equal(digest(next.versions[0].assignments),assignmentsBefore);return next;
+}
+
+// A full-day PTO or absence cannot create a shift on a confirmed day off.
+function isApprovedOffDay(week, source, exception) {
+ const slotId=exception.payload.slotId;
+ const weekday=new Date(exception.serviceDate+'T12:00Z').getUTCDay();
+ const version=source.version||source.versions[0];
+ if(version.slotAvailability.some(row=>row.slotId===slotId && row.dayOfWeek===weekday))return false;
+ const person=week.referenceBindings.people.find(row=>row.slotId===slotId);
+ assert.ok(person,'Full-day absence must name an approved employee');
+ const slot=source.slots.find(row=>row.id===slotId);
+ assert.ok(slot);
+ const incumbents=slot.incumbencies.filter(row=>row.effectiveStart<=exception.serviceDate &&
+   (row.effectiveEnd==null || exception.serviceDate<row.effectiveEnd));
+ assert.equal(incumbents.length,1,'Off-day absence requires one incumbent on its service date');
+ assert.equal(incumbents[0].personId,person.employeeId);
+ const day=week.days.find(row=>row.weekday===weekday);
+ assert.ok(day);
+ assert.ok(!day.employees.some(row=>row.name===person.approvedName),'Missing availability for a scheduled employee');
+ return true;
 }
 
 // Lower validated dated DATA into native projection rows and full-hour lunch
@@ -172,7 +193,8 @@ export function prepareApprovedManualPeriodProjection({week,source,ownerConfig,p
  const loweredWire={...clone(candidate),versions:[clone(candidate.version)],exceptions:clone(typedFacts.legacyExceptions)};delete loweredWire.version;
  for(const row of loweredWire.versions[0].assignments)row.originSlotId=row.ownerSlotId;
  const wire=bridgeApprovedManualTypedCapacityForFeasibility({wire:loweredWire,typedFacts,acceptedExceptions});
- const problem=prepareStaticWeeklySchedulingProblem(wire,deadline);
+ const approvedOffDay=week.dataDigest===ACCEPTED_SEVEN_DATA_DIGEST?exception=>isApprovedOffDay(week,source,exception):null;
+ const problem=prepareStaticWeeklySchedulingProblem(wire,deadline,approvedOffDay);
  assert.ok(!problem.error,JSON.stringify(problem.error));
  const rowOwners=new Map(assignments.map(row=>[`${row.dayOfWeek}:${row.workId}`,row.ownerSlotId])),
   witness=deriveFixedStaticWeeklyOwnershipWitness(problem,{rowOwners,deadline,allowCapacity:true}),

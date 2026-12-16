@@ -30,7 +30,11 @@ export function prepareAcceptedManualPatternSourceData({week,referenceBytes,curr
   'The existing normal positions must remain identical');
  const typed=current.slots.filter(s=>s.kind==='CONTRACTOR_CAPACITY');assert.equal(typed.length,8);
  for(const s of typed)assert.deepEqual(s.incumbencies,[],'Existing native nonemployee capacity must stay nonemployee');
- assert.deepEqual(raw.proximity,currentProximity(week,current.proximity),'Do not silently replace current travel facts');
+ const currentRoutes=currentProximity(week,current.proximity);
+ // Canonical proximity treats exact duplicate rows as one fact. Compare every
+ // remaining edge, including its cost and provenance.
+ const comparableRoutes=edges=>profile.staff===7?canonicalAuthorityInput({},[],[],edges).proximity:edges;
+ assert.deepEqual(comparableRoutes(raw.proximity),comparableRoutes(currentRoutes),'Do not silently replace current travel facts');
  // Reuse the already registered native capacity slots, not the historical
  // predecessor's pseudo-employees or eight freshly generated replacements.
  raw.slots=clone(current.slots);

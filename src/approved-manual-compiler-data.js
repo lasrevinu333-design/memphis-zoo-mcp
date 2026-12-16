@@ -40,6 +40,8 @@ export function currentProximity(week,edges){
   if(!transfer.size)return clone(edges);
   assert.equal(transfer.size,2);
   const ids=new Set(edges.flatMap(e=>[e.fromLocationId,e.toLocationId]));
+  // An already-physical source can be copied using the same approved routes.
+  if([...transfer].every(([from,to])=>!ids.has(from)&&ids.has(to)))return clone(edges);
   for(const [from,to] of transfer)assert.ok(ids.has(from)&&!ids.has(to),'Stale or ambiguous exhibit route');
   return edges.map(edge=>({...edge,fromLocationId:transfer.get(edge.fromLocationId)??edge.fromLocationId,
     toLocationId:transfer.get(edge.toLocationId)??edge.toLocationId}));

@@ -23,4 +23,14 @@ assert.match(pdf,/compareScheduleDisplayItems/,'PDF must use same owning categor
 assert.doesNotMatch(pdf,/'Initial clean'/,'PDF must not require full cleaning based on morning time');
 const scheduleApi=readFileSync(new URL('../src/schedule-api.js',import.meta.url),'utf8');
 assert.doesNotMatch(scheduleApi,/Morning Full Clean Schedule/,'fallback schedule page cannot mandate full cleaning either');
-console.log('SCHEDULE_DISPLAY_ORDER_PASS 9 (actual display owner + renderer/fallback wiring; no PDF or phone execution)');
+// Repeated visits in the same section and area use actual time rather
+// than the formatted AM/PM label. Each original occurrence stays distinct.
+const visits=[['14:00','15:00'],['08:00','13:00'],['12:00','13:00'],['08:00','10:00'],['00:00','01:00']]
+ .map(([coverage_start,coverage_end],i)=>({name:'Teton Restroom',group_code:'TETON',coverage_purpose:'area_owner',
+  occurrence_id:String(i),coverage_start,coverage_end}));
+for(const input of [visits,[...visits].reverse()]){
+ const ordered=consolidateScheduleItems(input);
+ assert.deepEqual(ordered.items.map(v=>v.occurrence_id),['4','3','1','2','0']);
+ assert.deepEqual(ordered.sections[0].items,ordered.items);
+}
+console.log('SCHEDULE_DISPLAY_ORDER_PASS (category, repeated visits, renderer and fallback wiring)');
