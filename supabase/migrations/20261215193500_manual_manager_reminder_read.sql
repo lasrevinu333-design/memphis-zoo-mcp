@@ -25,12 +25,38 @@ begin
  select * into strict p from public.weekly_schedule_compiled_projections where projection_id=p_projection;
  select * into current_state from public.static_weekly_v6_schedule_authority_state(p.week_start);
  if current_state.projection_status is distinct from 'current' or current_state.projection_id is distinct from p.projection_id
-  or p.compiler_version is distinct from 'approved-manual-period-v1'
-  or p.projection_envelope#>>'{adapter,schema}' is distinct from 'custodial.approved-manual-period-database-adapter.v1'
- then raise exception using errcode='40001',message='Exact current manual dated projection required for manager display';end if;
+  or current_state.governed is distinct from true
+  or (p.compiler_version in ('approved-static-fixed-v1','approved-manual-repeat-v1') and not exists(
+    select from custodial_coverall.manual_application_bindings b
+    join public.weekly_schedule_versions v on v.version_id=b.version_id
+    join public.static_weekly_authority_source_documents s on s.source_id=v.authority_source_id
+    where b.publication_id=p.publication_id and b.version_id=p.version_id
+      and s.source_id=b.source_id and s.source_digest=b.source_digest and s.active
+  ))
+  or current_state.publication_id is distinct from p.publication_id
+  or current_state.version_id is distinct from p.version_id
+  or p.week_end is distinct from p.week_start+6
+  or p.projection_envelope#>>'{adapter,version}' is distinct from p.compiler_version
+  or not exists (
+   select from (values
+     ('approved-static-fixed-v1','custodial.approved-static-baseline-adapter.v1'),
+     ('approved-manual-repeat-v1','custodial.approved-manual-recurring-reference-adapter.v1'),
+     ('approved-manual-period-v1','custodial.approved-manual-period-database-adapter.v1')
+   ) as allowed(compiler,adapter)
+   where allowed.compiler=p.compiler_version and allowed.adapter=p.projection_envelope#>>'{adapter,schema}'
+  )
+ then raise exception using errcode='40001',message='Exact current manual projection required for manager display';end if;
  -- Use the same materialized, revision-bound views used by My Schedule.
  -- A device reconnect may create several intents for a single employee view.
- if p.week_start>=date '2026-12-28' then
+ -- Match the employee reader. A repeat adapter or dated recurring operation
+ -- alone cannot establish acceptance of this exact projection and lunch.
+ if p.week_start>=date '2026-12-28' and
+    ((p.compiler_version<>'approved-manual-repeat-v1'
+      and p.projection_envelope#>'{semantic_snapshot,recurringOperation}' is null)
+     or exists(select from custodial_coverall.manual_application_bindings b
+       where b.publication_id=p.publication_id and b.version_id=p.version_id
+       and custodial_coverall.manual_recurring_projection_accepted(b.operation_id,p.projection_id,current_state.projection_authority_revision)))
+ then
   with views as materialized (
    select distinct i.employee_id,i.service_date,i.view_digest,i.view_json
    from custodial_coverall.manual_application_intents i
