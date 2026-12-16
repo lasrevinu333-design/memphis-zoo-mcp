@@ -614,6 +614,39 @@ function fixedLunchConflict(input){
  }
 }
 
+// A refused week has no projection to compare against the approved work.
+// Report only provable gaps. Early arrivals keep their own opening duties,
+// including an exact substitute during the hours the manager confirmed.
+function knownDatedGaps(version,week,input,overlay){
+ const {serviceDate,weekday}=input,{checkedWindow,roster}=overlay||input;
+ const gaps=[],normalEnd=week.days.find(day=>day.weekday===weekday).checkedWindow.end;
+ if(checkedWindow.end<normalEnd)gaps.push({serviceDate,code:'NO_STAFF_THROUGH_NORMAL_CLOSE',
+  window:{start:checkedWindow.end,end:normalEnd}});
+ if(week.acceptedStaticPattern?.prearrivalPolicy!=='OWN_BASE_AREAS_FROM_ACTUAL_SHIFT_START_ONLY')return gaps;
+ const bySlot=new Map(roster.map(person=>[person.slotId,person.shift.start]));
+ if(overlay){
+  const replaced=input.roster.find(person=>person.personId===overlay.replacedPersonId);
+  bySlot.set(replaced.slotId,overlay.substitute.shift.start);
+ }
+ const openings=new Map();
+ for(const work of version.assignments){
+  if(!work.required||work.dayOfWeek!==weekday||work.window.start>=checkedWindow.start)continue;
+  const {start}=work.window,arrival=bySlot.get(work.ownerSlotId)??checkedWindow.start;
+  const end=[work.window.end,checkedWindow.start,arrival].sort()[0];
+  if(start>=end)continue;
+  const key=start+'-'+end;
+  if(!openings.has(key))openings.set(key,{serviceDate,code:'NO_APPROVED_TEMPORARY_PREARRIVAL_OWNER',
+   window:{start,end},groups:[]});
+  openings.get(key).groups.push(work.locationCodeSnapshot);
+ }
+ for(const key of [...openings.keys()].sort()){
+  const entry=openings.get(key);
+  entry.groups.sort();
+  gaps.push(entry);
+ }
+ return gaps;
+}
+
 // Compose the existing day engine over one aligned coverage period. The
 // authenticated owner must supply normalized ACCEPTED facts and any original
 // accepted day basis. This pure DATA adapter has no SQL, signing or authority.
@@ -625,7 +658,7 @@ export async function solveApprovedManualAbsencePeriod({week,source,ownerConfig,
   dates=Array.from({length:7},(_,i)=>new Date(Date.parse(date(frameStart)+'T12:00:00Z')+i*86400000).toISOString().slice(0,10)),
   current=()=>{if(signal?.aborted||performance.now()>=deadline)throw Object.assign(Error('The dated preparation deadline elapsed; no publication was produced'),{code:'approved_manual_period_deadline_exceeded'});},
   fail=(serviceDate,reason)=>({serviceDate,reason}),sourceDigest=digest(source),before=digest({week,source,ownerConfig,changes,priorDays}),
-  byDate=new Map(),previous=new Map(),issues=[],closingGaps=[],prepared=[],days=[],solvedDates=[],reusedDates=[];
+  byDate=new Map(),previous=new Map(),issues=[],affectedDays=[],prepared=[],days=[],solvedDates=[],reusedDates=[];
  current();assert.equal(source.serviceDate,frameStart);assert.deepEqual(source.exceptions,[],
   'Pass the exact normal source separately from normalized accepted absence facts');
  assert.equal(digest(proposal),digest(readApprovedManualAbsenceObjective()));
@@ -665,14 +698,13 @@ export async function solveApprovedManualAbsencePeriod({week,source,ownerConfig,
     const overlay=applyApprovedManualCoverAllSubstitute({acceptedPlan:prior.plan,input:basis,proposal,source,
      absentPersonId:added[0],substitute:change.substitute});
     prepared.push({serviceDate,kind:'COVERALL',input:basis,plan:structuredClone(prior.plan),overlay});
+    affectedDays.push({input:basis,overlay});
    }catch(error){if(error?.code!=='ERR_ASSERTION')throw error;issues.push(fail(serviceDate,'CONFIRMED_COVERALL_HOURS_OR_RELIEF_DO_NOT_COVER_THE_RETAINED_PLAN'));}
    continue;
   }
   const input=prepareApprovedManualDatedAbsenceDay({week,source,ownerConfig,serviceDate,absentPersonIds:absent,preStartPersonIds:change?.preStartPersonIds||[]});
   if(input.status==='UNCHANGED_APPROVED_DAY'){prepared.push({serviceDate,kind:'NORMAL',approvedDay:input.day});continue;}
-  const normalEnd=week.days.find(day=>day.weekday===input.weekday).checkedWindow.end;
-  if(input.checkedWindow.end<normalEnd)closingGaps.push({serviceDate,code:'NO_STAFF_THROUGH_NORMAL_CLOSE',
-   window:{start:input.checkedWindow.end,end:normalEnd}});
+  affectedDays.push({input});
   if(input.status!=='PREPARED_FOR_EXPLICIT_OBJECTIVE'){
    issues.push({serviceDate,reason:'STATIC_HOURS_OR_FULL_HOUR_COVERAGE_UNRESOLVED',constraints:structuredClone(input.issues||[])});continue;
   }
@@ -686,12 +718,13 @@ export async function solveApprovedManualAbsencePeriod({week,source,ownerConfig,
  }
  const result=(status,extra={})=>{
   assert.equal(digest({week,source,ownerConfig,changes,priorDays}),before,'Dated composition mutated its source or original basis');
-  // Known closing gaps remain reviewable even when a different date stops
-  // preparation. These diagnostics do not alter a successfully prepared plan.
-  for(const {serviceDate,...gap} of closingGaps)if(status==='COVERAGE_CONSTRAINTS_UNRESOLVED'){
-   const issue=issues.find(item=>item.serviceDate===serviceDate);
-   if(issue)issue.constraints=[...(issue.constraints||[]),gap];
-   else issues.push({serviceDate,reason:'NO_STAFF_THROUGH_NORMAL_CLOSE',constraints:[gap]});
+  // Never change a prepared plan or its digest to attach diagnostics.
+  if(status==='COVERAGE_CONSTRAINTS_UNRESOLVED')for(const {input,overlay} of affectedDays){
+   for(const {serviceDate,...gap} of knownDatedGaps(version,week,input,overlay)){
+    const issue=issues.find(item=>item.serviceDate===serviceDate);
+    if(issue)issue.constraints=[...(issue.constraints||[]),gap];
+    else issues.push({serviceDate,reason:gap.code,constraints:[gap]});
+   }
   }
   issues.sort((a,b)=>a.serviceDate.localeCompare(b.serviceDate));
   const body={schema:'custodial.approved-manual-period-adjustments.v1',status,frameStart,frameEnd:dates[6],sourceDigest,
