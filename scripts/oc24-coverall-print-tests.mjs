@@ -62,7 +62,7 @@ let checks=0;const check=(name,a,b)=>{assert.deepEqual(a,b,name);checks++;};
 const doc=createCoverAllPrintDocument(fixture()),c=doc.contractors[0];
 check('actual shift retained',c.shift,{start:'07:00',end:'15:00'});
 check('published lunch retained',c.lunch,{start:'12:00',end:'13:00'});
-check('09:45 area change shown',doc.show0945,true);
+check('no clock-specific flag',Object.hasOwn(doc,'show0945'),false);
 check('09:45 changed ownership',c.periods.find(p=>p.start==='09:45').areas[0].area,'Area B');
 check('lunch relief does not imply full round',c.periods.find(p=>p.start==='10:00').areas.find(a=>a.area==='Area C').purpose,'lunch_coverage');
 check('own lunch removes work temporarily',c.periods.find(p=>p.start==='12:00').areas,[]);
@@ -73,7 +73,11 @@ for(const mutate of [f=>f.snapshot.authority_revision++,f=>f.snapshot.projection
 }
 const continuous=fixture();continuous.snapshot.latest_projection.assignments=[row('a','Area A',contractor,'07:00','09:45'),row('b','Area A',contractor,'09:45','15:00')];continuous.lunch.loans=[];continuous.lunch.responsibilities=[];
 const flat=createCoverAllPrintDocument(continuous);
-check('unchanged area omits09:45',flat.show0945,false);check('unchanged adjacent assignment merged',flat.contractors[0].periods.length,1);
+check('no clock-specific metadata',Object.hasOwn(flat,'show0945'),false);
+const unrelated=structuredClone(continuous);
+unrelated.snapshot.latest_projection.assignments.push(row('c','Area C','20000000-0000-4000-8000-000000000015','09:45','15:00'));
+check('a different worker starting a duty cannot split this schedule',createCoverAllPrintDocument(unrelated).contractors[0].periods,flat.contractors[0].periods);
+check('unchanged adjacent assignment merged',flat.contractors[0].periods.length,1);
 check('unknown lunch is not fabricated',flat.contractors[0].lunch,null);
 const routedInput=fixture();Object.assign(routedInput.snapshot.exceptions[0].payload.availability,{acceptedRouteAnchorLocationId:'Area A',acceptedRouteProvenance:'Synthetic accepted starting area'});
 routedInput.source.compiler_input.proximity=[['Area A','Area B',8],['Area A','Area C',1],['Area B','Area A',8],['Area B','Area C',6],['Area C','Area A',1],['Area C','Area B',3]]

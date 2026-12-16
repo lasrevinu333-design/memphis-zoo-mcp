@@ -66,7 +66,7 @@ export async function runNativeScheduleSourceProducerTests(){
  const runtime=await qualifiedAlertDispatcher({db:workerFake.db,pushRuntime:{configured:true,send(){throw Error('no source send');}}});
  const sweep=await runtime.sweep();eq(sweep.ok,true,'ordinary sweep completed, not program readiness');eq(sweep.claimed,1);
  eq(sweep.departure_preparation.status,'NO_SOURCE_REQUESTS');eq(sweep.departure_preparation.dispatch_authorized,false);
- eq(sweep.schedule_preparation.status,'SOURCE_JOBS_PREPARED_NATIVE_UNQUALIFIED');eq(sweep.schedule_preparation.delivery_admitted,false);
+ eq(Object.hasOwn(sweep,'schedule_preparation'),false);eq(workerFake.calls.length,0,'no legacy source lookups');
  eq(ordinary,['mz_enqueue_employee_event_pushes','mz_enqueue_employee_location_pushes','mz_enqueue_employee_lunch_coverage_pushes','claim_operational_notification_job_by_key'],'old lanes unchanged; held schedule has no finish');
  for(const failOrdinary of [false,true]){
   const f=fixture(),log=[];let release,reads=0,fail=failOrdinary;const gate=new Promise(r=>release=r);
@@ -76,8 +76,8 @@ export async function runNativeScheduleSourceProducerTests(){
   },from(){const q={select(){return this;},in(){return this;},lte(){return this;},order(){return this;},limit(){return Promise.resolve({data:[]});}};return q;}};
   const r=await qualifiedAlertDispatcher({db,pushRuntime:{configured:true}});const first=r.sweep();first.catch(()=>{});
   await new Promise(done=>setImmediate(done));eq(log.slice(0,3),['mz_enqueue_employee_event_pushes','mz_enqueue_employee_location_pushes','mz_enqueue_employee_lunch_coverage_pushes'],'ordinary work starts without waiting on source');
-  eq((await r.sweep()).skipped,'in_flight','source lifetime remains single-flight even ordinary failure');eq(reads,2,'one pass for each version; no duplicate sweep');
-  release();if(failOrdinary){await assert.rejects(()=>first,/SYNTHETIC_ORDINARY_FAILURE/);checks++;}else eq((await first).schedule_preparation.status,'NO_SOURCE_REQUESTS');
+  eq((await r.sweep()).skipped,'in_flight','source lifetime remains single-flight even ordinary failure');eq(reads,1,'only departure preparation runs, once');
+  release();if(failOrdinary){await assert.rejects(()=>first,/SYNTHETIC_ORDINARY_FAILURE/);checks++;}else eq((await first).departure_preparation.status,'NO_SOURCE_REQUESTS');
   fail=false;eq((await r.sweep()).ok,true,'single-flight clears after all owned source work settles');
  }
  return{status:'PASS',checks,actual_worker_sweep:true,real_helpers:true,synthetic_RPC:true,actual_SQL:false,provider_dispatch:false,phone:false};

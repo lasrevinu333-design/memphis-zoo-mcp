@@ -14,7 +14,6 @@ const liveMyScheduleRebalancePath = path.resolve("sql/2026-06-30_my_schedule_liv
 const exceptionLunchGuardMigrationPath = path.resolve("sql/2026-06-10_scheduler_exception_lunch_guards.sql");
 const responseOnlyStaleLunchRepairPath = path.resolve("sql/2026-06-10_repair_response_only_stale_lunch_rows.sql");
 const restoreOpenOwnerRowsPath = path.resolve("sql/2026-06-10_restore_scheduler_open_owner_rows.sql");
-const productionBaselinePath = path.resolve("supabase/migrations/00000000000000_production_baseline.sql");
 const boundedScheduleMigrationPath = path.resolve("supabase/migrations/20260810170000_finish_offline_authority_operational_closure.sql");
 const boundedScheduleMigration = fs.readFileSync(boundedScheduleMigrationPath, "utf8");
 const runtimeAuthorityCorrectionPath = path.resolve("supabase/migrations/20260822170000_repair_runtime_read_and_scan_alert_authority.sql");
@@ -57,30 +56,14 @@ function extractFunction(name) {
 }
 
 const needed = [
-  "resolveRestroomRebalanceScheduler",
   "buildDate",
   "normalizeLoose",
   "normalizePossibleDate",
   "timeToMinutes",
-  "getMemphisClockParts",
-  "isRestroomRebalanceDue",
-  "isProtectedRestroomSource",
-  "sqlQuote",
-  "normalizeIdList",
-  "normalizeTextList",
-  "normalizeRouteFitRows",
-  "getRouteFitForRestroomMove",
-  "canUseRouteFitForRestroomMove",
-  "restroomMoveRouteScore",
-  "normalizeRestroomRebalanceRow",
-  "isRestroomRebalanceRosterEligible",
+  "isProtectedAssignmentSource",
   "loadSpread",
   "canRosterEmployeeCoverAssignment",
-  "canEmployeeReceiveRestroomAssignment",
-  "buildRestroomRebalancePlan",
   "buildCoverAllRebalancePlan",
-  "normalizeRestroomRebalanceCompletionRow",
-  "buildRestroomRebalanceCompletionSelectSql",
   "summarizeAssignmentDiff",
   "summarizeWeekWindow",
   "buildWeekSummaryText",
@@ -92,14 +75,6 @@ const needed = [
 ];
 
 const context = {
-  RESTROOM_REBALANCE_TIME: "09:45:00",
-  RESTROOM_REBALANCE_SOURCE: "restroom_rebalance_0945",
-  RESTROOM_REBALANCE_TZ: "America/Chicago",
-  RESTROOM_REBALANCE_EXCLUDED_EMPLOYEES: ["EMP002"],
-  RESTROOM_REBALANCE_EXCLUDED_NAMES: ["michael mcwright"],
-  RESTROOM_REBALANCE_MAX_WALK_MINUTES: 12,
-  RESTROOM_REBALANCE_SEVERE_SPREAD: 4,
-  RESTROOM_REBALANCE_FLEX_HELPER_WALK_MINUTES: 6,
   MONTH_LOOKUP: {
     january: 1, jan: 1,
     february: 2, feb: 2,
@@ -120,39 +95,9 @@ for (const name of needed) {
   vm.runInContext(extractFunction(name), context, { filename: scheduleApiPath });
 }
 
-assert.deepEqual(
-  structuredClone(context.resolveRestroomRebalanceScheduler({ RENDER: "true", NODE_ENV: "production", IS_PULL_REQUEST: "false" })),
-  { enabled: false, sweep_ms: 0, owner: "static_weekly_authority", source: "static_weekly_authority" },
-  "the deployed Render service must not compete with published static-weekly authority",
-);
-assert.deepEqual(
-  structuredClone(context.resolveRestroomRebalanceScheduler({ RENDER: "true", NODE_ENV: "production", IS_PULL_REQUEST: "true" })),
-  { enabled: false, sweep_ms: 0, owner: "static_weekly_authority", source: "static_weekly_authority" },
-  "Render pull-request runtimes must never become production scheduler writers",
-);
-assert.deepEqual(
-  structuredClone(context.resolveRestroomRebalanceScheduler({ NODE_ENV: "production" })),
-  { enabled: false, sweep_ms: 0, owner: "static_weekly_authority", source: "static_weekly_authority" },
-  "local runtimes must remain non-owning by default even when NODE_ENV is production",
-);
-assert.deepEqual(
-  structuredClone(context.resolveRestroomRebalanceScheduler({ NODE_ENV: "production", RESTROOM_REBALANCE_SWEEP_MS: "60000" })),
-  { enabled: false, sweep_ms: 0, owner: "static_weekly_authority", source: "legacy_background_writer_retired" },
-  "a positive override must not resurrect the retired automatic writer",
-);
-assert.deepEqual(
-  structuredClone(context.resolveRestroomRebalanceScheduler({ RENDER: "true", NODE_ENV: "production", RESTROOM_REBALANCE_SWEEP_MS: "0" })),
-  { enabled: false, sweep_ms: 0, owner: "static_weekly_authority", source: "static_weekly_authority" },
-  "an explicit zero must retain static-weekly ownership",
-);
-assert.deepEqual(
-  structuredClone(context.resolveRestroomRebalanceScheduler({ RENDER: "true", NODE_ENV: "production", RESTROOM_REBALANCE_SWEEP_MS: "60000ms" })),
-  { enabled: false, sweep_ms: 0, owner: "static_weekly_authority", source: "static_weekly_authority" },
-  "an invalid override must fail closed instead of silently enabling a writer",
-);
-assert.doesNotMatch(source, /maybeAutoRestroomRebalance|setInterval\([\s\S]{0,300}restroomRebalance/,
-  "the retired 09:45 background writer must not remain in the process runtime");
-assert.match(source, /scheduler:\s*restroomRebalanceScheduler/, "the protected status route must expose scheduler ownership");
+assert.doesNotMatch(source, /restroom[_-]?rebalance|rebalanceRestroom|restroomBalance|09:45/i,
+  "no clock-based reassignment handler, option or caller");
+assert.equal((source.match(/await applyLunchCoverage\(/g)||[]).length,6);
 assert.doesNotMatch(source, /explicit_runtime/, "automatic scheduler ownership must have no non-Render runtime mode");
 assert.match(runtimeAuthorityCorrection, /grant execute on function public\.get_setting_int\(text, integer\)[\s\S]*to custodial_application_reader/i,
   "the restricted reader must receive the pure helper required by service-date reads");
@@ -217,12 +162,6 @@ assert.equal(context.normalizePossibleDate("14 May 2026"), "2026-05-14");
 assert.equal(context.normalizePossibleDate("05/14/2026"), "2026-05-14");
 
 assert.equal(context.timeToMinutes("09:45:00"), 585);
-assert.equal(context.isRestroomRebalanceDue(new Date("2026-06-02T14:44:00Z")), false, "9:44am Central is before the rebalance");
-assert.equal(context.isRestroomRebalanceDue(new Date("2026-06-02T14:45:00Z")), true, "9:45am Central is due");
-assert.equal(context.isRestroomRebalanceRosterEligible({ shift_start: "05:00:00", shift_end: "14:00:00", employee_code: "EMP007" }), true);
-assert.equal(context.isRestroomRebalanceRosterEligible({ shift_start: "15:00:00", shift_end: "23:59:59", employee_code: "EMP002" }), false, "afternoon call coverage must not receive normal 9:45 restroom ownership");
-assert.equal(context.isRestroomRebalanceRosterEligible({ shift_start: "05:00:00", shift_end: "15:00:00", employee_code: "EMP002", employee_name: "Michael McWright" }), false, "Michael must stay out of normal 9:45 restroom balancing even if a roster row overlaps 9:45");
-assert.equal(context.isRestroomRebalanceRosterEligible({ shift_start: "10:00:00", shift_end: "18:00:00", employee_code: "EMP010" }), false, "employees not working at 9:45 are not active rebalance owners");
 
 const staticRestoreSqlStart = source.indexOf("async function restoreStaticOwnersForDate");
 const staticRestoreSqlEnd = source.indexOf("function addDaysToIsoDate", staticRestoreSqlStart);
@@ -235,36 +174,6 @@ assert.match(boundedStaticRestore, /where dsa\.service_date=v_date and dwr\.shif
 assert.doesNotMatch(dwrJoinBlock, /on[\s\S]*?dsa\./, "Postgres UPDATE target alias dsa must not be referenced inside FROM JOIN ON clauses");
 assert.match(boundedStaticRestore, /ct\.coverage_start=dsa\.coverage_start/, "static owner restore must only touch unsplit original template rows");
 assert.match(boundedStaticRestore, /not\s+public\.sch_is_employee_location_group_restricted\(ct\.assigned_employee_id,ct\.location_group_id,/i, "static owner restore must not restore restricted employee/location pairings such as Kathy east of Tropical Birds");
-
-const restroomAssignmentSqlStart = source.indexOf("async function listRestroomAssignmentsForRebalance");
-const restroomAssignmentSqlEnd = source.indexOf("async function rebalanceRestroomAssignments", restroomAssignmentSqlStart);
-const restroomAssignmentSql = source.slice(restroomAssignmentSqlStart, restroomAssignmentSqlEnd);
-assert.match(restroomAssignmentSql, /restricted_employee_ids/, "restroom rebalance assignment query must expose restricted_employee_ids");
-assert.match(restroomAssignmentSql, /sch_is_employee_location_group_restricted/, "restroom rebalance assignment query must use the DB restriction function");
-assert.match(restroomAssignmentSql, /dsa\.location_group_id/, "restroom rebalance assignment query must carry location_group_id");
-assert.match(restroomAssignmentSql, /coalesce\(dsa\.coverage_purpose, ''\) <> 'lunch_coverage'/, "restroom rebalance assignment query must continue excluding lunch coverage");
-
-const restroomUpdateSqlStart = source.indexOf("async function rebalanceRestroomAssignments");
-const restroomUpdateSqlEnd = source.indexOf("async function applyLunchCoverageAfterRestroomRebalance", restroomUpdateSqlStart);
-const restroomUpdateSql = source.slice(restroomUpdateSqlStart, restroomUpdateSqlEnd);
-assert.match(source, /RESTROOM_REBALANCE_IMPLEMENTATION_MODE\s*=\s*"dynamic_route_fit_load_balancing"/, "runtime must identify the active route-fit/load balancing implementation honestly");
-assert.doesNotMatch(restroomUpdateSql, /static_pdf_templates_control_0945_phase/, "runtime must not return before the tested rebalance planner executes");
-assert.match(restroomUpdateSql, /const activeRoster = await listActiveRosterForRestroomRebalance/, "runtime must load the active roster before planning");
-assert.match(restroomUpdateSql, /const plan = buildRestroomRebalancePlan\(assignments, activeRoster, routeFitRows\)/, "runtime must execute the tested route-fit/load planner");
-assert.match(restroomUpdateSql, /runCommand\("restroom_rebalance_0945"/, "runtime must call the one bounded rebalance command");
-const boundedRestroomCommand = boundedScheduleMigration.match(/elsif v_command = 'restroom_rebalance_0945' then[\s\S]*?return v_rows;/)?.[0] || "";
-assert.match(boundedRestroomCommand, /pg_advisory_xact_lock\(hashtextextended/, "concurrent cron/manual rebalances must serialize in PostgreSQL");
-assert.match(boundedRestroomCommand, /not\s+public\.sch_is_employee_location_group_restricted/i, "restroom rebalance write must have a DB-side restriction guard");
-assert.match(boundedRestroomCommand, /dsa\.service_date=v_date/, "restroom rebalance write must be scoped to the requested service date");
-assert.match(boundedRestroomCommand, /dsa\.status='ASSIGNED'/, "restroom rebalance write must only update currently assigned rows");
-assert.match(boundedRestroomCommand, /dsa\.owner_type='EMPLOYEE'/, "restroom rebalance write must only update employee-owned rows");
-assert.match(boundedRestroomCommand, /dsa\.assigned_employee_id=\(v_item->>'from_employee_id'\)::uuid/, "restroom rebalance write must not overwrite a row whose owner changed after planning");
-assert.match(boundedRestroomCommand, /coalesce\(dsa\.coverage_purpose,''\)<>'lunch_coverage'/, "restroom rebalance write must not touch lunch rows");
-assert.match(boundedRestroomCommand, /coalesce\(dsa\.source_type,''\) not ilike '%manual%'/, "restroom rebalance write must not touch manual source rows");
-assert.match(boundedRestroomCommand, /coalesce\(dsa\.source_type,''\) not ilike '%override%'/, "restroom rebalance write must not touch override source rows");
-assert.match(boundedRestroomCommand, /coalesce\(dsa\.source_type,''\) not ilike '%manager%'/, "restroom rebalance write must not touch manager source rows");
-assert.match(boundedRestroomCommand, /r\.shift_start<=dsa\.coverage_start/, "restroom rebalance write must verify receiver shift covers row start");
-assert.match(boundedRestroomCommand, /r\.shift_end>=dsa\.coverage_end/, "restroom rebalance write must verify receiver shift covers row end");
 
 assert.equal(fs.existsSync(openOwnerContractSqlPath), true, "open-owner SQL contract probe must exist");
 const openOwnerContractSql = fs.readFileSync(openOwnerContractSqlPath, "utf8");
@@ -375,70 +284,6 @@ assert.match(manualAbsencePublishSource, /publishCoverAllSlotsForDate\(serviceDa
 assert.match(manualAbsencePublishSource, /coverallPlan = await applyCoverAllPlan\(serviceDate, coverallPlan\);[\s\S]*coverallBalanceResult[\s\S]*await rebalanceCoverAllAssignments\(serviceDate\)/, "manual absence publish must run final CoverAll rebalance after applying second-and-later absence CoverAll workload");
 assert.match(manualAbsencePublishSource, /coverall_balance_result: coverallBalanceResult/, "manual absence publish response must expose the final CoverAll rebalance proof");
 
-const activeRoster = [
-  { employee_id: "employee-a", employee_name: "Alex", shift_start: "05:00:00", shift_end: "15:00:00" },
-  { employee_id: "employee-b", employee_name: "Blair", shift_start: "05:00:00", shift_end: "15:00:00" },
-  { employee_id: "employee-c", employee_name: "Casey", shift_start: "05:00:00", shift_end: "15:00:00" },
-];
-const restroomPlan = context.buildRestroomRebalancePlan([
-  { assignment_id: "restroom-1", assigned_employee_id: "employee-a", assigned_employee_name: "Alex", group_name: "North Restroom", coverage_start: "09:45:00", coverage_end: "15:00:00", load_points: 1, source_type: "coverage_template" },
-  { assignment_id: "restroom-2", assigned_employee_id: "employee-a", assigned_employee_name: "Alex", group_name: "South Restroom", coverage_start: "09:45:00", coverage_end: "15:00:00", load_points: 1, source_type: "coverage_template" },
-  { assignment_id: "restroom-3", assigned_employee_id: "employee-a", assigned_employee_name: "Alex", group_name: "East Restroom", coverage_start: "09:45:00", coverage_end: "15:00:00", load_points: 1, source_type: "coverage_template" },
-], activeRoster);
-assert.equal(restroomPlan.applied, true);
-assert.equal(restroomPlan.moved_count, 2);
-assert.deepEqual(Object.values(restroomPlan.loads).sort((a, b) => a - b), [1, 1, 1]);
-
-const balancedRestroomPlan = context.buildRestroomRebalancePlan([
-  { assignment_id: "restroom-1", assigned_employee_id: "employee-a", group_name: "North Restroom", coverage_start: "09:45:00", coverage_end: "15:00:00", load_points: 1, source_type: "coverage_template" },
-  { assignment_id: "restroom-2", assigned_employee_id: "employee-b", group_name: "South Restroom", coverage_start: "09:45:00", coverage_end: "15:00:00", load_points: 1, source_type: "coverage_template" },
-  { assignment_id: "restroom-3", assigned_employee_id: "employee-c", group_name: "East Restroom", coverage_start: "09:45:00", coverage_end: "15:00:00", load_points: 1, source_type: "coverage_template" },
-], activeRoster);
-assert.equal(balancedRestroomPlan.applied, false);
-assert.equal(balancedRestroomPlan.reason, "already_balanced");
-
-const protectedRestroomPlan = context.buildRestroomRebalancePlan([
-  { assignment_id: "restroom-1", assigned_employee_id: "employee-a", group_name: "North Restroom", coverage_start: "09:45:00", coverage_end: "15:00:00", load_points: 1, source_type: "manager_override" },
-  { assignment_id: "restroom-2", assigned_employee_id: "employee-a", group_name: "South Restroom", coverage_start: "09:45:00", coverage_end: "15:00:00", load_points: 1, source_type: "manager_override" },
-], activeRoster);
-assert.equal(protectedRestroomPlan.applied, false);
-assert.equal(protectedRestroomPlan.reason, "no_safe_restroom_moves");
-
-const shiftWindowRestroomPlan = context.buildRestroomRebalancePlan([
-  { assignment_id: "restroom-1", assigned_employee_id: "employee-a", assigned_employee_name: "Alex", group_name: "North Restroom", coverage_start: "09:45:00", coverage_end: "15:00:00", load_points: 1, source_type: "coverage_template" },
-  { assignment_id: "restroom-2", assigned_employee_id: "employee-a", assigned_employee_name: "Alex", group_name: "South Restroom", coverage_start: "09:45:00", coverage_end: "15:00:00", load_points: 1, source_type: "coverage_template" },
-], [
-  { employee_id: "employee-a", employee_name: "Alex", shift_start: "05:00:00", shift_end: "15:00:00" },
-  { employee_id: "tammy", employee_name: "Tammy", shift_start: "05:00:00", shift_end: "14:00:00" },
-  { employee_id: "casey", employee_name: "Casey", shift_start: "05:00:00", shift_end: "15:00:00" },
-]);
-assert.equal(shiftWindowRestroomPlan.applied, true);
-assert.equal(shiftWindowRestroomPlan.moves.length, 1);
-assert.equal(shiftWindowRestroomPlan.moves[0].to_employee_id, "casey", "restroom rebalance must not move 3pm coverage to a 2pm employee");
-
-const normalizedRestrictedRestroomRow = context.normalizeRestroomRebalanceRow({
-  assignment_id: "restricted-normalize",
-  assigned_employee_id: "employee-a",
-  group_name: "China",
-  coverage_start: "09:45:00",
-  coverage_end: "12:00:00",
-  restricted_employee_ids: '["kathy", "casey"]',
-});
-assert.deepEqual(Array.from(normalizedRestrictedRestroomRow.restricted_employee_ids), ["kathy", "casey"], "restroom rebalance rows must preserve restricted receiver metadata");
-
-const restrictedReceiverRestroomPlan = context.buildRestroomRebalancePlan([
-  { assignment_id: "restricted-1", assigned_employee_id: "donor", assigned_employee_name: "Donor", group_name: "China", group_code: "CHINA", coverage_start: "09:45:00", coverage_end: "12:00:00", load_points: 1, source_type: "coverage_template", restricted_employee_ids: ["kathy"] },
-  { assignment_id: "restricted-2", assigned_employee_id: "donor", assigned_employee_name: "Donor", group_name: "Event Center", group_code: "EVENT_CENTER", coverage_start: "09:45:00", coverage_end: "12:00:00", load_points: 1, source_type: "coverage_template", restricted_employee_ids: ["kathy"] },
-  { assignment_id: "restricted-3", assigned_employee_id: "donor", assigned_employee_name: "Donor", group_name: "West Admin", group_code: "WEST_ADMIN", coverage_start: "09:45:00", coverage_end: "12:00:00", load_points: 1, source_type: "coverage_template", restricted_employee_ids: ["kathy"] },
-], [
-  { employee_id: "donor", employee_name: "Donor", shift_start: "05:00:00", shift_end: "15:00:00" },
-  { employee_id: "kathy", employee_name: "Kathy Phelps", shift_start: "05:00:00", shift_end: "15:00:00" },
-  { employee_id: "alternate", employee_name: "Alternate", shift_start: "05:00:00", shift_end: "15:00:00" },
-]);
-assert.equal(restrictedReceiverRestroomPlan.applied, true);
-assert.equal(restrictedReceiverRestroomPlan.moves.some((move) => move.to_employee_id === "kathy"), false, "restroom rebalance must not move a row to a restricted receiver");
-assert.equal(restrictedReceiverRestroomPlan.moves[0]?.to_employee_id, "alternate", "restroom rebalance should use the unrestricted alternate when one is available");
-
 const coverAllPlan = context.buildCoverAllRebalancePlan([
   { assignment_id: "early-west", assigned_employee_id: "employee-a", assigned_employee_name: "Alex", group_name: "West Entry", coverage_start: "08:00:00", coverage_end: "09:45:00", load_points: 4, source_type: "coverage_template" },
   { assignment_id: "mid-primate", assigned_employee_id: "employee-a", assigned_employee_name: "Alex", group_name: "Primate", coverage_start: "10:00:00", coverage_end: "12:00:00", load_points: 4, source_type: "coverage_template" },
@@ -457,7 +302,7 @@ assert.equal(coverAllPlan.initial_loads["coverall-1"], 0);
 assert.equal(coverAllPlan.moves.length, 2, "coverall rebalance should distribute work across added CoverAll helpers");
 assert.deepEqual(Object.values(coverAllPlan.loads).sort((a, b) => a - b), [4, 4, 4, 6]);
 
-const pre0945CoverAllPlan = context.buildCoverAllRebalancePlan([
+const earlyCoverAllPlan = context.buildCoverAllRebalancePlan([
   { assignment_id: "early-west", assigned_employee_id: "employee-a", assigned_employee_name: "Alex", group_name: "West Entry", coverage_start: "08:00:00", coverage_end: "09:45:00", load_points: 4, source_type: "coverage_template" },
   { assignment_id: "late-route", assigned_employee_id: "employee-a", assigned_employee_name: "Alex", group_name: "South Route", coverage_start: "12:00:00", coverage_end: "15:00:00", load_points: 6, source_type: "coverage_template" },
   { assignment_id: "late-east", assigned_employee_id: "employee-b", assigned_employee_name: "Blair", group_name: "East End", coverage_start: "12:00:00", coverage_end: "15:00:00", load_points: 4, source_type: "coverage_template" },
@@ -466,9 +311,9 @@ const pre0945CoverAllPlan = context.buildCoverAllRebalancePlan([
   { employee_id: "employee-b", employee_name: "Blair", shift_start: "05:00:00", shift_end: "15:00:00" },
   { employee_id: "coverall-early", employee_name: "CoverAll Early", employee_code: "COVERALL_01", shift_start: "08:00:00", shift_end: "10:00:00" },
 ], ["coverall-early"]);
-assert.equal(pre0945CoverAllPlan.applied, true);
-assert.equal(pre0945CoverAllPlan.moves.length, 1);
-assert.equal(pre0945CoverAllPlan.moves[0].assignment_id, "early-west", "coverall rebalance must consider pre-09:45 non-restroom work when it fits the added helper's shift");
+assert.equal(earlyCoverAllPlan.applied, true);
+assert.equal(earlyCoverAllPlan.moves.length, 1);
+assert.equal(earlyCoverAllPlan.moves[0].assignment_id, "early-west", "coverall rebalance must consider early non-restroom work when it fits the added helper's shift");
 
 const protectedCoverAllPlan = context.buildCoverAllRebalancePlan([
   { assignment_id: "manager-fixed", assigned_employee_id: "employee-a", assigned_employee_name: "Alex", group_name: "VIP Route", coverage_start: "09:00:00", coverage_end: "11:00:00", load_points: 8, source_type: "manager_override" },
@@ -482,22 +327,6 @@ const protectedCoverAllPlan = context.buildCoverAllRebalancePlan([
 assert.equal(protectedCoverAllPlan.applied, true);
 assert.equal(protectedCoverAllPlan.moves.length, 1);
 assert.equal(protectedCoverAllPlan.moves[0].assignment_id, "regular", "coverall rebalance must preserve manager/manual override assignments");
-
-assert.equal(context.normalizeRestroomRebalanceCompletionRow({ status: "completed" })?.completed, true);
-assert.equal(context.normalizeRestroomRebalanceCompletionRow({ status: "failed" })?.completed, false);
-assert.equal(context.normalizeRestroomRebalanceCompletionRow(null), null);
-const completionSelectSql = context.buildRestroomRebalanceCompletionSelectSql("2026-06-02");
-assert.match(completionSelectSql, /schedule_automation_runs/);
-assert.match(completionSelectSql, /restroom_rebalance_0945/);
-assert.match(completionSelectSql, /2026-06-02/);
-const boundedCompletionCommand = boundedScheduleMigration.match(/elsif v_command = 'restroom_rebalance_completion' then[\s\S]*?return jsonb_build_object\('ok',true\);/)?.[0] || "";
-assert.match(boundedCompletionCommand, /on conflict\(automation_key,service_date\)/, "the bounded completion command must retain idempotent upsert behavior");
-assert.match(boundedCompletionCommand, /restroom_rebalance_0945/);
-assert.match(
-  fs.readFileSync(productionBaselinePath, "utf8"),
-  /create table "public"\."schedule_automation_runs"/i,
-  "authoritative migrations must preprovision schedule_automation_runs",
-);
 
 const weekSummary = context.summarizeWeekWindow([
   { service_date: "2026-05-14", ready: true, assignment_count: 10, roster_count: 11 },

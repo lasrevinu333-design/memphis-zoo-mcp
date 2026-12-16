@@ -12,18 +12,18 @@ const rows = [
 
 const consolidated = consolidateScheduleItems(rows);
 assert.equal(consolidated.sections.length, 3);
-assert.deepEqual(consolidated.sections.map((section) => section.key), ['morning', 'rebalance', 'lunch']);
-assert.equal(consolidated.items.filter((item) => item.name === 'Aquarium').length, 2, 'Aquarium should appear once in morning and once in rebalance, not once per raw segment');
-const rebalanceAquarium = consolidated.items.find((item) => item.name === 'Aquarium' && item.section_key === 'rebalance');
-assert.ok(rebalanceAquarium);
-assert.equal(rebalanceAquarium.source_rows, 3);
-assert.equal(rebalanceAquarium.time_ranges.length, 1, 'Overlapping lunch-split rows must collapse into one display window');
-assert.equal(rebalanceAquarium.time_label, '09:45 AM – 03:00 PM');
-assert.equal(rebalanceAquarium.is_current, true);
-assert.deepEqual(rebalanceAquarium.included_locations, ['Aquarium']);
+assert.deepEqual(consolidated.sections.map((section) => section.key), ['morning', 'assigned', 'lunch']);
+assert.equal(consolidated.items.filter((item) => item.name === 'Aquarium').length, 2, 'Aquarium should appear once in morning and once in assigned, not once per raw segment');
+const assignedAquarium = consolidated.items.find((item) => item.name === 'Aquarium' && item.section_key === 'assigned');
+assert.ok(assignedAquarium);
+assert.equal(assignedAquarium.source_rows, 3);
+assert.equal(assignedAquarium.time_ranges.length, 1, 'Overlapping lunch-split rows must collapse into one display window');
+assert.equal(assignedAquarium.time_label, '09:45 AM – 03:00 PM');
+assert.equal(assignedAquarium.is_current, true);
+assert.deepEqual(assignedAquarium.included_locations, ['Aquarium']);
 
 const areas = summarizeScheduleAreas(rows);
-assert.equal(areas.find((section) => section.key === 'rebalance').items.length, 1);
+assert.equal(areas.find((section) => section.key === 'assigned').items.length, 1);
 
 const workStatus = summarizeEmployeeWorkStatus({
   ok: true,
@@ -36,7 +36,7 @@ const workStatus = summarizeEmployeeWorkStatus({
 });
 assert.equal((workStatus.match(/Aquarium/g) || []).length, 2, 'Memphis work-status answer should list a location once per meaningful schedule phase');
 assert.match(workStatus, /Morning Assigned Areas/);
-assert.match(workStatus, /Restroom Rebalance Schedule/);
+assert.match(workStatus, /Assigned Areas/);
 
 for(const [start,end,label] of [['12:00','12:30','12:00 PM – 12:30 PM'],['12:00','13:30','12:00 PM – 01:30 PM']]){
   const input=[{location_group_id:'actual-lunch',group_name:'Accepted actual window',coverage_purpose:'lunch_coverage',coverage_start:start,coverage_end:end,is_current:true}],before=JSON.stringify(input);
@@ -51,3 +51,14 @@ assert.equal(unknownView.items[0].time_label,'');assert.equal(unknownView.items[
 console.log('ACTUAL_LUNCH_DISPLAY_WINDOW_CASES_PASS');
 console.log('SCHEDULE_DISPLAY_TESTS_PASS');
 await import('./schedule-display-order-tests.mjs');
+
+for (const start of ['05:00','09:44','09:45','09:46','13:00']) {
+  const {items,sections}=consolidateScheduleItems([{...rows[1],coverage_start:start,coverage_end:'15:00'}]);
+  assert.deepEqual(sections.map(s=>s.key),['assigned']);
+  assert.equal(items[0].creates_deep_clean,false);
+  assert.equal(items[0].coverage_purpose,'area_owner');
+}
+const whole=consolidateScheduleItems([{...rows[1],coverage_start:'05:00',coverage_end:'09:45'},
+  {...rows[1],coverage_start:'09:45',coverage_end:'14:00'}]);
+assert.equal(whole.items.length,1);
+assert.equal(whole.items[0].time_label,'05:00 AM – 02:00 PM');

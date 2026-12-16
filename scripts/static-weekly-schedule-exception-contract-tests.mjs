@@ -24,7 +24,6 @@ const commands = new Map([
   ["shift_override", base("shift_override", { slotId: "slot-a", status: "working", shift: { start: "07:00", end: "16:00" } })],
   ["cover_all", base("cover_all", { availability })],
   ["lunch", base("lunch", { slotId: "slot-a" }, { start: "12:00", end: "12:30" })],
-  ["nine_forty_five_rebalance", base("nine_forty_five_rebalance", { locks: [{ workId: "work-a", slotId: "slot-a" }] })],
   ["event_impact", base("event_impact", { removeWorkIds: ["work-a"], patchWork: [], addWork: [] })],
   ["manager_correction", base("manager_correction", { locks: [{ workId: "work-a", slotId: "slot-a" }] })],
   ["reverse", { ...base("reverse", { reversesExceptionId: "exception-pto" }), reversesExceptionId: "exception-pto" }],
@@ -64,7 +63,8 @@ for (const type of ["cover_all", "shift_override"]) {
     assert.throws(() => assertExceptionCommand(invalid), /time|window|local day/i, `${type} rejects ${label}`);
   }
 }
-for (const type of ["nine_forty_five_rebalance", "manager_correction"]) {
+assert.throws(()=>assertExceptionCommand(base("nine_forty_five_rebalance", {locks:[{workId:"work-a",slotId:"slot-a"}]})));
+for (const type of ["manager_correction"]) {
   attack(type, (command) => { command.payload.locks = []; });
   attack(type, (command) => { command.payload.locks = [{ workId: "work-a", slotId: "slot-a" }, { workId: "work-a", slotId: "slot-b" }]; });
 }

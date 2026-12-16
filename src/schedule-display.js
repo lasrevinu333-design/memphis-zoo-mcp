@@ -2,15 +2,13 @@ import {compareScheduleDisplayItems} from './schedule-display-order.js';
 
 const SECTION_DEFINITIONS = Object.freeze({
   morning: { order: 10, title: "Morning Assigned Areas" },
-  rebalance: { order: 20, title: "Restroom Rebalance Schedule" },
+  assigned: { order: 20, title: "Assigned Areas" },
   response: { order: 25, title: "Respond to Issues Only" },
   lunch: { order: 30, title: "Lunch Coverage" },
   late: { order: 40, title: "Afternoon Call Coverage" },
   reminder: { order: 50, title: "Reminder Only" },
   special: { order: 60, title: "Special Coverage" },
 });
-
-const REBALANCE_START_MINUTES = 9 * 60 + 45;
 
 function normalizedText(value) {
   return String(value == null ? "" : value).trim();
@@ -83,10 +81,9 @@ export function scheduleSectionKey(item = {}) {
   if (purpose === "deep clean" || purpose === "deep_clean") return "morning";
 
   const start = parseScheduleTimeMinutes(item.coverage_start || item.start_time);
-  if (start != null && start < REBALANCE_START_MINUTES) return "morning";
 
   if (["area owner", "area_owner", "restroom upkeep", "restroom_upkeep"].includes(purpose) || start != null) {
-    return "rebalance";
+    return "assigned";
   }
   return "special";
 }

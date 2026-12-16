@@ -66,6 +66,8 @@ export async function deliverNativeScheduleJob({db,pushRuntime,job}){
  const {expected,token,sourceCandidate}=target;
  if(expected.credential_id!==job.payload_json.credential_id||expected.employee_id!==job.payload_json.employee_id
   ||expected.device_id!==job.payload_json.device_identifier||expected.assignment_epoch!==job.payload_json.assignment_epoch)invalid();
+ // Read back historical attempts above, but never start an obsolete job.
+ if(scheduleVersion(sourceCandidate.schema,'content-candidate')!==2)throw failure('native_schedule_source_retired',true);
  const permit=await prepareNativeScheduleAttempt({db,jobId,leaseToken,sourceReservationId,expected,sourceCandidate});
  if(permit.dispatch_authorized!==true){
   if(permit.reason==='NATIVE_RELEASE_UNQUALIFIED')throw failure('native_schedule_delivery_unqualified');

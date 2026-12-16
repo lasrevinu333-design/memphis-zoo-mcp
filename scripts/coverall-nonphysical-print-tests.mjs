@@ -50,10 +50,10 @@ await check('nonphysical duties retain empty physical lists and exact accepted m
  assert.equal(sha(JSON.stringify(original)),before);
 });
 await check('09:45 routing-duty ownership change is retained',()=>{
- assert.equal(document.show0945,true);
+ assert.equal(Object.hasOwn(document,'show0945'),false);
  assert.equal(contractor.periods.find(period=>period.start==='09:45').areas[0].areaId,areaB);
  const same=fixture();same.snapshot.latest_projection.assignments=[row('one',areaA,capacity,'07:00','09:45'),row('two',areaA,capacity,'09:45','15:00')];same.lunch.loans=[];same.lunch.responsibilities=[];
- const continuous=createCoverAllPrintDocument(same);assert.equal(continuous.show0945,false);assert.equal(continuous.contractors[0].periods.length,1);
+ const continuous=createCoverAllPrintDocument(same);assert.equal(Object.hasOwn(continuous,'show0945'),false);assert.equal(continuous.contractors[0].periods.length,1);
 });
 await check('full-hour own lunch removes duty and borrowed reminder keeps both meanings',()=>{
  assert.deepEqual(contractor.lunch,{start:'12:00',end:'13:00'});

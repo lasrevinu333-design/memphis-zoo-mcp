@@ -33,31 +33,6 @@ const PTO_GEMINI_MAX_OUTPUT_TOKENS = Math.max(256, Number.parseInt(String(proces
 const CANONICAL_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const SHA256_HEX = /^[0-9a-f]{64}$/;
 
-const RESTROOM_REBALANCE_TIME = String(process.env.RESTROOM_REBALANCE_TIME || "09:45:00").trim() || "09:45:00";
-const RESTROOM_REBALANCE_IMPLEMENTATION_MODE = "dynamic_route_fit_load_balancing";
-const RESTROOM_REBALANCE_SOURCE = "restroom_rebalance_0945";
-const RESTROOM_REBALANCE_NOTE = "9:45 restroom rebalance: moved only as needed to spread restroom load evenly while staying near the current route.";
-const RESTROOM_REBALANCE_TZ = "America/Chicago";
-const RESTROOM_REBALANCE_MAX_WALK_MINUTES = Math.max(4, Number.parseInt(String(process.env.RESTROOM_REBALANCE_MAX_WALK_MINUTES || "12"), 10) || 12);
-const RESTROOM_REBALANCE_SEVERE_SPREAD = Math.max(2, Number.parseInt(String(process.env.RESTROOM_REBALANCE_SEVERE_SPREAD || "4"), 10) || 4);
-const RESTROOM_REBALANCE_FLEX_HELPER_WALK_MINUTES = Math.max(1, Number.parseInt(String(process.env.RESTROOM_REBALANCE_FLEX_HELPER_WALK_MINUTES || "6"), 10) || 6);
-
-export function resolveRestroomRebalanceScheduler(env = process.env) {
-  const configuredValue = String(env.RESTROOM_REBALANCE_SWEEP_MS ?? "").trim();
-  const requestedSweepMs = /^\d+$/.test(configuredValue)
-    ? Number.parseInt(configuredValue, 10)
-    : 0;
-
-  return {
-    enabled: false,
-    sweep_ms: 0,
-    owner: "static_weekly_authority",
-    source: requestedSweepMs > 0
-      ? "legacy_background_writer_retired"
-      : "static_weekly_authority",
-  };
-}
-
 function timeToMinutes(value) {
   const match = String(value || "").match(/^(\d{1,2}):(\d{2})(?::\d{2})?$/);
   if (!match) return null;
@@ -67,222 +42,8 @@ function timeToMinutes(value) {
   return (hours % 24) * 60 + minutes;
 }
 
-const RESTROOM_REBALANCE_EXCLUDED_EMPLOYEES = String(process.env.RESTROOM_REBALANCE_EXCLUDED_EMPLOYEE_CODES || "")
-  .split(",").map((s) => s.trim().toUpperCase()).filter(Boolean);
-const RESTROOM_REBALANCE_EXCLUDED_NAMES = String(process.env.RESTROOM_REBALANCE_EXCLUDED_EMPLOYEE_NAMES || "")
-  .split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
-
-function isRestroomRebalanceRosterEligible(row) {
-  const employeeCode = String(row?.employee_code || "").trim().toUpperCase();
-  const employeeName = String(row?.employee_name || row?.display_name || "").trim().toLowerCase();
-  if (RESTROOM_REBALANCE_EXCLUDED_EMPLOYEES.includes(employeeCode) || RESTROOM_REBALANCE_EXCLUDED_NAMES.includes(employeeName)) return false;
-  const start = timeToMinutes(row?.shift_start);
-  const end = timeToMinutes(row?.shift_end);
-  const rebalance = timeToMinutes(RESTROOM_REBALANCE_TIME);
-  if (start == null || end == null || rebalance == null) return false;
-  return start <= rebalance && end > rebalance;
-}
-
-function getMemphisClockParts(now = new Date()) {
-  const formatter = new Intl.DateTimeFormat("en-US", {
-    timeZone: RESTROOM_REBALANCE_TZ,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-    hour12: false,
-  });
-  const parts = Object.fromEntries(formatter.formatToParts(now).map((part) => [part.type, part.value]));
-  const hour = Number.parseInt(parts.hour || "0", 10) % 24;
-  const minute = Number.parseInt(parts.minute || "0", 10);
-  const second = Number.parseInt(parts.second || "0", 10);
-  return {
-    date: `${parts.year}-${parts.month}-${parts.day}`,
-    hour,
-    minute,
-    second,
-    minutes_since_midnight: hour * 60 + minute,
-  };
-}
-
-function isRestroomRebalanceDue(now = new Date()) {
-  const clock = getMemphisClockParts(now);
-  const threshold = timeToMinutes(RESTROOM_REBALANCE_TIME);
-  return threshold != null && clock.minutes_since_midnight >= threshold;
-}
-
-function isProtectedRestroomSource(sourceType = "") {
-  return /manual|override|manager|restroom_rebalance_0945/i.test(String(sourceType || ""));
-}
-
-function sqlQuote(value) {
-  return String(value ?? "").replace(/'/g, "''");
-}
-
-function normalizeRestroomRebalanceCompletionRow(row = {}) {
-  if (!row || typeof row !== "object") return null;
-  const status = String(row.status || "").trim().toLowerCase();
-  if (!status) return null;
-  return {
-    automation_key: String(row.automation_key || RESTROOM_REBALANCE_SOURCE).trim(),
-    service_date: String(row.service_date || "").slice(0, 10),
-    status,
-    completed: status === "completed",
-    result: row.result_json || row.result || null,
-    completed_at: row.completed_at || row.updated_at || null,
-  };
-}
-
-function buildRestroomRebalanceCompletionSelectSql(serviceDate) {
-  return `
-    select automation_key,
-           service_date::text as service_date,
-           status,
-           result_json,
-           updated_at as completed_at
-    from public.schedule_automation_runs
-    where automation_key = '${sqlQuote(RESTROOM_REBALANCE_SOURCE)}'
-      and service_date = '${sqlQuote(serviceDate)}'::date
-      and status = 'completed'
-    limit 1
-  `;
-}
-
-function normalizeIdList(value) {
-  if (Array.isArray(value)) {
-    return Array.from(new Set(value.map((item) => String(item || "").trim()).filter(Boolean)));
-  }
-  if (value == null) return [];
-  const text = String(value || "").trim();
-  if (!text) return [];
-  try {
-    const parsed = JSON.parse(text);
-    if (Array.isArray(parsed)) return normalizeIdList(parsed);
-  } catch (_error) {
-    // Fall through to Postgres text-array parsing.
-  }
-  return Array.from(new Set(text
-    .replace(/[{}\"]/g, "")
-    .split(",")
-    .map((item) => item.trim())
-    .filter(Boolean)));
-}
-
-function normalizeTextList(value) {
-  if (Array.isArray(value)) {
-    return Array.from(new Set(value.map((item) => String(item || "").trim()).filter(Boolean)));
-  }
-  if (value == null) return [];
-  if (typeof value === "object") return normalizeTextList(Object.values(value));
-  const text = String(value || "").trim();
-  if (!text) return [];
-  try {
-    const parsed = JSON.parse(text);
-    if (Array.isArray(parsed)) return normalizeTextList(parsed);
-  } catch (_error) {
-    // Fall through to comma/text-array parsing.
-  }
-  return Array.from(new Set(text
-    .replace(/[{}\"]/g, "")
-    .split(",")
-    .map((item) => item.trim())
-    .filter(Boolean)));
-}
-
-function normalizeRouteFitRows(rows = []) {
-  const map = new Map();
-  for (const row of Array.isArray(rows) ? rows : []) {
-    const employeeId = String(row.employee_id || "").trim();
-    const locationGroupId = String(row.location_group_id || "").trim();
-    if (!employeeId || !locationGroupId) continue;
-    const currentGroupCount = Number(row.current_group_count || 0);
-    const sameZone = row.same_zone === true || String(row.same_zone || "").toLowerCase() === "true";
-    const sameGroup = row.same_group === true || String(row.same_group || "").toLowerCase() === "true";
-    const rawWalk = Number(row.walking_minutes);
-    const walkingMinutes = Number.isFinite(rawWalk)
-      ? rawWalk
-      : (currentGroupCount > 0 ? (sameZone ? 4 : 999) : RESTROOM_REBALANCE_FLEX_HELPER_WALK_MINUTES);
-    map.set(`${employeeId}|${locationGroupId}`, {
-      employee_id: employeeId,
-      location_group_id: locationGroupId,
-      walking_minutes: walkingMinutes,
-      same_zone: sameZone,
-      same_group: sameGroup,
-      route_anchor_zone_code: String(row.route_anchor_zone_code || "").trim(),
-      target_zone_code: String(row.target_zone_code || "").trim(),
-      current_group_count: currentGroupCount,
-      route_context: String(row.route_context || "").trim(),
-    });
-  }
-  return map;
-}
-
-function getRouteFitForRestroomMove(employee = {}, assignment = {}, routeFitMap = new Map()) {
-  const employeeId = String(employee?.employee_id || "").trim();
-  const groupId = String(assignment?.location_group_id || "").trim();
-  const direct = routeFitMap.get(`${employeeId}|${groupId}`);
-  if (direct) return direct;
-
-  const employeeZones = normalizeTextList(employee?.zone_codes);
-  const targetZone = String(assignment?.zone_code || "").trim();
-  const sameZone = Boolean(targetZone && employeeZones.includes(targetZone));
-  const currentGroupCount = Number(employee?.current_group_count || 0);
-  return {
-    employee_id: employeeId,
-    location_group_id: groupId,
-    walking_minutes: currentGroupCount > 0 ? (sameZone ? 4 : 999) : RESTROOM_REBALANCE_FLEX_HELPER_WALK_MINUTES,
-    same_zone: sameZone,
-    same_group: false,
-    route_anchor_zone_code: String(employee?.route_anchor_zone_code || "").trim(),
-    target_zone_code: targetZone,
-    current_group_count: currentGroupCount,
-    route_context: currentGroupCount > 0 ? (sameZone ? "same_zone_fallback" : "far_or_unknown") : "flex_helper_no_current_route",
-  };
-}
-
-function canUseRouteFitForRestroomMove(routeFit = {}, beforeSpread = 0) {
-  const currentGroupCount = Number(routeFit?.current_group_count || 0);
-  if (currentGroupCount <= 0) return true;
-  if (routeFit?.same_group || routeFit?.same_zone) return true;
-  const walkingMinutes = Number(routeFit?.walking_minutes || 999);
-  if (walkingMinutes >= 999) return false;
-  if (walkingMinutes <= RESTROOM_REBALANCE_MAX_WALK_MINUTES) return true;
-  return Number(beforeSpread || 0) >= RESTROOM_REBALANCE_SEVERE_SPREAD
-    && walkingMinutes <= (RESTROOM_REBALANCE_MAX_WALK_MINUTES * 2);
-}
-
-function restroomMoveRouteScore(routeFit = {}) {
-  const walkingMinutes = Number(routeFit?.walking_minutes || 999);
-  const currentGroupCount = Number(routeFit?.current_group_count || 0);
-  if (currentGroupCount <= 0) return RESTROOM_REBALANCE_FLEX_HELPER_WALK_MINUTES + 4;
-  if (routeFit?.same_group) return 0;
-  if (routeFit?.same_zone) return Math.min(walkingMinutes, 4);
-  return walkingMinutes + 12;
-}
-
-function normalizeRestroomRebalanceRow(row = {}) {
-  const assignmentId = String(row.assignment_id || row.id || "").trim();
-  const employeeId = String(row.assigned_employee_id || row.employee_id || "").trim();
-  if (!assignmentId || !employeeId) return null;
-  return {
-    assignment_id: assignmentId,
-    assigned_employee_id: employeeId,
-    assigned_employee_name: String(row.assigned_employee_name || row.employee_name || "").trim(),
-    employee_code: String(row.employee_code || "").trim(),
-    location_group_id: String(row.location_group_id || "").trim(),
-    group_name: String(row.group_name || row.group_code || "Restroom").trim(),
-    group_code: String(row.group_code || "").trim(),
-    zone_code: String(row.zone_code || "").trim(),
-    zone_name: String(row.zone_name || "").trim(),
-    segment_number: Number(row.segment_number || 0),
-    coverage_start: String(row.coverage_start || "").slice(0, 8),
-    coverage_end: String(row.coverage_end || "").slice(0, 8),
-    source_type: String(row.source_type || "").trim(),
-    load_points: Math.max(1, Number(row.load_points || 1)),
-    restricted_employee_ids: normalizeIdList(row.restricted_employee_ids),
-  };
+function isProtectedAssignmentSource(sourceType = "") {
+  return /manual|override|manager/i.test(String(sourceType || ""));
 }
 
 function loadSpread(loadByEmployee) {
@@ -298,185 +59,6 @@ function canRosterEmployeeCoverAssignment(employee = {}, assignment = {}) {
   const coverageEnd = timeToMinutes(assignment.coverage_end);
   if (shiftStart == null || shiftEnd == null || coverageStart == null || coverageEnd == null) return false;
   return shiftStart <= coverageStart && shiftEnd >= coverageEnd;
-}
-
-function canEmployeeReceiveRestroomAssignment(receiverId, donorId, employee = {}, assignment = {}) {
-  const normalizedReceiverId = String(receiverId || "").trim();
-  const normalizedDonorId = String(donorId || "").trim();
-  if (!normalizedReceiverId) return false;
-  if (normalizedReceiverId === normalizedDonorId) return false;
-  if (isProtectedRestroomSource(assignment.source_type)) return false;
-  if (!canRosterEmployeeCoverAssignment(employee, assignment)) return false;
-  const restrictedEmployeeIds = Array.isArray(assignment.restricted_employee_ids)
-    ? assignment.restricted_employee_ids
-    : [];
-  return !restrictedEmployeeIds.includes(normalizedReceiverId);
-}
-
-function buildRestroomRebalancePlan(assignments = [], activeRoster = [], routeFitRows = []) {
-  const routeFitMap = normalizeRouteFitRows(routeFitRows);
-  const employeeMeta = new Map();
-  const loadByEmployee = new Map();
-  for (const row of Array.isArray(activeRoster) ? activeRoster : []) {
-    const employeeId = String(row.employee_id || row.id || "").trim();
-    if (!employeeId) continue;
-    employeeMeta.set(employeeId, {
-      employee_id: employeeId,
-      employee_name: String(row.employee_name || row.display_name || "").trim(),
-      employee_code: String(row.employee_code || "").trim(),
-      shift_start: String(row.shift_start || "").trim(),
-      shift_end: String(row.shift_end || "").trim(),
-      zone_codes: normalizeTextList(row.zone_codes),
-      route_anchor_zone_code: String(row.route_anchor_zone_code || "").trim(),
-      current_group_count: Number(row.current_group_count || 0),
-    });
-    loadByEmployee.set(employeeId, 0);
-  }
-
-  if (!loadByEmployee.size) {
-    return { applied: false, reason: "no_active_employees", moved_count: 0, moves: [] };
-  }
-
-  const activeEmployeeIds = new Set(loadByEmployee.keys());
-  const normalizedAssignments = (Array.isArray(assignments) ? assignments : [])
-    .map((row) => normalizeRestroomRebalanceRow(row))
-    .filter((row) => row && activeEmployeeIds.has(row.assigned_employee_id));
-
-  if (!normalizedAssignments.length) {
-    return { applied: false, reason: "no_restroom_assignments", moved_count: 0, moves: [] };
-  }
-
-  for (const assignment of normalizedAssignments) {
-    loadByEmployee.set(assignment.assigned_employee_id, (loadByEmployee.get(assignment.assigned_employee_id) || 0) + assignment.load_points);
-  }
-
-  const initialLoads = new Map(loadByEmployee);
-  const totalLoad = Array.from(loadByEmployee.values()).reduce((sum, value) => sum + Number(value || 0), 0);
-  const targetLoad = totalLoad / Math.max(1, loadByEmployee.size);
-  const movableAssignments = normalizedAssignments.filter((row) => !isProtectedRestroomSource(row.source_type));
-  const movedAssignmentIds = new Set();
-  const moves = [];
-  const maxMoves = movableAssignments.length;
-
-  for (let guard = 0; guard < maxMoves; guard += 1) {
-    const sortedLoads = Array.from(loadByEmployee.entries()).sort((a, b) => Number(b[1] || 0) - Number(a[1] || 0));
-    const beforeSpread = loadSpread(loadByEmployee);
-    if (beforeSpread <= 1) break;
-
-    let bestCandidate = null;
-
-    for (const [donorId, donorLoad] of sortedLoads) {
-      const donorAssignments = movableAssignments
-        .filter((assignment) => assignment.assigned_employee_id === donorId && !movedAssignmentIds.has(assignment.assignment_id))
-        .sort((a, b) => a.load_points - b.load_points || String(a.group_name).localeCompare(String(b.group_name)));
-
-      for (const assignment of donorAssignments) {
-        const receiverCandidates = Array.from(loadByEmployee.entries())
-          .filter(([receiverId]) => canEmployeeReceiveRestroomAssignment(
-            receiverId,
-            donorId,
-            employeeMeta.get(receiverId) || {},
-            assignment,
-          ))
-          .sort((a, b) => Number(a[1] || 0) - Number(b[1] || 0));
-
-        for (const [receiverId, receiverLoad] of receiverCandidates) {
-          const receiverMeta = employeeMeta.get(receiverId) || {};
-          const routeFit = getRouteFitForRestroomMove(receiverMeta, assignment, routeFitMap);
-          if (!canUseRouteFitForRestroomMove(routeFit, beforeSpread)) continue;
-
-          const after = new Map(loadByEmployee);
-          after.set(donorId, Number(donorLoad || 0) - assignment.load_points);
-          after.set(receiverId, Number(receiverLoad || 0) + assignment.load_points);
-          const afterSpread = loadSpread(after);
-          if (afterSpread >= beforeSpread) continue;
-
-          const beforeDistance = Math.abs(Number(donorLoad || 0) - targetLoad) + Math.abs(Number(receiverLoad || 0) - targetLoad);
-          const afterDistance = Math.abs((Number(donorLoad || 0) - assignment.load_points) - targetLoad) + Math.abs((Number(receiverLoad || 0) + assignment.load_points) - targetLoad);
-          const routeScore = restroomMoveRouteScore(routeFit);
-          const candidate = {
-            donorId,
-            receiverId,
-            assignment,
-            afterSpread,
-            distanceImprovement: beforeDistance - afterDistance,
-            routeScore,
-            routeFit,
-          };
-          if (!bestCandidate
-            || candidate.afterSpread < bestCandidate.afterSpread
-            || (candidate.afterSpread === bestCandidate.afterSpread && candidate.routeScore < bestCandidate.routeScore)
-            || (candidate.afterSpread === bestCandidate.afterSpread && candidate.routeScore === bestCandidate.routeScore && candidate.distanceImprovement > bestCandidate.distanceImprovement)
-            || (candidate.afterSpread === bestCandidate.afterSpread && candidate.routeScore === bestCandidate.routeScore && candidate.distanceImprovement === bestCandidate.distanceImprovement && assignment.load_points < bestCandidate.assignment.load_points)
-            || (candidate.afterSpread === bestCandidate.afterSpread
-              && candidate.routeScore === bestCandidate.routeScore
-              && candidate.distanceImprovement === bestCandidate.distanceImprovement
-              && assignment.load_points === bestCandidate.assignment.load_points
-              && String(assignment.group_name).localeCompare(String(bestCandidate.assignment.group_name)) < 0)) {
-            bestCandidate = candidate;
-          }
-        }
-      }
-    }
-
-    if (!bestCandidate) break;
-
-    const { donorId, receiverId, assignment: chosen } = bestCandidate;
-    const routeFit = bestCandidate.routeFit || {};
-    const donorLoad = loadByEmployee.get(donorId) || 0;
-    const receiverLoad = loadByEmployee.get(receiverId) || 0;
-    movedAssignmentIds.add(chosen.assignment_id);
-    loadByEmployee.set(donorId, donorLoad - chosen.load_points);
-    loadByEmployee.set(receiverId, receiverLoad + chosen.load_points);
-
-    const donorMeta = employeeMeta.get(donorId) || {};
-    const receiverMeta = employeeMeta.get(receiverId) || {};
-    moves.push({
-      assignment_id: chosen.assignment_id,
-      from_employee_id: donorId,
-      from_employee_name: donorMeta.employee_name || chosen.assigned_employee_name,
-      to_employee_id: receiverId,
-      to_employee_name: receiverMeta.employee_name || "Employee",
-      group_name: chosen.group_name,
-      group_code: chosen.group_code,
-      segment_number: chosen.segment_number,
-      coverage_start: chosen.coverage_start,
-      coverage_end: chosen.coverage_end,
-      load_points: chosen.load_points,
-      route_score: bestCandidate.routeScore,
-      walking_minutes: routeFit.walking_minutes,
-      same_zone: routeFit.same_zone === true,
-      same_group: routeFit.same_group === true,
-      route_anchor_zone_code: routeFit.route_anchor_zone_code || null,
-      target_zone_code: routeFit.target_zone_code || chosen.zone_code || null,
-      route_context: routeFit.route_context || null,
-    });
-  }
-
-  const loadsObject = Object.fromEntries(Array.from(loadByEmployee.entries()).map(([key, value]) => [key, Number(Number(value || 0).toFixed(2))]));
-  const initialLoadsObject = Object.fromEntries(Array.from(initialLoads.entries()).map(([key, value]) => [key, Number(Number(value || 0).toFixed(2))]));
-
-  if (!moves.length) {
-    return {
-      applied: false,
-      reason: loadSpread(initialLoads) <= 1 ? "already_balanced" : "no_safe_restroom_moves",
-      moved_count: 0,
-      target_load: Number(targetLoad.toFixed(2)),
-      initial_loads: initialLoadsObject,
-      loads: loadsObject,
-      moves: [],
-    };
-  }
-
-  return {
-    applied: true,
-    reason: "restrooms_rebalanced",
-    moved_count: moves.length,
-    target_load: Number(targetLoad.toFixed(2)),
-    initial_loads: initialLoadsObject,
-    loads: loadsObject,
-    moves,
-  };
 }
 
 function getScheduleGeminiApiKey() {
@@ -591,7 +173,6 @@ export function createScheduleRouter({
 
   const AUTO_GENERATE_WINDOW_DAYS = 7;
   const AUTO_GENERATE_COOLDOWN_MS = 6 * 60 * 60 * 1000;
-  const restroomRebalanceScheduler = resolveRestroomRebalanceScheduler(process.env);
 
   async function loadScheduleAuthorityState(serviceDate) {
     const requested = String(serviceDate || "").trim();
@@ -859,7 +440,6 @@ export function createScheduleRouter({
 }
 
   let autoGenerateState = { lastStartedAt: 0, running: false, lastCompletedAt: 0, lastWindowStart: null, lastResult: [] };
-  let restroomRebalanceState = { lastStartedAt: 0, running: false, lastCompletedAt: 0, lastServiceDate: null, lastResult: null };
 
   function fail(res, error, fallback = "Schedule request failed", status = 400) {
     res.status(Number(error?.status) || status).json({
@@ -1338,21 +918,17 @@ export function createScheduleRouter({
     let generateResult = null;
     let staticRestoreResult = null;
     let balanceResult = null;
-    let restroomBalanceResult = null;
     let lunchCoverageResult = null;
-    let restroomBalanceCompletion = null;
     if (regenerate) {
       generateResult = await runRpc("sch_generate_daily_schedule", { p_service_date: serviceDate, p_force: true });
       if (restoreStatic) staticRestoreResult = await restoreStaticOwnersForDate(serviceDate);
     }
     if (rebalance) {
       balanceResult = await rebalanceCoverAllAssignments(serviceDate);
-      restroomBalanceResult = await rebalanceRestroomAssignments(serviceDate);
-      lunchCoverageResult = await applyLunchCoverageAfterRestroomRebalance(serviceDate);
-      restroomBalanceCompletion = await markRestroomRebalanceCompletion(serviceDate, { reason: "coverall_slots_publish", balance: restroomBalanceResult, lunch_coverage: lunchCoverageResult }, "completed");
+      lunchCoverageResult = await applyLunchCoverage(serviceDate);
     }
     const currentSlots = await listCoverAllSlotsForDate(serviceDate);
-    return { service_date: serviceDate, slots: currentSlots, generate_result: generateResult, static_restore_result: staticRestoreResult, balance_result: balanceResult, restroom_rebalance_result: restroomBalanceResult, lunch_coverage_result: lunchCoverageResult, restroom_rebalance_completion: restroomBalanceCompletion };
+    return { service_date: serviceDate, slots: currentSlots, generate_result: generateResult, static_restore_result: staticRestoreResult, balance_result: balanceResult, lunch_coverage_result: lunchCoverageResult };
   }
 
   function buildCoverAllRebalancePlan(assignments = [], activeRoster = [], activeCoverAllIds = []) {
@@ -1411,7 +987,7 @@ export function createScheduleRouter({
     const initialLoads = new Map(loadByEmployee);
     const totalLoad = Array.from(loadByEmployee.values()).reduce((sum, value) => sum + Number(value || 0), 0);
     const targetLoad = totalLoad / Math.max(1, loadByEmployee.size);
-    const movableAssignments = normalizedAssignments.filter((assignment) => !isProtectedRestroomSource(assignment.source_type));
+    const movableAssignments = normalizedAssignments.filter((assignment) => !isProtectedAssignmentSource(assignment.source_type));
     if (!movableAssignments.length) {
       return {
         applied: false,
@@ -1591,298 +1167,12 @@ export function createScheduleRouter({
     return { service_date: serviceDate, ...plan };
   }
 
-  async function listActiveRosterForRestroomRebalance(serviceDate) {
-    const rows = await runReadOnlySql(`
-      select r.employee_id, e.display_name as employee_name, e.employee_code,
-             to_char(r.shift_start, 'HH24:MI:SS') as shift_start,
-             to_char(r.shift_end, 'HH24:MI:SS') as shift_end,
-             coalesce(route.zone_codes, '[]'::jsonb) as zone_codes,
-             route.route_anchor_zone_code,
-             coalesce(route.current_group_count, 0)::int as current_group_count
-      from public.daily_work_roster r
-      join public.employees e on e.id = r.employee_id
-      left join lateral (
-        with current_groups as (
-          select dsa.location_group_id
-          from public.daily_schedule_assignments dsa
-          where dsa.service_date = r.service_date
-            and dsa.assigned_employee_id = r.employee_id
-            and dsa.status = 'ASSIGNED'
-            and coalesce(dsa.coverage_purpose, '') not in ('lunch_coverage', 'reminder')
-            and dsa.coverage_end > '${esc(RESTROOM_REBALANCE_TIME)}'::time
-        ), current_zones as (
-          select z.zone_code
-          from current_groups cg
-          join public.v_schedule_location_group_zones z on z.location_group_id = cg.location_group_id
-          where z.zone_assignment_active is distinct from false
-            and z.zone_code is not null
-        )
-        select
-          (select count(*) from current_groups) as current_group_count,
-          (select coalesce(jsonb_agg(distinct zone_code), '[]'::jsonb) from current_zones) as zone_codes,
-          (select zone_code from current_zones group by zone_code order by count(*) desc, zone_code asc limit 1) as route_anchor_zone_code
-      ) route on true
-      where r.service_date = '${esc(serviceDate)}'::date
-        and r.active = true
-        and r.shift_start <= '${esc(RESTROOM_REBALANCE_TIME)}'::time
-        and r.shift_end > '${esc(RESTROOM_REBALANCE_TIME)}'::time
-      order by e.display_name
-    `);
-    return Array.isArray(rows) ? rows.filter(isRestroomRebalanceRosterEligible) : [];
-  }
-
-  async function listRestroomAssignmentsForRebalance(serviceDate) {
-    const rows = await runReadOnlySql(`
-      select dsa.id as assignment_id, dsa.assigned_employee_id, e.display_name as assigned_employee_name, e.employee_code,
-             dsa.location_group_id, lg.group_name, lg.group_code, z.zone_code, z.zone_name, dsa.segment_number, dsa.source_type,
-             to_char(dsa.coverage_start, 'HH24:MI:SS') as coverage_start,
-             to_char(dsa.coverage_end, 'HH24:MI:SS') as coverage_end,
-             greatest(coalesce(dsa.load_points, 1), 1)::numeric as load_points,
-             coalesce(restricted.restricted_employee_ids, '[]'::jsonb) as restricted_employee_ids
-      from public.daily_schedule_assignments dsa
-      join public.location_groups lg on lg.id = dsa.location_group_id
-      left join lateral (
-        select zone_code, zone_name
-        from public.v_schedule_location_group_zones
-        where location_group_id = dsa.location_group_id
-          and zone_assignment_active is distinct from false
-        order by zone_code
-        limit 1
-      ) z on true
-      join public.employees e on e.id = dsa.assigned_employee_id
-      left join lateral (
-        select jsonb_agg(r.employee_id::text order by r.employee_id::text) as restricted_employee_ids
-        from public.daily_work_roster r
-        join public.employees re on re.id = r.employee_id
-        where r.service_date = dsa.service_date
-          and r.active = true
-          and r.shift_start <= '${esc(RESTROOM_REBALANCE_TIME)}'::time
-          and r.shift_end > '${esc(RESTROOM_REBALANCE_TIME)}'::time
-          and coalesce(re.employee_code, '') not in ('${RESTROOM_REBALANCE_EXCLUDED_EMPLOYEES.join("','")}')
-          and public.sch_is_employee_location_group_restricted(
-            r.employee_id,
-            dsa.location_group_id,
-            extract(dow from dsa.service_date)::integer
-          )
-      ) restricted on true
-      where dsa.service_date = '${esc(serviceDate)}'::date
-        and dsa.status = 'ASSIGNED'
-        and dsa.assigned_employee_id is not null
-        and coalesce(dsa.coverage_purpose, '') <> 'lunch_coverage'
-        and dsa.coverage_end > '${esc(RESTROOM_REBALANCE_TIME)}'::time
-        and (
-          lower(coalesce(lg.group_name, '')) like '%restroom%'
-          or lower(coalesce(lg.group_code, '')) like '%restroom%'
-          or lower(coalesce(lg.group_name, '')) like '%bathroom%'
-          or lower(coalesce(lg.group_code, '')) like '%bathroom%'
-          or exists (
-            select 1
-            from public.location_group_memberships m
-            join public.locations l on l.id = m.location_id and l.active = true
-            where m.location_group_id = dsa.location_group_id
-              and m.active = true
-              and (
-                lower(coalesce(l.location_type, '')) like '%restroom%'
-                or lower(coalesce(l.form_type, '')) like '%restroom%'
-                or lower(coalesce(l.location_name, '')) like '%restroom%'
-                or lower(coalesce(l.location_name, '')) like '%bathroom%'
-              )
-          )
-        )
-      order by dsa.coverage_start, lg.group_name, dsa.segment_number
-    `);
-    return Array.isArray(rows) ? rows : [];
-  }
-
-  async function listRestroomRouteFitRows(serviceDate, assignments = []) {
-    const targetGroupIds = Array.from(new Set((Array.isArray(assignments) ? assignments : [])
-      .map((row) => String(row.location_group_id || "").trim())
-      .filter(Boolean)));
-    if (!targetGroupIds.length) return [];
-    const valuesSql = targetGroupIds.map((id) => `('${esc(requireUuid(id, "location_group_id"))}'::uuid)`).join(",\n");
-    const rows = await runReadOnlySql(`
-      with target(location_group_id) as (
-        values ${valuesSql}
-      ), roster as (
-        select r.employee_id
-        from public.daily_work_roster r
-        where r.service_date = '${esc(serviceDate)}'::date
-          and r.active = true
-          and r.shift_start <= '${esc(RESTROOM_REBALANCE_TIME)}'::time
-          and r.shift_end > '${esc(RESTROOM_REBALANCE_TIME)}'::time
-      ), current_groups as (
-        select r.employee_id, dsa.location_group_id
-        from roster r
-        join public.daily_schedule_assignments dsa
-          on dsa.service_date = '${esc(serviceDate)}'::date
-         and dsa.assigned_employee_id = r.employee_id
-         and dsa.status = 'ASSIGNED'
-         and coalesce(dsa.coverage_purpose, '') not in ('lunch_coverage', 'reminder')
-         and dsa.coverage_end > '${esc(RESTROOM_REBALANCE_TIME)}'::time
-      ), target_zones as (
-        select t.location_group_id, z.zone_code
-        from target t
-        left join public.v_schedule_location_group_zones z
-          on z.location_group_id = t.location_group_id
-         and z.zone_assignment_active is distinct from false
-      ), current_zones as (
-        select cg.employee_id, cg.location_group_id, z.zone_code
-        from current_groups cg
-        left join public.v_schedule_location_group_zones z
-          on z.location_group_id = cg.location_group_id
-         and z.zone_assignment_active is distinct from false
-      ), anchors as (
-        select employee_id, zone_code as route_anchor_zone_code
-        from (
-          select employee_id, zone_code, count(*) as zone_count,
-                 row_number() over (partition by employee_id order by count(*) desc, zone_code asc) as rn
-          from current_zones
-          where zone_code is not null
-          group by employee_id, zone_code
-        ) ranked
-        where rn = 1
-      ), fit as (
-        select
-          r.employee_id,
-          t.location_group_id,
-          count(distinct cg.location_group_id)::int as current_group_count,
-          coalesce(bool_or(cg.location_group_id = t.location_group_id), false) as same_group,
-          coalesce(bool_or(cz.zone_code is not null and tz.zone_code is not null and cz.zone_code = tz.zone_code), false) as same_zone,
-          min(
-            case
-              when cg.location_group_id = t.location_group_id then 0
-              when adj.walking_minutes is not null then adj.walking_minutes
-              when cz.zone_code is not null and tz.zone_code is not null and cz.zone_code = tz.zone_code then 4
-              else null
-            end
-          ) as direct_walk_minutes,
-          max(a.route_anchor_zone_code) as route_anchor_zone_code,
-          max(tz.zone_code) as target_zone_code
-        from roster r
-        cross join target t
-        left join current_groups cg on cg.employee_id = r.employee_id
-        left join current_zones cz on cz.employee_id = r.employee_id and cz.location_group_id = cg.location_group_id
-        left join target_zones tz on tz.location_group_id = t.location_group_id
-        left join public.location_group_adjacency adj
-          on adj.active = true
-         and (
-           (adj.from_location_group_id = cg.location_group_id and adj.to_location_group_id = t.location_group_id)
-           or (adj.to_location_group_id = cg.location_group_id and adj.from_location_group_id = t.location_group_id)
-         )
-        left join anchors a on a.employee_id = r.employee_id
-        group by r.employee_id, t.location_group_id
-      )
-      select
-        employee_id,
-        location_group_id,
-        current_group_count,
-        same_group,
-        same_zone,
-        case
-          when current_group_count = 0 then ${RESTROOM_REBALANCE_FLEX_HELPER_WALK_MINUTES}
-          when direct_walk_minutes is not null then direct_walk_minutes
-          else 999
-        end as walking_minutes,
-        route_anchor_zone_code,
-        target_zone_code,
-        case
-          when current_group_count = 0 then 'flex_helper_no_current_route'
-          when same_group then 'same_group'
-          when same_zone then 'same_zone'
-          when direct_walk_minutes is not null then 'adjacent_group'
-          else 'far_or_unknown'
-        end as route_context
-      from fit
-      order by employee_id, location_group_id
-    `);
-    return Array.isArray(rows) ? rows : [];
-  }
-
-  async function rebalanceRestroomAssignments(serviceDate) {
-    if (typeof runCommand !== "function") return { applied: false, reason: "write_path_unavailable", moved_count: 0, moves: [] };
-
-    const activeRoster = await listActiveRosterForRestroomRebalance(serviceDate);
-    const assignments = await listRestroomAssignmentsForRebalance(serviceDate);
-    const routeFitRows = await listRestroomRouteFitRows(serviceDate, assignments);
-    const plan = buildRestroomRebalancePlan(assignments, activeRoster, routeFitRows);
-
-    if (!plan.applied || !plan.moves?.length) {
-      return {
-        service_date: serviceDate,
-        scheduled_time: RESTROOM_REBALANCE_TIME,
-        implementation_mode: RESTROOM_REBALANCE_IMPLEMENTATION_MODE,
-        ...plan,
-      };
-    }
-
-    const writeResult = await runCommand("restroom_rebalance_0945", {
-      service_date: serviceDate, source: RESTROOM_REBALANCE_SOURCE, note: RESTROOM_REBALANCE_NOTE,
-      moves: plan.moves,
-    });
-
-    const postRows = Array.isArray(writeResult) ? writeResult : [];
-    const postById = new Map((Array.isArray(postRows) ? postRows : []).map((row) => [String(row.assignment_id || ""), row]));
-    const appliedMoves = [];
-    const skippedMoves = [];
-    for (const move of plan.moves) {
-      const persisted = postById.get(String(move.assignment_id || ""));
-      const applied = persisted
-        && String(persisted.assigned_employee_id || "") === String(move.to_employee_id || "")
-        && String(persisted.status || "") === "ASSIGNED"
-        && String(persisted.owner_type || "") === "EMPLOYEE";
-      if (applied) appliedMoves.push(move);
-      else skippedMoves.push({ ...move, persisted_row: persisted || null });
-    }
-
-    return {
-      service_date: serviceDate,
-      scheduled_time: RESTROOM_REBALANCE_TIME,
-      implementation_mode: RESTROOM_REBALANCE_IMPLEMENTATION_MODE,
-      ...plan,
-      planned_moved_count: plan.moves.length,
-      moved_count: appliedMoves.length,
-      moves: appliedMoves,
-      skipped_moves: skippedMoves,
-      skipped_restricted_moves: skippedMoves.length,
-      partial: skippedMoves.length > 0,
-      reason: skippedMoves.length
-        ? (appliedMoves.length ? "restrooms_rebalanced_partial" : "no_safe_restroom_moves_db_guard")
-        : plan.reason,
-    };
-  }
-
-  async function applyLunchCoverageAfterRestroomRebalance(serviceDate) {
+  async function applyLunchCoverage(serviceDate) {
     try {
       return await runRpc("sch_apply_lunch_coverage", { p_service_date: serviceDate });
     } catch (error) {
       return { ok: false, error: error?.message || String(error || "lunch coverage failed") };
     }
-  }
-
-  async function ensureScheduleReadyForRestroomRebalance(serviceDate) {
-    const authority = await assertScheduleReadyForMutation(serviceDate);
-    const state = await getDailyGenerationState(serviceDate);
-    if (state.assignment_count > 0 && state.roster_count > 0) return { generated: false, state, authority };
-    const generate_result = await runRpc("sch_generate_daily_schedule", { p_service_date: serviceDate, p_force: false });
-    const static_restore_result = await restoreStaticOwnersForDate(serviceDate);
-    const after = await getDailyGenerationState(serviceDate);
-    return { generated: true, state: after, authority, generate_result, static_restore_result };
-  }
-
-  async function getRestroomRebalanceCompletion(serviceDate) {
-    try {
-      const rows = await runReadOnlySql(buildRestroomRebalanceCompletionSelectSql(serviceDate));
-      return normalizeRestroomRebalanceCompletionRow(Array.isArray(rows) && rows.length ? rows[0] : null);
-    } catch (error) {
-      if (/schedule_automation_runs|does not exist|relation .* does not exist/i.test(String(error?.message || error || ""))) return null;
-      throw error;
-    }
-  }
-
-  async function markRestroomRebalanceCompletion(serviceDate, result, status = "completed") {
-    if (typeof runCommand !== "function") return null;
-    await runCommand("restroom_rebalance_completion", { service_date: serviceDate, result, status, automation_key: RESTROOM_REBALANCE_SOURCE });
-    return { automation_key: RESTROOM_REBALANCE_SOURCE, service_date: serviceDate, status, completed: status === "completed", result };
   }
 
   function normalizeAssignmentCapture(row = {}, source = "baseline") {
@@ -2328,10 +1618,8 @@ export function createScheduleRouter({
         const generate_result = await runRpc("sch_generate_daily_schedule", { p_service_date: row.service_date, p_force: force });
         const static_restore_result = await restoreStaticOwnersForDate(row.service_date);
         const coverall_balance_result = await rebalanceCoverAllAssignments(row.service_date);
-        const restroom_rebalance_result = await rebalanceRestroomAssignments(row.service_date);
-        const lunch_coverage_result = await applyLunchCoverageAfterRestroomRebalance(row.service_date);
-        const restroom_rebalance_completion = await markRestroomRebalanceCompletion(row.service_date, { reason: "generate_range", balance: restroom_rebalance_result, lunch_coverage: lunch_coverage_result }, "completed");
-        operational_balance = { generate_result, static_restore_result, coverall_balance_result, restroom_rebalance_result, lunch_coverage_result, restroom_rebalance_completion };
+        const lunch_coverage_result = await applyLunchCoverage(row.service_date);
+        operational_balance = { generate_result, static_restore_result, coverall_balance_result, lunch_coverage_result };
       }
       const after = await getDailyGenerationState(row.service_date);
       generated.push({
@@ -3129,24 +2417,12 @@ export function createScheduleRouter({
     };
     const pairBases = buildRestroomPairBases(items);
     const sortedItems = [...items].sort((a, b) => compareScheduleItemNames(itemDisplayName(a), itemDisplayName(b), pairBases));
-    const toMinutes = (value) => {
-      const match = String(value || "").trim().match(/^(\d{1,2}):(\d{2})\s*(AM|PM)?$/i);
-      if (!match) return -1;
-      let hours = Number(match[1]);
-      const minutes = Number(match[2]);
-      const meridiem = String(match[3] || "").toUpperCase();
-      if (meridiem === "PM" && hours !== 12) hours += 12;
-      if (meridiem === "AM" && hours === 12) hours = 0;
-      return hours * 60 + minutes;
-    };
     const scheduleTitle = (() => {
       const purposes = sortedItems.map((item) => normalizePurpose(item?.coverage_purpose || item?.purpose || item?.kind));
       if (purposes.some((purpose) => purpose === "lunch_coverage")) return "Lunch Coverage";
       if (purposes.some((purpose) => purpose === "late_coverage")) return "Afternoon Call Coverage";
-      if (purposes.some((purpose) => purpose === "restroom_upkeep")) return "Restroom Rebalance";
-      if (sortedItems.some((item) => toMinutes(item?.coverage_start) >= 585)) return "Restroom Rebalance";
-      if (data?.phase === "morning" || purposes.some((purpose) => purpose === "deep_clean")) return "Morning Assigned Areas";
-      return "Restroom Rebalance";
+      if (purposes.length && purposes.every((purpose) => purpose === "deep_clean")) return "Morning Assigned Areas";
+      return "Assigned Areas";
     })();
     const formatDate = (value) => {
       if (!value) return "Unknown date";
@@ -4231,11 +3507,9 @@ export function createScheduleRouter({
       const data = await runRpc("sch_generate_daily_schedule", { p_service_date: serviceDate, p_force: force });
       const static_restore_result = await restoreStaticOwnersForDate(serviceDate);
       const coverall_balance_result = await rebalanceCoverAllAssignments(serviceDate);
-      const restroom_rebalance_result = await rebalanceRestroomAssignments(serviceDate);
-      const lunch_coverage_result = await applyLunchCoverageAfterRestroomRebalance(serviceDate);
-      const restroom_rebalance_completion = await markRestroomRebalanceCompletion(serviceDate, { reason: "generate_daily", balance: restroom_rebalance_result, lunch_coverage: lunch_coverage_result }, "completed");
-      const schedule_audit = await auditScheduleForDate(serviceDate, { includeAi: true, userPrompt: "Final check after daily schedule generation, CoverAll balancing, and restroom rebalance: balanced, logical, and physically possible." });
-      res.status(200).json({ ok: true, data: { generate_result: data, static_restore_result, coverall_balance_result, restroom_rebalance_result, lunch_coverage_result, restroom_rebalance_completion, schedule_audit }, meta: { version: appVersion, release_id: releaseId, contract_version: contractVersion } });
+      const lunch_coverage_result = await applyLunchCoverage(serviceDate);
+      const schedule_audit = await auditScheduleForDate(serviceDate, { includeAi: true, userPrompt: "Final check after daily schedule generation and CoverAll balancing: balanced, logical, and physically possible." });
+      res.status(200).json({ ok: true, data: { generate_result: data, static_restore_result, coverall_balance_result, lunch_coverage_result, schedule_audit }, meta: { version: appVersion, release_id: releaseId, contract_version: contractVersion } });
     } catch (error) {
       fail(res, error, "Generate daily schedule failed");
     }
@@ -4395,9 +3669,7 @@ export function createScheduleRouter({
       const coverallBalanceResult = requestedCoverAllSlots.length || coverallPlan?.triggered
         ? await rebalanceCoverAllAssignments(serviceDate)
         : null;
-      const restroomRebalanceResult = await rebalanceRestroomAssignments(serviceDate);
-      const lunchCoverageResult = await applyLunchCoverageAfterRestroomRebalance(serviceDate);
-      const restroomRebalanceCompletion = await markRestroomRebalanceCompletion(serviceDate, { reason: "manual_absence_publish", balance: restroomRebalanceResult, lunch_coverage: lunchCoverageResult }, "completed");
+      const lunchCoverageResult = await applyLunchCoverage(serviceDate);
       const activeRows = await listPtoRows({ startDate: serviceDate, endDate: serviceDate });
       const manualRows = activeRows.filter((row) => String(row.pto_type || "").toLowerCase() === "manual_override");
       const scheduleAudit = await auditScheduleForDate(serviceDate, { includeAi: true, userPrompt: "Final check after manual absence publish and CoverAll rebalance: balanced, logical, and physically possible." });
@@ -4416,9 +3688,7 @@ export function createScheduleRouter({
           coverall: coverallPlan,
           coverall_manual: coverallManual,
           coverall_balance_result: coverallBalanceResult,
-          restroom_rebalance_result: restroomRebalanceResult,
           lunch_coverage_result: lunchCoverageResult,
-          restroom_rebalance_completion: restroomRebalanceCompletion,
           manager_notification: coverallPlan?.manager_notification || null,
         },
         meta: { version: appVersion, release_id: releaseId, contract_version: contractVersion },
@@ -4488,9 +3758,7 @@ export function createScheduleRouter({
       const generateResult = await runRpc("sch_generate_daily_schedule", { p_service_date: serviceDate, p_force: true });
       const staticRestoreResult = await restoreStaticOwnersForDate(serviceDate);
       const coverallBalanceResult = await rebalanceCoverAllAssignments(serviceDate);
-      const restroomRebalanceResult = await rebalanceRestroomAssignments(serviceDate);
-      const lunchCoverageResult = await applyLunchCoverageAfterRestroomRebalance(serviceDate);
-      const restroomRebalanceCompletion = await markRestroomRebalanceCompletion(serviceDate, { reason: "manual_absence_return", balance: restroomRebalanceResult, lunch_coverage: lunchCoverageResult }, "completed");
+      const lunchCoverageResult = await applyLunchCoverage(serviceDate);
       const activeRows = await listPtoRows({ startDate: serviceDate, endDate: serviceDate });
       const stillAbsentRows = activeRows.filter((row) => String(row.employee_id || "") === employeeId);
       const scheduleAudit = await auditScheduleForDate(serviceDate, { includeAi: true, userPrompt: "Final check after returning employee to schedule: balanced, logical, and physically possible." });
@@ -4508,9 +3776,7 @@ export function createScheduleRouter({
           generate_result: generateResult,
           static_restore_result: staticRestoreResult,
           coverall_balance_result: coverallBalanceResult,
-          restroom_rebalance_result: restroomRebalanceResult,
           lunch_coverage_result: lunchCoverageResult,
-          restroom_rebalance_completion: restroomRebalanceCompletion,
           schedule_audit: scheduleAudit,
         },
         meta: { version: appVersion, release_id: releaseId, contract_version: contractVersion },
@@ -4576,9 +3842,7 @@ export function createScheduleRouter({
       const coverallBalanceResult = coverallPlan?.triggered
         ? await rebalanceCoverAllAssignments(serviceDate)
         : null;
-      const restroomRebalanceResult = await rebalanceRestroomAssignments(serviceDate);
-      const lunchCoverageResult = await applyLunchCoverageAfterRestroomRebalance(serviceDate);
-      const restroomRebalanceCompletion = await markRestroomRebalanceCompletion(serviceDate, { reason: "absence_publish", balance: restroomRebalanceResult, lunch_coverage: lunchCoverageResult }, "completed");
+      const lunchCoverageResult = await applyLunchCoverage(serviceDate);
       if (data && typeof data === "object") {
         const diff = summarizeAssignmentDiff({
           removed_assignments: data.removed_assignments || data.generate_result?.removed_assignments,
@@ -4592,9 +3856,7 @@ export function createScheduleRouter({
         data.effective_absent_employee_ids = absenceSet.merged;
         data.coverall = coverallPlan;
         data.coverall_balance_result = coverallBalanceResult;
-        data.restroom_rebalance_result = restroomRebalanceResult;
         data.lunch_coverage_result = lunchCoverageResult;
-        data.restroom_rebalance_completion = restroomRebalanceCompletion;
         data.manager_notification = coverallPlan?.manager_notification || null;
       }
       const scheduleAudit = await auditScheduleForDate(serviceDate, { includeAi: true, userPrompt: "Final check after absence publish: balanced, logical, and physically possible." });
@@ -4602,50 +3864,6 @@ export function createScheduleRouter({
       res.status(200).json({ ok: true, data, meta: { version: appVersion, release_id: releaseId, contract_version: contractVersion } });
     } catch (error) {
       fail(res, error, "Absence publish failed");
-    }
-  });
-
-  router.post("/restroom-rebalance/run", requireSchedulePin, async (req, res) => {
-    try {
-      const serviceDate = requireDate(req.body?.service_date || req.body?.date || (await getServiceDate()));
-      const readiness = await ensureScheduleReadyForRestroomRebalance(serviceDate);
-      const balance = await rebalanceRestroomAssignments(serviceDate);
-      const lunch_coverage = await applyLunchCoverageAfterRestroomRebalance(serviceDate);
-      const result = { service_date: serviceDate, reason: "manual_endpoint", readiness, balance, lunch_coverage };
-      const persistent_completion = await markRestroomRebalanceCompletion(serviceDate, result, "completed");
-      restroomRebalanceState = {
-        running: false,
-        lastStartedAt: Date.now(),
-        lastCompletedAt: Date.now(),
-        lastServiceDate: serviceDate,
-        lastResult: { ...result, persistent_completion },
-      };
-      res.status(200).json({ ok: true, data: { service_date: serviceDate, readiness, balance, lunch_coverage, implementation_mode: RESTROOM_REBALANCE_IMPLEMENTATION_MODE, persistent_completion, state: restroomRebalanceState }, meta: { version: appVersion, release_id: releaseId, contract_version: contractVersion } });
-    } catch (error) {
-      fail(res, error, "Restroom rebalance failed");
-    }
-  });
-
-  router.get("/restroom-rebalance/status", requireSchedulePin, async (_req, res) => {
-    try {
-      const serviceDate = requireDate(await getServiceDate());
-      const persistent_completion = await getRestroomRebalanceCompletion(serviceDate);
-      res.status(200).json({
-        ok: true,
-        data: {
-          scheduled_time: RESTROOM_REBALANCE_TIME,
-          timezone: RESTROOM_REBALANCE_TZ,
-          service_date: serviceDate,
-          due_now: isRestroomRebalanceDue(),
-          implementation_mode: RESTROOM_REBALANCE_IMPLEMENTATION_MODE,
-          scheduler: restroomRebalanceScheduler,
-          state: restroomRebalanceState,
-          persistent_completion,
-        },
-        meta: { version: appVersion, release_id: releaseId, contract_version: contractVersion },
-      });
-    } catch (error) {
-      fail(res, error, "Restroom rebalance status failed");
     }
   });
 

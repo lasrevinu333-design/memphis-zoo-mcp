@@ -93,9 +93,6 @@ export function createCoverAllPrintDocument({snapshot,source,lunch,serviceDate,e
     purpose:loans.length?'lunch_coverage':w.serviceMode==='reminder_only'?'reminder_only':'area_owner'});
   }
  }
- const globalSignature=minute=>canonicalJson(segments.filter(s=>s.start<=minute&&minute<s.end)
-  .flatMap(s=>coverageKeys(s).map(key=>`${key}|${s.owner}|${s.purpose}`)).sort());
- const keep0945=globalSignature(584)!==globalSignature(585);
  const roster=list(snapshot.roster);
  const ownerName=id=>{
   const capacity=contractors.find(c=>c.slotId===id);if(capacity)return capacity.name;
@@ -109,13 +106,13 @@ export function createCoverAllPrintDocument({snapshot,source,lunch,serviceDate,e
   if(ownLunch.length)c.lunch={start:ownLunch[0].coverage_start,end:ownLunch[0].coverage_end};
   const own=segments.filter(s=>s.owner===c.slotId);
   if(own.some(s=>s.start<c.shift.startMinute||s.end>c.shift.endMinute))fail('coverall_print_work_outside_actual_shift');
-  const times=[...new Set([c.shift.startMinute,c.shift.endMinute,...own.flatMap(s=>[s.start,s.end]),...(keep0945&&c.shift.startMinute<585&&585<c.shift.endMinute?[585]:[])])].sort((a,b)=>a-b);
+  const times=[...new Set([c.shift.startMinute,c.shift.endMinute,...own.flatMap(s=>[s.start,s.end])])].sort((a,b)=>a-b);
   for(let i=0;i<times.length-1;i++){
    const start=times[i],end=times[i+1];
    const areas=own.filter(s=>s.start<=start&&end<=s.end).map(s=>({areaId:s.areaId,area:s.area,locations:s.locations,purpose:s.purpose,...(s.serviceMode?{serviceMode:s.serviceMode}:{})}));
    const unique=[...new Map(areas.map(a=>[canonicalJson(a),a])).values()].sort((a,b)=>canonicalJson(a).localeCompare(canonicalJson(b)));
    const prior=c.periods.at(-1);
-   if(prior&&canonicalJson(prior.areas)===canonicalJson(unique)&&!(keep0945&&start===585))prior.end=clock(end);
+   if(prior&&canonicalJson(prior.areas)===canonicalJson(unique))prior.end=clock(end);
    else c.periods.push({start:clock(start),end:clock(end),areas:unique});
   }
   const final=own.filter(s=>s.end===c.shift.endMinute);
@@ -129,7 +126,7 @@ export function createCoverAllPrintDocument({snapshot,source,lunch,serviceDate,e
   publicationId:publication.publication_id,projectionId,replayDigest:projection.replay_digest,lunchDocumentIdentity:lunch.document_identity,
   // September27 owner decision: Eric verifies the contractor's work himself.
   // This metadata does not invent a contractor account, phone or NFC workflow.
-  show0945:keep0945,contractors,contractorCompletionRecorder:'ERIC_OPERLE_PERSONAL_VERIFICATION',
+  contractors,contractorCompletionRecorder:'ERIC_OPERLE_PERSONAL_VERIFICATION',
   guidanceVersion:'custodial.coverall-guidance.v1',
   managerContact:managerContact(issuingManager)};
  return {...document,documentDigest:hash(canonicalJson(document))};

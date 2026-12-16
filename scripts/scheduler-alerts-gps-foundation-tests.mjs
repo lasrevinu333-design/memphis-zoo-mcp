@@ -72,8 +72,7 @@ assert.match(scheduleSource, /Not scheduled to work today\./);
 assert.match(scheduleSource, /No assignment is active at this moment\. Your full-day schedule is shown below\./);
 assert.match(foundationRepair, /sch_ensure_schedule_window/);
 assert.match(foundationRepair, /scheduled_rolling_window_readiness/);
-assert.match(scheduleSource, /resolveRestroomRebalanceScheduler\(process\.env\)/);
-assert.match(scheduleSource, /scheduler:\s*restroomRebalanceScheduler/);
+assert.doesNotMatch(scheduleSource, /restroom[_-]?rebalance|rebalanceRestroom|restroomBalance/i);
 assert.doesNotMatch(scheduleSource, /explicit_runtime/);
 assert.doesNotMatch(scheduleSource, /maybeAutoRestroomRebalance|setInterval\([\s\S]{0,300}restroomRebalance/,
   "static-weekly authority must not have a competing background rebalance writer");

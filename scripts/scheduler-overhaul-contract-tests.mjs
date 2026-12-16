@@ -19,7 +19,6 @@ const mandatoryReadOnlySqlFiles = [
   "scripts/sql/check-sch2-workload-fairness.sql",
   "scripts/sql/check-sch2-route-span.sql",
   "scripts/sql/check-sch2-lunch-coverage.sql",
-  "scripts/sql/check-sch2-restroom-rebalance.sql",
   "scripts/sql/check-sch2-monday-balanced-preview.sql",
 ];
 
@@ -135,7 +134,6 @@ const sch2SqlExpectations = new Map([
   ["scripts/sql/check-sch2-workload-fairness.sql", [/v_sch2_workload_audit/i, /load_points/i, /hard_violation_count/i, /recent_runs/i, /target_required_location_count/i, /location_count_spread/i]],
   ["scripts/sql/check-sch2-route-span.sql", [/v_sch2_route_audit/i, /route_zone/i, /route_spread/i]],
   ["scripts/sql/check-sch2-lunch-coverage.sql", [/lunch/i, /same_lunch/i, /overlap/i]],
-  ["scripts/sql/check-sch2-restroom-rebalance.sql", [/09:45|0945|restroom/i, /Michael|EMP002/i, /lunch_coverage/i]],
   ["scripts/sql/check-sch2-monday-balanced-preview.sql", [/Markiesha\s+Warren/i, /TRADING_POST|GIFT_SHOP/i, /location_count_spread/i, /target_required_location_count/i, /v_sch2_workload_audit/i, /lower\(trim\([^)]*employee_name[^)]*\)\)\s*=\s*'markiesha warren'/i]],
 ]);
 

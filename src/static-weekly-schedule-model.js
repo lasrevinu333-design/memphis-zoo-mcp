@@ -24,7 +24,6 @@ export const EXCEPTION_TYPES = new Set([
   "shift_override",
   "cover_all",
   "lunch",
-  "nine_forty_five_rebalance",
   "event_impact",
   "manager_correction",
   "reverse",
@@ -582,7 +581,7 @@ export function assertStaticWeeklyExceptionPayload(exception) {
     payloadIdentity(payload.availability.slotId, "coverall slotId"); payloadWindow(payload.availability.shift, "coverall shift"); payloadFiniteInteger(payload.availability.maxServiceEffortMinutes, "coverall maximum effort", 1, 1_440); payloadIdentity(payload.availability.acceptedRouteAnchorLocationId, "coverall route anchor");
     for (const field of ["productiveCapacityProvenance", "maxServiceEffortProvenance", "qualificationProvenance", "restrictionProvenance", "acceptedRouteProvenance"]) nonblankPayloadText(payload.availability[field], `coverall ${field}`);
     exactStringArray(payload.availability.qualifications, "coverall qualifications"); exactStringArray(payload.availability.restrictions, "coverall restrictions"); assert(window == null, "coverall may not carry a second window.", "invalid_exception_payload");
-  } else if (["nine_forty_five_rebalance", "manager_correction"].includes(type)) {
+  } else if (type === "manager_correction") {
     exactPayloadObject(payload, ["locks"], `${type} payload`); assert(Array.isArray(payload.locks) && payload.locks.length > 0, `${type} requires locks.`, "invalid_exception_payload");
     const workIds = new Set();
     for (const lock of payload.locks) { exactPayloadObject(lock, ["slotId", "workId"], "manager correction lock"); nonblankPayloadText(lock.workId, "manager correction workId", EXCEPTION_WORK_ID_MAX); payloadIdentity(lock.slotId, "manager correction slotId"); assert(!workIds.has(lock.workId), "manager correction lock target is duplicated.", "invalid_exception_payload"); workIds.add(lock.workId); }

@@ -2,13 +2,14 @@ import assert from'node:assert/strict';import{readFileSync}from'node:fs';import{
 import{prepareNativeScheduleDataSender,deliverNativeScheduleJob,resolveNativeScheduleTarget}from'../src/native-schedule-dispatch.js';
 import{canonicalNativeLocation}from'../src/native-location-reservation.js';
 const sha=x=>createHash('sha256').update(x).digest('hex'),id=n=>`ac000000-0000-4000-8000-${String(n).padStart(12,'0')}`;
-const f=JSON.parse(readFileSync(new URL('./fixtures/native-schedule-wire.json',import.meta.url))),token='synthetic-schedule-private-target-token',p={...f.payload,token_digest:sha(token)};
+const departure=JSON.parse(readFileSync(new URL('./fixtures/departure-r9-sql-wire.json',import.meta.url))).cases[0];
+const f={...departure,sourceCandidate:departure.candidate},token='synthetic-schedule-private-target-token',p={...f.payload,token_digest:sha(token)};
 p.content_sha256=sha(canonicalNativeLocation(p,{excludeHash:true}));const expected={...f.expected,token_digest:sha(token)},lease=id(1);
 const binding={receipt_job_id:p.receipt_job_id,lease_token:lease,registration_id:expected.registration_id,generation_id:p.generation_id,
  reservation_at:p.reservation_at,content_sha256:p.content_sha256,token_digest:p.token_digest,principal_digest:p.principal_digest,
  receipt_credential_id:p.receipt_credential_id,receipt_assignment_epoch:p.receipt_assignment_epoch,receipt_employee_id:p.receipt_employee_id,
  receipt_device_id:p.receipt_device_id,source_reservation_id:p.source_reservation_id};
-const attempt={attempt_id:id(2),outcome_operation_id:id(3),attempt_reserved_at:'2026-10-08T14:47:00.999999Z',binding,payload:p,wire:canonicalNativeLocation(p),ttl_seconds:779};
+const attempt={attempt_id:id(2),outcome_operation_id:id(3),attempt_reserved_at:'2026-11-09T21:02:00.999999Z',binding,payload:p,wire:canonicalNativeLocation(p),ttl_seconds:3479};
 const permit={schema:'custodial.native-schedule-dispatch.v1',dispatch_authorized:true,delivery_admitted:false,replayed:false,reason:null,attempt};
 const target={schema:'custodial.native-schedule-target.v1',current:true,delivery_admitted:false,expected,token,source_candidate:f.sourceCandidate};
 const job={job_id:p.receipt_job_id,lease_token:lease,job_type:'employee_native_push',job_key:`employee-schedule-push:${p.source_reservation_id}:${p.receipt_credential_id}`,
@@ -16,7 +17,7 @@ const job={job_id:p.receipt_job_id,lease_token:lease,job_type:'employee_native_p
  data_json:{kind:'employee_schedule_ownership',source_reservation_id:p.source_reservation_id}}};
 const status=(e=null,attempted=true)=>({schema:'custodial.native-schedule-dispatch-status.v1',attempted,dispatch_authorized:false,delivery_admitted:false,
  attempt:attempted?{attempt_id:attempt.attempt_id,outcome_operation_id:attempt.outcome_operation_id,attempt_reserved_at:attempt.attempt_reserved_at,binding,
- provider_outcome:e?.outcome??'prepared',evidence:e,server_received_at:e?'2026-10-08T14:48:00.000000Z':null}:null});
+ provider_outcome:e?.outcome??'prepared',evidence:e,server_received_at:e?'2026-11-09T21:03:00.000000Z':null}:null});
 const evidence=outcome=>({operation_id:attempt.outcome_operation_id,outcome,provider_message_id:outcome==='provider_accepted'?'projects/synthetic/messages/original':null,error_code:outcome==='provider_accepted'?null:'synthetic_unknown'});
 export async function runNativeScheduleDispatchTests(){
  let checks=0;const eq=(n,a,b)=>{assert.deepEqual(a,b,n);checks++;},reject=async(n,fn,code)=>{await assert.rejects(fn,code?e=>e.code===code:undefined,n);checks++;};
@@ -31,7 +32,7 @@ export async function runNativeScheduleDispatchTests(){
  const sender=prepareNativeScheduleDataSender({projectId:'synthetic',accessToken:'synthetic-access-only',fetchImpl:async(url,opts)=>{
   requests.push({url,opts});return new Response(JSON.stringify({name:'projects/synthetic/messages/original'}),{status:200});}});
  eq('actual sender data-only accepted',await sender(arg),{outcome:'provider_accepted',provider_message_id:'projects/synthetic/messages/original',error_code:null});
- const sent=JSON.parse(requests[0].opts.body);eq('exact data payload',sent,{message:{token,data:p,android:{priority:'high',ttl:'779s',restricted_package_name:'org.memphiszoo.custodial'}}});
+ const sent=JSON.parse(requests[0].opts.body);eq('exact data payload',sent,{message:{token,data:p,android:{priority:'high',ttl:'3479s',restricted_package_name:'org.memphiszoo.custodial'}}});
  eq('no legacy title/body or notification envelope',Object.hasOwn(sent.message,'notification'),false);eq('redirect forbidden',requests[0].opts.redirect,'error');
  await reject('private sender consumed once',()=>sender(arg),'native_schedule_sender_already_consumed');eq('second invoke no second request',requests.length,1);
  for(const [http,outcome]of[[400,'known_nonacceptance'],[401,'known_nonacceptance'],[429,'known_nonacceptance'],[408,'delivery_outcome_unknown'],[500,'delivery_outcome_unknown'],[503,'delivery_outcome_unknown']]){
@@ -56,11 +57,18 @@ export async function runNativeScheduleDispatchTests(){
    if(name==='custodial_native_schedule_dispatch_prepare')return{data:prepared};
    if(name==='custodial_native_schedule_outcome'){
     if(!missingWrite)stored=args.p_evidence;if(lostWrite||missingWrite)throw Error('synthetic ambiguous write');
-    return{data:{schema:'custodial.native-schedule-outcome-receipt.v1',binding:args.p_binding,evidence:stored,server_received_at:'2026-10-08T14:48:00.000000Z',replayed:false,dispatch_authorized:false,delivery_admitted:false}};
+    return{data:{schema:'custodial.native-schedule-outcome-receipt.v1',binding:args.p_binding,evidence:stored,server_received_at:'2026-11-09T21:03:00.000000Z',replayed:false,dispatch_authorized:false,delivery_admitted:false}};
    }throw Error('unexpected RPC');}};
   const pushRuntime={prepareNativeScheduleSender:async()=>{calls.push('prepare-private-sender');return async()=>{sends++;if(throwSend)throw Error('synthetic send loss');return{outcome:outcome.outcome,provider_message_id:outcome.provider_message_id,error_code:outcome.error_code};};}};
   return{db,pushRuntime,calls,get sends(){return sends;}};
  }
+ const legacy=JSON.parse(readFileSync(new URL('./fixtures/native-schedule-wire.json',import.meta.url)));
+ const lp=legacy.payload,old={...job,job_id:lp.receipt_job_id,job_key:`employee-schedule-push:${lp.source_reservation_id}:${lp.receipt_credential_id}`,
+  payload_json:{...job.payload_json,credential_id:lp.receipt_credential_id,device_identifier:lp.receipt_device_id,employee_id:lp.receipt_employee_id,assignment_epoch:lp.receipt_assignment_epoch,
+   data_json:{...job.payload_json.data_json,source_reservation_id:lp.source_reservation_id}}};
+ const held=runtime({targetValue:{...target,expected:{...legacy.expected,token_digest:sha(token)},source_candidate:legacy.sourceCandidate}});
+ await reject('obsolete queued request terminates',()=>deliverNativeScheduleJob({...held,job:old}),'native_schedule_source_retired');
+ eq('no obsolete dispatch attempt or send',[held.calls.includes('custodial_native_schedule_dispatch_prepare'),held.sends],[false,0]);
  const fresh=runtime(),v=await deliverNativeScheduleJob({...fresh,job});eq('business accepted not handset delivery',[v.provider_message_id,v.delivery_admitted],['projects/synthetic/messages/original',false]);
  eq('OAuth preparation before SQL clock order',fresh.calls,['custodial_native_schedule_dispatch_status','prepare-private-sender','custodial_native_schedule_target','custodial_native_schedule_dispatch_prepare','custodial_native_schedule_outcome']);eq('fresh exactly one send',fresh.sends,1);
  const repeated=runtime({prior:status(evidence('provider_accepted'))});eq('original accepted readback',(await deliverNativeScheduleJob({...repeated,job})).replayed,true);eq('readback does not prepare/send',[repeated.calls,repeated.sends],[['custodial_native_schedule_dispatch_status'],0]);

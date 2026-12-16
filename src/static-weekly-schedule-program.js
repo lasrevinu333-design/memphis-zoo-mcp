@@ -289,7 +289,7 @@ function validateExceptionCollection(exceptions) {
     reversed.add(targetId);
   }
   const locks = new Map();
-  for (const exception of accepted.filter((item) => item.type !== "reverse" && !reversed.has(item.id) && ["nine_forty_five_rebalance", "manager_correction"].includes(item.type))) {
+  for (const exception of accepted.filter((item) => item.type !== "reverse" && !reversed.has(item.id) && item.type === "manager_correction")) {
     for (const lock of lockEntries(exception)) {
       if (!lock.workId || !lock.slotId) throw Object.assign(new Error("Manager correction lock identity is incomplete."), { code: "invalid_manager_correction_lock" });
       const key = `${exception.serviceDate}\u0000${lock.workId}`;
@@ -1012,7 +1012,7 @@ function applyException(state, exception) {
   } else if (exception.type === "lunch") {
     const prior = state.availability.get(slotId) || { slotId };
     state.availability.set(slotId, { ...prior, lunch: normalizeWindow(payload.lunch || window, "lunch") });
-  } else if (["nine_forty_five_rebalance", "manager_correction"].includes(exception.type)) {
+  } else if (exception.type === "manager_correction") {
     for (const lock of array(payload.locks || payload.assignments || (payload.workId ? [payload] : []))) state.manualLocks.set(text(lock.workId || lock.id), text(lock.slotId || lock.ownerSlotId));
   } else if (exception.type === "event_impact") {
     const removed = new Set(array(payload.removeWorkIds).map(text));

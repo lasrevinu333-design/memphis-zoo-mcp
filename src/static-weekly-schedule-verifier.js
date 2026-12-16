@@ -264,7 +264,7 @@ function apply(state, item) {
   else if (item.type === "shift_override") { const prior = state.availability.get(slotId) || { slotId }; state.availability.set(slotId, { ...prior, status: payload.status || prior.status || "working", shift: normalizeWindow(payload.shift || window, "shift override") }); }
   else if (item.type === "cover_all") { const supplied = structuredClone(payload.availability || payload); const cover = text(supplied.slotId || slotId); if (supplied.breakChoice === 'NONE') supplied.lunch = null; state.availability.set(cover, { ...(state.availability.get(cover) || {}), ...supplied, slotId: cover, status: "working" }); state.contractorCoverageSlotIds.push(cover); }
   else if (item.type === "lunch") { const prior = state.availability.get(slotId) || { slotId }; state.availability.set(slotId, { ...prior, lunch: normalizeWindow(payload.lunch || window, "lunch") }); }
-  else if (["nine_forty_five_rebalance", "manager_correction"].includes(item.type)) for (const lock of array(payload.locks || payload.assignments || (payload.workId ? [payload] : []))) state.locks.set(text(lock.workId || lock.id), text(lock.slotId || lock.ownerSlotId));
+  else if (item.type === "manager_correction") for (const lock of array(payload.locks || payload.assignments || (payload.workId ? [payload] : []))) state.locks.set(text(lock.workId || lock.id), text(lock.slotId || lock.ownerSlotId));
   else if (item.type === "event_impact") {
     const remove = new Set(array(payload.removeWorkIds).map(text)); state.work.forEach((work) => { if (remove.has(work.workId)) work.cancelled = true; });
     for (const patch of array(payload.patchWork)) {

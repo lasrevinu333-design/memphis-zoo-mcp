@@ -879,7 +879,6 @@ export function installEmployeeNotificationRoutes(app, {
     inFlight = true;
     // One bounded preparation pass in the existing sweep, not another timer.
     // It never delays current human-message delivery or authorizes native send.
-    const schedulePreparation = prepareNativeScheduleSourceJobs({ db });
     const departurePreparation = prepareNativeScheduleSourceJobs({ db, departure: true });
     try {
       const now = new Date().toISOString();
@@ -932,13 +931,12 @@ export function installEmployeeNotificationRoutes(app, {
         ok: true,
         enqueued: { events: eventsEnqueued.data, locations: locationsEnqueued.data, lunch: lunchEnqueued.data },
         claimed: jobs.length,
-        schedule_preparation: await schedulePreparation,
         departure_preparation: await departurePreparation,
       };
     } finally {
       // Keep the existing single-flight lifecycle until its bounded source
       // work settles, including an unrelated ordinary-lane failure.
-      try { await Promise.all([schedulePreparation, departurePreparation]); } finally { inFlight = false; }
+      try { await departurePreparation; } finally { inFlight = false; }
     }
   }
 
