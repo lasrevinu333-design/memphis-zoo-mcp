@@ -1,3 +1,4 @@
+import {readNativeScheduleSourceRequests} from '../src/native-schedule-source-discovery.js';
 import assert from 'node:assert/strict';import {fileURLToPath} from 'node:url';
 import {nativeScheduleSourceOrchestrationFixture as fixture} from './native-schedule-source-orchestration-tests.mjs';
 import {prepareNativeScheduleSourceJobs as prepare,boundedNativeScheduleSourceDb,NATIVE_SCHEDULE_PREPARATION_BUDGET_MS} from '../src/native-schedule-source-producer.js';
@@ -34,6 +35,34 @@ export function nativeScheduleSourceProducerFixture({sourceStatus,readError=fals
 export async function runNativeScheduleSourceProducerTests(){
  let checks=0;const eq=(a,b,m)=>{assert.deepEqual(a,b,m);checks++;};
  eq(NATIVE_SCHEDULE_PREPARATION_BUDGET_MS,10000,'I/O bound, not cue timing');
+ // Use the historical originals unchanged. A crossed discovery response must
+ // never select the old producer. A crossed reservation must never create a job.
+ for(const phase of ['discovery','reservation']){
+  const {db,f,counts}=nativeScheduleSourceProducerFixture(),rpc=db.rpc,calls=[];
+  if(phase==='reservation')f.discovery.schema='custodial.native-schedule-source-requests.v2';
+  db.rpc=(fn,args)=>{
+   calls.push(fn);
+   return rpc(fn.replace('custodial_native_departure_', 'custodial_native_schedule_'),args);
+  };
+  const result=await prepare({db,departure:true});
+  eq(result.dispatch_authorized,false);
+  eq(result.prepared,0);
+  eq(counts().jobSaved,false);
+  eq(calls.length,phase==='discovery'?1:3);
+  eq(calls[0],'custodial_native_departure_source_requests');
+  eq(counts().sourceSaved,phase==='reservation');
+  eq(calls.includes('custodial_native_schedule_job_prepare'),false);
+ }
+ {
+  const d=nativeScheduleSourceProducerFixture().f.discovery;
+  for(const departure of [false,true]){
+   const expected=departure?'custodial.native-schedule-source-requests.v2':d.schema;
+   const valid={...d,schema:expected};
+   eq(await readNativeScheduleSourceRequests({db:{rpc:async()=>({data:valid})},departure}),valid);
+   const wrong={...d,schema:departure?d.schema:'custodial.native-schedule-source-requests.v2'};
+   await assert.rejects(readNativeScheduleSourceRequests({db:{rpc:async()=>({data:wrong})},departure}),/source_discovery_invalid/);checks++;
+  }
+ }
  const f=nativeScheduleSourceProducerFixture(),first=await prepare({db:f.db});
  eq(first.status,'SOURCE_JOBS_PREPARED_NATIVE_UNQUALIFIED');eq([first.requested,first.prepared,first.replayed,first.pending,first.skipped],[1,1,0,0,0]);
  eq([first.dispatch_authorized,first.delivery_admitted,first.native_qualified,first.clock_effect_authority,first.retention_authority],[false,false,false,null,null]);

@@ -48,5 +48,8 @@ export async function readNativeScheduleSourceRequests({db,departure=false}){
   return freeze({status:'SOURCE_READ_PENDING',dispatch_authorized:false,delivery_admitted:false,requests:[]});
  }
  if(r?.error)return freeze({status:'SOURCE_READ_PENDING',dispatch_authorized:false,delivery_admitted:false,requests:[]});
- return validateNativeScheduleSourceRequests(r?.data);
+ const snapshot=validateNativeScheduleSourceRequests(r?.data);
+ // The selected RPC owns the version. A stale reply cannot change producers.
+ if(snapshot.schema!==(departure?'custodial.native-schedule-source-requests.v2':'custodial.native-schedule-source-requests.v1'))invalid();
+ return snapshot;
 }

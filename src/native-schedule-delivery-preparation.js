@@ -104,6 +104,7 @@ export async function prepareNativeScheduleContent({db,departure=false,...contex
  // Validate before cloning; unsupported prototypes must not become trusted DTOs.
  const source=validateNativeScheduleSourceReservation(first?.data,expected);
  if(!source.reserved)return pending(source.status);
+ requireValue(scheduleVersion(source.reservation.window.schema,'server-window')===(departure?2:1));
  let second;
  try{second=await db.rpc('custodial_native_schedule_content_source',{p_operation_id:source.reservation.operation_id,
   p_employee_id:expected.employeeId,p_generation_id:expected.generationId});}
