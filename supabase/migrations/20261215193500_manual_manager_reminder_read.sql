@@ -5,14 +5,20 @@ do $predecessor$
 begin
  if not exists(select from pg_catalog.pg_proc
    where oid='public.static_weekly_manual_projection_view_basis(uuid,uuid)'::regprocedure
-     and prosecdef and encode(sha256(convert_to(prosrc,'UTF8')),'hex')='740f2274fda544574ec0a6aec3c88e6ad0bcad28db27a6a5fad5da88fce6ee9b') then
+     and proowner='postgres'::regrole and prosecdef and prorettype='jsonb'::regtype
+     and proconfig=ARRAY['search_path=pg_catalog, public']
+     and has_function_privilege('static_weekly_control_plane',oid,'execute')
+     and not exists (select from aclexplode(coalesce(proacl,acldefault('f',proowner))) perm
+       where perm.grantee not in (proowner,'static_weekly_control_plane'::regrole)
+          or (perm.grantee<>proowner and perm.is_grantable))
+     and encode(sha256(convert_to(prosrc,'UTF8')),'hex')='740f2274fda544574ec0a6aec3c88e6ad0bcad28db27a6a5fad5da88fce6ee9b') then
   raise exception 'Recheck the current manual manager projection reader before extending it';
  end if;
 end
 $predecessor$;
 create or replace function public.static_weekly_manual_projection_view_basis(p_manager uuid,p_projection uuid)
 returns jsonb language plpgsql security definer set search_path=pg_catalog,public as $fn$
-declare p public.weekly_schedule_compiled_projections%rowtype;current_state record;reminders jsonb:='[]'::jsonb;
+declare p public.weekly_schedule_compiled_projections%rowtype;current_state record;reminders jsonb:='[]'::jsonb;verified_dates jsonb:='[]'::jsonb;
 begin
  perform public.static_weekly_v3_assert_control_plane();perform public.static_weekly_v3_manager_actor(p_manager);
  perform pg_advisory_xact_lock(hashtextextended('memphis-static-weekly-authority',0));
@@ -35,15 +41,27 @@ begin
     and i.service_date between p.week_start and p.week_end
     and i.view_json->>'schema'='static-weekly.recurring-render-view.v1'
     and i.view_json->>'projection_status'='current' and i.view_json->'full_day'='true'::jsonb
+    and jsonb_typeof(i.view_json->'raw_items')='array'
     and i.view_json->>'projection_id'=p.projection_id::text
     and i.view_json->>'publication_id'=p.publication_id::text
     and i.view_json->>'employee_id'=i.employee_id::text
     and i.view_json->>'service_date'=i.service_date::text
     and i.view_digest=public.static_weekly_digest_jsonb(i.view_json)
+  ), expected as (
+   -- A missing working employee can hide a duty even if other intents arrived.
+   select a->>'serviceDate' as day,a->>'incumbentPersonId' as employee
+   from jsonb_array_elements(p.projection_envelope#>'{authority,projectionAvailability}') a
+   where a->>'status'='working'
+  ), verified as (
+   select e.day from expected e left join views v
+    on v.service_date::text=e.day and v.employee_id::text=e.employee
+   group by e.day
+   having count(*)=count(distinct e.employee) and count(v.view_digest)=count(*)
   ), pieces as (
    select v.service_date,v.employee_id,item->>'weekly_work_id' work_key,item->>'name' label
    from views v cross join lateral jsonb_array_elements(v.view_json->'raw_items') item
-   where item->>'coverage_purpose'='reminder' and item->>'service_mode'='reminder_only'
+   where v.service_date::text in (select day from verified)
+    and item->>'coverage_purpose'='reminder' and item->>'service_mode'='reminder_only'
     and item->'is_schedule_only_reminder'='true'::jsonb and item->'nfc_required'='false'::jsonb
     and item->>'weekly_work_id' in ('TETON/GRIZZLY_UNDERWATER_VIEWING/'||p.week_start::text,
        'HOSPITAL_RESTROOMS/'||p.week_start::text)
@@ -52,9 +70,10 @@ begin
   )
   select coalesce(jsonb_agg(jsonb_build_object('serviceDate',service_date,'personId',employee_id,
     'weeklyWorkId',work_key,'name',label) order by service_date,employee_id,work_key,label),'[]'::jsonb)
-  into reminders from pieces;
+    ,coalesce((select jsonb_agg(day order by day) from verified),'[]'::jsonb)
+  into reminders,verified_dates from pieces;
  end if;
  return jsonb_build_object('schema','custodial.approved-manual-projection-view-basis.v1','projectionId',p.projection_id,
   'publicationId',p.publication_id,'versionId',p.version_id,'frameStart',p.week_start::text,'frameEnd',p.week_end::text,
-  'reminderItems',reminders,'projectionAvailability',p.projection_envelope#>'{authority,projectionAvailability}');
+  'verifiedReminderDates',verified_dates,'reminderItems',reminders,'projectionAvailability',p.projection_envelope#>'{authority,projectionAvailability}');
 end $fn$;
