@@ -174,15 +174,32 @@ export function createScheduleRouter({
   const AUTO_GENERATE_WINDOW_DAYS = 7;
   const AUTO_GENERATE_COOLDOWN_MS = 6 * 60 * 60 * 1000;
 
-  async function loadScheduleAuthorityState(serviceDate) {
+  async function loadScheduleAuthorityState(serviceDate, { includeDay = false } = {}) {
     const requested = String(serviceDate || "").trim();
     if (!requested) throw new Error("service_date is required.");
+    const day = `'${esc(requested)}'::date`;
     let rows;
     try {
-      rows = await runReadOnlySql(`
-        select *
-        from public.static_weekly_v6_schedule_authority_state('${esc(requested)}'::date)
-      `);
+      if (includeDay) {
+        // Keep readiness, roster and assignments on the same database snapshot.
+        rows = await runReadOnlySql(`
+          select a.*,
+            case when not a.governed or a.projection_status = 'current' then
+              (select coalesce(jsonb_agg(to_jsonb(r) order by r.shift_start::time nulls last, r.employee_name, r.slot_label), '[]'::jsonb)
+               from public.static_weekly_v6_read_roster(${day}) r)
+            end as day_roster,
+            case when not a.governed or a.projection_status = 'current' then
+              (select coalesce(jsonb_agg(to_jsonb(s) order by s.group_name, s.coverage_start::time, s.coverage_end::time, s.segment_number), '[]'::jsonb)
+               from public.static_weekly_v6_read_schedule_segments(${day}) s)
+            end as day_segments
+          from public.static_weekly_v6_schedule_authority_state(${day}) a
+        `);
+      } else {
+        rows = await runReadOnlySql(`
+          select *
+          from public.static_weekly_v6_schedule_authority_state(${day})
+        `);
+      }
     } catch (error) {
       if (/function\s+public\.static_weekly_v6_schedule_authority_state[^\n]*does not exist/i.test(String(error?.message || ""))) {
         const unavailable = new Error("The schedule authority cutover is not installed on this backend.");
@@ -204,10 +221,10 @@ export function createScheduleRouter({
     return state;
   }
 
-  async function assertScheduleReadyForRead(serviceDate) {
+  async function assertScheduleReadyForRead(serviceDate, authorityState) {
     const requested = String(serviceDate || "").trim();
     if (!requested) throw new Error("service_date is required.");
-    const authority = await loadScheduleAuthorityState(requested);
+    const authority = authorityState ?? await loadScheduleAuthorityState(requested);
     if (authority.governed === true || String(authority.governed).toLowerCase() === "true") {
       if (authority.projection_status === "current") {
         return {
@@ -294,12 +311,23 @@ export function createScheduleRouter({
     `);
   }
 
-  async function loadCanonicalRoster(serviceDate) {
-    return runReadOnlySql(`
-      select *
-      from public.static_weekly_v6_read_roster('${esc(serviceDate)}'::date)
-      order by shift_start::time nulls last, employee_name, slot_label
-    `);
+  async function loadCanonicalScheduleDay(serviceDate) {
+    const authority = await loadScheduleAuthorityState(serviceDate, { includeDay: true });
+    const readiness = await assertScheduleReadyForRead(serviceDate, authority);
+    const { day_roster: roster, day_segments: segments } = authority;
+    const currentRow = row => row.projection_status === 'current'
+      && row.publication_id === readiness.publication_id && row.projection_id === readiness.projection_id;
+    if (!Array.isArray(roster) || !Array.isArray(segments)
+        || (readiness.projection_status === 'current' && (
+          roster.some(row => !currentRow(row))
+          || segments.some(row => !currentRow(row) || row.service_date !== serviceDate)))) {
+      const error = new Error("The schedule roster and assignments do not match the readable authority.");
+      error.status = 503;
+      error.code = "schedule_authority_invalid";
+      error.readiness = { service_date: serviceDate, source: readiness.source };
+      throw error;
+    }
+    return { service_date: serviceDate, roster, groups: groupScheduleRows(segments) };
   }
   async function loadStaticWeeklyEmployeeDay(serviceDate, employeeId, atSql) {
     let rows;
@@ -2586,14 +2614,10 @@ export function createScheduleRouter({
     try {
       const serviceDate = await getServiceDate();
       if (!serviceDate) throw new Error("Could not resolve service date.");
-      await assertScheduleReadyForRead(serviceDate);
-      const [rows, rosterRows] = await Promise.all([
-        loadCanonicalScheduleSegments(serviceDate),
-        loadCanonicalRoster(serviceDate),
-      ]);
+      const data = await loadCanonicalScheduleDay(serviceDate);
       res.status(200).json({
         ok: true,
-        data: { service_date: serviceDate, roster: rosterRows || [], groups: groupScheduleRows(rows) },
+        data,
         meta: { version: appVersion, release_id: releaseId, contract_version: contractVersion },
       });
     } catch (error) {
@@ -2604,14 +2628,10 @@ export function createScheduleRouter({
   router.get("/day", requireManagerRead, async (req, res) => {
     try {
       const serviceDate = requireDate(req.query.service_date || req.query.date);
-      await assertScheduleReadyForRead(serviceDate);
-      const [rows, rosterRows] = await Promise.all([
-        loadCanonicalScheduleSegments(serviceDate),
-        loadCanonicalRoster(serviceDate),
-      ]);
+      const data = await loadCanonicalScheduleDay(serviceDate);
       res.status(200).json({
         ok: true,
-        data: { service_date: serviceDate, roster: rosterRows || [], groups: groupScheduleRows(rows) },
+        data,
         meta: { version: appVersion, release_id: releaseId, contract_version: contractVersion },
       });
     } catch (error) {
@@ -3525,8 +3545,49 @@ export function createScheduleRouter({
       const locationCode = String(req.query.location_code || req.query.code || "").trim();
       if (!locationCode) throw new Error("location_code is required.");
       const atSql = optionalTimestampLiteral(req.query.at);
-      const rows = await runReadOnlySql(`select * from public.sch_get_current_owner('${esc(locationCode)}', ${atSql})`);
-      const data = Array.isArray(rows) && rows.length ? rows[0] : null;
+      const code = `'${esc(locationCode)}'`;
+      const rows = await runReadOnlySql(`
+        with requested as (
+          select ${atSql} as at
+        ), authority as materialized (
+          select a.*, requested.at
+          from requested cross join lateral public.static_weekly_v6_schedule_authority_state(public.sch_service_date(requested.at)) a
+        )
+        select a.governed, a.authority_source, a.projection_status, a.service_date, a.publication_id, a.projection_id,
+          case
+            when not a.governed then (select to_jsonb(legacy) from public.sch_get_current_owner(${code}, a.at) legacy limit 1)
+            when a.projection_status = 'current' then (
+              select jsonb_build_object(
+                'location_code', p.location_code, 'location_name', p.location_name, 'service_date', p.service_date,
+                'group_code', p.group_code, 'group_name', p.group_name,
+                'owner_type', case when p.assignment_status <> 'ASSIGNED' then 'OPEN'
+                                   when p.assigned_employee_id is not null then 'EMPLOYEE' else 'COVERALL' end,
+                'assigned_employee_id', p.assigned_employee_id, 'assigned_employee_name', p.assigned_employee_name,
+                'coverage_start', to_char(p.coverage_start, 'HH12:MI AM'), 'coverage_end', to_char(p.coverage_end, 'HH12:MI AM'),
+                'status', p.assignment_status, 'notes', case when p.authority_source <> 'static_weekly_lunch_coverage' then s.notes end
+              )
+              from public.custodial_operational_location_assignments(a.service_date) p
+              left join public.static_weekly_v6_read_schedule_segments(a.service_date) s
+                on s.segment_id = p.occurrence_id and s.projection_id = a.projection_id
+              where upper(p.location_code) = upper(${code})
+                and p.publication_id = a.publication_id and p.projection_id = a.projection_id
+                and p.coverage_start <= (a.at at time zone 'America/Chicago')::time
+                and p.coverage_end > (a.at at time zone 'America/Chicago')::time
+              order by p.coverage_start, p.occurrence_id
+              limit 1
+            )
+          end as owner
+        from authority a
+      `);
+      const authority = Array.isArray(rows) && rows.length === 1 ? rows[0] : null;
+      if (typeof authority?.governed !== 'boolean' || !Object.hasOwn(authority, 'owner')) {
+        const error = new Error("The current owner authority returned an invalid result.");
+        error.status = 503;
+        error.code = "schedule_authority_invalid";
+        throw error;
+      }
+      if (authority.governed) await assertScheduleReadyForRead(authority.service_date, authority);
+      const data = authority.owner;
       res.status(200).json({ ok: true, data, meta: { version: appVersion, release_id: releaseId, contract_version: contractVersion } });
     } catch (error) {
       fail(res, error, "Current owner lookup failed");

@@ -1,3 +1,4 @@
+import {approvedManualRouteCandidates} from './approved-manual-accepted-route.js';
 import {validateApprovedManualLunchPrior} from './approved-manual-lunch-retention.js';
 import {captureStaticWeeklyPreparationData} from './static-weekly-staffing-preview.js';
 import {postgresJsonbContentDigest as digest} from './static-weekly-schedule-program.js';
@@ -14,7 +15,8 @@ const fail=()=>{throw Object.assign(Error('The original manual period preparatio
 export function captureApprovedManualPeriodWorkerInput(input){
  const v=captureStaticWeeklyPreparationData(input);
  const employmentVersion=v.schema==='custodial.approved-manual-period-worker-input.v2';
- exact(v,['schema','source','ownerConfig','frameStart','changes','priorDays','acceptedExceptions','priorProjection','actor','expectedRevision','idempotencyKey',...(employmentVersion?['employmentByDate']:[])]);
+ exact(v,['schema','source','ownerConfig','frameStart','changes','priorDays','acceptedExceptions','priorProjection','actor','expectedRevision','idempotencyKey',
+  ...(Object.hasOwn(v,'acceptedRouteCandidates')?['acceptedRouteCandidates']:[]),...(employmentVersion?['employmentByDate']:[])]);
  exact(v.actor,['managerId','managerName']);
  if((!employmentVersion&&v.schema!=='custodial.approved-manual-period-worker-input.v1')||!identity(v.actor.managerId)
   ||typeof v.actor.managerName!=='string'||!v.actor.managerName.trim()||v.actor.managerName.length>256
@@ -65,7 +67,8 @@ export async function prepareApprovedManualPeriodWorkerData(input,deadline){
   changes=employment?approvedManualEmploymentChanges({week,changes:captured.changes,employment}):captured.changes;
  assertAcceptedSevenWorkerSource(week,captured.source);
  let period=await solveApprovedManualAbsencePeriod({week,source:captured.source,ownerConfig:captured.ownerConfig,
-   frameStart:captured.frameStart,changes,priorDays:captured.priorDays},{deadline});
+   frameStart:captured.frameStart,changes,priorDays:captured.priorDays,expectedRevision:captured.expectedRevision,
+   acceptedRouteCandidates:approvedManualRouteCandidates(captured.acceptedRouteCandidates)},{deadline});
  if(employment){const {periodDraftDigest,...body}=period;const next={...body,employmentRevisionVector:employment.revisionVector};period={...next,periodDraftDigest:digest(next)};}
  const nativeProjection=period.status==='COMPLETE_VALIDATED_DATED_DRAFTS'
    ?prepareApprovedManualPeriodProjection({week,source:captured.source,ownerConfig:captured.ownerConfig,period,

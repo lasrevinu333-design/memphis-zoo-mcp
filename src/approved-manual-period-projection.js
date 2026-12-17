@@ -98,7 +98,7 @@ export function prepareApprovedManualPeriodProjection({week,source,ownerConfig,p
    continue;
   }
   assert.ok(['ABSENCE','COVERALL'].includes(item.kind));
-  const fresh=prepareApprovedManualDatedAbsenceDay({week,source,ownerConfig,serviceDate:item.serviceDate,absentPersonIds:item.input.absentPersonIds,preStartPersonIds:item.input.preStartPersonIds||[]});
+  const fresh=prepareApprovedManualDatedAbsenceDay({week,source,ownerConfig,serviceDate:item.serviceDate,absentPersonIds:item.input.absentPersonIds,preStartPersonIds:item.input.preStartPersonIds||[]},{retainedInputDigest:item.input.inputDigest});
   assert.equal(fresh.inputDigest,item.input.inputDigest);sameDigest(item.input,'inputDigest');sameDigest(item.plan,'planDigest');
   validateApprovedManualAbsenceProposal({input:fresh,plan:item.plan,proposal});
   let selected=item.plan,roster=fresh.roster;

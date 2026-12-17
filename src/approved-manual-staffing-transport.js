@@ -1,3 +1,4 @@
+import {approvedManualRouteCandidates} from './approved-manual-accepted-route.js';
 import {validateApprovedManualCoverAllFacts,applyApprovedManualTypedCoverAllChanges} from './approved-manual-coverall-facts.js';
 import {approvedManualEmploymentPeriod,approvedManualEmploymentChanges} from './approved-manual-employment-integration.js';
 import {readApprovedManualWeekForSource} from './accepted-manual-week-selection.js';
@@ -55,6 +56,7 @@ export function approvedManualStaffingWorkerInput({basis,week,actor,operationId,
  }
  return captureApprovedManualPeriodWorkerInput({schema:employment?'custodial.approved-manual-period-worker-input.v2':'custodial.approved-manual-period-worker-input.v1',source:basis.normalSource,
   ownerConfig:basis.ownerConfig,frameStart,changes,priorDays:basis.priorDayBases,acceptedExceptions:basis.preparedExceptions,
+  ...(Object.hasOwn(basis,'acceptedRouteCandidates')?{acceptedRouteCandidates:approvedManualRouteCandidates(basis.acceptedRouteCandidates)}:{}),
   priorProjection:basis.priorProjection,actor,expectedRevision,idempotencyKey:`staffing:${operationId}:${frameStart}`,
   ...(employment?{employmentByDate:basis.employmentByDate}:{})});
 }

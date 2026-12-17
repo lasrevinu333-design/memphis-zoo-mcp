@@ -833,6 +833,17 @@ export function createStaticWeeklyControlPlane({
     return value;
   }
 
+  async function hasManualReminderReader(client) {
+    const {rows}=await client.query(`select encode(sha256(convert_to(prosrc,'UTF8')),'hex') as reader
+      from pg_catalog.pg_proc where oid=to_regprocedure('public.static_weekly_manual_projection_view_basis(uuid,uuid)')
+        and prosecdef and prorettype='jsonb'::regtype and proconfig=ARRAY['search_path=pg_catalog, public']`);
+    return rows.length===1&&[
+      '248e55cdc08857cdf9f3b5cf1d7f3a06095cce32609ab57d17c74d151a673b60',
+      '846c6ac58469e0f802ae6f74ecd5151f8aef2c60fef7a707fdfe11b714c2be5d',
+      'bb8360feaacb48c01b17ce031d6fa1ffb0873edd9f487d5eab5ac4a3ac9d97c0',
+    ].includes(rows[0].reader);
+  }
+
   async function snapshotFor(client, weekStart) {
     return call(client, "static_weekly_v3_read_manager_snapshot", [weekStart]);
   }
@@ -1764,17 +1775,30 @@ export function createStaticWeeklyControlPlane({
           manifestSha256:registered.compiler_input.version.manualGroupRatingAuthority.manifestSha256,
           publicationId:registered.publication_id,versionId:registered.version_id,origin,frameStart:frame,frameEnd,normalSourceLocked:true,
           rosterSlotIds:registered.compiler_input.slots.map(slot=>slot.id)}};
-        if(snapshot.projection_status!=='current'||!['approved-static-fixed-v1','approved-manual-period-v1'].includes(snapshot.latest_projection?.compiler_version))return snapshot;
+        const compiler=snapshot.latest_projection?.compiler_version;
+        const dated=compiler==='approved-manual-period-v1',reminderWeek=frameEnd>='2026-12-28';
+        if(snapshot.projection_status!=='current'||!(dated||compiler==='approved-static-fixed-v1'
+          ||(reminderWeek&&compiler==='approved-manual-repeat-v1')))return snapshot;
+        // The older basis can only read dated changes. Do not send it an
+        // initial or normal repeat. Keep the registered week and assignments
+        // available so Pages can explicitly mark reminders as unverified.
+        if(reminderWeek&&!dated&&!await hasManualReminderReader(client))return snapshot;
         const lunch=await call(client,'static_weekly_v8_read_lunch_document',[frame]);
-        let projectionAvailability=null;
-        if(snapshot.latest_projection.compiler_version==='approved-manual-period-v1'){
+        let projectionAvailability=null,reminderItems=[],verifiedReminderDates=null;
+        if(dated||reminderWeek){
           const view=await call(client,'static_weekly_manual_projection_view_basis',[actor.managerId,snapshot.latest_projection.projection_id]);
           if(view?.schema!=='custodial.approved-manual-projection-view-basis.v1'||view.projectionId!==snapshot.latest_projection.projection_id
             ||view.publicationId!==snapshot.current_publication.publication_id||view.frameStart!==frame
             ||!Array.isArray(view.projectionAvailability))throw fail('static_manual_current_projection_view_changed');
+          if(view.versionId!==registered.version_id||view.frameEnd!==frameEnd)throw fail('static_manual_current_projection_view_changed');
+          if(reminderWeek){
+            const compatible=Array.isArray(view.reminderItems)&&Array.isArray(view.verifiedReminderDates);
+            verifiedReminderDates=compatible?view.verifiedReminderDates:[];
+            if(compatible)reminderItems=view.reminderItems;
+          }
           projectionAvailability=view.projectionAvailability;
         }
-        return{...snapshot,approved_manual_schedule:approvedManualManagerView({snapshot,source:registered.compiler_input,lunchDocument:lunch,projectionAvailability})};
+        return{...snapshot,approved_manual_schedule:approvedManualManagerView({snapshot,source:registered.compiler_input,lunchDocument:lunch,projectionAvailability,reminderItems,verifiedReminderDates})};
       });
     },
     async getApprovedManualActivationRoster({manager}) {

@@ -1,3 +1,4 @@
+import {approvedManualRouteCandidates} from './approved-manual-accepted-route.js';
 import {validateApprovedManualCoverAllFacts,applyApprovedManualTypedCoverAllChanges} from './approved-manual-coverall-facts.js';
 // Distinct recurring owner operation, on the caller's SAME checked transaction.
 // No command/exception receipt is manufactured and no connection is acquired here.
@@ -58,6 +59,7 @@ export function approvedManualRecurringWorkerInput({basis,actor,operationId}){
  }
  return captureApprovedManualPeriodWorkerInput({schema:'custodial.approved-manual-period-worker-input.v2',source:basis.normalSource,ownerConfig:basis.ownerConfig,
   frameStart:basis.frameStart,changes:applyApprovedManualTypedCoverAllChanges(changes,typedFacts).sort((a,b)=>a.serviceDate.localeCompare(b.serviceDate)),priorDays:basis.priorDayBases,acceptedExceptions:basis.preparedExceptions,
+  ...(Object.hasOwn(basis,'acceptedRouteCandidates')?{acceptedRouteCandidates:approvedManualRouteCandidates(basis.acceptedRouteCandidates)}:{}),
   priorProjection:basis.priorProjection,actor,expectedRevision:basis.authorityRevision,idempotencyKey:`manual-recurring:${operationId}`,employmentByDate:basis.employmentByDate});
 }
 export function approvedManualRecurringTransport({workerInput,workerResult,basis,operationId}){

@@ -1,13 +1,34 @@
 import assert from 'node:assert/strict';
+import {approvedManualUncoveredWindows} from './approved-manual-coverage-display.js';
+import {FULL_HOUR_LUNCH_POLICY_SCHEMA} from './static-weekly-lunch-policy.js';
 
 const minute=t=>Number(String(t).slice(0,2))*60+Number(String(t).slice(3,5));
 const time=m=>`${String(Math.floor(m/60)).padStart(2,'0')}:${String(m%60).padStart(2,'0')}`;
 const dayOf=d=>new Date(d+'T12:00:00Z').getUTCDay();
 
+// Resolve the employee of the published item to the current day's slot.
+// Keep one reminder per person and key. Normal coverage outranks a relief
+// fragment of that same duty. No phase, points, timed work or scans are added.
+function dayReminders(date,week,availability,items){
+ const result=new Map();
+ for(const item of items){
+  if(item?.serviceDate!==date||!item.personId||!item.name)continue;
+  const hospital=item.weeklyWorkId===`HOSPITAL_RESTROOMS/${date}`&&dayOf(date)===1&&date>='2027-01-04';
+  if(!hospital&&item.weeklyWorkId!==`TETON/GRIZZLY_UNDERWATER_VIEWING/${week}`)continue;
+  const matches=availability.filter(a=>a.serviceDate===date&&a.incumbentPersonId===item.personId);
+  const a=matches[0];
+  if(matches.length!==1||!a.slotId||a.status!=='working'||!a.shift?.start||!a.shift?.end)continue;
+  const key=`${a.slotId}/${item.weeklyWorkId}`,old=result.get(key);
+  if(!old||old.name.includes('on-call coverage only'))result.set(key,{slotId:a.slotId,
+   personId:item.personId,weeklyWorkId:item.weeklyWorkId,name:item.name});
+ }
+ return [...result.values()];
+}
+
 // Display data from an already admitted publication and its actual current
 // projection/lunch companion. Ratings do not replace the conserved legacy
 // effort budgets, authorize an assignment, or choose an absence objective.
-export function approvedManualManagerView({snapshot,source,lunchDocument,projectionAvailability=null}){
+export function approvedManualManagerView({snapshot,source,lunchDocument,projectionAvailability=null,reminderItems=[],verifiedReminderDates=null}){
  const version=source?.version||source?.versions?.[0],ratings=version?.manualGroupRatingAuthority;
  if(!ratings)return null;
  assert.equal(ratings.schema,'custodial.approved-manual-group-ratings.v1');
@@ -29,7 +50,10 @@ export function approvedManualManagerView({snapshot,source,lunchDocument,project
    slot_id:a.slotId,service_date:a.serviceDate,day_of_week:a.dayOfWeek,availability_state:a.status,
    shift_start:a.shift?.start??null,shift_end:a.shift?.end??null}));
  assert.ok(Array.isArray(projected)&&projected.length>0);
+ const uncoveredWindows=approvedManualUncoveredWindows({version,assignments:projected,frameStart:snapshot.week_start??source.serviceDate??projected[0].service_date});
+ if(uncoveredWindows.length)view.uncoveredWindows=uncoveredWindows;
  const codesByWorkId=new Map([...version.assignments,...projected.map(r=>r.work_snapshot)].map(r=>[r.workId,r.locationCodeSnapshot]));
+ const fullHour=version.lunchCoveragePolicy?.schema===FULL_HOUR_LUNCH_POLICY_SCHEMA;
  const dates=[...new Set(projected.map(r=>r.service_date))].sort();
  for(const date of dates){
   const rows=projected.filter(r=>r.service_date===date),loans=lunchDocument.loans.filter(l=>l.service_date===date),
@@ -47,22 +71,36 @@ export function approvedManualManagerView({snapshot,source,lunchDocument,project
     completeSiteCoverageRequired=completeStart<=at,liveLoans=loans.filter(l=>l.status==='PLANNED'&&minute(l.coverage_start)<=at&&at<minute(l.coverage_end));
    for(const group of groups){
     const active=rows.filter(r=>r.work_snapshot.locationCodeSnapshot===group.code&&minute(r.work_snapshot.window.start)<=at&&at<minute(r.work_snapshot.window.end));
-    if(!active.length&&!completeSiteCoverageRequired){notYetStartedGroups.push(group.code);continue;}
+    if(!active.length){if(!completeSiteCoverageRequired)notYetStartedGroups.push(group.code);continue;}
     assert.equal(active.length,1,'A displayed group must retain one current projection row');
-    const row=active[0];let slotId=row.owner_slot_id,personId=row.owner_person_id,kind='NORMAL_OR_INHERITED';
+    const row=active[0];
+    if(row.status!=='assigned'||!row.owner_slot_id)continue;
+    const places=new Set((row.work_snapshot.includedLocations||[]).map(location=>location.locationId));
+    const relief=[];
     for(const loan of liveLoans){
-     if(loan.normal_owner_slot_id!==slotId)continue;
-     const relief=responsibilities.filter(r=>r.loan_id===loan.loan_id&&(r.segments||[]).some(s=>codesByWorkId.get(s.workId)===group.code));
-     assert.equal(relief.length,1,'Full-hour display requires the accepted named coverer');
-     slotId=relief[0].coverer_slot_id;personId=relief[0].coverer_person_id;kind='FULL_HOUR_LUNCH_RELIEF';
+     const normalOwner=loan.normal_owner_slot_id===row.owner_slot_id;
+     const matching=responsibilities.filter(r=>r.loan_id===loan.loan_id&&(r.segments||[]).some(s=>{
+      if(codesByWorkId.get(s.workId)!==group.code)return false;
+      if(normalOwner)return true;
+      // The accepted full-hour loan follows the physical areas through a
+      // dated handoff, including a temporary nonemployee normal owner.
+      return fullHour&&row.work_snapshot.serviceMode==='scan_tracked'&&s.serviceMode==='scan_tracked'&&s.normalWindow
+       &&s.window.start<=time(at)&&time(at)<s.window.end&&places.size>0
+       &&[...places].every(id=>s.includedLocations.some(location=>location.locationId===id));
+     }));
+     if(normalOwner)assert.equal(matching.length,1,'Full-hour display requires the accepted named coverer');
+     relief.push(...matching);
     }
-    if(row.status!=='assigned'||!slotId)continue;
+    const effectiveCoverers=new Map(relief.map(r=>[r.coverer_slot_id,r.coverer_person_id]));
+    assert.ok(effectiveCoverers.size<=1,'Accepted full-hour coverage must have one effective coverer for each group');
+    const [slotId,personId]=effectiveCoverers.size?[...effectiveCoverers][0]:[row.owner_slot_id,row.owner_person_id];
+    if(!slotId)continue;
     const capacity=source.slots.find(s=>s.id===slotId&&s.kind==='CONTRACTOR_CAPACITY');
     if(capacity){assert.equal(capacity.capacityId,slotId);assert.equal(personId,null);assert.deepEqual(capacity.incumbencies,[]);}
     else if(!personId)continue;
     if(!owners.has(slotId))owners.set(slotId,{slotId,personId,...(capacity?{ownerKind:'CONTRACTOR_CAPACITY',capacityId:slotId}:{}),points:0,groups:[],lunchGroups:[]});
     const owner=owners.get(slotId);assert.equal(owner.personId,personId);owner.points+=group.score;owner.groups.push(group.code);
-    if(kind==='FULL_HOUR_LUNCH_RELIEF')owner.lunchGroups.push(group.code);
+    if(effectiveCoverers.size)owner.lunchGroups.push(group.code);
    }
    const activeStaff=availability.filter(a=>a.availability_state==='working'&&a.shift_start&&a.shift_end&&minute(a.shift_start)<=at&&at<minute(a.shift_end)),
     ownerRows=[...owners.values()].sort((a,b)=>a.slotId.localeCompare(b.slotId));
@@ -73,7 +111,11 @@ export function approvedManualManagerView({snapshot,source,lunchDocument,project
    if(previous&&previous.end===phase.start&&JSON.stringify(previous.owners)===JSON.stringify(phase.owners)&&previous.zooWideCoverage===phase.zooWideCoverage&&previous.completeSiteCoverageRequired===phase.completeSiteCoverageRequired&&JSON.stringify(previous.notYetStartedGroups)===JSON.stringify(phase.notYetStartedGroups))previous.end=phase.end;
    else phases.push(phase);
   }
-  view.days.push({serviceDate:date,phases});
+  const needsReminders=date>='2026-12-28'&&projectionAvailability!==null;
+  const verified=needsReminders&&Array.isArray(verifiedReminderDates)&&verifiedReminderDates.includes(date);
+  const reminders=verified?dayReminders(date,snapshot.week_start,projectionAvailability,reminderItems):[];
+  view.days.push({serviceDate:date,phases,...(needsReminders?{remindersVerified:verified}:{}),
+    ...(reminders.length?{reminders}:{})});
  }
  return view;
 }

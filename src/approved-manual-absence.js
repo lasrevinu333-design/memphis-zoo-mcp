@@ -1,6 +1,7 @@
 import {validateAcceptedSevenOnCallLunch,isAcceptedSevenOnCallLunch} from './accepted-seven-on-call-lunch.js';
 import {currentRouting} from './approved-manual-compiler-data.js';
 import assert from 'node:assert/strict';
+import {approvedManualRouteCandidates,reuseApprovedManualRoute} from './approved-manual-accepted-route.js';
 import {readFileSync} from 'node:fs';
 import {postgresJsonbContentDigest as digest} from './static-weekly-schedule-program.js';
 import {assertNormalOwnerEligibility,validateOwnerEligibilityConfig} from './static-weekly-owner-eligibility.js';
@@ -40,24 +41,37 @@ export function prepareApprovedManualAbsenceDay(context){
 
 // Rebuild a dated plan from the current source, never from caller-supplied
 // lunch offsets. Retain the ordinary appointments whenever they work.
-export function prepareApprovedManualDatedAbsenceDay(context){
- return prepareAbsenceDay(context,true);
+export function prepareApprovedManualDatedAbsenceDay(context,{retainedInputDigest}={}){
+ const current=prepareAbsenceDay(context,true);
+ if(!current.inputDigest||!retainedInputDigest||current.inputDigest===retainedInputDigest)return current;
+ // An accepted plan can retain the old search result only when rebuilding
+ // the exact current source with the previous search recovers its digest.
+ const previous=prepareAbsenceDay(context,true,false);
+ return previous.inputDigest===retainedInputDigest?previous:current;
 }
 
 // On this seven-person week the shifts, appointments and permitted relief
 // windows use half hours. The center of the hour can be 30 minutes before,
 // exactly at, or 30 minutes after the midpoint of the actual shift.
-function lunchOptions(roster){
- let choices=[{windows:[],changed:0,minutes:0}];
+function lunchOptions(roster,retainOriginal){
+ let choices=[{windows:[],changed:0,minutes:0,usesOriginalOutsideGrid:false}];
  for(const person of roster){
   const start=minute(person.shift.start),end=minute(person.shift.end),midpoint=(start+end)/2;
   const original=minute(person.lunch.start);
-  choices=choices.flatMap(choice=>[midpoint-30,midpoint-60,midpoint]
+  // The midpoint bound applies when that employee moves their hour.
+  // Keep an existing appointment available while other hours are adjusted.
+  const starts=[midpoint-30,midpoint-60,midpoint];
+  const originalOutsideGrid=!starts.includes(original);
+  if(retainOriginal&&originalOutsideGrid)starts.push(original);
+  choices=choices.flatMap(choice=>starts
    .filter(t=>Number.isInteger(t)&&start<=t&&t+60<=end)
    .map(t=>({windows:[...choice.windows,{start:time(t),end:time(t+60)}],
-    changed:choice.changed+Number(t!==original),minutes:choice.minutes+Math.abs(t-original)})));
+    changed:choice.changed+Number(t!==original),minutes:choice.minutes+Math.abs(t-original),
+    usesOriginalOutsideGrid:choice.usesOriginalOutsideGrid||(originalOutsideGrid&&t===original)})));
  }
- return choices.filter(c=>c.changed).sort((a,b)=>a.changed-b.changed||a.minutes-b.minutes);
+ // Equal-cost alternatives keep the old appointment choice when it worked.
+ return choices.filter(c=>c.changed).sort((a,b)=>a.changed-b.changed||a.minutes-b.minutes
+  ||Number(a.usesOriginalOutsideGrid)-Number(b.usesOriginalOutsideGrid));
 }
 
 // One helper must cover a recipient for the entire hour. For each area an
@@ -98,7 +112,7 @@ function hasLunchCoverage(input,reserve=null){
  return assign(0);
 }
 
-function prepareAbsenceDay({week,source,ownerConfig,serviceDate,absentPersonIds,preStartPersonIds=[]},dated){
+function prepareAbsenceDay({week,source,ownerConfig,serviceDate,absentPersonIds,preStartPersonIds=[]},dated,retainOriginalLunch=true){
  assert.match(serviceDate,/^\d{4}-\d{2}-\d{2}$/);
  const date=new Date(serviceDate+'T12:00:00Z');assert.equal(date.toISOString().slice(0,10),serviceDate);
  const weekday=date.getUTCDay(),day=week.days.find(d=>d.weekday===weekday),version=source.version||source.versions?.[0];
@@ -220,7 +234,7 @@ function prepareAbsenceDay({week,source,ownerConfig,serviceDate,absentPersonIds,
   // Retain a workable plan, including its helper and receipt identities.
   // Only expand the on-call pool if the standing appointments cannot
   // provide full coverage at any permitted time.
-  const options=lunchOptions(remaining);
+  const options=lunchOptions(remaining,retainOriginalLunch);
   function choose(first,allowDatedRelief){
    if(allowDatedRelief&&hasLunchCoverage(first,reserve))return first;
    let selected=reserve&&hasLunchCoverage(first)?first:null;
@@ -668,13 +682,14 @@ function knownDatedGaps(version,week,input,overlay){
 // accepted day basis. This pure DATA adapter has no SQL, signing or authority.
 // Normal days bypass the solver; an unchanged accepted adjustment is validated
 // and retained. The third-absence branch reuses its exact two-absence basis.
-export async function solveApprovedManualAbsencePeriod({week,source,ownerConfig,frameStart,changes=[],priorDays=[]},
+export async function solveApprovedManualAbsencePeriod({week,source,ownerConfig,frameStart,changes=[],priorDays=[],acceptedRouteCandidates,expectedRevision},
  {proposal=readApprovedManualAbsenceObjective(),deadline=performance.now()+45000,signal}={}){
  const date=value=>{assert.match(value,/^\d{4}-\d{2}-\d{2}$/);const parsed=new Date(value+'T12:00:00Z');assert.equal(parsed.toISOString().slice(0,10),value);return value;},
   dates=Array.from({length:7},(_,i)=>new Date(Date.parse(date(frameStart)+'T12:00:00Z')+i*86400000).toISOString().slice(0,10)),
   current=()=>{if(signal?.aborted||performance.now()>=deadline)throw Object.assign(Error('The dated preparation deadline elapsed; no publication was produced'),{code:'approved_manual_period_deadline_exceeded'});},
   fail=(serviceDate,reason)=>({serviceDate,reason}),sourceDigest=digest(source),before=digest({week,source,ownerConfig,changes,priorDays}),
-  byDate=new Map(),previous=new Map(),issues=[],affectedDays=[],prepared=[],days=[],solvedDates=[],reusedDates=[];
+  routeCandidates=approvedManualRouteCandidates(acceptedRouteCandidates),
+  byDate=new Map(),previous=new Map(),issues=[],affectedDays=[],prepared=[],days=[],solvedDates=[],reusedDates=[],reusedRouteDates=[];
  current();assert.equal(source.serviceDate,frameStart);assert.deepEqual(source.exceptions,[],
   'Pass the exact normal source separately from normalized accepted absence facts');
  assert.equal(digest(proposal),digest(readApprovedManualAbsenceObjective()));
@@ -708,7 +723,7 @@ export async function solveApprovedManualAbsencePeriod({week,source,ownerConfig,
     ||prior.input.absentPersonIds.some(id=>!absent.includes(id))||!change.substitute){
     issues.push(fail(serviceDate,'THIRD_ABSENCE_NEEDS_THE_ACCEPTED_TWO_ABSENCE_PLAN_AND_CONFIRMED_COVERALL'));continue;
    }
-   const basis=prepareApprovedManualDatedAbsenceDay({week,source,ownerConfig,serviceDate,absentPersonIds:prior.input.absentPersonIds,preStartPersonIds:prior.input.preStartPersonIds||[]});
+   const basis=prepareApprovedManualDatedAbsenceDay({week,source,ownerConfig,serviceDate,absentPersonIds:prior.input.absentPersonIds,preStartPersonIds:prior.input.preStartPersonIds||[]},{retainedInputDigest:prior.input.inputDigest});
    validatePrior(prior,basis);const added=absent.filter(id=>!basis.absentPersonIds.includes(id));assert.equal(added.length,1);
    try{
     const overlay=applyApprovedManualCoverAllSubstitute({acceptedPlan:prior.plan,input:basis,proposal,source,
@@ -718,7 +733,7 @@ export async function solveApprovedManualAbsencePeriod({week,source,ownerConfig,
    }catch(error){if(error?.code!=='ERR_ASSERTION')throw error;issues.push(fail(serviceDate,'CONFIRMED_COVERALL_HOURS_OR_RELIEF_DO_NOT_COVER_THE_RETAINED_PLAN'));}
    continue;
   }
-  const input=prepareApprovedManualDatedAbsenceDay({week,source,ownerConfig,serviceDate,absentPersonIds:absent,preStartPersonIds:change?.preStartPersonIds||[]});
+  const input=prepareApprovedManualDatedAbsenceDay({week,source,ownerConfig,serviceDate,absentPersonIds:absent,preStartPersonIds:change?.preStartPersonIds||[]},{retainedInputDigest:prior?.input?.inputDigest});
   if(input.status==='UNCHANGED_APPROVED_DAY'){prepared.push({serviceDate,kind:'NORMAL',approvedDay:input.day});continue;}
   affectedDays.push({input});
   if(input.status!=='PREPARED_FOR_EXPLICIT_OBJECTIVE'){
@@ -729,7 +744,13 @@ export async function solveApprovedManualAbsencePeriod({week,source,ownerConfig,
   }else{
    const conflict=fixedLunchConflict(input);
    if(conflict)issues.push({serviceDate,reason:'COVERAGE_CONSTRAINTS_UNRESOLVED',constraints:[conflict]});
-   else prepared.push({serviceDate,kind:'ABSENCE',input});
+   else{
+    const reusedRoute=reuseApprovedManualRoute({input,source,candidates:routeCandidates,expectedRevision,validate:validatePrior,
+     prepareEarlier:(originalSource,originalDate,retainedInputDigest)=>prepareApprovedManualDatedAbsenceDay({
+      week,source:originalSource,ownerConfig,serviceDate:originalDate,absentPersonIds:absent,preStartPersonIds:input.preStartPersonIds||[]
+     },{retainedInputDigest})});
+    prepared.push({serviceDate,kind:'ABSENCE',input,...reusedRoute});
+   }
   }
  }
  const result=(status,extra={})=>{
@@ -745,7 +766,7 @@ export async function solveApprovedManualAbsencePeriod({week,source,ownerConfig,
   issues.sort((a,b)=>a.serviceDate.localeCompare(b.serviceDate));
   const body={schema:'custodial.approved-manual-period-adjustments.v1',status,frameStart,frameEnd:dates[6],sourceDigest,
    manifestSha256:week.manifestSha256,manualDataDigest:week.dataDigest,acceptedFactsDigest:digest(changes),
-   formulaObjectiveDigest:digest(proposal),days,issues,solvedDates,reusedDates,solverInvoked:solvedDates.length>0,
+   formulaObjectiveDigest:digest(proposal),days,issues,solvedDates,reusedDates,...(reusedRouteDates.length?{reusedRouteDates}:{}),solverInvoked:solvedDates.length>0,
    normalWeekChanged:false,publicationEligible:false,productionWritten:false,contractorBooked:false,...extra};
   return{...body,periodDraftDigest:digest(body)};
  };
@@ -762,6 +783,7 @@ export async function solveApprovedManualAbsencePeriod({week,source,ownerConfig,
    item.plan=plan;
   }
   if(item.kind==='ABSENCE'){validateApprovedManualAbsenceProposal({plan:item.plan,input:item.input,proposal});if(item.reused)reusedDates.push(item.serviceDate);}
+  if(item.routeReuseOrigin)reusedRouteDates.push(item.serviceDate);
   days.push(item);
  }
  assert.equal(days.length,7);
