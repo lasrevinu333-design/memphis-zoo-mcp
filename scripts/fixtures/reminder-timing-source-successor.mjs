@@ -42,7 +42,13 @@ export function historicalMigrationNames(root,names){
   {path:'supabase/migrations/20261115205201_accepted_seven_pattern_update_reuse_existing_capacity.sql',current_sha256:'e7d893f6ac1e250033a518e1f8ce2ad0ebabe0863b145ebe433d4cf145bf6016'},
   {path:'supabase/migrations/20261120002521_messenger_direct_reopen_intents_v2.sql',current_sha256:'62b5102a0f0b5fe601d9d67509c199919808001f00f4d88d0faca5f7dac96fe6'},
   {path:'supabase/migrations/20261120010931_messenger_direct_intent_cleanup.sql',current_sha256:'1aed43cb28f280d7a42ac2764795c94b6cf8643954b9dfc2076f85b23283bee4'},
-  {path:'supabase/migrations/20261214131300_teton_weekly_and_manager_browser.sql',current_sha256:'b2c77ff04067be2f38a15062624276b7cc47dad7118da5315c99e392c9a48343'}];
+  {path:'supabase/migrations/20261214131300_teton_weekly_and_manager_browser.sql',current_sha256:'b2c77ff04067be2f38a15062624276b7cc47dad7118da5315c99e392c9a48343'},
+  // Database-only additions from the sealed local Scheduler test order.
+  {path:'supabase/migrations/20261215193500_manual_manager_reminder_read.sql',current_sha256:'4d929dd3a696fd3262aaa9e734f1e83b0dbda8d7b1a7a68206ae975721dfbb1c'},
+  {path:'supabase/migrations/20261216043848_approved_manual_dated_staffing.sql',current_sha256:'eb9cb7da66050a7dd5299f3464d4967c8ebd9853f84bc63c38566b093feaaef8'},
+  {path:'supabase/migrations/20261216052624_compose_pending_dated_staffing.sql',current_sha256:'cfe90d221d3304fc3d9f93a2ef247be3a018aad007b968e89d58ffec09c185a4'},
+  {path:'supabase/migrations/20261216173500_manual_reminders_dated_teton_handoff.sql',current_sha256:'37c221173b26304f91489b5278fa357caf0f026f59e52dd8456208b5743f52cf'},
+  {path:'supabase/migrations/20261216175500_manual_reminder_service_date.sql',current_sha256:'e2a67393246c5ed2d2f828281683e892772fbfc41c24466f80bceb03d4fda13d'}];
  for(const row of overlay){const file=resolve(root,row.path);assert.equal(lstatSync(file).isSymbolicLink(),false);let current=readFileSync(file);
   if(row.path==='supabase/migrations/20261115205201_accepted_seven_pattern_update_reuse_existing_capacity.sql'&&sha(current)==='ebbf6b7ff9c2c11d711be7e222c3b27c176cd22993de2ae1cd295cd3991f35bd'){
    const text=current.toString('utf8'),after="OR rec.definition_sql IS DISTINCT FROM (CASE rec.object_kind WHEN 'function' THEN before_definition\n      ELSE public.custodial_release_authority_current_grant_definition(rec.object_identity) END)",before="OR rec.definition_sql IS DISTINCT FROM CASE rec.object_kind WHEN 'function' THEN before_definition\n      ELSE public.custodial_release_authority_current_grant_definition(rec.object_identity) END";
