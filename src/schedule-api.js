@@ -401,10 +401,10 @@ export function createScheduleRouter({
         and x.status = 'ASSIGNED'
       order by x.coverage_start::time, x.coverage_end::time, x.segment_number, x.group_name
     `);
-    return (Array.isArray(rows) ? rows : []).map((row) => ({
+    return Array.isArray(rows) ? rows.map((row) => ({
       ...row,
       name: row.group_name || row.group_code || 'Assigned Area',
-    }));
+    })) : null;
   }
 
   function scheduleItemKey(item = {}) {
@@ -416,13 +416,20 @@ export function createScheduleRouter({
     ].join('|');
   }
 
-  function combineFullDaySchedule(pageData, fullDayItems) {
-  const page = pageData && typeof pageData === 'object' ? pageData : {};
+  function combineFullDaySchedule(page, fullDayItems) {
+  // An explicit null shift or empty item list may describe an off day.
+  // Missing required read data cannot establish an off day.
+  if (!page || !Object.hasOwn(page, 'shift') || !Array.isArray(fullDayItems)) {
+    const error = new Error('The full employee schedule is unavailable. Refresh the current schedule.');
+    error.status = 503;
+    error.code = 'weekly_schedule_read_invalid';
+    throw error;
+  }
   const currentItems = Array.isArray(page.current_items)
     ? page.current_items
     : (Array.isArray(page.items) ? page.items : []);
   const currentKeys = new Set(currentItems.map(scheduleItemKey));
-  const rawItems = (Array.isArray(fullDayItems) ? fullDayItems : []).map((item) => ({
+  const rawItems = fullDayItems.map((item) => ({
     ...item,
     is_current: currentKeys.has(scheduleItemKey(item)),
   }));
@@ -2727,7 +2734,9 @@ export function createScheduleRouter({
       // reader can turn it into a 503 and leave an old usable phone cache.
       const delivery = assignment ? await readScheduleDelivery({ serviceDate, assignment,
         credentialId: req.memphisDeviceCredential?.credential_id }) : null;
+      const verifyRecurringAuthority = delivery?.mode === "RECURRING_SCHEDULE" && delivery.authorityOrigin != null;
       let data;
+      let coverageRead;
       if (delivery?.mode === "RECURRING_TERMINAL") {
         data = { governed: true, source: "static_weekly_projection", service_date: serviceDate,
           employee_id: resolvedEmployeeId, employee_name: assignment.assigned_employee_name,
@@ -2741,9 +2750,12 @@ export function createScheduleRouter({
           || view.full_day !== true || !Array.isArray(view.raw_items)) {
           const error = new Error("The exact recurring schedule target is still pending reconciliation."); error.status = 503; throw error;
         }
+        const homeFactsRead = readHomeTimeFacts({ day: view, employeeId: resolvedEmployeeId, runReadOnlySql });
+        // Both optional reads are bound to the validated view. The fresh
+        // authority read below must still run after both have settled.
+        if (verifyRecurringAuthority) coverageRead = readZooWideCoverage({ day: view, runReadOnlySql });
         data = { ...view, governed: true, source: "static_weekly_projection",
-          projection_authority_revision: target.authorityRevision,
-          home_facts: await readHomeTimeFacts({ day: view, employeeId: resolvedEmployeeId, runReadOnlySql }) };
+          projection_authority_revision: target.authorityRevision, home_facts: await homeFactsRead };
       } else if (delivery?.mode === "UNAVAILABLE") {
         const error = new Error("The current recurring schedule is not ready for this phone."); error.status = 503; throw error;
       } else data = await loadStaticWeeklyEmployeeDay(serviceDate, resolvedEmployeeId, atSql);
@@ -2762,10 +2774,61 @@ export function createScheduleRouter({
         const pageData = Array.isArray(pageRows) && pageRows.length ? pageRows[0].data : null;
         data = combineFullDaySchedule(pageData, fullDayItems);
       }
-      const zooWideCoverage=await readZooWideCoverage({day:data,runReadOnlySql});
+      const zooWideCoverage=await (coverageRead ?? readZooWideCoverage({day:data,runReadOnlySql}));
       const ordinaryNotificationPlan=await readRecurringNotificationPlan({runRpc,delivery,serviceDate,assignment,
         credentialId:req.memphisDeviceCredential?.credential_id});
       const basecampBirthdayWork=await readBasecampBirthdayWork({req,day:data,assignment,runReadOnlySql});
+      if (delivery?.mode === "LEGACY_REGISTERED" && data?.authority_scope === "dated_transition") {
+        const revision = data.authority_revision;
+        if (data.service_date !== serviceDate || data.employee_id !== resolvedEmployeeId
+          || !Number.isSafeInteger(revision) || revision < 1
+          || (data.projection_authority_revision != null && data.projection_authority_revision !== revision)) {
+          const error = new Error("The dated schedule authority does not match this employee day.");
+          error.status = 503;
+          error.code = "weekly_schedule_read_invalid";
+          throw error;
+        }
+        // The dated reader has its own field name, even on an empty employee day.
+        data = { ...data, projection_authority_revision: revision };
+      }
+      const datedApplication = delivery?.mode === "LEGACY_REGISTERED" ? delivery.datedApplication : null;
+      // The manager can commit between the delivery and employee-day reads.
+      // An earlier receipt cannot describe the later view or set its revision.
+      const scheduleApplication = datedApplication && Number.isSafeInteger(data?.projection_authority_revision)
+        && datedApplication.service_date === serviceDate && datedApplication.employee_id === resolvedEmployeeId
+        && datedApplication.publication_id === data.publication_id && datedApplication.projection_id === data.projection_id
+        && datedApplication.authority_revision === data.projection_authority_revision
+        && (data.lunch_document_identity == null || datedApplication.lunch_document_identity === data.lunch_document_identity)
+        ? datedApplication : null;
+      if (verifyRecurringAuthority) {
+        // A manager can publish a successor while this response gathers its
+        // time and coverage facts. Verify the exact dated view before release.
+        let rows;
+        try {
+          rows = await runReadOnlySql(`
+            select service_date::text, governed, projection_status, publication_id,
+              projection_id, projection_authority_revision::text
+            from public.static_weekly_v6_schedule_authority_state('${esc(serviceDate)}'::date)
+          `);
+        } catch (cause) {
+          const error = new Error("The current published schedule could not be verified. Refresh the current schedule.", { cause });
+          error.status = 503;
+          error.code = "weekly_schedule_read_invalid";
+          throw error;
+        }
+        const authority = Array.isArray(rows) && rows.length === 1 ? rows[0] : null;
+        const revision = data.projection_authority_revision;
+        if (!Number.isSafeInteger(revision) || revision < 1
+          || authority?.governed !== true || authority.service_date !== serviceDate
+          || authority.projection_status !== "current" || authority.publication_id !== data.publication_id
+          || authority.projection_id !== data.projection_id
+          || authority.projection_authority_revision !== String(revision)) {
+          const error = new Error("The published schedule changed during this read. Refresh the current schedule.");
+          error.status = 503;
+          error.code = "weekly_schedule_read_invalid";
+          throw error;
+        }
+      }
       res.status(200).json({
         ok: true,
         data: {
@@ -2783,7 +2846,7 @@ export function createScheduleRouter({
           credential_id: req.memphisDeviceCredential?.credential_id || null,
           assignment_epoch: Number.isSafeInteger(Number(assignment?.assignment_epoch))
             && Number(assignment?.assignment_epoch)>0 ? Number(assignment.assignment_epoch) : null,
-          schedule_application: delivery?.mode === "LEGACY_REGISTERED" ? delivery.datedApplication : null,
+          schedule_application: scheduleApplication,
           recurring_delivery: delivery?.mode?.startsWith("RECURRING_") ? delivery.delivery : null,
           schedule_delivery_mode: delivery?.mode || null,
           schedule_authority_origin: delivery?.authorityOrigin || null,
