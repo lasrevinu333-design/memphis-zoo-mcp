@@ -2,9 +2,10 @@
 // Do not feed the raw follow-on files to a single transaction or run them in sequence.
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {lstatSync,readFileSync} from 'node:fs';
+import {lstatSync,readdirSync,readFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
-import {readCurrent437TetonPlan} from './current437-teton-forward-source.mjs';
+import {validateBackupLedgerDeclarationV2} from './backup-ledger-binding-v2.mjs';
+import {readCurrent437TetonPlan,witnessedPins} from './current437-teton-forward-source.mjs';
 import {splitSchemaStatements} from './isolated-event-owner-schema.mjs';
 
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
@@ -39,7 +40,8 @@ const approved = [
 const read = file => {
   const path = new URL('../'+file,import.meta.url);
   const st = lstatSync(path);
-  assert.ok(st.isFile() && st.nlink===1 && st.size>0 && st.size<=2_000_000,file);
+  const limit=file.startsWith('release/installed-source/')?16*1024*1024:2_000_000;
+  assert.ok(st.isFile() && st.nlink===1 && st.size>0 && st.size<=limit,file);
   return readFileSync(path);
 };
 const kind = s => {
@@ -81,8 +83,17 @@ export function inspectStep(bytes,wrapped) {
       assert.ok(['lock_timeout','statement_timeout','search_path'].includes(key),'Unrecognized local setting');
       settings.push({name:key,statement:i+1,value:t.slice(4,-1).map(v=>v.value).join('')});
     }
-    if(verb==='lock')locks.push({statement:i+1,kind:'table'});
-    if(verb==='select'&&t.some(k=>k.value==='pg_advisory_xact_lock'))locks.push({statement:i+1,kind:'transaction advisory'});
+    if(verb==='lock'){
+      assert.deepEqual(t.map(k=>k.value),['lock','table','public','.','custodial_release_authority_restore_inventory',
+        'in','access','exclusive','mode',';'],'Unexpected inventory lock');
+      locks.push({statement:i+1,kind:'table'});
+    }
+    if(verb==='select'&&t.some(k=>k.value.startsWith('pg_advisory'))){
+      assert.equal(t[5]?.kind,'literal','Expected a literal advisory key');
+      assert.deepEqual(t.map(k=>k.value),['select','pg_advisory_xact_lock','(','hashtextextended','(',
+        'memphis-static-weekly-authority',',','0',')',')',';'],'Unexpected advisory lock');
+      locks.push({statement:i+1,kind:'transaction advisory'});
+    }
     if(verb==='create'&&['temp','temporary'].includes(t[1].value)){
       assert.equal(t[2].value,'table');
       assert.ok(t.some((u,n)=>u.value==='on'&&t[n+1]?.value==='commit'&&t[n+2]?.value==='drop'),'Temporary table lifetime differs');
@@ -92,7 +103,7 @@ export function inspectStep(bytes,wrapped) {
   return {statementCount:parts.length,bodySha256:sha(inside),settings,locks,temporary};
 }
 
-export function reviewSchedulerSources(readFile=read) {
+function reviewInputs(readFile,lifetime) {
   const plan=readCurrent437TetonPlan();
   assert.equal(plan.expected_target_ledger_count,438);
   assert.equal(plan.expected_target_ledger_head,'20261214131300');
@@ -104,7 +115,16 @@ export function reviewSchedulerSources(readFile=read) {
   const steps=approved.map(([file,hash,wrapped],n)=>{
     const bytes=readFile(file);
     assert.equal(sha(bytes),hash,'Reviewed bytes required at step '+(n+1)+' '+file);
-    return {step:n+1,file,sha256:hash,wrapped,...inspectStep(bytes,wrapped)};
+    const checked=inspectStep(bytes,wrapped);
+    if(lifetime){
+      const text=bytes.toString('utf8').toLowerCase();
+      for(const name of lifetime)assert.ok(!text.includes(name),'Temporary name reused across steps');
+      for(const name of checked.temporary){
+        assert.ok(!lifetime.has(name),'Duplicate temporary name');
+        lifetime.add(name);
+      }
+    }
+    return {step:n+1,file,sha256:hash,wrapped,...checked};
   });
   const distinct=new Set(steps.map(v=>v.file));
   assert.equal(steps.length,24);
@@ -125,8 +145,84 @@ export function reviewSchedulerSources(readFile=read) {
     sourceCoverage:missing.length?'FOUNDATION_ONLY':'ALL_INPUTS_SELECTED',sqlExecuted:false
   };
 }
+export function reviewSchedulerSources(readFile=read) {
+  return reviewInputs(readFile);
+}
+
+// Check the actual installed-source contract. The older fresh-install replay
+// manifest is not the predecessor of the forward upgrade.
+function checkPredecessor(readInput) {
+  const pins=witnessedPins();
+  const d=JSON.parse(readInput('release/production-backup-source-extension-v2.active.json'));
+  validateBackupLedgerDeclarationV2(d);
+  assert.equal(d.activation_status,'active');
+  assert.equal(d.observed_ledger_count,437);
+  assert.equal(d.observed_ledger_head,'20261130160100');
+  assert.equal(d.ledger_sha256,pins.ledger_tuple_sha256);
+  assert.equal(d.source_bindings_sha256,pins.source_bindings_sha256);
+  assert.equal(d.observed_catalog_fingerprint,pins.catalog_fingerprint);
+  assert.equal(d.project_ref,pins.project_ref);
+  assert.deepEqual(d.deployed_release,pins.deployed_release);
+  const covered=new Set();
+  for(const source of d.source_bindings){
+    const bytes=readInput('release/installed-source/'+source.source_file);
+    assert.equal(sha(bytes),source.sql_sha256,'Retained source mismatch for '+source.ledger_version);
+    covered.add(source.ledger_version);
+  }
+  return {head:d.observed_ledger_head,count:d.observed_ledger_count,ledgerSha256:d.ledger_sha256,
+    bindingSha256:d.source_bindings_sha256,retainedFiles:d.source_bindings.length,
+    retainedVersions:covered.size,historyOnly:d.ledger.length-covered.size};
+}
+
+const migrationNames=()=>readdirSync(new URL('../supabase/migrations/',import.meta.url));
+function checkNumberedInputs(predecessor,review,names) {
+  const files=[...names].sort();
+  for(const n of files)assert.match(n,/^\d{14}_[a-zA-Z0-9_]+\.sql$/,'Invalid migration name');
+  const versions=files.map(n=>n.slice(0,14));
+  assert.equal(new Set(versions).size,versions.length,'Duplicate migration version');
+  // The 322 local historical filenames are not evidence of 437 installations.
+  // Freeze their identities separately to catch additions dated before the head.
+  const historical=files.filter(n=>n.slice(0,14)<=predecessor.head);
+  assert.equal(sha(JSON.stringify(historical)),'c9ceaf24d878b053ff2de42b947292500082b32a096d5a30282e90e5cf385b91',
+    'Historical migration filenames changed');
+  const expected=[review.foundation.source,...review.steps.filter(s=>s.file.startsWith('supabase/migrations/'))
+    .map(s=>s.file.slice('supabase/migrations/'.length))];
+  assert.deepEqual(files.filter(n=>n.slice(0,14)>predecessor.head),expected,
+    'Unexpected numbered inputs after the recorded 437 predecessor');
+}
+
+// Data only. Each unit references the unaltered source and its exact inner
+// bytes. No intermediate commit or savepoint can release the outer resources.
+// Restore the values at entry, never guesses about the caller's defaults.
+export function reviewSchedulerSequence({readInput=read,listNames=migrationNames}={}) {
+  const predecessor=checkPredecessor(readInput);
+  const lifetime=new Set();
+  const review=reviewInputs(readInput,lifetime);
+  const tableSteps=review.steps.filter(s=>s.locks.some(l=>l.kind==='table')).map(s=>s.step);
+  const authoritySteps=review.steps.filter(s=>s.locks.some(l=>l.kind==='transaction advisory')).map(s=>s.step);
+  assert.deepEqual(tableSteps,[1]);
+  assert.deepEqual(authoritySteps,[16,17,19,20,22]);
+  checkNumberedInputs(predecessor,review,listNames());
+  const sequence=review.steps.map(s=>{
+    const numbered=s.file.match(/^supabase\/migrations\/(\d{14})_/);
+    const save=[...new Set(s.settings.map(v=>v.name))];
+    return {step:s.step,source:s.file,rawSha256:s.sha256,version:numbered?.[1]??null,
+      saveLocal:save,bodySha256:s.bodySha256,statementCount:s.statementCount,
+      restoreLocal:[...save].reverse()};
+  });
+  const unresolved=sequence.filter(s=>s.version===null).map(s=>s.step);
+  const boundary={predecessor,foundation:review.foundation,orderedSourceSha256:review.orderedSourceSha256,
+    // The authority must already be held on entry, before the first table lock.
+    requiredPriorAuthority:'memphis-static-weekly-authority',tableSteps,authoritySteps,
+    sequence,temporaryUntilTransactionEnd:[...lifetime]};
+  return {...boundary,sequenceSha256:sha(JSON.stringify(boundary)),unversionedSteps:unresolved,
+    sourceCoverage:review.sourceCoverage,sqlExecuted:false,executionAuthorized:false};
+}
+
 if(process.argv[1]===fileURLToPath(import.meta.url)){
-  const result=reviewSchedulerSources();
+  assert.ok(process.argv.length===2 || (process.argv.length===3 && process.argv[2]==='--sequence'),
+    'Expected no option or --sequence');
+  const result=process.argv[2]==='--sequence'?reviewSchedulerSequence():reviewSchedulerSources();
   console.log(JSON.stringify(result,null,2));
-  if(result.excludedFromFoundation.length)process.exitCode=2;
+  if(result.sourceCoverage!=='ALL_INPUTS_SELECTED' || result.executionAuthorized===false)process.exitCode=2;
 }
