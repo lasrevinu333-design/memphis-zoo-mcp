@@ -13,6 +13,10 @@ revoke all on custodial_coverall.dated_staffing_baselines from public, anon, aut
 create trigger immutable before update or delete on custodial_coverall.dated_staffing_baselines
 for each row execute function public.static_weekly_reject_update_delete();
 alter table custodial_coverall.dated_staffing_baselines enable always trigger immutable;
+create trigger custodial_disaster_restore_mutation_fence
+  before insert or update or delete or truncate on custodial_coverall.dated_staffing_baselines
+  for each statement execute function custodial_dr.guard_application_mutation();
+alter table custodial_coverall.dated_staffing_baselines enable always trigger custodial_disaster_restore_mutation_fence;
 
 create function custodial_coverall.dated_staffing_operations(p_publication uuid,p_frame date)
 returns jsonb language sql stable set search_path=pg_catalog,public as $fn$

@@ -18,6 +18,10 @@ revoke all on custodial_coverall.absence_alert_observations from public, anon, a
 create trigger immutable before update or delete on custodial_coverall.absence_alert_observations
   for each row execute function public.static_weekly_reject_update_delete();
 alter table custodial_coverall.absence_alert_observations enable always trigger immutable;
+create trigger custodial_disaster_restore_mutation_fence
+  before insert or update or delete or truncate on custodial_coverall.absence_alert_observations
+  for each statement execute function custodial_dr.guard_application_mutation();
+alter table custodial_coverall.absence_alert_observations enable always trigger custodial_disaster_restore_mutation_fence;
 
 -- Compare obligations, not row, segment, projection, or receipt identities.
 create function custodial_coverall.absence_alert_day_facts(
