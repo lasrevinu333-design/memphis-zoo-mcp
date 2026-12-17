@@ -179,11 +179,27 @@ begin
 end $fn$;
 
 -- Keep the exact established guard on the unmodified accepted schedule.
+do $policy_snapshot$
+declare r record; d text;
+begin
+ for r in select * from (values
+('public.static_weekly_manual_assert_native_projection(uuid,uuid,jsonb)','2bc871b5dd4b133a42863eea171b83661ee130feaafd0b9253703f68e9b5a5ad'),
+('public.static_weekly_manual_assert_recurring_projection(uuid,uuid,jsonb,jsonb)','3a68eaa2804a12bf7d0d37f7446fc21a6b48c29ecf8fe557c07a1c8608baf72b'),
+('public.static_weekly_manual_assert_initial_employment_projection(uuid,uuid,jsonb,jsonb)','2842e1677947de5e238b347b8033cc2b553567bd9b761a88c193fc8556dbc4b4'),
+('public.static_weekly_coverall_assert_native_projection(uuid,uuid,jsonb)','a1ea248b8ec628e6ad6aa1f4ed5ef74ae5fc4f0e5c152dfe6a3faf63417d4e1d')
+ ) expected(identity_text,expected_hash) loop
+  d:=pg_get_functiondef(r.identity_text::regprocedure);
+  if public.static_weekly_digest_text(d) is distinct from r.expected_hash
+    or public.static_weekly_digest_text(split_part(d,'$accepted_seven_manual_policy$',2)) is distinct from '8ab3ad2f5e5de8352846188479029f4813a9c51f29bc3b2a2b288b620a7a53c1'
+   then raise exception 'Dated staffing source mismatch in %',r.identity_text; end if;
+ end loop;
+end $policy_snapshot$;
 do $baseline$
 declare original text;derived text;
 begin
+ if to_regprocedure('custodial_coverall.assert_dated_staffing_baseline(uuid,uuid,jsonb,jsonb)') is not null then raise exception 'Dated staffing baseline already exists';end if;
  original:=pg_get_functiondef('public.static_weekly_manual_assert_recurring_projection(uuid,uuid,jsonb,jsonb)'::regprocedure);
- if public.static_weekly_digest_text(original) is distinct from 'f6e3289197f6e1c7c088b7f2290af9316704bf08ac9f62ffd9edcaa57ec36978'
+ if public.static_weekly_digest_text(original) is distinct from '3a68eaa2804a12bf7d0d37f7446fc21a6b48c29ecf8fe557c07a1c8608baf72b'
  then raise exception 'Dated staffing requires its reviewed accepted-seven baseline validator';end if;
  derived:=replace(replace(original,'FUNCTION public.static_weekly_manual_assert_recurring_projection(',
   'FUNCTION custodial_coverall.assert_dated_staffing_baseline('),
@@ -192,6 +208,22 @@ begin
  if derived=original then raise exception 'Dated staffing baseline dispatch differs';end if;
  execute derived;
 end $baseline$;
+do $policy_snapshot$
+declare r record; d text;
+begin
+ for r in select * from (values
+('public.static_weekly_manual_assert_native_projection(uuid,uuid,jsonb)','2bc871b5dd4b133a42863eea171b83661ee130feaafd0b9253703f68e9b5a5ad'),
+('public.static_weekly_manual_assert_recurring_projection(uuid,uuid,jsonb,jsonb)','3a68eaa2804a12bf7d0d37f7446fc21a6b48c29ecf8fe557c07a1c8608baf72b'),
+('public.static_weekly_manual_assert_initial_employment_projection(uuid,uuid,jsonb,jsonb)','2842e1677947de5e238b347b8033cc2b553567bd9b761a88c193fc8556dbc4b4'),
+('public.static_weekly_coverall_assert_native_projection(uuid,uuid,jsonb)','a1ea248b8ec628e6ad6aa1f4ed5ef74ae5fc4f0e5c152dfe6a3faf63417d4e1d'),
+('custodial_coverall.assert_dated_staffing_baseline(uuid,uuid,jsonb,jsonb)','401bef76f8e48d8b974fdad8f5cdf62af5e24c714962287cae55565a10eea6df')
+ ) expected(identity_text,expected_hash) loop
+  d:=pg_get_functiondef(r.identity_text::regprocedure);
+  if public.static_weekly_digest_text(d) is distinct from r.expected_hash
+    or public.static_weekly_digest_text(split_part(d,'$accepted_seven_manual_policy$',2)) is distinct from '8ab3ad2f5e5de8352846188479029f4813a9c51f29bc3b2a2b288b620a7a53c1'
+   then raise exception 'Dated staffing baseline mismatch in %',r.identity_text; end if;
+ end loop;
+end $policy_snapshot$;
 
 create function custodial_coverall.dated_staffing_capacity(p_source jsonb,p_command jsonb)
 returns jsonb language plpgsql stable set search_path=pg_catalog,public as $fn$

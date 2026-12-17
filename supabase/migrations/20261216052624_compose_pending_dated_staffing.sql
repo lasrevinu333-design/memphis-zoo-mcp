@@ -72,54 +72,24 @@ begin
  end loop;
 end $fn$;
 
--- The accepted-seven dated worker uses the two tracked NFC member identities
--- from the bound compiler and GPS sources. The existing fe0257 policy literal
--- still records their group identities. Correct only those two member fields.
-do $accepted_seven_member_policy$
-declare signature text;definition text;changed text;before_policy text;after_policy text;
- tag constant text:='$accepted_seven_manual_policy$';
- before_cat constant text:='{"code":"CAT_COUNTRY","name":"Cat Country","points":2,"locationId":"6bab7a02-7053-4dc3-88b2-784b15e48d4a"}';
- after_cat constant text:='{"code":"CAT_COUNTRY","name":"Cat Country","points":2,"locationId":"e7b43219-6b61-4c08-aabf-9205dc16efdb"}';
- before_primate constant text:='{"code":"PRIMATE_CANYON","name":"Primate Canyon","points":1,"locationId":"0da4b781-f2d2-49c5-af9a-a81e607a85e2"}';
- after_primate constant text:='{"code":"PRIMATE_CANYON","name":"Primate Canyon","points":1,"locationId":"bba5732d-2851-4b19-b06c-45d57da46af0"}';
- coverall_old constant text:='policy:=public.static_weekly_manual_absence_policy();';
- coverall_new text;
+-- The reviewed seven-person predecessor already carries both tracked NFC IDs.
+-- Require its entire policy, including all retained CoverAll branches.
+do $policy_snapshot$
+declare r record; d text;
 begin
- definition:=pg_get_functiondef('public.static_weekly_manual_assert_native_projection(uuid,uuid,jsonb)'::regprocedure);
- before_policy:=split_part(definition,tag,2);
- if public.static_weekly_digest_text(before_policy) is distinct from 'fd97d271cf38c8208971858ed003ec22cb8c87bd5d15d53f1906b426a84e2cd6'
-  or length(before_policy)-length(replace(before_policy,before_cat,''))<>length(before_cat)
-  or length(before_policy)-length(replace(before_policy,before_primate,''))<>length(before_primate)
- then raise exception 'Exact accepted-seven dated NFC policy predecessor differs';end if;
- after_policy:=replace(replace(before_policy,before_cat,after_cat),before_primate,after_primate);
- if public.static_weekly_digest_text(after_policy) is distinct from '8ab3ad2f5e5de8352846188479029f4813a9c51f29bc3b2a2b288b620a7a53c1'
-  or replace(replace(after_policy,after_cat,before_cat),after_primate,before_primate) is distinct from before_policy
- then raise exception 'Accepted-seven dated NFC policy changes unrelated fields';end if;
- foreach signature in array array[
-  'public.static_weekly_manual_assert_native_projection(uuid,uuid,jsonb)',
-  'public.static_weekly_manual_assert_recurring_projection(uuid,uuid,jsonb,jsonb)',
-  'custodial_coverall.assert_dated_staffing_baseline(uuid,uuid,jsonb,jsonb)'
- ] loop
-  definition:=pg_get_functiondef(signature::regprocedure);
-  if length(definition)-length(replace(definition,tag||before_policy||tag,''))<>length(before_policy)+2*length(tag)
-   then raise exception 'Exact accepted-seven dated NFC validator seam differs: %',signature;end if;
-  changed:=replace(definition,tag||before_policy||tag,tag||after_policy||tag);
-  if replace(changed,tag||after_policy||tag,tag||before_policy||tag) is distinct from definition
-   then raise exception 'Accepted-seven dated NFC validator changes unrelated fields: %',signature;end if;
-  execute changed;
+ for r in select * from (values
+('public.static_weekly_manual_assert_native_projection(uuid,uuid,jsonb)','2bc871b5dd4b133a42863eea171b83661ee130feaafd0b9253703f68e9b5a5ad'),
+('public.static_weekly_manual_assert_recurring_projection(uuid,uuid,jsonb,jsonb)','3a68eaa2804a12bf7d0d37f7446fc21a6b48c29ecf8fe557c07a1c8608baf72b'),
+('public.static_weekly_manual_assert_initial_employment_projection(uuid,uuid,jsonb,jsonb)','2842e1677947de5e238b347b8033cc2b553567bd9b761a88c193fc8556dbc4b4'),
+('public.static_weekly_coverall_assert_native_projection(uuid,uuid,jsonb)','a1ea248b8ec628e6ad6aa1f4ed5ef74ae5fc4f0e5c152dfe6a3faf63417d4e1d'),
+('custodial_coverall.assert_dated_staffing_baseline(uuid,uuid,jsonb,jsonb)','401bef76f8e48d8b974fdad8f5cdf62af5e24c714962287cae55565a10eea6df')
+ ) expected(identity_text,expected_hash) loop
+  d:=pg_get_functiondef(r.identity_text::regprocedure);
+  if public.static_weekly_digest_text(d) is distinct from r.expected_hash
+    or public.static_weekly_digest_text(split_part(d,'$accepted_seven_manual_policy$',2)) is distinct from '8ab3ad2f5e5de8352846188479029f4813a9c51f29bc3b2a2b288b620a7a53c1'
+   then raise exception 'Dated staffing accepted seven mismatch in %',r.identity_text; end if;
  end loop;
- definition:=pg_get_functiondef('public.static_weekly_coverall_assert_native_projection(uuid,uuid,jsonb)'::regprocedure);
- if public.static_weekly_digest_text(definition) is distinct from '30779d91a29d25011a3490f67bb8615ac939b10d3dfc985f37ac17b4b65f2431'
-  or length(definition)-length(replace(definition,coverall_old,''))<>length(coverall_old)
- then raise exception 'Exact accepted-seven third-absence policy predecessor differs';end if;
- coverall_new:='policy:=case source#>>''{version,lunchCoveragePolicy,sourceDigest}''
-  when ''fe0257dbd8cb4dd2f63c4da1997342067945e87a6ce516aee0698debef5d9a58'' then '||tag||after_policy||tag||
-  '::jsonb else public.static_weekly_manual_absence_policy() end;';
- changed:=replace(definition,coverall_old,coverall_new);
- if replace(changed,coverall_new,coverall_old) is distinct from definition
-  then raise exception 'Accepted-seven third-absence validator changes unrelated fields';end if;
- execute changed;
-end $accepted_seven_member_policy$;
+end $policy_snapshot$;
 
 -- Preserve the preceding functions and exact staged command identity. The
 -- extra baseline is admissible only within that same immutable staged record.
@@ -177,6 +147,22 @@ BEGIN
      and s.payload_json#>'{envelope,authority,pendingDatedBaseline}'=p_envelope)))$new$);
  end loop;
 end $compose$;
+do $policy_snapshot$
+declare r record; d text;
+begin
+ for r in select * from (values
+('public.static_weekly_manual_assert_native_projection(uuid,uuid,jsonb)','07db3490ebc678212abbb532f983b619c223d9d08e329a28bcc6bb0011d9124d'),
+('public.static_weekly_manual_assert_recurring_projection(uuid,uuid,jsonb,jsonb)','3a68eaa2804a12bf7d0d37f7446fc21a6b48c29ecf8fe557c07a1c8608baf72b'),
+('public.static_weekly_manual_assert_initial_employment_projection(uuid,uuid,jsonb,jsonb)','2842e1677947de5e238b347b8033cc2b553567bd9b761a88c193fc8556dbc4b4'),
+('public.static_weekly_coverall_assert_native_projection(uuid,uuid,jsonb)','ce555862174766f6810d2d3c8f5dad28761ca640312639462268648780139150'),
+('custodial_coverall.assert_dated_staffing_baseline(uuid,uuid,jsonb,jsonb)','401bef76f8e48d8b974fdad8f5cdf62af5e24c714962287cae55565a10eea6df')
+ ) expected(identity_text,expected_hash) loop
+  d:=pg_get_functiondef(r.identity_text::regprocedure);
+  if public.static_weekly_digest_text(d) is distinct from r.expected_hash
+    or public.static_weekly_digest_text(split_part(d,'$accepted_seven_manual_policy$',2)) is distinct from '8ab3ad2f5e5de8352846188479029f4813a9c51f29bc3b2a2b288b620a7a53c1'
+   then raise exception 'Dated staffing pending mismatch in %',r.identity_text; end if;
+ end loop;
+end $policy_snapshot$;
 
 -- Physical occurrences for a standalone engagement must come from the exact
 -- native stage. The original third-absence capacity checks still own its rows.
