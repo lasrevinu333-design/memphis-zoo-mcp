@@ -174,7 +174,7 @@ function prepareAbsenceDay({week,source,ownerConfig,serviceDate,absentPersonIds,
   return{index,window,areas,onShiftSlotIds:onShift.map(p=>p.slotId).sort()};
  });
  const authority=validateAcceptedSevenOnCallLunch(version),access=prepareApprovedManualAccessProposal(week);
- function appointments(remaining,issues){
+ function appointments(remaining,issues,allowDatedRelief=false){
   const lunches=remaining.map(p=>{
    const candidates=remaining.filter(c=>c.slotId!==p.slotId&&contains(c.shift,p.lunch)&&!overlaps(c.lunch,p.lunch));
    if(!candidates.length)issues.push({code:'NO_FULL_HOUR_LUNCH_HELPER',window:p.lunch,recipientSlotId:p.slotId,
@@ -203,7 +203,7 @@ function prepareAbsenceDay({week,source,ownerConfig,serviceDate,absentPersonIds,
    // Inherited issue custody does not grant blanket permission for lunch relief.
    // Use the same recipient, time, room and identity checks as the final loan.
    for(const lunch of lunches)if(isAcceptedSevenOnCallLunch({authority,dayOfWeek:weekday,
-    normalOwnerSlotId:lunch.recipientSlotId,window:lunch.window,covererSlotId:p.slotId,
+    normalOwnerSlotId:lunch.recipientSlotId,window:lunch.window,datedLunch:allowDatedRelief?lunch:null,covererSlotId:p.slotId,
     covererPersonId:p.personId,sourceNamedCovererSlotId:p.slotId,entries:[{work:area.work}]}))
     reliefEligibility.push(key+':'+lunch.recipientSlotId);
   }
@@ -217,12 +217,21 @@ function prepareAbsenceDay({week,source,ownerConfig,serviceDate,absentPersonIds,
  // Keep the least-disruptive legal fallback if every option needs her.
  const reserve=remaining.length>2?remaining.find(p=>p.owner.key==='TAMMY')?.slotId:null;
  if(dated&&authority&&!issues.some(i=>i.code==='NO_ELIGIBLE_OWNER')&&!hasLunchCoverage(body,reserve)){
-  let selected=reserve&&hasLunchCoverage(body)?body:null;
-  for(const choice of lunchOptions(remaining)){
-   const trial=appointments(remaining.map((p,i)=>({...p,lunch:choice.windows[i]})),[]);
-   if(hasLunchCoverage(trial,reserve)){selected=trial;break;}
-   if(reserve&&!selected&&hasLunchCoverage(trial))selected=trial;
+  // Retain a workable plan, including its helper and receipt identities.
+  // Only expand the on-call pool if the standing appointments cannot
+  // provide full coverage at any permitted time.
+  const options=lunchOptions(remaining);
+  function choose(first,allowDatedRelief){
+   if(allowDatedRelief&&hasLunchCoverage(first,reserve))return first;
+   let selected=reserve&&hasLunchCoverage(first)?first:null;
+   for(const choice of options){
+    const trial=appointments(remaining.map((p,i)=>({...p,lunch:choice.windows[i]})),[],allowDatedRelief);
+    if(hasLunchCoverage(trial,reserve))return trial;
+    if(reserve&&!selected&&hasLunchCoverage(trial))selected=trial;
+   }
+   return selected;
   }
+  const selected=choose(body,false)||choose(appointments(remaining,[],true),true);
   if(selected)body=selected;
  }
  return{...body,inputDigest:digest(body)};

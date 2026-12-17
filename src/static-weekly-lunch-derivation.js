@@ -235,10 +235,10 @@ export function deriveLunchCoverageFromPreparedProblem(problem, weeklyAssignment
         if(!anchors.length)continue;
         const helperContext={...context,person};contexts.set(slot.id,helperContext);
         for(let i=0;i<areas.length;i++) {
-          const seat=capacityOwner&&fullHourRosterCurrent&&retainedLunchSeats instanceof Map&&retainedLunchSeats.get(`${day}\0${ownerSlotId}`);
+          const seat=fullHourRosterCurrent&&retainedLunchSeats instanceof Map&&retainedLunchSeats.get(`${day}\0${ownerSlotId}`);
           const retained=seat&&seat.covererSlotId===slot.id&&seat.window.start===lunch.start&&seat.window.end===lunch.end;
           const proximity=costForArea(areas[i],slot.id,helperContext,anchors,problem.edges,
-            {authority:onCallAuthority,dayOfWeek:day,normalOwnerSlotId:retained?seat.slotId:ownerSlotId,window:{start:lunch.start,end:lunch.end},
+            {authority:onCallAuthority,dayOfWeek:day,normalOwnerSlotId:capacityOwner&&retained?seat.slotId:ownerSlotId,datedLunch:retained?seat.datedLunch:null,window:{start:lunch.start,end:lunch.end},
               sourceNamedCovererSlotId:fullHourRosterCurrent?fullHourLoans?.get(`${day}\0${ownerSlotId}`)?.areas.get('HERPETARIUM'):null});
           if(proximity){costRows[i].costs[slot.id]=proximity.cost;evidence.set(`${areas[i].areaId}\0${slot.id}`,proximity.evidence);}
         }

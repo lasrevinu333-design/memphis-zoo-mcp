@@ -32,9 +32,18 @@ export function validateAcceptedSevenOnCallLunch(version){
  return authority;
 }
 export function isAcceptedSevenOnCallLunch({authority:allowed,dayOfWeek,normalOwnerSlotId,
- window,covererSlotId,covererPersonId,sourceNamedCovererSlotId,entries}){
+ window,covererSlotId,covererPersonId,sourceNamedCovererSlotId,entries,datedLunch=null}){
  if(allowed!==authority||covererSlotId!==helperSlot||covererPersonId!==helperPerson||sourceNamedCovererSlotId!==helperSlot)return false;
- if(!allowed.windows.some(w=>w.dayOfWeek===dayOfWeek&&w.normalOwnerSlotId===normalOwnerSlotId
+ // The original three standing appointments stay bound to their source.
+ // For a dated absence Eric also allows Alijah on call for the named
+ // recipient's full hour on any workday. Normal eligibility stays separate.
+ if(!Number.isInteger(dayOfWeek)||dayOfWeek<0||dayOfWeek>6||!normalOwnerSlotId||normalOwnerSlotId===helperSlot)return false;
+ const hour=/^(?:[01]\d|2[0-3]):[0-5]\d$/;
+ if(!hour.test(window?.start)||!hour.test(window?.end)||window.start.slice(3)!==window.end.slice(3)
+   ||Number(window.end.slice(0,2))!==Number(window.start.slice(0,2))+1)return false;
+ const dated=datedLunch?.recipientSlotId===normalOwnerSlotId&&datedLunch.window?.start===window.start
+   &&datedLunch.window.end===window.end&&datedLunch.candidateSlotIds?.includes(helperSlot);
+ if(!dated&&!allowed.windows.some(w=>w.dayOfWeek===dayOfWeek&&w.normalOwnerSlotId===normalOwnerSlotId
   &&w.start===window.start&&w.end===window.end))return false;
  return entries.length>0&&entries.every(e=>e.work.locationCodeSnapshot==='HERPETARIUM'
   &&e.work.locationId===location&&e.work.includedLocations.length===1

@@ -206,6 +206,15 @@ export function prepareApprovedManualPeriodProjection({week,source,ownerConfig,p
  // This map derives exclusively from the revalidated two-absence day and its
  // exact substitution, never from a client-provided helper or work label.
  for(const {kind,day,input,plan,overlay} of changedDays.values()){
+  // Revalidated dated loans only. Never infer a new on-call permission
+  // from a client-supplied time, an inherited duty or a normal work row.
+  for(const loan of plan.lunchPlans){
+   if(!loan.areas.includes('HERPETARIUM'))continue;
+   const accepted=input.lunches.find(l=>l.recipientSlotId===loan.recipientSlotId);
+   assert.ok(accepted.candidateSlotIds.includes(loan.covererSlotId));
+   retainedLunchSeats.set(`${day}\0${loan.recipientSlotId}`,{slotId:loan.recipientSlotId,
+    covererSlotId:loan.covererSlotId,window:loan.window,datedLunch:accepted});
+  }
   if(kind!=='COVERALL')continue;
   const seat=input.roster.find(r=>r.personId===overlay.replacedPersonId);
   const old=plan.lunchPlans.find(l=>l.recipientSlotId===seat.slotId);
@@ -213,7 +222,8 @@ export function prepareApprovedManualPeriodProjection({week,source,ownerConfig,p
   if(overlay.substitute.shift.start===seat.shift.start&&overlay.substitute.shift.end===seat.shift.end
    &&old.covererSlotId===next.covererSlotId&&old.window.start===next.window.start&&old.window.end===next.window.end
    &&old.areas.includes('HERPETARIUM')&&next.areas.includes('HERPETARIUM')){
-   retainedLunchSeats.set(`${day}\0${next.recipientSlotId}`,{slotId:seat.slotId,covererSlotId:old.covererSlotId,window:old.window});
+   retainedLunchSeats.set(`${day}\0${next.recipientSlotId}`,{slotId:seat.slotId,covererSlotId:old.covererSlotId,window:old.window,
+    datedLunch:input.lunches.find(l=>l.recipientSlotId===seat.slotId)});
   }
  }
  const lunch=deriveLunchCoverageFromPreparedProblem(lunchProblem,witness.assignments,retainedLunchSeats);
