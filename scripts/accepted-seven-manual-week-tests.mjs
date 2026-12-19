@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {readApprovedManualWeek} from '../src/approved-manual-week.js';
 import {readAcceptedSevenManualWeek,deriveAcceptedSevenManualWeek,ACCEPTED_SEVEN_DATA_DIGEST} from '../src/accepted-seven-manual-week.js';
-import {readApprovedManualWeekForSource} from '../src/accepted-manual-week-selection.js';
+import {currentManualVersion,readApprovedManualWeekForSource} from '../src/accepted-manual-week-selection.js';
+import {canonicalAuthorityInput} from '../src/static-weekly-schedule-program.js';
+import {withApprovedManualFixtureCapacities} from './fixtures/approved-manual-capacity-source.mjs';
 import {acceptedManualPatternProfile} from '../src/accepted-manual-pattern-profiles.js';
 import {prepareApprovedManualSourceDraft} from '../src/approved-manual-source-draft.js';
 const base=readApprovedManualWeek(),before=JSON.stringify(base),week=readAcceptedSevenManualWeek(base);
@@ -45,7 +47,28 @@ for(const sourceDigest of [undefined,null,'0'.repeat(64),base.dataDigest,
  });
 }
 check('missing source cannot select a week',()=>assert.throws(()=>readApprovedManualWeekForSource(),/Current seven-person/));
-check('only exact admitted source selects seven',()=>assert.equal(readApprovedManualWeekForSource({version:{lunchCoveragePolicy:{sourceDigest:ACCEPTED_SEVEN_DATA_DIGEST}}}).dataDigest,ACCEPTED_SEVEN_DATA_DIGEST));
+check('the correct digest alone is insufficient to select a published week',()=>{
+ assert.throws(()=>readApprovedManualWeekForSource({version:{lunchCoveragePolicy:{sourceDigest:ACCEPTED_SEVEN_DATA_DIGEST}}}),assert.AssertionError);
+});
+check('only the complete current publication selects the approved seven',()=>{
+ const serviceDate='2026-12-21';
+ const referenceBytes=readFileSync(new URL('../'+week.referenceBindings.reference.path,import.meta.url));
+ const raw=withApprovedManualFixtureCapacities(prepareApprovedManualSourceDraft({week,referenceBytes}).sourceDraft);
+ const positions=new Set(week.referenceBindings.people.map(p=>p.slotId));
+ const former=base.referenceBindings.people.filter(p=>!positions.has(p.slotId));
+ assert.equal(former.length,1);
+ const slot=raw.slots.find(s=>s.id===former[0].slotId);
+ slot.incumbencies=[];
+ raw.version.vacantSlotIds=[...new Set([...raw.version.vacantSlotIds,slot.id])].sort();
+ const version={...currentManualVersion(week,raw.version),status:'published',effectiveStart:serviceDate,
+  id:'00000000-0000-4000-8000-000000009101',publicationId:'00000000-0000-4000-8000-000000009102'};
+ const source=canonicalAuthorityInput(version,raw.slots,[],raw.proximity,serviceDate);
+ assert.deepEqual(readApprovedManualWeekForSource(source),week);
+ const mixed=structuredClone(source);
+ const first=week.referenceBindings.people[0];
+ mixed.slots.find(s=>s.id===first.slotId).incumbencies[0].personId=former[0].employeeId;
+ assert.throws(()=>readApprovedManualWeekForSource(mixed),assert.AssertionError);
+});
 check('seven profile requires exact323/35',()=>assert.deepEqual(acceptedManualPatternProfile(week.dataDigest),{staff:7,assignments:323,lunches:35}));
 for(const mutation of [c=>{c.days[0].employees[0].shift.start='08:00';},c=>{c.days[0].lunches[0].coverer='Xavier Green';},c=>{c.roster.push(c.roster[0]);},c=>{c.days[0].phases[0].owners.Aquarium='Kiltra Horton';}]){
  check('changed accepted artifact refused before preparation',()=>{const c=JSON.parse(candidateBytes);mutation(c);assert.throws(()=>deriveAcceptedSevenManualWeek({base,candidateBytes:Buffer.from(JSON.stringify(c)),acceptanceBytes}),/Exact accepted seven-person/);});

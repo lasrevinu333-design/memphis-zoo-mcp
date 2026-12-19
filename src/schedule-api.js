@@ -329,6 +329,22 @@ export function createScheduleRouter({
     }
     return { service_date: serviceDate, roster, groups: groupScheduleRows(segments) };
   }
+  // A current envelope does not make another date's work current. Keep
+  // sparse legacy rows and bind relief to the coverer, not the person on break.
+  function requireMatchingEmployeeRows(day, serviceDate, employeeId, rows) {
+    if (day.service_date !== serviceDate || (day.employee_id ?? day.employee?.id) !== employeeId
+        || Array.isArray(rows) && rows.some(item => !item
+          || item.service_date != null && item.service_date !== serviceDate
+          || item.projection_id != null && item.projection_id !== day.projection_id
+          || item.publication_id != null && item.publication_id !== day.publication_id
+          || (String(item.coverage_purpose || item.purpose).trim().toLowerCase() === 'lunch_coverage'
+            ? item.coverer_person_id != null && item.coverer_person_id !== employeeId
+            : item.assigned_employee_id != null && item.assigned_employee_id !== employeeId))) {
+      throw Object.assign(new Error('The employee assignments changed during this read. Refresh the current schedule.'),
+        {status: 503, code: 'weekly_schedule_read_invalid'});
+    }
+  }
+
   async function loadStaticWeeklyEmployeeDay(serviceDate, employeeId, atSql) {
     let rows;
     try {
@@ -367,6 +383,8 @@ export function createScheduleRouter({
       };
       throw error;
     }
+    requireMatchingEmployeeRows(data, serviceDate, employeeId, data.all_items);
+    requireMatchingEmployeeRows(data, serviceDate, employeeId, data.current_items ?? data.items);
     const home_facts=await readHomeTimeFacts({day:data,employeeId,runReadOnlySql});
     return {...combineFullDaySchedule(data, data.all_items),home_facts};
   }
@@ -2750,6 +2768,7 @@ export function createScheduleRouter({
           || view.full_day !== true || !Array.isArray(view.raw_items)) {
           const error = new Error("The exact recurring schedule target is still pending reconciliation."); error.status = 503; throw error;
         }
+        requireMatchingEmployeeRows(view, serviceDate, resolvedEmployeeId, view.raw_items);
         const homeFactsRead = readHomeTimeFacts({ day: view, employeeId: resolvedEmployeeId, runReadOnlySql });
         // Both optional reads are bound to the validated view. The fresh
         // authority read below must still run after both have settled.

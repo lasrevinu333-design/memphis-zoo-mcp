@@ -26,10 +26,11 @@ check(()=>assert.equal(selected.length,raw.version.assignments.filter(r=>r.locat
 check(()=>assert.deepEqual([...new Set(selected.map(r=>r.dayOfWeek))].sort(),[0,1,2,3,4,5,6]));
 for(const [i,row]of amended.assignments.entries())check(()=>{
  const prior=raw.version.assignments[i],expected=structuredClone(prior);
- if(row.locationCodeSnapshot==='TETON')expected.locationNameSnapshot+=' (Grizzly Underwater Viewing)';
- assert.deepEqual(row,expected,'Only the Teton display label may change; all owners/times/members/workload must stay exact');
+ assert.deepEqual(row,expected,'A reminder must leave every published work field unchanged');
 });
 check(()=>assert.deepEqual(amended.assignments.flatMap(r=>r.includedLocations),raw.version.assignments.flatMap(r=>r.includedLocations)));
+check(()=>assert.deepEqual(amended.manualGroupRatingAuthority.acceptedSevenTetonReminder,authority));
+check(()=>assert.equal(authority.reminder,'Grizzly Underwater Viewing'));
 check(()=>assert.equal(authority.newLocation,false));check(()=>assert.equal(authority.newNfcTag,false));
 for(const mutate of [v=>{v.assignments.find(r=>r.locationCodeSnapshot==='TETON').locationId='wrong';},
  v=>{v.assignments.find(r=>r.locationCodeSnapshot==='TETON').includedLocations.push({locationId:'invented-tag',locationNameSnapshot:'Grizzly Underwater Viewing'});},
@@ -47,7 +48,7 @@ const result=prepareApprovedStaticTemplateProjection({templates:[template],admit
  selection:{schema:'custodial.static-template-selection.v1',kind:'INITIAL_BASELINE',templateId,serviceDate:source.serviceDate,availablePersonIds:week.referenceBindings.people.map(p=>p.employeeId)}});
 const assignments=result.initialBaseline.projection.assignments,projected=assignments.filter(r=>r.work_snapshot.locationCodeSnapshot==='TETON');
 check(()=>assert.equal(assignments.length,323));check(()=>assert.equal(result.lunch.lunches.length,35));check(()=>assert.equal(projected.length,selected.length));
-for(const row of projected)check(()=>assert.equal(row.work_snapshot.locationNameSnapshot,'Teton and restrooms (Grizzly Underwater Viewing)'));
+for(const row of projected)check(()=>assert.equal(row.work_snapshot.locationNameSnapshot,'Teton and restrooms'));
 check(()=>assert.equal(result.solverInvoked,false));check(()=>assert.equal(result.mapping.unchanged,true));
 console.log(JSON.stringify({status:'PASS_EXACT_TETON_REMINDER_SOURCE_AND_PROJECTION',checks,pairedAssignments:projected.length,normalRows:323,lunches:35,
  otherAssignmentsHistoryAndNfcUnchanged:true,actualSql:false,actualPublicationReadback:false,productionWritten:false,appBuildOrInstall:false}));

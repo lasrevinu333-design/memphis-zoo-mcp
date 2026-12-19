@@ -1,3 +1,5 @@
+import {matchesPublishedFrame, matchesPublishedLunch, matchesPublishedLunchWeek,
+  preserveIssuedSchedule, validatePublicationWindow} from './accepted-seven-publication-coverage.js';
 import {coverAllAccessTokenHash,coverAllCanonicalBinding,scopeCanonicalCoverAllDocument} from './static-weekly-coverall-access.js';
 import { AsyncLocalStorage } from "node:async_hooks";
 import { types } from "node:util";
@@ -43,8 +45,8 @@ import {prepareApprovedStaticTemplateProjection} from './static-weekly-recurring
 import {prepareStaticWeeklySchedulingProblem} from './static-weekly-schedule-program.js';
 import {captureApprovedManualPeriodWorkerInput} from './approved-manual-period-worker.js';
 import {createApprovedManualCoverAllManagement,readApprovedManualCoverAllChoiceSummary} from './approved-manual-coverall-management.js';
-import {materializeApprovedManualRecurringOnCurrentTransaction,isApprovedManualPublication,approvedManualMaterializationFrame} from './approved-manual-recurring-transport.js';
-import {readApprovedManualWeekForSource} from './accepted-manual-week-selection.js';
+import {materializeApprovedManualRecurringOnCurrentTransaction,isApprovedManualPublication,approvedManualMaterializationFrame,approvedManualRecurringOperationId} from './approved-manual-recurring-transport.js';
+import {readApprovedManualWeekForSource,readPublishedStaffingWeek} from './accepted-manual-week-selection.js';
 import {ACCEPTED_SEVEN_DATA_DIGEST,ACCEPTED_SEVEN_SHA256} from './accepted-seven-manual-week.js';
 import {staffingWindowFromOwnerFrames,approvedManualStaffingWorkerInput,approvedManualPendingStaffingTransport,approvedManualInitialEmploymentWorkerInput,approvedManualInitialEmploymentTransport} from './approved-manual-staffing-transport.js';
 import {prepareApprovedManualCoverAllInitialOnCurrentTransaction,approvedManualCoverAllWorkerInput} from './approved-manual-coverall-workflow.js';
@@ -791,6 +793,15 @@ export function createStaticWeeklyControlPlane({
     );
   }
 
+  async function requireManualReminderReader(client) {
+    if(!await hasManualReminderReader(client))throw fail('static_manual_reminder_reader_required');
+  }
+
+  function currentManualUpdate(basis) {
+    return basis?.operationKind==='ACCEPTED_SEVEN_UPDATE_REUSE_EXISTING_CAPACITY'
+      &&basis.manualDataDigest===ACCEPTED_SEVEN_DATA_DIGEST&&basis.acceptedArtifactSha256===ACCEPTED_SEVEN_SHA256;
+  }
+
   async function sourceFor(client, publicationId, serviceDate) {
     return call(client, "static_weekly_v3_read_publication_source", [publicationId, serviceDate]);
   }
@@ -1002,6 +1013,11 @@ export function createStaticWeeklyControlPlane({
       && (kind!=='DATED_ABSENCE'||target.availabilityByDaySlot.has(`${day}\u0000${p.slotId}`)));
     const choices=basis.templates.filter(t=>t.staffingCount===available.length&&(!templateId||t.templateId===templateId));
     if(choices.length!==1)throw fail('static_template_missing_approved_pattern');
+    if(kind==='RECURRING_STAFFING'){
+      readApprovedManualWeekForSource(source);
+      readApprovedManualWeekForSource(choices[0].source);
+      if(choices[0].staffingCount!==7)throw fail('static_template_missing_approved_pattern');
+    }
     const selection={schema:'custodial.static-template-selection.v1',kind,templateId:choices[0].templateId,
       serviceDate:date,availablePersonIds:available.map(p=>p.personId)};
     operationRemaining(deadlineAt,signal);
@@ -1194,6 +1210,79 @@ export function createStaticWeeklyControlPlane({
     });
   }
 
+  // The catalog is immutable history. A count and "published:false" in its
+  // metadata do not identify either a plan or an unbound installation.
+  // Keep the outer actor, restore and authority locks across a rejected read.
+  const absentInitialRecord=Symbol();
+  async function initialCatalogRead(client,read,absent) {
+    await client.query('savepoint initial_catalog_read');
+    let result;
+    try { result=await read(); }
+    catch(error) {
+      if(!absent(error))throw error;
+      await client.query('rollback to savepoint initial_catalog_read');
+      result=absentInitialRecord;
+    }
+    await client.query('release savepoint initial_catalog_read');
+    return result;
+  }
+
+  async function currentManualParent(client,actor) {
+    const roster=await initialCatalogRead(client,
+      ()=>call(client,'static_weekly_read_manual_activation_roster',[actor.managerId]),
+      error=>error?.code==='23514'&&error.message==='manual activation must retain an exact existing publication and source');
+    if(roster===absentInitialRecord)return false;
+    const parent=roster?.parentPublication;
+    if(roster?.schema!=='custodial.manual-live-roster-readback.v1'||!parent?.sourceId||!parent.versionId)
+      throw fail('static_manual_period_source_changed');
+    const registered=await sourceFor(client,requirePublicationId(parent.publicationId),requireDate(roster.serviceDate,'operational date'));
+    if(registered?.publication_id!==parent.publicationId||registered.version_id!==parent.versionId
+      ||registered.source_id!==parent.sourceId||registered.authority_revision!==requireRevision(roster.authorityRevision)
+      ||!registered.compiler_input?.version)throw fail('static_manual_period_source_changed');
+    if(isApprovedManualPublication(registered))return registered;
+    const version=registered.compiler_input.version;
+    if(version.manualGroupRatingAuthority||version.assignments?.some(row=>row.workId?.startsWith('manual:')))
+      throw fail('static_manual_period_source_changed');
+    return false;
+  }
+
+  async function initialChoices(client,actor,credentials,week=null) {
+    await lockStaticWeeklyAuthority(client);
+    const selection=date=>call(client,'custodial_read_approved_initial_selection_v1',[...credentials,date]);
+    const metadata=week?await selection(week):await call(client,'custodial_read_approved_schedule_choices_v1',credentials);
+    if(!Array.isArray(metadata?.initial))throw fail('static_template_selection_invalid');
+    const rows=metadata.initial.filter(row=>row?.staffing_count===7&&(!week||row.effective_start===week)
+      &&new Date(row.effective_start+'T12:00Z').getUTCDay()===1);
+    const initial=[];
+    if(!rows.length||await currentManualParent(client,actor))return {...metadata,initial};
+    const revision=requireRevision((week?metadata:await selection(rows[0].effective_start)).authority_revision);
+    for(const row of rows){
+      const date=requireMonday(row.effective_start,'effective start'),id=requireSourceId(row.source_id);
+      // This RPC binds the release-admitted template and actual hydrated
+      // source to the exact date, actor and revision. Skip retired identities
+      // only. Access, database and concurrency errors still stop the read.
+      const basis=await initialCatalogRead(client,
+        ()=>call(client,'static_weekly_read_approved_initial_basis',[actor.managerId,id,date,revision,row.template_id]),
+        error=>(error?.code==='23514'&&error.message==='scheduler source is not an active release-registered source of record')
+          ||(error?.code==='P0001'&&error.message==='approved initial source or current people/availability changed'));
+      if(basis===absentInitialRecord)continue;
+      const source=basis.currentSource;
+      if(basis.schema!=='custodial.approved-static-initial-basis.v1'||basis.sourceId!==id||basis.serviceDate!==date
+        ||basis.authorityRevision!==revision||source?.serviceDate!==date||source.version?.effectiveStart!==date
+        ||!Array.isArray(source.exceptions)||source.exceptions.length||basis.templates?.length!==1
+        ||basis.templates[0]?.templateId!==row.template_id)continue;
+      try {
+        readApprovedManualWeekForSource(source);
+        readApprovedManualWeekForSource(basis.templates[0].source);
+      }catch(error){
+        if(error?.code==='ERR_ASSERTION')continue;
+        throw error;
+      }
+      initial.push(row);
+    }
+    return {...metadata,initial};
+  }
+
   async function approvedInitialOperation({manager,sourceId,effectiveStart,templateId,
     expectedRevision,previewDigest=null,idempotencyKey=null,signal=null,deadlineAt=null},confirm){
     const entered=performance.now(),expires=deadlineAt==null?entered+STATIC_WEEKLY_MANAGER_OPERATION_DEADLINE_MS:
@@ -1219,6 +1308,10 @@ export function createStaticWeeklyControlPlane({
           return {...prior.receipt,replayed:true,status:'ACCEPTED_ORIGINAL_RECEIPT',currentReadbackNotRepeated:true};
         }
       }
+      // Original receipt recovery above remains valid. A new initial
+      // publication must never replace a locked manual schedule.
+      if(await currentManualParent(client,actor))throw fail('static_template_initial_source_invalid',
+        'An approved normal schedule already exists. Review the approved update instead.');
       // Initial admission already names an exact registered source/template.
       // The generic unbound snapshot deliberately requires a single active
       // source before the first publication, so it cannot arbitrate this
@@ -1250,6 +1343,8 @@ export function createStaticWeeklyControlPlane({
         ||basis.templateCatalogDigest!==postgresJsonbContentDigest({templates:basis.templates,
           admittedBindings:basis.admittedBindings,ownerConfig:basis.ownerConfig}))
         throw fail('static_template_trusted_basis_invalid');
+      readApprovedManualWeekForSource(source);
+      readApprovedManualWeekForSource(basis.templates[0].source);
       const configPeople=Object.values(basis.ownerConfig?.slots||{}).filter(s=>!s.vacancy).map(s=>s.personId);
       const feasibility=prepareApprovedStaticTemplateProjection({templates:basis.templates,admittedBindings:basis.admittedBindings,
         currentSource:source,currentOwnerConfig:basis.ownerConfig,selection:{schema:'custodial.static-template-selection.v1',
@@ -1495,7 +1590,7 @@ export function createStaticWeeklyControlPlane({
   }
 
   async function materializeCurrentProjection(client, { actor, publicationId, weekStart, expectedRevision, idempotencyKey,
-    signal = null, deadlineAt = null, preparedProjection = null, manager = null }) {
+    signal = null, deadlineAt = null, preparedProjection = null, manager = null, verifyEachDate = true }) {
     const source = await sourceFor(client, requirePublicationId(publicationId), weekStart);
     if(isApprovedManualPublication(source)) {
       if(preparedProjection)throw fail('approved_manual_legacy_prepared_projection_forbidden');
@@ -1504,28 +1599,60 @@ export function createStaticWeeklyControlPlane({
       const frame=approvedManualMaterializationFrame(source,weekStart),requestContext=managerRequest.getStore(),
         expiresAt=Math.min(deadlineAt==null?Infinity:Number(deadlineAt),requestContext?.deadlineAt??Infinity,
           performance.now()+STATIC_WEEKLY_MANAGER_OPERATION_DEADLINE_MS);
-      const receipt=await materializeApprovedManualRecurringOnCurrentTransaction({client,call,manager:currentManager,actor,
+      // A compact repeat basis does not include the underlying work rows.
+      // Validate the locked publication after the original-receipt check and
+      // before allowing a new repeat. Dated operations check their own basis.
+      const recurringCall=async (connection,operation,args)=>{
+        const result=await call(connection,operation,args);
+        if(operation==='static_weekly_begin_manual_recurring'&&result?.state==='NORMAL_REFERENCE_REQUIRED'){
+          const input=source.compiler_input;
+          if(input.version.publicationId!==publicationId||input.version.id!==result.repeatBasis?.versionId)
+            throw fail('static_manual_period_source_changed');
+          readApprovedManualWeekForSource({...input,serviceDate:frame});
+        }
+        return result;
+      };
+      const receipt=await materializeApprovedManualRecurringOnCurrentTransaction({client,call:recurringCall,manager:currentManager,actor,
         publicationId,serviceDate:frame,expectedRevision:requireRevision(expectedRevision),idempotencyKey:requireIdempotencyKey(idempotencyKey),
         prepareOperational:input=>prepareInsideTransaction(client,()=>{
           assertOperationActive(signal);
           return prepareApprovedManualPeriodIsolated(input,{deadlineAtMilliseconds:expiresAt-STATIC_WEEKLY_MANAGER_CLEANUP_RESERVE_MS});
         })});
-      const current=await snapshotFor(client,frame),lunch=await call(client,'static_weekly_v8_read_lunch_document',[frame]);
+      const operationId=approvedManualRecurringOperationId(actor.managerId,idempotencyKey);
+      const origin=source.effective_start??source.compiler_input.version.effectiveStart;
+      const frameEnd=new Date(Date.parse(frame+'T12:00Z')+6*86400000).toISOString().slice(0,10);
+      if(receipt?.operationId!==operationId||receipt.status!=='PERSISTED_CURRENT'
+        ||!Number.isSafeInteger(receipt.authorityRevision)||!receipt.projectionId||!receipt.lunchDocumentIdentity)
+        throw fail('approved_manual_recurring_projection_not_current');
+      const matchesRequest=receipt.schema==='custodial.approved-manual-recurring-confirmation.v2'
+        &&receipt.kind==='RECURRING_MANUAL_MATERIALIZATION'&&receipt.managerId===actor.managerId
+        &&receipt.publicationId===publicationId&&receipt.sourceId===source.source_id&&receipt.versionId===source.version_id
+        &&receipt.frameStart===frame&&receipt.frameEnd===frameEnd&&receipt.samePhysicalTransaction===true;
+      if(receipt.replayed!==true&&(!matchesRequest||receipt.authorityRevision!==expectedRevision+1))
+        throw fail('approved_manual_recurring_projection_not_current');
+      const readLunch=date=>{
+        assertOperationActive(signal);
+        return call(client,'static_weekly_v8_read_lunch_document',[date]);
+      };
+      const current=await snapshotFor(client,frame),lunch=await readLunch(frame);
+      // Activation checks all dates together after its final reconciliation.
+      const verified=matchesRequest&&matchesPublishedFrame(current,receipt,origin,receipt.authorityRevision)
+        &&(verifyEachDate?await matchesPublishedLunchWeek(receipt,lunch,readLunch):matchesPublishedLunch(lunch,receipt,frame));
       if(receipt.replayed===true){
-        const verified=current?.projection_status==='current'&&current.authority_revision===receipt.authorityRevision
-          &&text(current.current_publication?.publication_id)===publicationId&&text(current.latest_projection?.projection_id)===receipt.projectionId
-          &&lunch?.persistence_status==='PERSISTED'&&lunch.projection_id===receipt.projectionId&&lunch.document_identity===receipt.lunchDocumentIdentity;
         return {operation:'materialize_projection',revision:receipt.authorityRevision,replayed:true,
           data:{projection_id:receipt.projectionId,original_receipt:receipt,current_readback_repeated:verified,
             ...(verified?{current_projection:current.latest_projection}:{})}};
       }
-      if(receipt.status!=='PERSISTED_CURRENT'||current?.projection_status!=='current'
-        ||text(current.current_publication?.publication_id)!==publicationId||text(current.latest_projection?.projection_id)!==receipt.projectionId
-        ||lunch?.persistence_status!=='PERSISTED'||lunch.projection_id!==receipt.projectionId||lunch.document_identity!==receipt.lunchDocumentIdentity)
+      if(!verified)
         throw fail('approved_manual_recurring_projection_not_current');
       return {operation:'materialize_projection',revision:current.authority_revision,replayed:false,
         data:{projection_id:receipt.projectionId,current_projection:current.latest_projection,recurring_materialization:receipt}};
     }
+    // No normal repeat may fall through to an optimizer on an unknown plan.
+    // Explicit legacy correction transactions retain their separate authority.
+    if(manager||source?.compiler_input?.version?.manualGroupRatingAuthority
+      ||source?.compiler_input?.version?.assignments?.some(row=>row.workId?.startsWith('manual:')))
+      throw fail('static_manual_period_source_changed');
     const effectivePublicationId = requirePublicationId(publicationId);
     const revision = requireRevision(expectedRevision);
     const preparedActor = { ...actor, idempotencyKey: requireIdempotencyKey(idempotencyKey) };
@@ -1564,7 +1691,26 @@ export function createStaticWeeklyControlPlane({
     };
   }
 
-  async function mutateAndMaterializeCurrentProjection(client, { actor, publicationId, weekStart, idempotencyKey, mutate }) {
+  async function mutateAndMaterializeCurrentProjection(client, { actor, publicationId, weekStart, idempotencyKey, mutate, ordinaryDraft }) {
+    // The standalone draft route is distinct from approved activation,
+    // rollback compensation and the typed place and capacity transactions.
+    if(ordinaryDraft?.kind==='supersede'){
+      await lockStaticWeeklyAuthority(client);
+      const parent=await currentManualParent(client,actor);
+      if(parent){
+        const expected=requireRevision(ordinaryDraft.expectedRevision);
+        if(expected>=parent.authority_revision)throw fail('static_template_initial_source_invalid',
+          'An approved normal schedule already exists. Review the approved update instead.');
+        // Under this lock the old revision cannot advance authority. Only
+        // PostgreSQL's exact actor/key/request receipt can succeed. Never
+        // materialize a new projection for that historical publication.
+        const prior=await mutate();
+        if(prior?.operation!=='supersede'||prior.revision!==expected+1||prior.data?.version_id!==ordinaryDraft.versionId)
+          throw fail('static_template_confirmation_identity_conflict');
+        requirePublicationId(prior.data.publication_id);
+        return {...prior,replayed:true,currentReadbackNotRepeated:true};
+      }
+    }
     const mutation = await mutate();
     const effectiveWeekStart = typeof weekStart === "function" ? await weekStart(mutation) : weekStart;
     const projection = await materializeCurrentProjection(client, {
@@ -1812,7 +1958,7 @@ export function createStaticWeeklyControlPlane({
           ||choices.authorityRevision!==roster.authorityRevision||!Array.isArray(choices.choices)
           ||choices.choices.some(c=>c.activationEligible!==true||c.serviceDate!==choices.serviceDate||c.expectedRevision!==choices.authorityRevision))
           throw fail('static_manual_activation_current_choices_invalid');
-        return{...roster,approvedManualActivation:choices};
+        return{...roster,approvedManualActivation:{...choices,choices:choices.choices.filter(currentManualUpdate)}};
       });
     },
     async previewApprovedManualActivation({manager,packetId,expectedRevision}) {
@@ -1830,17 +1976,20 @@ export function createStaticWeeklyControlPlane({
           return{...legacy,schema:'custodial.approved-manual-activation-preview.v2',status:'CURRENT_TYPED_EMPLOYMENT_PACKET_REQUIRED',
             originalPacketPreserved:true,published:false,activationEligible:false};
         }
-        const update=basis.operationKind==='ACCEPTED_SEVEN_UPDATE_REUSE_EXISTING_CAPACITY',
+        const update=currentManualUpdate(basis),
           anyUpdateMarker=['operationKind','manualDataDigest','acceptedArtifactSha256'].some(key=>Object.hasOwn(basis,key)),
-          validPositions=update?basis.manualDataDigest===ACCEPTED_SEVEN_DATA_DIGEST&&basis.acceptedArtifactSha256===ACCEPTED_SEVEN_SHA256
-            &&basis.currentPositions===30&&basis.additionalCapacityPositions===0
+          validPositions=update?basis.currentPositions===30&&basis.additionalCapacityPositions===0
             :!anyUpdateMarker&&basis.currentPositions===22&&basis.additionalCapacityPositions===8;
         if(basis.schema!=='custodial.approved-manual-coverall-activation-preview-basis.v2'||basis.managerId!==actor.managerId
           ||basis.packetId!==id||basis.expectedRevision!==revision||!/^[a-f0-9]{64}$/.test(basis.previewDigest||'')
           ||basis.employmentRevisionVector?.length!==14||!validPositions
           ||basis.prospectivePositions!==30||basis.newEmployees!==0)
           throw fail('static_manual_activation_basis_invalid');
-        return{...basis,schema:'custodial.approved-manual-activation-preview.v2',status:'PREVIEW_ONLY',
+        if(!update)return{...basis,schema:'custodial.approved-manual-activation-preview.v2',status:'CURRENT_TYPED_EMPLOYMENT_PACKET_REQUIRED',
+          originalPacketPreserved:true,published:false,activationEligible:false};
+        await requireManualReminderReader(client);
+        const {projectedThrough}=validatePublicationWindow(basis);
+        return{...basis,schema:'custodial.approved-manual-activation-preview.v2',status:'PREVIEW_ONLY',projectedThrough,
           activationKind:'INITIAL_EMPLOYMENT_OPERATIONALIZATION',activationEligible:true,operationIdRequired:true,
           normalPatternSolverInvoked:false,operationalAdjustmentPending:true,published:false,atomicRosterAndPublication:true};
       });
@@ -1874,6 +2023,14 @@ export function createStaticWeeklyControlPlane({
             ||prior.receipt.operationId!==operation)throw fail('static_manual_activation_original_identity_conflict');
           return{...prior.receipt,status:'ACCEPTED_ORIGINAL_RECEIPT',replayed:true,currentReadbackNotRepeated:true};
         }
+        const basis=await call(client,'static_weekly_read_coverall_activation_basis',[actor.managerId,id,revision]);
+        if(!currentManualUpdate(basis)||basis.schema!=='custodial.approved-manual-coverall-activation-preview-basis.v2'
+          ||basis.managerId!==actor.managerId||basis.packetId!==id||basis.expectedRevision!==revision
+          ||basis.employmentRevisionVector?.length!==14||basis.currentPositions!==30||basis.additionalCapacityPositions!==0||basis.prospectivePositions!==30
+          ||basis.newEmployees!==0||basis.previewDigest!==preview)
+          throw fail('static_manual_activation_basis_invalid');
+        await requireManualReminderReader(client);
+        validatePublicationWindow(basis);
         await call(client,'static_weekly_bind_coverall_activation_request',[actor.managerId,operation,key,id,revision,preview,credential,device,access]);
         let actualSelectionSolverInvoked=null;
         const completed=await prepareApprovedManualCoverAllInitialOnCurrentTransaction({client,managerId:actor.managerId,packetId:id,operationId:operation,
@@ -1881,7 +2038,8 @@ export function createStaticWeeklyControlPlane({
           prepareOperational:async({beginning})=>{
             assertOperationActive(signal);
             const input=approvedManualInitialEmploymentWorkerInput({basis:beginning.basis,actor,operationId:operation}),
-              workerResult=await prepareApprovedManualPeriodIsolated(input,{deadlineAtMilliseconds:initialManualActivationWorkerDeadline(expiresAt)});
+              workerResult=await prepareInsideTransaction(client,()=>prepareApprovedManualPeriodIsolated(input,
+                {deadlineAtMilliseconds:initialManualActivationWorkerDeadline(expiresAt)}));
             assertOperationActive(signal);
             const native=approvedManualInitialEmploymentTransport({workerInput:input,workerResult,basis:beginning.basis,operationId:operation});
             actualSelectionSolverInvoked=workerResult.period.solverInvoked;
@@ -1892,20 +2050,49 @@ export function createStaticWeeklyControlPlane({
           ||accepted.schema!=='custodial.approved-manual-coverall-source-confirmation.v2'||accepted.status!=='PERSISTED_CURRENT'
           ||accepted.operationId!==operation||accepted.managerId!==actor.managerId||accepted.actualPositions!==30||accepted.newEmployeesCreated!==false
           ||accepted.weeklyBaselineChanged!==false||accepted.samePhysicalTransaction!==true
+          ||accepted.originalHistoryPositions!==30||accepted.newNonemployeeCapacityPositions!==0||accepted.reusedCapacityPositions!==8
+          ||accepted.normalBaselineResult?.acceptedPatternUpdate?.schema!=='custodial.accepted-seven-update-result.v1'
+          ||accepted.normalBaselineResult.acceptedPatternUpdate.operationId!==operation||accepted.normalBaselineResult.acceptedPatternUpdate.packetId!==id
+          ||accepted.normalBaselineResult.acceptedPatternUpdate.newCapacityPositions!==0||accepted.normalBaselineResult.acceptedPatternUpdate.reusedCapacityPositions!==8
+          ||accepted.normalBaselineResult.acceptedPatternUpdate.historyPreserved!==true
           ||accepted.operationalSelectionSolverInvoked!==actualSelectionSolverInvoked)
           throw fail('static_manual_activation_not_persisted');
-        const date=requireDate(accepted.frameStart,'manual activation date'),snapshot=await snapshotFor(client,date),
-          lunch=await call(client,'static_weekly_v8_read_lunch_document',[date]);
-        if(snapshot.projection_status!=='current'||snapshot.current_publication?.publication_id!==accepted.publicationId
-          ||snapshot.latest_projection?.projection_id!==accepted.projectionId||snapshot.authority_revision!==accepted.authorityRevision
-          ||snapshot.week_start!==date||lunch.persistence_status!=='PERSISTED'||lunch.projection_id!==accepted.projectionId
-          ||lunch.document_identity!==accepted.lunchDocumentIdentity)
-          throw fail('static_manual_activation_current_readback_mismatch');
+        const {normalBaselineResult,operationalProjectionResult,lunchResult}=accepted;
+        // The normal reference is earlier history. The operational writer and
+        // its persisted lunch document identify the accepted current projection.
+        if(normalBaselineResult.publication_id!==accepted.publicationId||normalBaselineResult.source_id!==accepted.sourceId
+          ||!Number.isSafeInteger(normalBaselineResult.authority_revision)||normalBaselineResult.authority_revision<=revision
+          ||accepted.authorityRevision!==normalBaselineResult.authority_revision+1||accepted.revision!==accepted.authorityRevision
+          ||operationalProjectionResult?.operation!=='materialize_projection'||operationalProjectionResult.revision!==accepted.authorityRevision
+          ||operationalProjectionResult.data?.publication_id!==accepted.publicationId
+          ||operationalProjectionResult.data.projection_id!==accepted.projectionId
+          ||operationalProjectionResult.data.week_start!==accepted.frameStart||operationalProjectionResult.data.week_end!==accepted.frameEnd
+          ||lunchResult?.ok!==true||lunchResult.persistence_status!=='PERSISTED'
+          ||lunchResult.projection_id!==accepted.projectionId||lunchResult.document_identity!==accepted.lunchDocumentIdentity)
+          throw fail('static_manual_activation_coverage_mismatch');
+        const issuedSchedule=await preserveIssuedSchedule({basis,activation:accepted,
+          reconcile:()=>call(client,'static_weekly_v21_reconcile_dependency_changes',[actor.managerId]),
+          materialize:params=>{
+            assertOperationActive(signal);
+            return materializeCurrentProjection(client,{...params,actor,manager,signal,deadlineAt:expiresAt,verifyEachDate:false});
+          },
+          verify:async frame=>{
+            assertOperationActive(signal);
+            return {snapshot:await snapshotFor(client,frame),lunch:await call(client,'static_weekly_v8_read_lunch_document',[frame])};
+          },
+          readLunch:date=>{
+            assertOperationActive(signal);
+            return call(client,'static_weekly_v8_read_lunch_document',[date]);
+          }});
+        const original=await call(client,'static_weekly_read_coverall_activation_request',[actor.managerId,key,credential,device,access]);
+        if(original?.operationId!==operation||canonicalJson(original.request)!==canonicalJson(request)
+          ||canonicalJson(original.receipt)!==canonicalJson(accepted))
+          throw fail('static_manual_activation_original_identity_conflict');
         // transaction() owns the actual COMMIT after this callback and rechecks
         // the current request actor. The baseline alone never exits as success.
-        return{...accepted,packetId:id,previewDigest:preview,idempotencyKey:key,normalPatternSolverInvoked:false,
+        return{...accepted,issuedSchedule,packetId:id,previewDigest:preview,idempotencyKey:key,normalPatternSolverInvoked:false,
           operationalSelectionSolverInvoked:actualSelectionSolverInvoked,atomicRosterAndPublication:true};
-      },{reconcileManagerId:actor.managerId,signal,deadlineAt:expiresAt});
+      },{signal,deadlineAt:expiresAt});
     },
     async getApprovedManualActivationOutcome({manager,idempotencyKey,operationId=null}) {
       const actor=requireManager(manager),key=requireIdempotencyKey(idempotencyKey),
@@ -1925,15 +2112,14 @@ export function createStaticWeeklyControlPlane({
       });
     },
     async getApprovedScheduleChoices({manager}) {
-      requireManager(manager);
-      return transaction(client=>call(client,"custodial_read_approved_schedule_choices_v1",[
+      const actor=requireManager(manager);
+      return transaction(client=>initialChoices(client,actor,[
         manager.manager_id,manager.credential_id,manager.device_id,manager.access_level]));
     },
     async getApprovedInitialSelection({manager,weekStart,signal,deadlineAt}) {
-      requireManager(manager);
-      const week=requireMonday(weekStart,'initial selection week');
-      return transaction(client=>call(client,'custodial_read_approved_initial_selection_v1',[
-        manager.manager_id,manager.credential_id,manager.device_id,manager.access_level,week]),{signal,deadlineAt});
+      const actor=requireManager(manager),week=requireMonday(weekStart,'initial selection week');
+      return transaction(client=>initialChoices(client,actor,[
+        manager.manager_id,manager.credential_id,manager.device_id,manager.access_level],week),{signal,deadlineAt});
     },
     async previewApprovedStaticPattern(input) { return approvedStaticOperation(input,false); },
     async confirmApprovedStaticPattern(input) { return approvedStaticOperation(input,true); },
@@ -2221,6 +2407,8 @@ export function createStaticWeeklyControlPlane({
             requirePrincipal(command);meter.checkpoint();
             const manual=source.compiler_input?.version?.manualGroupRatingAuthority?.manifestSha256===
               'fe02bbdebc736d95360b55cc7dfe5b73c5a9eaa76f364f1c0f4420a0afb9950f';
+            if(!manual&&(source.compiler_input?.version?.manualGroupRatingAuthority
+              ||source.compiler_input?.version?.assignments?.some(row=>row.workId?.startsWith('manual:'))))throw fail('static_manual_period_source_changed');
             let overlay,manualBasis=null,manualWorkerInput=null,retainedCancellationDays=[];
             const originalSource=canonicalJson(source),originalSnapshot=canonicalJson(snapshot),bases=[];
             if(manual){
@@ -2229,9 +2417,9 @@ export function createStaticWeeklyControlPlane({
               requirePrincipal(command);meter.checkpoint();
               if(canonicalJson(manualBasis.originalSource)!==originalSource)throw fail('staffing_approved_original_source_changed');
               manualWorkerInput=coverallBasis.choice&&semantic.commandKind!=='cancel_absence'
-                ?approvedManualCoverAllWorkerInput({basis:manualBasis,week:readApprovedManualWeekForSource(manualBasis.normalSource),actor,operationId:operation,
+                ?approvedManualCoverAllWorkerInput({basis:manualBasis,week:readPublishedStaffingWeek({source:manualBasis.normalSource,frameStart:weekStart}),actor,operationId:operation,
                   expectedRevision,frameStart:weekStart,choice:coverallBasis.choice})
-                :approvedManualStaffingWorkerInput({basis:manualBasis,week:readApprovedManualWeekForSource(manualBasis.normalSource),actor,
+                :approvedManualStaffingWorkerInput({basis:manualBasis,week:readPublishedStaffingWeek({source:manualBasis.normalSource,frameStart:weekStart}),actor,
                   operationId:operation,expectedRevision,frameStart:weekStart});
               if(coverallBasis.choice&&semantic.commandKind==='cancel_absence'){
                 await call(client,'static_weekly_coverall_bind_actor',[operation,actor.managerId,
@@ -2720,6 +2908,7 @@ export function createStaticWeeklyControlPlane({
     async publishDraft({ manager, draftVersionId, expectedDraftRevision, expectedRevision, idempotencyKey, projectionWeekStart, publicationKind = "publish", rollbackOfVersionId = null }) {
       const actor = requireManager(manager); const requestedWeekStart = text(projectionWeekStart) ? requireMonday(projectionWeekStart, "projection week start") : null; const key = requireIdempotencyKey(idempotencyKey);
       return transaction((client) => mutateAndMaterializeCurrentProjection(client, {
+        ordinaryDraft:{kind:text(publicationKind),expectedRevision,versionId:text(draftVersionId)},
         actor,
         weekStart: (mutation) => requireMonday(requestedWeekStart || mutation?.data?.effective_start, "projection week start"),
         idempotencyKey: key,
