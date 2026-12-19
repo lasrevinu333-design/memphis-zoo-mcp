@@ -174,7 +174,14 @@ function checkPredecessor(readInput) {
     retainedVersions:covered.size,historyOnly:d.ledger.length-covered.size};
 }
 
-const migrationNames=()=>readdirSync(new URL('../supabase/migrations/',import.meta.url));
+function migrationNames() {
+  const directory = new URL('../supabase/migrations', import.meta.url);
+  assert.ok(lstatSync(directory).isDirectory(), 'Expected the migration directory');
+  return readdirSync(directory, {withFileTypes:true}).map(entry => {
+    assert.ok(entry.isFile(), 'Expected a regular migration file: '+entry.name);
+    return entry.name;
+  });
+}
 function checkNumberedInputs(predecessor,review,names) {
   const files=[...names].sort();
   for(const n of files)assert.match(n,/^\d{14}_[a-zA-Z0-9_]+\.sql$/,'Invalid migration name');

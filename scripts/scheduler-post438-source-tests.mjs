@@ -123,6 +123,15 @@ test('unlisted, missing, duplicate, malformed and backfilled numbered inputs sto
   }
 });
 
+test('a same-version rename is rejected at each numbered follow-on anchor',()=>{
+  for(const unit of sequence.sequence.filter(unit=>unit.version)){
+    const original=unit.source.slice('supabase/migrations/'.length);
+    assert.ok(names.includes(original));
+    const renamed=names.map(name=>name===original?unit.version+'_renamed.sql':name);
+    assert.throws(()=>reviewSchedulerSequence({listNames:()=>renamed}),/Unexpected numbered inputs/);
+  }
+});
+
 test('reject drift in retained sources at the first and last binding and in the declaration',()=>{
   const file='release/production-backup-source-extension-v2.active.json';
   const d=JSON.parse(bytes(file));
