@@ -33,19 +33,17 @@ export function prepareAcceptedManualPatternSourceData({week,referenceBytes,curr
  const currentRoutes=currentProximity(week,current.proximity);
  // Canonical proximity treats exact duplicate rows as one fact. Compare every
  // remaining edge, including its cost and provenance.
- const comparableRoutes=edges=>profile.staff===7?canonicalAuthorityInput({},[],[],edges).proximity:edges;
+ const comparableRoutes=edges=>canonicalAuthorityInput({},[],[],edges).proximity;
  assert.deepEqual(comparableRoutes(raw.proximity),comparableRoutes(currentRoutes),'Do not silently replace current travel facts');
  // Reuse the already registered native capacity slots, not the historical
  // predecessor's pseudo-employees or eight freshly generated replacements.
  raw.slots=clone(current.slots);
  assert.deepEqual([...raw.version.vacancyCapableSlotIds].sort(),[...current.version.vacancyCapableSlotIds].sort());
  raw.version.vacantSlotIds=clone(current.version.vacantSlotIds);
- if(profile.staff===7){
-  raw.version.manualGroupRatingAuthority.acceptedCandidateSha256=week.acceptedStaticPattern.artifactSha256;
-  raw.version.manualGroupRatingAuthority.acceptedManualDataDigest=week.dataDigest;
-  raw.version.manualGroupRatingAuthority.acceptedSevenOnCallLunch=acceptedSevenOnCallLunchAuthority();
-  raw.version=withAcceptedSevenTetonReminder({week,version:raw.version});
- }
+ raw.version.manualGroupRatingAuthority.acceptedCandidateSha256=week.acceptedStaticPattern.artifactSha256;
+ raw.version.manualGroupRatingAuthority.acceptedManualDataDigest=week.dataDigest;
+ raw.version.manualGroupRatingAuthority.acceptedSevenOnCallLunch=acceptedSevenOnCallLunchAuthority();
+ raw.version=withAcceptedSevenTetonReminder({week,version:raw.version});
  const {sourceDraftDigest,...body}=draft,hydrated={...body,sourceDraft:raw,
   existingCapacityHydration:{sourceId:currentSourceRecord.source_id,sourceDigest:currentSourceRecord.source_digest,
    capacitySlotIds:typed.map(s=>s.id).sort(),newPositionsCreated:0}};

@@ -24,7 +24,9 @@ export function deriveAcceptedSevenManualWeek({base,candidateBytes,acceptanceByt
  assert.equal(c.referenceWeekDigest,dataDigest);assert.equal(c.effectiveStart,null);
  assert.equal(c.published,false);assert.equal(c.liveScheduleChanged,false);
  assert.equal(c.schema,'custodial.seven-person-static-review.v1');
- const people=base.referenceBindings.people.filter(p=>p.approvedName!=='Kiltra Horton');
+ const approvedIds=new Set(c.roster.map(row=>row.employeeId));
+ assert.equal(approvedIds.size,7);
+ const people=base.referenceBindings.people.filter(p=>approvedIds.has(p.employeeId));
  assert.equal(people.length,7);
  assert.deepEqual(c.roster,people.map(p=>({name:p.approvedName,employeeId:p.employeeId,slotId:p.slotId})));
  assert.deepEqual(c.ratings,base.ratings);assert.equal(c.days.length,7);

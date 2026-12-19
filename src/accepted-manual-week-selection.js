@@ -1,5 +1,4 @@
-// Select the planning DATA that belongs to the source's exact pattern digest.
-// Retained sources must never silently acquire the later shift correction.
+// A missing or obsolete publication must never select a previous normal schedule.
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {isDeepStrictEqual} from 'node:util';
@@ -9,19 +8,40 @@ import {acceptedSevenOnCallLunchAuthority} from './accepted-seven-on-call-lunch.
 import {withAcceptedSevenTetonReminder} from './accepted-seven-teton-reminder.js';
 import {readApprovedManualWeek} from './approved-manual-week.js';
 import {readAcceptedSevenManualWeek,ACCEPTED_SEVEN_DATA_DIGEST} from './accepted-seven-manual-week.js';
-import {readRetainedApprovedManualWeek,RETAINED_MANUAL_DATA_DIGEST} from './approved-manual-retained-week.js';
+
+function currentManualWeek(manualDataDigest){
+ assert.equal(manualDataDigest,ACCEPTED_SEVEN_DATA_DIGEST,'Current seven-person policy required');
+ return readAcceptedSevenManualWeek(readApprovedManualWeek());
+}
+
+// The compact repeat RPC returns distinct employee IDs per weekday and role.
+// A count or manifest shared with a previous roster cannot select a week.
+export function assertCurrentManualParticipants(manualDataDigest,participants){
+ const week=currentManualWeek(manualDataDigest);
+ const ids=new Map(week.referenceBindings.people.map(p=>[p.approvedName,p.employeeId]));
+ function same(actual,names){
+  const expected=[...new Set(names.map(name=>ids.get(name)))].sort();
+  assert.ok(Array.isArray(actual)&&actual.length===expected.length&&isDeepStrictEqual([...actual].sort(),expected),
+   'Unexpected normal participants');
+ }
+ assert.ok(Array.isArray(participants)&&participants.length===7);
+ for(const day of participants){
+  const approved=week.days.find(d=>d.weekday===new Date(day.serviceDate+'T12:00Z').getUTCDay());
+  same(day.assignmentEmployeeIds,approved.phases.flatMap(p=>Object.values(p.owners)));
+  same(day.lunchOwnerEmployeeIds,approved.lunches.map(l=>l.recipient));
+  same(day.lunchCovererEmployeeIds,approved.lunches.map(l=>l.coverer));
+ }
+}
+
 export function readApprovedManualWeekForSource(source){
- const base=readApprovedManualWeek();
- const sourceDigest=source?.version?.lunchCoveragePolicy?.sourceDigest;
- if(sourceDigest===RETAINED_MANUAL_DATA_DIGEST)return readRetainedApprovedManualWeek();
- return sourceDigest===ACCEPTED_SEVEN_DATA_DIGEST
-  ?readAcceptedSevenManualWeek(base):base;
+ return currentManualWeek(source?.version?.lunchCoveragePolicy?.sourceDigest);
 }
 
 // The digest selects planning data. For current worker preparation, also
 // verify the fixed source and the people actually holding its working slots.
 export function assertAcceptedSevenWorkerSource(week,source){
- if(week.dataDigest!==ACCEPTED_SEVEN_DATA_DIGEST)return;
+ assert.equal(week.dataDigest,ACCEPTED_SEVEN_DATA_DIGEST,'Current seven-person policy required');
+ assert.equal(source?.version?.lunchCoveragePolicy?.sourceDigest,week.dataDigest,'Current seven-person policy required');
  const referenceBytes=readFileSync(new URL('../'+week.referenceBindings.reference.path,import.meta.url));
  const {sourceDraft,restrictionConflicts}=prepareApprovedManualSourceDraft({week,referenceBytes});
  assert.equal(restrictionConflicts.length,0);
