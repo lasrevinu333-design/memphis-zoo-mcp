@@ -29,6 +29,26 @@ function checkReference(ref,managerId){
   Date.parse(ref.frameEnd)-Date.parse(ref.frameStart)===6*86400000);
 }
 
+// A missing calendar selection is not necessarily the next unissued frame.
+// Use the same availability and roster checks as the writer, but return only
+// civil dates. Do not send the private publication body back to the browser.
+export async function nextRegularPeriod(client,manager,managerId,source){
+ const marker=regularWeekScope(source),version=source.compiler_input.version;
+ check(marker&&managerId===manager.manager_id&&version.id===source.version_id
+   &&version.publicationId===source.publication_id);
+ const {rows}=await client.query(
+  "select public.static_weekly_read_regular_week_continuation($1,$2,$3,$4,$5)->'reference' as result",
+  [managerId,source.publication_id,...credentials(manager)]);
+ check(Array.isArray(rows)&&rows.length===1);
+ const ref=rows[0]?.result;
+ checkReference(ref,managerId);
+ const elapsed=Date.parse(ref.frameStart)-Date.parse(version.effectiveStart);
+ check(ref.publicationId===source.publication_id&&ref.sourceId===source.source_id
+   &&ref.versionId===source.version_id&&ref.reviewedDigest===marker.reviewedDigest
+   &&ref.authorityRevision===source.authority_revision&&elapsed>0&&elapsed%604800000===0);
+ return {through:ref.previousPublishedThrough,start:ref.frameStart,end:ref.frameEnd};
+}
+
 // Preserve the dedicated original proof inside the Manager transport shared
 // by both kinds of manual week. Recovery never promises current coverage.
 export async function continuationOutcome(client,call,manager,managerId,storedKey,expected=null){

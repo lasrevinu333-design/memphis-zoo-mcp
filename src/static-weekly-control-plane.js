@@ -1,6 +1,6 @@
 import {withApprovedManualStaffingCoverage} from './approved-manual-coverage-display.js';
 import {readRegularFrame,matchesRegularFrame,matchesRegularLunchRows} from './regular-week-projection.js';
-import {continueRegularWeek,continuationOutcome} from './regular-week-continuation.js';
+import {continueRegularWeek,continuationOutcome,nextRegularPeriod} from './regular-week-continuation.js';
 import {managerFrame,regularWeekScope} from './regular-week-scope.js';
 import {regularHireOperations} from './regular-hire.js';
 import {matchesPublishedAssignments, matchesPublishedFrame, matchesPublishedLunch, matchesPublishedLunchWeek,
@@ -2060,7 +2060,18 @@ export function createStaticWeeklyControlPlane({
           if(input.version.id!==versionId||input.version.publicationId!==publicationId
             ||snapshot.current_publication.authority_source_id!==registered.source_id)
             throw fail('static_manual_period_source_changed');
-          if(snapshot.projection_status!=='current')return snapshot;
+          if(snapshot.projection_status!=='current'){
+            const missing=['missing','missing_projection'].includes(snapshot.projection_status);
+            if(missing&&!projection?.projection_id&&frame>=snapshot.current_service_date
+              &&hasManagerPermission(manager,'regenerate_routes')){
+              const next=await nextRegularPeriod(client,manager,actor.managerId,registered);
+              if(next.start<snapshot.current_service_date||next.start>frame
+                ||(publicationEnd!=null&&next.end>=publicationEnd))
+                throw fail('static_manual_period_source_changed');
+              snapshot.approved_manual_period.nextPeriod=next;
+            }
+            return snapshot;
+          }
           if(compiler!=='regular-week-v1'||!projection.projection_id
             ||!matchesPublishedAssignments(projection,{frameStart:frame,projectionId:projection.projection_id,publicationId,versionId})
             ||Object.entries({publication_id:publicationId,version_id:versionId,week_start:frame,week_end:frameEnd})

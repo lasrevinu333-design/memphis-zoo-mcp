@@ -48,6 +48,7 @@ const original={schema:'custodial.manual-live-roster-readback.v1',serviceDate:or
 const plus=(d,n)=>new Date(Date.parse(d+'T12:00Z')+n*86400000).toISOString().slice(0,10);
 const saved=new Map();
 let changeLunch=null,continued=null,after=null,repeats=0,badLunch=false;
+let missingFrame=null,changeCalendar=null;
 const repeatResults=new Map();
 let changeAppointments=null,writes=0,ready=true,edited=null,lastProjection,corruptRead=false;
 let eligible=[],roster,auth,publication;const calls=[];
@@ -77,6 +78,8 @@ const database={async connect(){return {async query(sql,args){
     projection_status:'current',latest_projection:{compiler_version:f.envelope.compiler_version,replay_digest:f.envelope.replay_digest,
       projection_id:after?.projectionId??id(911),assignments:f.envelope.assignments,
       publication_id:publicationId,version_id:versionId,week_start:f.frameStart,week_end:f.frameEnd}};
+  if(missingFrame)Object.assign(result,{week_start:missingFrame,week_end:plus(missingFrame,6),
+    projection_status:'missing_projection',latest_projection:null,projection_authority_revision:null});
  }
  else if(sql.includes('static_weekly_v8_read_lunch_document')){
   const {lunchDocument:doc}=continued??lastProjection.frames[0];
@@ -112,7 +115,8 @@ const database={async connect(){return {async query(sql,args){
    reviewedDigest:edited.reviewedDigest,sourceDigest:jsonDigest(lastProjection.source),authorityRevision:roster.authorityRevision,
    previousPublishedThrough,frameStart:plus(previousPublishedThrough,1),frameEnd:plus(previousPublishedThrough,7),availabilityDigest:'c'.repeat(64)};
   // PostgreSQL returns JSONB object keys in storage order. Arrays retain their original order.
-  result=JSON.parse(postgresJsonbCanonicalText({reference,source:lastProjection.source,body:edited}));
+  changeCalendar?.(reference);
+  result=sql.includes("->'reference'")?reference:JSON.parse(postgresJsonbCanonicalText({reference,source:lastProjection.source,body:edited}));
  }
  else if(sql.includes('static_weekly_continue_regular_week')){
   const [managerId,key,reference,credential,device,access,frame]=args;
@@ -466,6 +470,36 @@ try{
  changeAppointments=null;
  const writer={...operator,auth_mode:'trusted_device',read_only:false,permissions:{schema:'custodial.manager-permissions.v1',owner:true,read:true,regenerate_routes:true}};
  const first=plus(edited.request.binding.publishedThrough,1),baseRevision=roster.authorityRevision;
+ // A selected date can be several weeks ahead. Never offer to skip an
+ // unissued frame, or to rebuild dates that already have an accepted revision.
+ const calendar=async (day,account=writer)=>cp.getManagerSnapshot({manager:account,weekStart:day});
+ const beforeCalendar=calls.length;
+ missingFrame=first;
+ const waiting=await calendar(plus(first,3));
+ const dates={start:first,end:plus(first,6),through:plus(first,-1)};
+ assert.deepEqual(waiting.approved_manual_period.nextPeriod,dates);
+ assert.equal(waiting.approved_manual_schedule,undefined);
+ missingFrame=plus(first,7);
+ const later=await calendar(plus(first,8));
+ assert.deepEqual(later.approved_manual_period.nextPeriod,dates);
+ assert.notEqual(later.week_start,dates.start);
+ const countReads=()=>calls.slice(beforeCalendar).filter(sql=>sql.includes('static_weekly_read_regular_week_continuation(')).length;
+ assert.equal(countReads(),2);
+ assert.equal((await calendar(missingFrame,operator)).approved_manual_period.nextPeriod,undefined);
+ assert.equal(countReads(),2);
+ for(const corrupt of [r=>r.authorityRevision++,r=>r.publicationId=id(823),r=>r.versionId=id(834),
+  r=>r.managerId=id(257),r=>r.sourceId=id(751),r=>r.reviewedDigest='b'.repeat(64),
+  r=>r.previousPublishedThrough=plus(first,-2),r=>r.frameEnd=plus(first,5),
+  r=>{for(const key of ['frameStart','frameEnd','previousPublishedThrough'])r[key]=plus(r[key],1);} ]){
+  changeCalendar=corrupt;
+  await assert.rejects(calendar(missingFrame),{code:'static_manual_period_source_changed'});
+ }
+ changeCalendar=null;missingFrame=null;
+ const beforeCurrent=countReads();
+ assert.equal((await calendar(lastProjection.frames[0].frameStart)).approved_manual_period.nextPeriod,undefined);
+ assert.equal(countReads(),beforeCurrent);
+ assert.equal(repeats,0);
+ console.log('PASS exact next dates, midweek, skipped week, read-only view, no current rewrite and nine conflicting references');
  const extend={manager:writer,publicationId:publication.publication_id,serviceDate:plus(first,3),expectedRevision:baseRevision,idempotencyKey:'next-regular'};
  const find=(key,operation='materialize')=>cp.getApprovedManualRecurringMaterializationStatus({manager:writer,idempotencyKey:key,operation});
  await assert.rejects(cp.materializeProjection({...extend,manager:operator}));
