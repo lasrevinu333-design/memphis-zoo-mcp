@@ -170,6 +170,8 @@ def verify_stage(image,sql,scheduler):
  setup=sql[:origin]+sql[end:boundary]+stage_defs()+'\n'+part('20260925054802',164,203)
  setup+=Path('proposals/regular-week-absence-stage.review.sql').read_text()+'\n'
  setup+=confirmation_defs()+Path('proposals/regular-week-absence-accept.review.sql').read_text()+'\n'
+ from regular_week_coverall_fixture import coverall_defs,verify_coverall
+ setup+=coverall_defs()
  setup+=sql[origin:check]+sql[check:end]+'\n'
  fixture=sql[boundary:]
  split=fixture.index('RESET ROLE;',fixture.index("SELECT 'FIRST:'"))+len('RESET ROLE;')
@@ -235,6 +237,7 @@ def verify_stage(image,sql,scheduler):
    for operation in (934,935):
     one=exchange(f"SELECT 'RESULT:'||pg_temp.short_request(fixture_id({operation}))::text;\n")
     drive(scheduler,one,exchange,operation,True)
+    if operation==934:verify_coverall(scheduler,exchange)
    pg.stdin.write("ROLLBACK;\n")
    pg.stdin.close()
    lines+=list(iter(stream.get,None))

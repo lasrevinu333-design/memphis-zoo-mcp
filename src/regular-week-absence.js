@@ -45,6 +45,7 @@ function retainedDay(source,frameStart,sourceId,change,entry,rules){
  const extra=absences.filter(f=>!d.absenceIds.includes(f.absenceId));
  check(extra.length===1&&persons.length===3&&d.absentPersonIds.length===2);
  const day=applyRegularWeekThirdAbsence({source,acceptedDay:accepted,absentPersonId:extra[0].employeeId,substitute});
+ if(Object.hasOwn(change,'overlayDigest'))check(change.overlayDigest===digest(day.assignments));
  const helper=day.availability.find(p=>p.slotId===substitute.lunchCovererSlotId);
  day.lunches.push({weekday:day.weekday,date:serviceDate,owner:null,capacityId:substitute.slotId,
   ...substitute.lunch,relief:helper.incumbentPersonId});

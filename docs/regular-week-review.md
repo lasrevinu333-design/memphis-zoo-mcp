@@ -6,7 +6,7 @@ The foundation and the 24 reviewed units remain separate prerequisites.
 No installation, recovery or publication authority comes from this review.
 
 Run `node scripts/regular-week-review-inventory.mjs` from Database. It compares
-the exact fourteen sources, transaction endings and prerequisites, rebuilds the
+the exact fifteen sources, transaction endings and prerequisites, rebuilds the
 prospective predecessor in memory and lists the six additional tables.
 It never opens a connection or prints SQL. Run
 `node --test scripts/regular-week-review-inventory-tests.mjs` to check
@@ -28,6 +28,7 @@ source drift and membership refusals.
 | regular-week-absence-pair.review.sql | Compare every proposed duty and lunch against the independent database inputs. |
 | regular-week-absence-stage.review.sql | Bind a private preview and refresh recipients to the existing command. |
 | regular-week-absence-accept.review.sql | Verify the locked preview, save the work and relief together, and read the current revision after an absence or return. |
+| regular-week-coverall.review.sql | Read an exact two-absence date and retain the Manager's actual-hours choice for the private worker. |
 | recurring-current-roster.review.sql | Rollback only. Check current roster and notification eligibility. |
 | regular-week-lunch-interval.review.sql | Rollback only. Check the roster change with relief start and end alerts for each actual interval. |
 
@@ -115,7 +116,7 @@ Python checks with the nine-person inputs to cover failure and continuation.
 
 ## Dated changes to an edited week
 
-The four staffing inputs are ordered proposals. The confirmation change
+The five staffing inputs are ordered proposals. The confirmation change
 requires the reviewed, empty regular-week tables. It extends the lunch proof
 before the first issuance and refuses a later attempt to change that proof.
 Keep the native projection writer, the v11 confirmation and the existing
@@ -165,6 +166,16 @@ employee, date, device, assignment epoch, credential, projection, revision
 and lunch identity. Explicitly account for the employees without a current
 device. The earlier tests use empty device tables. No real phone is
 enrolled and no delivery worker runs.
+
+Before testing the second return, the fixture requests a third absence on
+the same date. The Manager confirms one registered nonemployee capacity
+ending 45 minutes early. Check the original command, saved projection,
+lunch identity, immutable selection and exact retry. Compare the worker's
+proposed changes against the saved day, including the uncovered closing
+intervals. Refuse a different actor, helper, time, slot or retained plan.
+Roll back this private selection before the return. The existing two-person
+absence limit in the database comparison still blocks staging the third
+absence. These checks do not qualify a contractor schedule for publication.
 
 The comparison covers the selected functions on synthetic data only.
 It cannot establish installed function identity, recovery readiness, hosted

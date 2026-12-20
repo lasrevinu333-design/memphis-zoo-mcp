@@ -2461,6 +2461,11 @@ export function createStaticWeeklyControlPlane({
               regularArgs=[actor.managerId,operation,publicationId,weekStart,expectedRevision];
               const basis=await call(client,'static_weekly_read_regular_week_absence_basis',regularArgs);
               requirePrincipal(command);meter.checkpoint();
+              if(semantic.commandKind==='cancel_absence'&&basis.coverAll?.confirmations.some(x=>x.operationId===semantic.targetAbsenceId)){
+                await call(client,'static_weekly_coverall_bind_actor',[operation,actor.managerId,
+                  requireUuid(manager.credential_id,'static_manual_coverall_current_credential_required'),manager.device_id,manager.access_level]);
+              }
+              requirePrincipal(command);meter.checkpoint();
               const dates=frameVector.frames.filter(f=>f.frameStart===weekStart).map(f=>f.serviceDate);
               regularRequest=bindRegularStaffingWeek({basis,actor,command:frameVector.originalCommand,
                 source,snapshot,frameStart:weekStart,dates});

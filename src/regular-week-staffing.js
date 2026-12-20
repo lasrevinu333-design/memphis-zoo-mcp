@@ -1,3 +1,4 @@
+import {regularSubstitute} from './regular-week-coverall.js';
 // Closed inputs and outputs for the regular-week branch of the existing
 // serialized compiler. This module has no publication or dispatch authority.
 import {createHash} from 'node:crypto';
@@ -45,14 +46,77 @@ export function captureRegularStaffingInput(input){
  return x;
 }
 
+
+// Match the immutable supplementary command to both compiler views. An
+// accepted substitute can survive a change to another date. A return removes
+// both dated facts and restores the same saved two-absence day.
+function coverAllFor(b){
+ const {coverAll:cover,originalCommand:c,priorProjection:p}=b;
+ const items=new Map(),retained=[],used=new Set();
+ const before=b.originalExceptions,after=b.preparedExceptions;
+ const linked=r=>Object.hasOwn(r,'coverAllOperationId');
+ const rows=[...before,...after].filter(linked);
+ check(Boolean(cover)===Boolean(rows.length));
+ if(cover){
+  check(keys(cover,'frames confirmations')&&Array.isArray(cover.confirmations)&&cover.confirmations.length<=7&&
+   cover.frames&&typeof cover.frames==='object'&&!Array.isArray(cover.frames));
+  for(const binding of cover.confirmations){
+   const {operationId:op,choiceId,managerId,expectedRevision,day:d}=binding;
+   check(keys(binding,'operationId choiceId managerId expectedRevision day')&&
+    keys(d,'serviceDate capacityId publicationId sourceId shift lunch lunchCovererSlotId confirmationReference actualHoursConfirmed retainedProjectionId retainedEnvelopeIdentity retainedPlanDigest overlayDigest')&&
+    [op,choiceId,managerId,d.retainedProjectionId,d.capacityId,d.lunchCovererSlotId].every(uuid)&&
+    [d.retainedEnvelopeIdentity,d.retainedPlanDigest,d.overlayDigest].every(hash)&&
+    Number.isSafeInteger(expectedRevision)&&expectedRevision>=0&&expectedRevision<=c.expectedRevision&&
+    d.sourceId===b.sourceId&&d.publicationId===b.publicationId&&d.actualHoursConfirmed===true);
+   const date=d.serviceDate,id=d.retainedProjectionId,saved=cover.frames[id];
+   const first=op===c.operationId,returning=op===c.semanticBody.targetAbsenceId&&date>=c.semanticBody.startDate&&date<=c.semanticBody.endDate;
+   check(!items.has(date)&&date>=b.frameStart&&date<=b.frameEnd&&saved&&keys(saved,'authorityRevision frame')&&
+    Number.isSafeInteger(saved.authorityRevision)&&saved.authorityRevision<=expectedRevision);
+   used.add(id);
+   const proof={projectionId:id,authorityRevision:saved.authorityRevision,envelopeIdentity:d.retainedEnvelopeIdentity,
+    lunchDocumentIdentity:saved.frame.lunchDocument.document_identity,assignmentsDigest:d.retainedPlanDigest};
+   const prior=p.dayBases.find(day=>day.serviceDate===date);
+   if(first)check(managerId===c.preparerId&&expectedRevision===c.expectedRevision&&c.semanticBody.commandKind==='absence'&&
+     date>=c.semanticBody.startDate&&date<=c.semanticBody.endDate&&sameFields(proof,p,
+      ['projectionId','authorityRevision','envelopeIdentity','lunchDocumentIdentity'])&&prior?.assignmentsDigest===proof.assignmentsDigest);
+   else check(expectedRevision<c.expectedRevision&&equal(prior?.retainedTwo,proof)&&prior?.assignmentsDigest===d.overlayDigest&&
+     prior.contractor?.capacityId===d.capacityId);
+   const substitute=regularSubstitute(d);
+   for(const [exceptions,accepted,present] of [[before,true,!first],[after,!first,!returning]]){
+    const pair=exceptions.filter(r=>linked(r)&&r.serviceDate===date);
+    if(!present){check(!pair.length);continue;}
+    check(pair.length===2&&pair.every(r=>r.coverAllOperationId===op&&r.coverAllChoiceId===choiceId&&
+     r.actorId===managerId&&r.expectedRevision===expectedRevision&&r.sequence===expectedRevision+1&&
+     r.publicationId===d.publicationId&&r.baseVersionId===b.versionId&&
+     (accepted?r.status==='accepted':!Object.hasOwn(r,'status'))));
+    const work=pair.find(r=>r.type==='cover_all'),meal=pair.find(r=>r.type==='lunch');
+    check(work?.id==='coverall:'+op+':'+date&&meal?.id==='coverall-lunch:'+op+':'+date&&
+     equal(meal.payload,{slotId:d.capacityId})&&equal(meal.window,d.lunch)&&
+     meal.payloadDigest===digest({payload:meal.payload,window:meal.window})&&work.payloadDigest===digest(work.payload));
+    const a=work.payload.availability;
+    check(a?.slotId===d.capacityId&&a.status==='working'&&equal(a.shift,d.shift)&&
+      sameFields(a.lunch,d.lunch,['start','end'])&&a.dayOfWeek===prior.weekday);
+   }
+   const facts=b.days.find(day=>day.serviceDate===date);
+   check((first||facts.acceptedAbsences.some(a=>a.absenceId===op))&&
+    returning===!facts.preparedAbsences.some(a=>a.absenceId===op));
+   items.set(date,{proof,...(returning?{}:{substitute,overlayDigest:d.overlayDigest})});
+   retained.push({serviceDate:date,...proof,frame:saved.frame});
+  }
+  check(used.size===Object.keys(cover.frames).length&&rows.every(r=>items.has(r.serviceDate)));
+ }
+ return {items,retained,linked};
+}
+
 function changesFor(b){
+ const {items,retained,linked}=coverAllFor(b);
  const {originalCommand:c,days,originalSource:source,frameStart}=b,sem=c.semanticBody;
  const updates=[],scopeDates=[],prior=b.priorProjection.dayBases;
  const compare=(a,b)=>a.employeeId.localeCompare(b.employeeId)||a.absenceId.localeCompare(b.absenceId);
  const order=rows=>rows.toSorted(compare);
  const enrolled=id=>b.body.people.find(p=>p.id===id);
  const expected=[];
- const facts=(rows,date)=>order(rows.filter(r=>r.serviceDate===date).map(r=>{
+ const facts=(rows,date)=>order(rows.filter(r=>r.serviceDate===date&&!linked(r)).map(r=>{
   const person=b.body.people.find(p=>p.position===r.payload.slotId);
   check(uuid(r.staffingAbsenceId)&&person&&r.id===r.staffingAbsenceId+':'+date&&r.publicationId===b.publicationId&&
    r.baseVersionId===b.versionId&&r.type===r.staffingAbsenceKind&&['daily_absence','pto'].includes(r.type)&&!r.coverAllOperationId);
@@ -89,27 +153,30 @@ function changesFor(b){
    }
   }
   check(equal(next,prepared));
-  if(new Set(proposed.map(a=>a.employeeId)).size>2)throw Object.assign(
-   new Error('The retained two-absence plan and confirmed CoverAll hours are required.'),{code:'regular_week_coverall_required'});
-  if(proposed.length)updates.push({serviceDate:date,absences:proposed,protectedLunchEmployeeIds:d.protectedLunchEmployeeIds});
+  const item=items.get(date),count=new Set(proposed.map(a=>a.employeeId)).size;
+  if(!item&&count===3&&accepted.length===2&&proposed.length===3&&sem.commandKind==='absence')
+   throw Object.assign(new Error('Confirm the actual CoverAll shift and lunch against the saved schedule.'),
+    {code:'static_manual_coverall_choice_required'});
+  check(item?count===(item.substitute?3:2):count<=2);
+  if(proposed.length)updates.push({serviceDate:date,absences:proposed,...item,protectedLunchEmployeeIds:d.protectedLunchEmployeeIds});
  }
  check(equal(prior.map(d=>d.serviceDate),expected)&&scopeDates.length&&
   [...b.originalExceptions,...b.preparedExceptions].every(f=>days.some(d=>d.serviceDate===f.serviceDate)));
  const summary=b.preparedExceptions.map(f=>({id:f.id,serviceDate:f.serviceDate,type:f.type,
-   payloadDigest:createHash('sha256').update(JSON.stringify({slotId:f.payload.slotId})).digest('hex')}));
+   payloadDigest:linked(f)?f.payloadDigest:createHash('sha256').update(JSON.stringify({slotId:f.payload.slotId})).digest('hex')}));
  check(equal(b.preparedSummary,summary));
- return {updates,scopeDates};
+ return {updates,scopeDates,retained};
 }
 
 export async function prepareRegularStaffingData(input,deadline){
  const {basis:b,actor,command}=captureRegularStaffingInput(input);
- const {updates,scopeDates}=changesFor(b);
+ const {updates,scopeDates,retained}=changesFor(b);
  const {operationId}=command,{frameStart,sourceId,priorProjection:p,basisDigest,publicationId}=b;
  const snapshot={schema:'custodial.regular-week-pending-staffing-snapshot.v1',originalCommand:command,
   sourceId,sourceDigest:b.sourceDigest,scopeDates,weekStart:frameStart,nativeBasisDigest:basisDigest,
   priorProjectionId:p.projectionId,priorEnvelopeIdentity:p.envelopeIdentity,priorLunchDocumentIdentity:p.lunchDocumentIdentity};
  const result=await prepareRegularAbsenceFrame({packet:b.body,source:b.originalSource,sourceId,frameStart,operationId,
-  basisDigest,changes:updates,appliedExceptions:b.preparedSummary,snapshot,deadline,prior:b});
+  basisDigest,changes:updates,appliedExceptions:b.preparedSummary,snapshot,deadline,prior:b,retained});
  const {envelope:e,lunchDocument}=result;
  return {publicationId,serviceDate:frameStart,exceptionSetDigest:digest(b.preparedSummary),
   compilerVersion:e.compiler_version,objective:e.objective,metrics:e.metrics,replayDigest:e.replay_digest,envelope:e,

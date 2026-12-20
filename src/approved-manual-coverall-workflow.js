@@ -1,3 +1,4 @@
+import {regularCoverAllOverlay} from './regular-week-coverall.js';
 // Current-date activation and original-operation CoverAll DATA only.
 import assert from 'node:assert/strict';
 import {contentDigest,snapshotContractorCapacity} from './static-weekly-schedule-model.js';
@@ -72,6 +73,13 @@ export function prepareApprovedManualCoverAllChoice({originalCommand,basis,choic
   assert.equal(day.actualHoursConfirmed,true);assert.ok(typeof day.confirmationReference==='string'&&day.confirmationReference.trim()===day.confirmationReference&&day.confirmationReference.length>0&&day.confirmationReference.length<=256);
   const retained=basis.retainedDays.find(p=>p.serviceDate===day.serviceDate);assert.ok(retained,'Actual retained accepted two-absence day is required');
   uuid(retained.projectionId);hash(retained.envelopeIdentity);assert.equal(retained.sourceId,day.sourceId);assert.equal(retained.publicationId,day.publicationId);
+  if(retained.kind==='REGULAR_WEEK'){
+   const overlay=regularCoverAllOverlay(basis,retained,day);
+   selected.push({...clone(day),retainedProjectionId:retained.projectionId,retainedEnvelopeIdentity:retained.envelopeIdentity,
+    retainedPlanDigest:retained.dayBasis.assignmentsDigest,overlayDigest:overlay.overlayDigest});
+   overlays.push({serviceDate:day.serviceDate,overlay});
+   continue;
+  }
   const source=basis.normalSources.find(p=>p.sourceId===day.sourceId&&p.publicationId===day.publicationId
    &&digest(p.source)===retained.dayBasis.input.sourceDigest)?.source;assert.ok(source);
   assert.equal(digest(source),retained.dayBasis.input.sourceDigest);assert.equal(retained.dayBasis.input.absentPersonIds.length,2);

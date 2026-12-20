@@ -1,3 +1,4 @@
+import {regularCoverAllOption} from './regular-week-coverall.js';
 import assert from 'node:assert/strict';
 import {prepareApprovedManualCoverAllChoice} from './approved-manual-coverall-workflow.js';
 import {postgresJsonbContentDigest as digest} from './static-weekly-schedule-program.js';
@@ -53,6 +54,10 @@ async function readOptions(basis,actor,operationId,readPeriod){
   fail('static_manual_coverall_basis_invalid');
  const days=[],periods=new Map();
  for(const r of basis.retainedDays){
+  if(r.kind==='REGULAR_WEEK'){
+   days.push(regularCoverAllOption(basis,r));
+   continue;
+  }
   const source=basis.normalSources.find(x=>x.sourceId===r.sourceId&&x.publicationId===r.publicationId
    &&digest(x.source)===r.dayBasis?.input?.sourceDigest)?.source;
   if(!source||r.dayBasis?.kind!=='ABSENCE'||r.dayBasis.serviceDate!==r.serviceDate
@@ -131,8 +136,8 @@ export function createApprovedManualCoverAllManagement({transaction,requireManag
      if(saved)return {...d,sourceId:o.sourceId,publicationId:o.publicationId};
      const helper=o.lunchCoverers.find(x=>x.slotId===d.lunchCovererSlotId);
      if(!helper||!within(helper.shift,d.lunch)||overlaps(helper.lunch,d.lunch))fail('static_manual_coverall_full_hour_helper_required');
-     if(d.shift.start!==o.replacement.shift.start||d.shift.end!==o.replacement.shift.end
-      ||d.lunch.start!==o.replacement.lunch.start||d.lunch.end!==o.replacement.lunch.end)
+     if(!o.actualHoursEditable&&(d.shift.start!==o.replacement.shift.start||d.shift.end!==o.replacement.shift.end
+      ||d.lunch.start!==o.replacement.lunch.start||d.lunch.end!==o.replacement.lunch.end))
       fail('static_manual_coverall_retained_hours_required');
      return {...d,sourceId:o.sourceId,publicationId:o.publicationId};
     });
