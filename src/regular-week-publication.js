@@ -59,7 +59,7 @@ function original(row,managerId,key,command=null){
 
 export function publicationOperations({transaction,requireManager,lockStaticWeeklyAuthority,call,prepare}){
  function actor(manager,key){
-  const {managerId}=requireManager(manager);
+  const {managerId}=requireManager(manager,'regenerate_routes');
   const {credential_id:credential,device_id:device,access_level:access}=manager;
   if(!keyOk(key)||!uuid(managerId)||!uuid(credential)||!device||!access)reject();
   return [managerId,key,credential,device,access];

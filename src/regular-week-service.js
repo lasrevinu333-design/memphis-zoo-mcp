@@ -154,11 +154,11 @@ export function regularWeekOperations({transaction,requireManager,lockStaticWeek
  return {
   ...publicationOperations({transaction,requireManager,lockStaticWeeklyAuthority,call,prepare}),
   readRegularWeek({manager,effectiveStart}){
-   const {managerId}=requireManager(manager);
+   const {managerId}=requireManager(manager,'regenerate_routes');
    return transaction(async client=>(await read(client,managerId,effectiveStart)).seed);
   },
   checkRegularWeek({manager,request}){
-   const {managerId}=requireManager(manager);
+   const {managerId}=requireManager(manager,'regenerate_routes');
    return transaction(async client=>(await prepare(client,managerId,request)).result);
   }
  };

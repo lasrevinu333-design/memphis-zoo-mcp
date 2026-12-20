@@ -17,8 +17,10 @@ import {createStaticWeeklyControlPlane} from '../src/static-weekly-control-plane
 const id=n=>'10000000-0000-4000-8000-'+String(n).padStart(12,'0');
 const env={NODE_ENV:'test',SUPABASE_URL:'https://vacancy-review.invalid',SUPABASE_SERVICE_ROLE_KEY:'fixture',
   OPS_MANAGER_SESSION_SECRET:'synthetic-vacancy-review-secret-0123456789'};
-const manager={manager_id:id(51),display_name:'Fixture Manager',roles:['OPS_MANAGER','CUSTODIAL_MANAGER'],
+import {projectManagerSession} from '../src/auth/manager-permissions.js';
+const owner={manager_id:id(51),display_name:'Fixture Manager',roles:['OPS_MANAGER','CUSTODIAL_MANAGER'],
   active:true,is_system_principal:false,system_key:'eric_custodial_manager'};
+let manager=owner,expectedAccess='full_access';
 const credentialId=id(53),deviceId='fixture-device';
 const session=createOpsManagerSession({credentialId,deviceId,manager,authMode:'trusted_device',accessLevel:'full_access',maximumAccessLevel:'full_access',env});
 let revoked=false;
@@ -63,9 +65,10 @@ const database={async connect(){return {async query(sql,args){
  calls.push(sql);
  let result;
  if(sql.includes('custodial_action_actor_v1')){
-  assert.deepEqual(args.slice(0,4),[manager.manager_id,credentialId,deviceId,'full_access']);
+  assert.deepEqual(args.slice(0,4),[manager.manager_id,credentialId,deviceId,expectedAccess]);
+  if(manager!==owner)assert.equal(args[4],'regenerate_routes');
   assert.ok(['write','regenerate_routes'].includes(args[4]));
-  result={manager_id:manager.manager_id,credential_id:credentialId,device_id:deviceId,owner:true};
+  result={manager_id:manager.manager_id,credential_id:credentialId,device_id:deviceId,owner:manager===owner};
  }else if(sql.includes('static_weekly_read_manual_activation_roster'))result=roster;
  else if(sql.includes('static_weekly_list_coverall_activation_choices'))result=choices;
  else if(sql.includes('static_weekly_v3_read_manager_snapshot')){
@@ -139,7 +142,7 @@ const database={async connect(){return {async query(sql,args){
  }
  else if(sql.includes('static_weekly_read_regular_week_outcome')){
   assert.equal(args[0],manager.manager_id);
-  assert.deepEqual(args.slice(2),[credentialId,deviceId,'full_access']);
+  assert.deepEqual(args.slice(2),[credentialId,deviceId,expectedAccess]);
   result=structuredClone(saved.get(args[1])??null);
  }
  else if(sql.includes('static_weekly_read_regular_week_frame')){
@@ -158,7 +161,7 @@ const database={async connect(){return {async query(sql,args){
  }
  else if(sql.includes('static_weekly_publish_regular_week')){
   const [actor,key,body,credential,device,access,projection]=args;
-  assert.deepEqual([actor,credential,device,access],[manager.manager_id,credentialId,deviceId,'full_access']);
+  assert.deepEqual([actor,credential,device,access],[manager.manager_id,credentialId,deviceId,expectedAccess]);
   assert.equal(saved.has(key),false);writes++;
   assert.equal(body.schema,'custodial.regular-week-publication.v1');
   assert.equal(projection.schema,'custodial.regular-week-projection.v1');
@@ -213,6 +216,21 @@ try{
  const request=()=>get('?effective_start='+date);
  const missing=await get();assert.notEqual(missing.status,200);
  assert.notEqual((await get('?effective_start='+date,'')).status,200);
+ // Only currently verified Manager scheduling authority can change the regular pattern.
+ const delegate={...owner,manager_id:id(52),display_name:'Scheduling Manager',system_key:null,roles:['CUSTODIAL_MANAGER']};
+ const delegated=projectManagerSession({auth_mode:'trusted_device',credential_id:credentialId,device_id:deviceId,access_level:'read_only'},delegate);
+ const issuedSession=who=>createOpsManagerSession({credentialId,deviceId,manager:who,authMode:'trusted_device',accessLevel:'read_only',maximumAccessLevel:'read_only',env});
+ const delegatedSession=issuedSession(delegate);
+ assert.equal(delegated.permissions.owner,false);assert.equal(delegated.permissions.regenerate_routes,true);
+ const openAs=token=>get('?effective_start='+date,token);
+ assert.notEqual((await openAs(issuedSession(owner).token)).status,200);
+ manager=delegate;expectedAccess='read_only';
+ const opened=await openAs(delegatedSession.token);
+ assert.equal(opened.status,200,JSON.stringify(opened).slice(0,250));
+ assert.equal(opened.data.binding.managerId,delegate.manager_id);
+ manager={...delegate,roles:['CUSTODIAN']};
+ assert.notEqual((await openAs(delegatedSession.token)).status,200);
+ manager=owner;expectedAccess='full_access';
  const baseline=await request();assert.equal(baseline.status,200,JSON.stringify(baseline).slice(0,250));
  const seed=baseline.data;
  assert.equal(seed.people.length,7);assert.equal(seed.plan.days.length,7);
@@ -220,7 +238,8 @@ try{
  assert.ok(!JSON.stringify(seed).includes('incumbencies'));
  const body=s=>({schema:'custodial.regular-week-draft.v1',binding:s.binding,effectiveStart:date,sourceDigest:s.sourceDigest,
   people:s.people.map(({id,name})=>({id,name})),plan:structuredClone(s.plan)});
- const verify=request=>cp.checkRegularWeek({manager:{manager_id:seed.binding.managerId,manager_display_name:'Test'},request});
+ const publisher=projectManagerSession({auth_mode:'trusted_device',credential_id:credentialId,device_id:deviceId,access_level:'full_access'},manager);
+ const verify=request=>cp.checkRegularWeek({manager:publisher,request});
  const draft=body(seed);draft.plan.days[3].shifts.find(s=>s.id===peopleByName('Kathy')).relief=null;
  function peopleByName(name){return seed.people.find(p=>p.name.startsWith(name)).id;}
  const reply=await verify(draft);
@@ -297,15 +316,16 @@ try{
  assert.deepEqual(preview.openings.map(x=>x.area),['CHINA','EVENT_CENTER']);
  const key='regular-week-'+id(474);
  const command={key,qualifiedHireIds:[],reviewedDigest:preview.reviewedDigest,request:prior};
- const issue=(input=command,who=operator)=>cp.publishRegularWeek({manager:who,body:input});
- const lookup=()=>cp.readRegularWeekOutcome({manager:operator,key});
+ const issue=(input=command,who=publisher)=>cp.publishRegularWeek({manager:who,body:input});
+ const lookup=()=>cp.readRegularWeekOutcome({manager:publisher,key});
  assert.equal((await lookup()).state,'NOT_FOUND');
  await assert.rejects(issue({...command,reviewedDigest:'1'.repeat(64)}));
  await assert.rejects(issue({...command,qualifiedHireIds:[id(800)]}));
  await assert.rejects(issue({...command,qualifiedHireIds:undefined}));
  await assert.rejects(issue({...command,key:'invalid'}));
  await assert.rejects(issue({...command,projection:{}}));
- await assert.rejects(issue(command,{...operator,read_only:true}));
+ await assert.rejects(issue(command,projectManagerSession({...operator,access_level:'read_only'},owner)));
+ await assert.rejects(issue(command,{...operator,read_only:true,permissions:undefined}));
  const tampered=structuredClone(command);tampered.request.plan.days[3].shifts[0].relief=null;
  if(!assertSafeDifferent(tampered,command))tampered.request.plan.days[0].shifts[0].relief=null;
  function assertSafeDifferent(a,b){return JSON.stringify(a)!==JSON.stringify(b);}
@@ -340,6 +360,64 @@ try{
  assert.deepEqual(await issue(),published);
  await assert.rejects(issue({...command,key:'regular-week-'+id(475)}));assert.equal(writes,1);
  console.log('PASS authority, exact dates, two frames, atomic reread, stale review, ineligible role, original receipt recovery');
+ reset();eligible=[];edited=null;
+ manager=delegate;expectedAccess='read_only';
+ const delegatedDraft=body(opened.data);
+ delegatedDraft.plan.days[3].shifts.find(s=>s.id===peopleByName('Kathy')).relief=null;
+ const delegatedPreview=await cp.checkRegularWeek({manager:delegated,request:delegatedDraft});
+ const delegatedKey='regular-week-'+id(479);
+ const delegatedCommand={key:delegatedKey,reviewedDigest:delegatedPreview.reviewedDigest,request:delegatedDraft,qualifiedHireIds:[]};
+ await assert.rejects(issue(command,delegated));
+ const delegatedResult=await issue(delegatedCommand,delegated);
+ assert.equal(delegatedResult.receipt.managerId,delegate.manager_id);
+ assert.equal(delegatedResult.issuedGaps.length,16);
+ if(process.argv.includes('--scheduling-http')){
+  // Exercise both POSTs through the real request and lease middleware on loopback.
+  const {createServer}=await import('node:http');
+  let begins=0,releases=0;
+  const local=createStaticWeeklyControlPlaneRuntime({env,database,controlPlane:cp,datedTransitionController:null,trustedDeviceStore:store,
+   supabase:{async rpc(name){
+    if(name==='custodial_begin_application_mutation_lease'){
+     begins++;return {data:{mutations_paused:false,state:'READY',authority_generation:0,restore_id:null},error:null};
+    }
+    if(name==='custodial_release_application_mutation_lease')releases++;
+    else assert.equal(name,'custodial_heartbeat_application_mutation_lease');
+    return {data:true,error:null};
+   }}});
+  const server=createServer(local.app);
+  await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',resolve);});
+  try{
+   const send=async(path,request)=>{
+    const reply=await fetch('http://127.0.0.1:'+server.address().port+'/static-weekly/'+path,{
+     method:request?'POST':'GET',headers:{authorization:'Bearer '+delegatedSession.token,'content-type':'application/json'},
+     body:request?JSON.stringify(request):undefined});
+    return {status:reply.status,body:await reply.json()};
+   };
+   const review=await send('regular-week/review',delegatedDraft);
+   assert.equal(review.status,200);assert.equal(review.body.data.reviewedDigest,delegatedPreview.reviewedDigest);
+   const replay=await send('regular-week/publish',delegatedCommand);
+   assert.equal(replay.status,200);assert.deepEqual(replay.body.data,delegatedResult);
+   assert.equal(begins,2);assert.equal(releases,2);
+   assert.equal((await send('regular-hires?effective_start='+date)).status,403);
+   manager={...delegate,roles:['CUSTODIAN']};
+   for(const [path,input] of [['regular-week/review',delegatedDraft],['regular-week/publish',delegatedCommand],
+     ['regular-week/outcome?key='+delegatedKey,null]]){
+    assert.ok([401,403].includes((await send(path,input)).status));
+   }
+   assert.equal(begins,releases);
+   console.log('PASS Manager scheduling HTTP review and exact retry, settled leases, separate personnel controls and custodian denial');
+  }finally{manager=delegate;await new Promise(resolve=>server.close(resolve));}
+ }
+ const delegatedOutcome=()=>get('/outcome?key='+delegatedKey,delegatedSession.token);
+ assert.deepEqual((await delegatedOutcome()).data,delegatedResult);
+ const denied={...delegated,permissions:{...delegated.permissions,regenerate_routes:false}};
+ assert.throws(()=>cp.checkRegularWeek({manager:denied,request:delegatedDraft}),{code:"static_weekly_named_manager_required"});
+ await assert.rejects(issue(delegatedCommand,denied));
+ await assert.rejects(cp.readRegularWeekOutcome({manager:denied,key:delegatedKey}));
+ revoked=true;assert.notEqual((await delegatedOutcome()).status,200);revoked=false;
+ manager=owner;expectedAccess='full_access';
+ assert.equal(writes,2);
+ console.log('PASS scheduling manager without admin rights, matching receipt, no custodian, view-only or revoked access');
  // No one on Thursday. The native work is open, there are no relief
  // recipients or shift rows that day and all other days remain intact.
  reset();eligible=[];edited=null;

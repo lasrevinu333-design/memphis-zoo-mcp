@@ -199,7 +199,9 @@ export function createStaticWeeklyControlPlaneRuntime({
           ||/^\/static-weekly\/staffing-commands\/[^/]+\/coverall-(?:options|prepare)$/.test(route)?"manage_coverall":
           /^\/static-weekly\/staffing-commands(?:\/|$)/.test(route)?"manage_absences":
           ["/static-weekly/exceptions","/static-weekly/day-changes/batch"].includes(route)?"manage_absences":
-          ["/static-weekly/projections","/static-weekly/rebuild-current-projection"].includes(route)
+          ["/static-weekly/projections","/static-weekly/rebuild-current-projection",
+           "/static-weekly/regular-week","/static-weekly/regular-week/review",
+           "/static-weekly/regular-week/publish","/static-weekly/regular-week/outcome"].includes(route)
           ||/^\/static-weekly\/projections\/outcomes\/[^/]+$/.test(route)?"regenerate_routes":"write";
         if(req.staticWeeklyManagerOperation && typeof authorityControlPlane.runManagerOperation==="function") {
           data=await authorityControlPlane.runManagerOperation({manager:manager(req),permission,
@@ -313,16 +315,16 @@ export function createStaticWeeklyControlPlaneRuntime({
     return authorityControlPlane.getApprovedInitialSelection({manager:manager(req),weekStart:input.weekStart,
       signal:req.staticWeeklyManagerOperation.signal,deadlineAt:req.staticWeeklyManagerOperation.deadlineAt});
   }));
-  app.get('/static-weekly/regular-week',requireManagerWrite,namedManager,respond(req=>{
+  app.get('/static-weekly/regular-week',requireManagerRegenerate,namedSchedulerManager,respond(req=>{
     if(Object.keys(req.query).length!==1||typeof req.query.effective_start!=='string')
       throw fail('static_weekly_control_plane_invalid_date','Select the date your changes should begin.');
     return authorityControlPlane.readRegularWeek({manager:manager(req),effectiveStart:req.query.effective_start});
   }));
-  app.post('/static-weekly/regular-week/review',requireManagerWrite,namedManager,respond(req=>
+  app.post('/static-weekly/regular-week/review',requireManagerRegenerate,namedSchedulerManager,respond(req=>
     authorityControlPlane.checkRegularWeek({manager:manager(req),request:req.body})));
-  app.post('/static-weekly/regular-week/publish',requireManagerWrite,namedManager,respond(req=>
+  app.post('/static-weekly/regular-week/publish',requireManagerRegenerate,namedSchedulerManager,respond(req=>
     authorityControlPlane.publishRegularWeek({manager:manager(req),body:req.body})));
-  app.get('/static-weekly/regular-week/outcome',requireManagerWrite,namedManager,respond(req=>{
+  app.get('/static-weekly/regular-week/outcome',requireManagerRegenerate,namedSchedulerManager,respond(req=>{
     if(Object.keys(req.query).length!==1||typeof req.query.key!=='string')
       throw fail('regular_week_publication_conflict','Check the original publication.');
     return authorityControlPlane.readRegularWeekOutcome({manager:manager(req),key:req.query.key});

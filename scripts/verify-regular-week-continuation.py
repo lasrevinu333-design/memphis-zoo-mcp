@@ -163,7 +163,7 @@ ROLLBACK;"""
 definitions='\n'.join([capture(lib['predecessor']),candidate('regular-manager-hires'),
  candidate('regular-week-publication'),candidate('regular-week-appointments'),candidate('regular-week-native-authority'),capture(lib['installed_fragments']),
  candidate('regular-week-lunch'),candidate('regular-week-lunch-readers'),candidate('regular-week-native-writer'),
- extra,candidate('regular-week-continuation'),lib['guard_checks'](True)])
+ extra,candidate('regular-week-continuation'),candidate('regular-week-manager-publication'),lib['guard_checks'](True)])
 sql='\n'.join([definitions,initial,test])
 people=len(json.loads(Path(sys.argv[1]).read_text())['body']['people'])
 check_absence=people==8 or len(sys.argv)==5

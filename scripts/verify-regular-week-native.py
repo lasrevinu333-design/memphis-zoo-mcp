@@ -5,6 +5,8 @@ Run from a local pinned database source checkout with candidate SQL in proposals
 Pass matching untracked JS case-{7,8,9,off,tail}.json and prior-{...}.json.
 The second hire case also requires sibling case-8.json. These fixtures use
 two complete frames. No real accounts, device enrollment or network.
+Append --scheduling-manager to exercise the regular-week scheduling permission
+without general administrative access, using the same synthetic publication.
 Requires the matching PG17.6 image to be present. Never downloads a missing image.
 """
 from pathlib import Path
@@ -395,13 +397,35 @@ def test():
   FROM public.weekly_schedule_occurrences;
  ROLLBACK;""")
 
+def scheduling_fixture(sql):
+ # Bind the reviewed fixture to a named scheduling manager. A different synthetic
+ # manager holds general administration. Keep the reviewed manager UUID intact.
+ owner="UPDATE ops_manager_managers SET system_key='eric_custodial_manager' WHERE manager_id=fixture_id(1);"
+ assert sql.count(owner)==1 and sql.count("'fixture-200','full_access'")==4
+ sql=sql.replace(owner,owner.replace('fixture_id(1)','fixture_id(2)')).replace("'fixture-200','full_access'","'fixture-200','read_only'")
+ receipt="  ASSERT receipt->>'publicationId'=p->>'publicationId';"
+ assert sql.count(receipt)==1
+ return sql.replace(receipt,receipt+"""
+  ASSERT receipt->>'managerId'=m::text;
+  BEGIN
+   PERFORM public.custodial_action_actor_v1(m,fixture_id(200),'fixture-200','read_only','write');
+   RAISE EXCEPTION 'Scheduler unexpectedly gained administrative access';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;END;
+  BEGIN
+   PERFORM public.static_weekly_read_regular_week_outcome(m,k,fixture_id(201),'fixture-201','read_only');
+   RAISE EXCEPTION 'Receipt available outside the original device';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;END;""")
+
 if __name__=='__main__':
- if len(sys.argv)!=3 or not __debug__: raise SystemExit('Use python3 with the generated JS case-8.json and prior-8.json paths')
+ scheduling=len(sys.argv)==4 and sys.argv[3]=='--scheduling-manager'
+ if (len(sys.argv)!=3 and not scheduling) or not __debug__: raise SystemExit('Use python3 with the generated JS case-8.json and prior-8.json paths')
  pr=capture(predecessor)
  sql='\n'.join([pr,candidate('regular-manager-hires'),
   candidate('regular-week-publication'),candidate('regular-week-appointments'),candidate('regular-week-native-authority'),
   capture(installed_fragments),candidate('regular-week-lunch'),
-  candidate('regular-week-lunch-readers'),candidate('regular-week-native-writer'),guard_checks(),capture(test)])
+  candidate('regular-week-lunch-readers'),candidate('regular-week-native-writer'),guard_checks(),
+  candidate('regular-week-manager-publication'),
+  scheduling_fixture(capture(test)) if scheduling else capture(test)])
  result=run(['docker','run','--rm','--pull','never','--network','none','--user','postgres','--read-only',
   '--tmpfs','/tmp:rw,nosuid,nodev,mode=1777,size=384m','--cap-drop','ALL','--security-opt','no-new-privileges',
   '--cpus=1','-i','--entrypoint','/bin/bash',
