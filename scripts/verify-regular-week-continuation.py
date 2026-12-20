@@ -2,10 +2,13 @@
 """Isolated successor test. Run from the candidate database root with matching
 untracked case-8.json, prior-8.json and continuation-8.json positional paths.
 Optionally include a Scheduler checkout as a fourth argument for case 7, 8 or 9.
+Append --calendar to issue the third week from the approved calendar.
 Tests use only the cached PG17.6 image, no network or host data mounts.
 """
 from pathlib import Path
 import json,sys,runpy,subprocess
+automatic=sys.argv[-1]=='--calendar'
+if automatic:sys.argv.pop()
 if len(sys.argv) not in (4,5) or not __debug__: raise SystemExit('Use python3 plus case, prior and continuation fixture paths')
 lib=runpy.run_path('scripts/verify-regular-week-native.py')
 capture,block,candidate=(lib[k] for k in ('capture','block','candidate'))
@@ -167,8 +170,11 @@ definitions='\n'.join([capture(lib['predecessor']),candidate('regular-manager-hi
 calendar=runpy.run_path('scripts/regular_week_calendar_fixture.py')
 people=len(json.loads(Path(sys.argv[1]).read_text())['body']['people'])
 original=calendar['original'](initial) if people==7 else ''
+if automatic:
+ test=runpy.run_path('scripts/regular_week_issuance_fixture.py')['exercise'](test,calendar['admissions'])
 sql='\n'.join([definitions,block('20261004140657',9,29),block('20261004140657',174,189),
  block('20261030155202',38,47),candidate('regular-week-calendar'),
+ block('20260926220510',8,20),candidate('regular-week-issuance'),
  original,initial,calendar['before'],test,calendar['after']])
 check_absence=people==8 or len(sys.argv)==5
 if len(sys.argv)==5:
@@ -193,6 +199,8 @@ else:result=subprocess.run(image,input=sql,capture_output=True,text=True,timeout
 if result.returncode:
  print(next((line[:165] for line in result.stderr.splitlines() if 'ERROR:' in line),'Synthetic PG test failed'),file=sys.stderr)
  raise SystemExit(1)
+if automatic and ('PASS committed automatic week' not in result.stdout or 'PASS automatic calendar matches' not in result.stdout):
+ raise SystemExit('Automatic calendar was not reopened')
 if original and 'PASS original seven requires matching confirmation' not in result.stdout:
  raise SystemExit('Missing original seven confirmation check')
 if 'PASS 14-day approved window' not in result.stdout or 'PASS independent calendar read' not in result.stdout:

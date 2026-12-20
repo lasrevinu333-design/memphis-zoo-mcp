@@ -20,12 +20,25 @@ END $pre$;
 CREATE TABLE custodial_coverall.regular_week_continuations(
  operation_id uuid PRIMARY KEY REFERENCES public.weekly_schedule_command_receipts(command_id),
  publication_id uuid NOT NULL,frame_start date NOT NULL,projection_id uuid NOT NULL UNIQUE REFERENCES public.weekly_schedule_compiled_projections(projection_id),
- manager_id uuid NOT NULL REFERENCES public.ops_manager_managers(manager_id),
- idempotency_key text NOT NULL CHECK(idempotency_key~'^regular-week-next-[a-f0-9]{64}$'),
- credential_id uuid NOT NULL,device_id text NOT NULL,claimed_account_id uuid REFERENCES public.ops_manager_managers(manager_id),
+ -- manager_id is the execution actor shared with command receipts. For
+ -- interactive requests it must be the same named, FK-checked manager.
+ manager_id uuid NOT NULL,approving_manager_id uuid NOT NULL REFERENCES public.ops_manager_managers(manager_id),
+ idempotency_key text NOT NULL,
+ credential_id uuid,device_id text,claimed_account_id uuid REFERENCES public.ops_manager_managers(manager_id),
  reference_json jsonb NOT NULL,reference_digest text NOT NULL,receipt_json jsonb NOT NULL,receipt_digest text NOT NULL,
  frame_digest text NOT NULL CHECK(frame_digest~'^[a-f0-9]{64}$'),empty_delivery_dates date[] NOT NULL,
  recorded_at timestamptz NOT NULL DEFAULT statement_timestamp(),
+ CHECK((manager_id=approving_manager_id AND credential_id IS NOT NULL AND device_id IS NOT NULL
+          AND idempotency_key~'^regular-week-next-[a-f0-9]{64}$')
+    OR (manager_id='2601a2c9-6815-479f-95bc-7ce692ad1f45' AND approving_manager_id<>manager_id
+        AND credential_id IS NULL AND device_id IS NULL AND claimed_account_id IS NULL
+        AND idempotency_key~'^regular-week-calendar-[a-f0-9]{64}$'
+        AND (reference_json->>'schema'='custodial.approved-calendar.v1'
+         AND receipt_json->>'schema'='custodial.approved-calendar-receipt.v1'
+         AND receipt_json->>'approvedBy'=approving_manager_id::text
+         AND receipt_json->>'executionId'=manager_id::text
+         AND idempotency_key='regular-week-calendar-'||(reference_json->>'basisDigest')
+         AND receipt_json->>'basisDigest'=reference_json->>'basisDigest') IS TRUE)),
  CHECK(reference_digest=public.static_weekly_digest_jsonb(reference_json)),
  CHECK(receipt_digest=public.static_weekly_digest_jsonb(receipt_json)),
  CHECK(isfinite(frame_start) AND receipt_json->>'frameStart'=frame_start::text AND receipt_json->>'frameEnd'=(frame_start+6)::text),
@@ -250,28 +263,29 @@ BEGIN
  -- independently checked assignments and the original reviewed lunches.
 END $fn$;
 
-CREATE FUNCTION public.static_weekly_continue_regular_week(p_manager uuid,p_key text,p_reference jsonb,
- p_credential uuid,p_device text,p_access text,p_frame jsonb)
-RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public AS $fn$
-DECLARE actor jsonb;saved jsonb;basis jsonb;id uuid;pub uuid;d date;at_day date;rev bigint;env jsonb;
+-- Private persistence shared by authenticated Manager requests and the
+-- fixed calendar. Each public caller has already locked and verified its
+-- own authority. No role receives EXECUTE on this helper.
+CREATE FUNCTION custodial_coverall.persist_regular_frame(p_manager uuid,p_approver uuid,p_key text,
+ p_reference jsonb,basis jsonb,p_frame jsonb,actor jsonb,p_credential uuid,p_device text,p_access text)
+RETURNS jsonb LANGUAGE plpgsql SET search_path=pg_catalog,public AS $fn$
+DECLARE automatic boolean:=p_reference->>'schema'='custodial.approved-calendar.v1';id uuid;pub uuid;d date;at_day date;rev bigint;env jsonb;
  doc jsonb;materialized jsonb;lunch jsonb;receipt jsonb;op uuid;state_row record;
  empty_dates date[]:=ARRAY[]::date[];targets int;reopened jsonb;
 BEGIN
  PERFORM public.static_weekly_v3_assert_control_plane();
- actor:=public.custodial_action_actor_v1(p_manager,p_credential,p_device,p_access,'regenerate_routes');
- PERFORM public.custodial_begin_application_mutation();
- PERFORM pg_advisory_xact_lock(hashtextextended('memphis-static-weekly-authority',0));
- saved:=public.static_weekly_read_regular_week_continuation_outcome(p_manager,p_key,p_credential,p_device,p_access);
- IF saved IS NOT NULL THEN
-  IF saved->'reference' IS DISTINCT FROM p_reference OR NOT EXISTS(
-    SELECT FROM custodial_coverall.regular_week_continuations t WHERE t.manager_id=p_manager AND t.idempotency_key=p_key
-     AND t.frame_digest=public.static_weekly_digest_jsonb(p_frame))
-  THEN RAISE EXCEPTION USING ERRCODE='23505',MESSAGE='Continuation key already belongs to another frame';END IF;
-  RETURN saved->'receipt';
- END IF;
  pub:=(p_reference->>'publicationId')::uuid;
- basis:=public.static_weekly_read_regular_week_continuation(p_manager,pub,p_credential,p_device,p_access);
- IF basis->'reference' IS DISTINCT FROM p_reference THEN RAISE EXCEPTION USING ERRCODE='40001',MESSAGE='Refresh the authorized next regular week';END IF;
+ IF automatic THEN
+  IF p_manager IS DISTINCT FROM '2601a2c9-6815-479f-95bc-7ce692ad1f45'::uuid
+   OR num_nonnulls(p_credential,p_device,p_access)<>0 OR p_reference IS DISTINCT FROM public.static_weekly_approved_calendar()
+   OR p_reference->>'state' IS DISTINCT FROM 'DUE' OR p_reference->>'pattern' IS DISTINCT FROM 'REGULAR_WEEK'
+   OR p_key IS DISTINCT FROM 'regular-week-calendar-'||(p_reference->>'basisDigest')
+   OR NOT EXISTS(SELECT FROM custodial_coverall.regular_week_native_admissions a
+     WHERE a.publication_id=pub AND a.manager_id=p_approver AND a.body=basis->'body'
+      AND a.source_digest=public.static_weekly_digest_jsonb(basis->'source'))
+  THEN RAISE EXCEPTION USING ERRCODE='40001',MESSAGE='Approved calendar changed';END IF;
+ ELSIF automatic IS NOT FALSE OR p_approver IS DISTINCT FROM p_manager OR p_reference->>'schema' IS DISTINCT FROM 'custodial.regular-week-continuation.v1'
+ THEN RAISE EXCEPTION 'Unknown regular continuation';END IF;
  rev:=(p_reference->>'authorityRevision')::bigint;d:=(p_reference->>'frameStart')::date;
  env:=p_frame->'envelope';doc:=p_frame->'lunchDocument';
  PERFORM custodial_coverall.assert_continued_regular_frame(basis,p_frame);
@@ -290,12 +304,23 @@ BEGIN
   AND cmd.expected_revision=rev AND cmd.response_json=materialized AND materialized->>'revision'=(rev+1)::text
   AND q.publication_id=pub AND q.week_start=d AND q.week_end=d+6 AND q.projection_envelope=env
   AND q.version_id=(p_reference->>'versionId')::uuid AND q.compiled_by_manager_id=p_manager;
- lunch:=custodial_coverall.materialize_regular_week_lunch(id,doc,p_manager);
+ IF automatic THEN
+  lunch:=custodial_coverall.persist_calendar_lunch(id,doc,p_manager,op,p_key);
+ ELSE
+  lunch:=custodial_coverall.materialize_regular_week_lunch(id,doc,p_manager);
+ END IF;
  IF lunch->>'persistence_status' IS DISTINCT FROM 'PERSISTED' OR lunch->>'projection_id' IS DISTINCT FROM id::text
  OR lunch->'document_identity' IS DISTINCT FROM doc->'document_identity'
  THEN RAISE EXCEPTION 'Continuation lunch was not persisted';END IF;
  PERFORM custodial_coverall.assert_regular_week_work(id,pub,(p_reference->>'versionId')::uuid,env);
- PERFORM public.static_weekly_v21_reconcile_dependency_changes(p_manager);
+ IF automatic THEN
+  -- A repeat never edits a role, employment or a source. Refuse any
+  -- transaction with such changes instead of reconciling as a manager.
+  IF EXISTS(SELECT FROM public.static_weekly_recurring_dependency_changes WHERE owner_xid=pg_current_xact_id())
+  THEN RAISE EXCEPTION USING ERRCODE='40001',MESSAGE='Calendar transaction contains roster or source changes';END IF;
+ ELSE
+  PERFORM public.static_weekly_v21_reconcile_dependency_changes(p_manager);
+ END IF;
  FOR i IN 0..6 LOOP
   at_day:=d+i;
   SELECT * INTO STRICT state_row FROM public.static_weekly_v6_schedule_authority_state(at_day);
@@ -320,20 +345,52 @@ BEGIN
   END IF;
  END LOOP;
  IF (SELECT current_revision FROM public.static_weekly_schedule_control WHERE singleton) IS DISTINCT FROM rev+1
- OR actor IS DISTINCT FROM public.custodial_action_actor_v1(p_manager,p_credential,p_device,p_access,'regenerate_routes')
+ OR (CASE WHEN automatic THEN public.static_weekly_v15_read_recurring_generation() IS DISTINCT FROM (p_reference->>'generation')::bigint
+   ELSE actor IS DISTINCT FROM public.custodial_action_actor_v1(p_manager,p_credential,p_device,p_access,'regenerate_routes') END)
  THEN RAISE EXCEPTION USING ERRCODE='40001',MESSAGE='Authority changed before continuation completed';END IF;
  receipt:=jsonb_build_object('schema','custodial.regular-week-continuation-receipt.v1','status','PERSISTED_CURRENT',
   'operationId',op,'managerId',p_manager,'key',p_key,'publicationId',pub,'sourceId',p_reference->'sourceId','versionId',p_reference->'versionId',
   'reviewedDigest',p_reference->'reviewedDigest','projectionId',id,'authorityRevision',rev+1,'frameStart',d,'frameEnd',d+6,
   'publishedThrough',d+6,'lunchDocumentIdentity',doc->'document_identity');
- INSERT INTO custodial_coverall.regular_week_continuations(operation_id,publication_id,frame_start,projection_id,manager_id,idempotency_key,
+ IF automatic THEN
+  -- A dated change reads the same reviewedDigest field as a Manager repeat.
+  p_reference:=p_reference||jsonb_build_object('reviewedDigest',p_reference->'reviewDigest');
+  receipt:=(receipt-'managerId')||jsonb_build_object('schema','custodial.approved-calendar-receipt.v1',
+   'executionId',p_manager,'approvedBy',p_approver,'basisDigest',p_reference->'basisDigest',
+   'reviewedDigest',p_reference->'reviewDigest','pattern',p_reference->'pattern');
+ END IF;
+ INSERT INTO custodial_coverall.regular_week_continuations(operation_id,publication_id,frame_start,projection_id,manager_id,approving_manager_id,idempotency_key,
   credential_id,device_id,claimed_account_id,reference_json,reference_digest,receipt_json,receipt_digest,frame_digest,empty_delivery_dates)
- VALUES(op,pub,d,id,p_manager,p_key,p_credential,p_device,(actor->>'claimed_account_id')::uuid,p_reference,
+ VALUES(op,pub,d,id,p_manager,p_approver,p_key,p_credential,p_device,(actor->>'claimed_account_id')::uuid,p_reference,
    public.static_weekly_digest_jsonb(p_reference),receipt,public.static_weekly_digest_jsonb(receipt),public.static_weekly_digest_jsonb(p_frame),empty_dates);
  RETURN receipt;
 END $fn$;
 
-REVOKE ALL ON FUNCTION custodial_coverall.assert_continued_regular_frame(jsonb,jsonb),
+CREATE FUNCTION public.static_weekly_continue_regular_week(p_manager uuid,p_key text,p_reference jsonb,
+ p_credential uuid,p_device text,p_access text,p_frame jsonb)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public AS $fn$
+DECLARE actor jsonb;saved jsonb;basis jsonb;pub uuid;
+BEGIN
+ PERFORM public.static_weekly_v3_assert_control_plane();
+ actor:=public.custodial_action_actor_v1(p_manager,p_credential,p_device,p_access,'regenerate_routes');
+ PERFORM public.custodial_begin_application_mutation();
+ PERFORM pg_advisory_xact_lock(hashtextextended('memphis-static-weekly-authority',0));
+ saved:=public.static_weekly_read_regular_week_continuation_outcome(p_manager,p_key,p_credential,p_device,p_access);
+ IF saved IS NOT NULL THEN
+  IF saved->'reference' IS DISTINCT FROM p_reference OR NOT EXISTS(
+    SELECT FROM custodial_coverall.regular_week_continuations t WHERE t.manager_id=p_manager AND t.idempotency_key=p_key
+     AND t.frame_digest=public.static_weekly_digest_jsonb(p_frame))
+  THEN RAISE EXCEPTION USING ERRCODE='23505',MESSAGE='Continuation key already belongs to another frame';END IF;
+  RETURN saved->'receipt';
+ END IF;
+ pub:=(p_reference->>'publicationId')::uuid;
+ basis:=public.static_weekly_read_regular_week_continuation(p_manager,pub,p_credential,p_device,p_access);
+ IF basis->'reference' IS DISTINCT FROM p_reference THEN RAISE EXCEPTION USING ERRCODE='40001',MESSAGE='Refresh the authorized next regular week';END IF;
+ RETURN custodial_coverall.persist_regular_frame(p_manager,p_manager,p_key,p_reference,basis,p_frame,actor,p_credential,p_device,p_access);
+END $fn$;
+
+REVOKE ALL ON FUNCTION custodial_coverall.persist_regular_frame(uuid,uuid,text,jsonb,jsonb,jsonb,jsonb,uuid,text,text),
+ custodial_coverall.assert_continued_regular_frame(jsonb,jsonb),
  public.static_weekly_read_regular_week_continuation(uuid,uuid,uuid,text,text),
  public.static_weekly_read_regular_week_continuation_outcome(uuid,text,uuid,text,text),
  public.static_weekly_continue_regular_week(uuid,text,jsonb,uuid,text,text,jsonb)

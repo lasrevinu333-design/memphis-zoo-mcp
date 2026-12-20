@@ -27,7 +27,7 @@ const units=[
  ['regular-week-native-writer',['regular-week-lunch-readers'],false,
   '3baf7006f6acb981ab3105f7172cef4beb343caa5f014e9f29f912460fc5faaf'],
  ['regular-week-continuation',['regular-week-native-writer'],false,
-  '7cbd00388c3f4ac44cc13e0123a8162e019d0f6296f15978860c32a018fdc0e2'],
+  'be1a4253fcd4c401813cfb0068477d8893d1d1822ad02f11be8d99db06d5d063'],
  ['regular-week-absence-basis',['regular-week-continuation'],false,
   '082d6a89e88ec17ace3afb50618ea16aecaaf69d61297268cd7c2d6c1ad5194b'],
  ['regular-week-absence-pair',['regular-week-absence-basis','regular-week-lunch'],false,
@@ -44,6 +44,8 @@ const units=[
   'c29b8f09e3580606b8249b56856d6d458df3bf3ee6160d8339edfd97072992ba'],
  ['regular-week-calendar',['regular-week-manager-repeat'],false,
   '116f60046f293fbdf07e2ce1e199388b5440526bf924d5697e9e70dc0551f6f2'],
+ ['regular-week-issuance',['regular-week-calendar'],false,
+  '8a80406e8c470ff6d8751011efa0af29d56874c46674274aac31a6379e1d8574'],
  ['recurring-current-roster',[],true,
   'baab7c33c9978bc7843e289e3f6c2a4b45659d01be105ec9051733a7e9a8dbbe'],
  ['regular-week-lunch-interval',['recurring-current-roster', 'regular-week-lunch'],true,
@@ -131,7 +133,7 @@ export function reviewWeekBoundaries(){
  const inventory=review(readdirSync(root),read,steps);
  const {units,...facts}=inventory;
  const included=units.filter(u=>!u.rollbackOnly),excluded=units.filter(u=>u.rollbackOnly);
- assert.equal(steps.length,16);
+ assert.equal(steps.length,17);
  assert.equal(included.length,steps.length);
  assert.equal(excluded.length,2);
  const seen=new Set(),prior=new Map(),inheritedIfFlattened=[];

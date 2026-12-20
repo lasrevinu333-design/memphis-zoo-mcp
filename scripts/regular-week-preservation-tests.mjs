@@ -37,7 +37,7 @@ function fixture(covered=structuredClone(tables),count='2'){
 }
 test('populated and empty DATA members are required without claiming row or archive proof',()=>{
  for(const n of ['0','2'])assert.deepEqual(compare(fixture(structuredClone(tables),n)),{
-  checkedTables:7,checkedColumns:82,metadataOnly:true,executionAuthorized:false,recoveryBound:false,rowsVerified:false});
+  checkedTables:7,checkedColumns:83,metadataOnly:true,executionAuthorized:false,recoveryBound:false,rowsVerified:false});
 });
 test('even a mutually consistent census, catalog and file omission refuses',()=>{
  for(const table of tables)assert.throws(()=>compare(fixture(tables.filter(t=>t!==table))),/Missing or changed/);
@@ -45,6 +45,8 @@ test('even a mutually consistent census, catalog and file omission refuses',()=>
 test('preserve frame key order, xid8, appended binding, original delivery fields, type and physical order',()=>{
  for(const mutate of [
   t=>t[4].primary_key.reverse(),t=>t[4].columns.at(-1).data_type='bigint',t=>t[6].columns.pop(),
+  t=>{const i=t[5].columns.findIndex(c=>c.name==='approving_manager_id');
+      assert.equal(i,5);t[5].columns.splice(i,1);},
   t=>t[6].columns.splice(9,1),t=>t[0].columns.reverse(),t=>t[5].columns[2].identity='d',
   t=>t[2].data_encoding='postgres-json-text-line.v1',
  ]){

@@ -28,7 +28,7 @@ const definitions=[
   publication_id:uuid frame_start:date envelope_digest:text lunch_digest:text
   continuation_manager_id:uuid continuation_key:text continuation_xid:xid8`],
  ['regular_week_continuations','operation_id',`
-  operation_id:uuid publication_id:uuid frame_start:date projection_id:uuid manager_id:uuid
+  operation_id:uuid publication_id:uuid frame_start:date projection_id:uuid manager_id:uuid approving_manager_id:uuid
   idempotency_key:text credential_id:uuid device_id:text claimed_account_id:uuid
   reference_json:jsonb reference_digest:text receipt_json:jsonb receipt_digest:text
   frame_digest:text empty_delivery_dates:date[] recorded_at:timestamptz`],
@@ -45,13 +45,14 @@ export function regularWeekPreservationInventory(){
  const {predecessor,additionalTables,units}=reviewWeekInputs();
  assert.equal(predecessor.expectedLedgerCount,462);
  const reviewed=units.filter(u=>!u.rollbackOnly);
- assert.equal(reviewed.length,16);
- assert.deepEqual(reviewed.slice(-8,-4).map(u=>u.file),
+ assert.equal(reviewed.length,17);
+ assert.deepEqual(reviewed.slice(-9,-5).map(u=>u.file),
   ['basis','pair','stage','accept'].map(s=>'regular-week-absence-'+s+'.review.sql'));
- assert.equal(reviewed.at(-4).file,'regular-week-coverall.review.sql');
- assert.equal(reviewed.at(-3).file,'regular-week-manager-publication.review.sql');
- assert.equal(reviewed.at(-2).file,'regular-week-manager-repeat.review.sql');
- assert.equal(reviewed.at(-1).file,'regular-week-calendar.review.sql');
+ assert.equal(reviewed.at(-5).file,'regular-week-coverall.review.sql');
+ assert.equal(reviewed.at(-4).file,'regular-week-manager-publication.review.sql');
+ assert.equal(reviewed.at(-3).file,'regular-week-manager-repeat.review.sql');
+ assert.equal(reviewed.at(-2).file,'regular-week-calendar.review.sql');
+ assert.equal(reviewed.at(-1).file,'regular-week-issuance.review.sql');
  assert.deepEqual(additionalTables,definitions.slice(0,-1).map(([name])=>schema+'.'+name));
  const tables=definitions.map(([table_name,key,fields])=>({
   schema_name:schema,table_name,primary_key:key.split(','),
