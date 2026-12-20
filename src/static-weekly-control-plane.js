@@ -848,7 +848,36 @@ export function createStaticWeeklyControlPlane({
         throw fail('coverall_print_accepted_revision_required');
     }
     const lunch=await call(client,'static_weekly_v8_read_lunch_document',[date]);
-    return createCoverAllPrintDocument({snapshot,source,lunch,serviceDate:date,expectedRevision:revision,projectionId:text(projectionId),issuingManager});
+    const document=createCoverAllPrintDocument({snapshot,source,lunch,serviceDate:date,expectedRevision:revision,projectionId:text(projectionId),issuingManager});
+    if(regular){
+      // Both the printed sheet and a scoped link must agree with the saved
+      // hours. The first and last duties need not fill the confirmed shift.
+      const projection=snapshot.latest_projection;
+      const registered=frame===date?source:await sourceFor(client,source.publication_id,frame);
+      if(registered.source_id!==source.source_id||registered.authority_revision!==revision||
+        registered.publication_id!==source.publication_id||registered.version_id!==source.version_id||
+        canonicalJson(registered.compiler_input.version)!==canonicalJson(input.version))
+        throw fail('coverall_print_accepted_revision_required');
+      const expected=await readRegularFrame(client,call,issuingManager.managerId,registered,frame,
+        projection,snapshot.projection_authority_revision);
+      const available=expected.envelope.authority.projectionAvailability.filter(a=>
+        a.serviceDate===date&&a.ownerKind==='CONTRACTOR_CAPACITY');
+      if(!matchesRegularFrame(projection,expected)||!matchesRegularLunchRows(lunch,expected.lunchDocument,date)
+        ||available.length!==document.contractors.length)throw fail('coverall_print_accepted_revision_required');
+      for(const c of document.contractors){
+        const accepted=available.find(a=>a.slotId===c.slotId);
+        const choice=snapshot.exceptions.find(e=>e.type==='cover_all'&&e.serviceDate===date&&
+          e.payload?.availability?.slotId===c.slotId)?.payload.availability;
+        const sameTime=(a,b)=>!!a&&!!b&&a.start===b.start&&a.end===b.end;
+        if(!accepted||accepted.capacityId!==c.slotId||accepted.incumbentPersonId!==null||
+          !choice||!sameTime(c.shift,accepted.shift)||
+          (c.breakChoice==='NONE'
+            ? accepted.breakChoice!=='NONE'||accepted.lunch!=null||choice.lunch!=null
+            : accepted.breakChoice==='NONE'||!sameTime(c.lunch,accepted.lunch)||!sameTime(choice.lunch,accepted.lunch)))
+          throw fail('coverall_print_accepted_revision_required');
+      }
+    }
+    return document;
   }
   function coverAllWithBriefs(document,briefs){
     if(!briefs.length)return document;

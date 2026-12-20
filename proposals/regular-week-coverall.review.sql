@@ -32,6 +32,63 @@ DECLARE x record;fn regprocedure;original text;definition text;metadata jsonb;en
  needle text;replacement text;step integer;
 BEGIN
  FOR x IN SELECT * FROM (VALUES
+ ('public.static_weekly_v8_read_lunch_segments_dated_base(date)',
+  '758e14994e7d0f3a275bd81728e02d47b9ab67571e1c78a651230f04ba30e925',
+  jsonb_build_array(jsonb_build_array(
+   $a$   o.owner_person_id_snapshot::text=r->>'coverer_person_id' and o.owner_slot_id::text=r->>'coverer_slot_id'
+   and o.owner_capacity_id is null and r->>'normal_owner_person_id' is not null$a$,
+   $b$   o.owner_person_id_snapshot::text is not distinct from r->>'coverer_person_id'
+   and o.owner_slot_id::text=r->>'coverer_slot_id'
+   and o.owner_capacity_id::text is not distinct from r->>'coverer_capacity_id'
+   and case when r->>'coverer_person_id' is null then
+     o.owner_kind='CONTRACTOR_CAPACITY' and r->>'coverer_capacity_id'=r->>'coverer_slot_id'
+     and r->>'normal_owner_person_id' is not null
+    else o.owner_capacity_id is null and o.owner_kind is null end
+   and case when r->>'normal_owner_person_id' is null then
+     r->>'normal_owner_capacity_id'=r->>'normal_owner_slot_id' and r->>'coverer_person_id' is not null
+     and exists(select from public.static_weekly_contractor_capacity_registrations reg
+      where reg.capacity_slot_id::text=r->>'normal_owner_capacity_id')
+    else r->>'normal_owner_capacity_id' is null end$b$))),
+ ('custodial_coverall.regular_week_materialize_projection(uuid,date,text,text,jsonb,jsonb,text,jsonb,bigint,uuid,text,text)',
+  'f56bca70381fd27521acb6055eed12b6d7cd0a7232a054473414609cdc63b903',
+  jsonb_build_array(jsonb_build_array(
+   $a$perform public.static_weekly_capacity_assert_projection_owner(p_assignments,p_publication_id,v_item);$a$,
+   $b$if v_item->>'owner_kind'='CONTRACTOR_CAPACITY'
+       and p_assignments#>>'{authority,schema}'='custodial.regular-week-dated-authority.v1' then
+     -- The batch guard has already compared the whole envelope with the
+     -- locked original stage. Also prove each nonemployee row against its
+     -- effective confirmation at the time of the actual occurrence insert.
+     if v_item->>'status' is distinct from 'assigned'
+      or v_item->'owner_person_id' is distinct from 'null'::jsonb
+      or v_item->'owner_slot_id' is distinct from v_item->'capacity_id'
+      or current_setting('app.static_weekly_staffing_batch_operation',true) is distinct from p_assignments#>>'{authority,operationId}'
+      or not exists(
+       select from custodial_coverall.accepted_days ad
+       join custodial_coverall.choices ch on ch.operation_id=ad.operation_id
+       join public.static_weekly_staffing_absences ab on ab.absence_id=ad.operation_id
+        and ab.accepted_revision=ad.accepted_revision and ab.accepted_operation_id=ad.operation_id
+       join public.static_weekly_contractor_capacity_registrations reg on reg.capacity_slot_id=ad.capacity_id
+       join public.static_weekly_authority_source_documents src on src.source_id=ad.source_id
+       where ad.service_date=(v_item->>'service_date')::date and ad.publication_id=p_publication_id
+        and ad.capacity_id::text=v_item->>'capacity_id' and ad.source_id::text=p_assignments#>>'{authority,sourceId}'
+        and ad.manager_id=ch.manager_id and ad.accepted_revision=ch.expected_revision+1
+        and ad.day_json->'capacityId'=v_item->'capacity_id'
+        and ad.day_json->'actualHoursConfirmed'='true'::jsonb
+        and ad.day_json#>>'{shift,start}'<=v_work#>>'{window,start}'
+        and ad.day_json#>>'{shift,end}'>=v_work#>>'{window,end}'
+        and (ad.day_json#>>'{lunch,start}'>=v_work#>>'{window,end}'
+          or ad.day_json#>>'{lunch,end}'<=v_work#>>'{window,start}')
+        and exists(select from jsonb_array_elements(ch.choice_json->'days') dz where dz=ad.day_json)
+        and exists(select from jsonb_array_elements(src.canonical_source->'slots') sz where sz=reg.slot_snapshot)
+        and exists(select from jsonb_array_elements(p_assignments#>'{authority,dayBases}') dz
+          where dz->'serviceDate'=v_item->'service_date' and dz->'assignmentsDigest'=ad.day_json->'overlayDigest'
+           and dz#>'{contractor,replacedPersonId}'=to_jsonb(ab.employee_id))
+        and not exists(select from custodial_coverall.cancellations ca
+         where ca.original_operation_id=ad.operation_id and ca.service_date=ad.service_date))
+     then raise exception 'Exact confirmed contractor date and hours required for the issued duty';end if;
+    else
+     perform public.static_weekly_capacity_assert_projection_owner(p_assignments,p_publication_id,v_item);
+    end if;$b$))),
  ('public.static_weekly_read_coverall_manager_basis(uuid,uuid,uuid,text,text)',
   '4d3e1149ff50f866670a30f7adc0dc8ab2d54bb9b42a4601b6345e3596914412',
   jsonb_build_array(jsonb_build_array(

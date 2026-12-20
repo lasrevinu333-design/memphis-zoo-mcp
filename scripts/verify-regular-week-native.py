@@ -152,8 +152,14 @@ def lunch_schema():
  s+=git('show',pin+':proposals/native-dated-lunch.review.sql')
 
  print(s)
- print('''ALTER TABLE public.weekly_schedule_occurrences ADD COLUMN owner_capacity_id uuid;
- CREATE TABLE public.static_weekly_contractor_capacity_registrations(capacity_slot_id uuid,capacity_code text);
+ # Use the registered capacity FK and owner constraints on both tables.
+ # The bare employee writer rejects every valid nonemployee assignment.
+ print(block('20261003140000',9,22))
+ print(block('20261003140000',139,152))
+ print(block('20261031125902',2411,2544))
+ print(block('20261216052624',212,228))
+ print('REVOKE ALL ON FUNCTION public.static_weekly_capacity_assert_projection_owner(jsonb,uuid,jsonb) FROM PUBLIC;')
+ print('''
  CREATE TABLE public.location_groups(id uuid default gen_random_uuid(),group_code text,group_name text,active boolean);
  CREATE FUNCTION public.sch_is_public_restroom_group(uuid) RETURNS boolean LANGUAGE sql STABLE AS $$SELECT true$$;''')
  publication=mig('20260922163000')
@@ -202,6 +208,16 @@ def installed_fragments():
  seam=block('20260924042758',313,313).split(":= '")[1].split("';")[0].replace("''","'")
  mat=sub(mat,seam+';',block('20260924042758',317,330).split('$new$')[1])
  mat=sub(mat,"'memphis-zoo.static-weekly-authority.v4'","'custodial.approved-static-authority.v1'\n    and jsonb_typeof(p_assignments#>'{authority,shiftEndDerivation}')='object'")
+ # The approved initial writer descends from v2 after the capacity migration.
+ # Apply the same four edits with exact counts before cloning its name.
+ patch=block('20261003140000',211,224)
+ terms=patch.split('$s$')
+ assert len(terms)==13
+ for old,new,count in [(terms[1],terms[3],1),('owner_person_id_snapshot,owner_name_snapshot',
+    'owner_person_id_snapshot,owner_name_snapshot,owner_kind,owner_capacity_id',2),
+    (terms[5],terms[5]+terms[7],2),(terms[9],terms[11],1)]:
+  if mat.count(old)!=count:raise ValueError('Unexpected capacity writer predecessor')
+  mat=mat.replace(old,new)
  for src in (d,pub,mat):
   print(src.replace('public.static_weekly_v2_','public.static_weekly_approved_initial_').replace('static_weekly_assert_document_attested','static_weekly_assert_approved_initial_document').replace('static_weekly_assert_projection_envelope_attested','static_weekly_assert_approved_initial_projection'))
 

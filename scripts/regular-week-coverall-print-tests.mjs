@@ -4,7 +4,7 @@ import {createStaticWeeklyControlPlane} from '../src/static-weekly-control-plane
 import {renderCoverAllPdfPair} from '../src/static-weekly-coverall-print.js';
 import {coverAllCanonicalBinding,scopeCanonicalCoverAllDocument} from '../src/static-weekly-coverall-access.js';
 import {installStaticWeeklySha256HexAccelerator} from '../src/static-weekly-schedule-model.js';
-import {postgresJsonbContentDigest as digest} from '../src/static-weekly-schedule-program.js';
+import {canonicalAuthorityInput,postgresJsonbContentDigest as digest} from '../src/static-weekly-schedule-program.js';
 import {readCurrentWeekSource} from '../src/accepted-seven-manual-week.js';
 import {currentManualVersion} from '../src/accepted-manual-week-selection.js';
 import {prepareCurrentManualSourceDraft} from '../src/approved-manual-source-draft.js';
@@ -40,10 +40,11 @@ function fixture(count){
  }
  const {issues,coverage,lunches}=reviewRegularWeek(seed,plan);
  assert.deepEqual(issues,[]);
- const request={plan,effectiveStart:weekStart,binding:{publishedThrough:weekEnd}};
- const packet={request,coverage,lunches,openings:openings(coverage),windows:seed.windows,people:seed.people,
+ const request={schema:'custodial.regular-week-draft.v1',plan,effectiveStart:weekStart,sourceDigest:seed.sourceDigest,
+  people:seed.people.map(({id,name})=>({id,name})),binding:{effectiveStart:weekStart,publishedThrough:weekEnd}};
+ const packet={schema:'custodial.regular-week-publication.v1',request,coverage,lunches,openings:openings(coverage),windows:seed.windows,people:seed.people,
   qualifiedHireIds:seed.people.slice(7).map(p=>p.hireId),reviewedDigest:digest({request,coverage,lunches})};
- const {source,versionId,publicationId,sourceId,frames:[{envelope,lunchDocument}]}=prepareRegularProjection(packet,parent);
+ const {source,versionId,publicationId,sourceId,frames:[{envelope,lunchDocument}]}=prepareRegularProjection(packet,canonicalAuthorityInput(parent.version,parent.slots,[],parent.proximity,weekStart));
  const registration={source_id:sourceId,version_id:versionId,publication_id:publicationId,authority_revision:expectedRevision,
   effective_start:weekStart,compiler_input:{...source,serviceDate}};
  const assignments=envelope.assignments;
@@ -54,7 +55,7 @@ function fixture(count){
  assert.deepEqual(gap.work_snapshot.window,shift);
  Object.assign(gap,{status:'assigned',owner_slot_id:capacity,owner_kind:'CONTRACTOR_CAPACITY',capacity_id:capacity,owner_person_id:null,reason_code:null});
  Object.assign(gap.work_snapshot,{ownerSlotId:capacity,coveragePurpose:'NORMAL_AREA_OWNERSHIP'});
- const snapshot={week_start:weekStart,week_end:weekEnd,authority_revision:expectedRevision,roster:[],projection_status:'current',
+ const snapshot={week_start:weekStart,projection_authority_revision:expectedRevision,week_end:weekEnd,authority_revision:expectedRevision,roster:[],projection_status:'current',
   current_publication:{publication_id:publicationId,version_id:versionId,authority_source_id:sourceId,effective_start:weekStart},
   exceptions:[{type:'cover_all',serviceDate,payload:{availability:{slotId:capacity,shift,breakChoice:'NONE'}}}],
   latest_projection:{projection_id:projectionId,publication_id:publicationId,version_id:versionId,week_start:weekStart,week_end:weekEnd,
@@ -63,14 +64,33 @@ function fixture(count){
   service_date:serviceDate,loans:lunchDocument.loans.filter(l=>l.service_date===serviceDate),
   responsibilities:lunchDocument.responsibilities.filter(r=>r.service_date===serviceDate)};
  assert.ok(lunch.responsibilities.some(r=>r.segments.some(s=>s.serviceMode==='scan_tracked')));
- return {snapshot,registration,lunch};
+ const saved={request:packet,receipt:{schema:'custodial.regular-week-receipt.v1',sourceId,versionId,publicationId,
+  effectiveStart:weekStart,reviewedDigest:packet.reviewedDigest,authorityRevision:expectedRevision-1},
+  frame:{schema:'custodial.regular-week-frame.v1',adapter:'custodial.regular-week-dated-adapter.v1',frameStart:weekStart,
+   publicationId,versionId,projectionId,revision:expectedRevision,sourceDigest:digest(source),reviewedDigest:packet.reviewedDigest,
+   availability:[...envelope.authority.projectionAvailability,{slotId:capacity,capacityId:capacity,ownerKind:'CONTRACTOR_CAPACITY',
+    incumbentPersonId:null,serviceDate,shift:{...shift},breakChoice:'NONE',lunch:null}],
+   replayDigest:lunchDocument.base_replay_digest,authorityDigest:lunchDocument.base_authority_digest,
+   assignmentsDigest:digest(assignments),lunchDocument:structuredClone(lunchDocument)}};
+ snapshot.latest_projection.replay_digest=saved.frame.replayDigest;
+ return {snapshot,registration,lunch,saved,registered:{source_id:sourceId,compiler_input:source}};
 }
 let data;
 const database={async connect(){return {async query(sql,args=[]){
  let result;
  if(sql.includes('custodial_action_actor_v1'))result={manager_id:manager.manager_id,manager_name:manager.manager_display_name};
  else if(sql.includes('static_weekly_v3_read_manager_snapshot'))result=data.snapshot;
- else if(sql.includes('static_weekly_v3_read_publication_source'))result=data.registration;
+ else if(sql.includes('static_weekly_v3_read_publication_source')){
+  assert.equal(args[0],data.registration.publication_id);
+  assert.ok([weekStart,serviceDate].includes(args[1]));
+  result=structuredClone(data.registration);
+  if(args[1]===weekStart)result.compiler_input.serviceDate=weekStart;
+ }
+ else if(sql.includes('static_weekly_read_regular_week_frame')){
+  assert.deepEqual(args,[manager.manager_id,data.registration.publication_id,weekStart,projectionId]);result=data.saved;
+ }else if(sql.includes('static_weekly_v3_read_authority_source')){
+  assert.deepEqual(args,[data.registration.source_id]);result=data.registered;
+ }
  else if(sql.includes('static_weekly_v8_read_lunch_document')){assert.deepEqual(args,[serviceDate]);result=data.lunch;}
  else assert.match(sql,/^(?:begin$|set local |select public\.custodial_begin_application_mutation\(\)|select pg_catalog\.pg_advisory_xact_lock|commit$|rollback$)/);
  return {rows:[{result:structuredClone(result)}]};
@@ -113,6 +133,16 @@ try{
   await rejects(d=>d.lunch.responsibilities.push(d.lunch.responsibilities[0]),'coverall_print_invalid_lunch_anchor');
   await rejects(d=>d.lunch.responsibilities.pop(),'coverall_print_invalid_lunch_anchor');
   await rejects(d=>d.lunch.responsibilities[0].segments[0].window.start='00:00','coverall_print_invalid_lunch_anchor');
+  for(const change of [
+   d=>d.snapshot.exceptions[0].payload.availability.shift.end='09:00',
+   d=>d.saved.frame.availability.at(-1).capacityId=id(88),
+   d=>d.saved.frame.availability.at(-1).incumbentPersonId=id(90),
+   d=>d.saved.frame.availability.at(-1).breakChoice='LUNCH',
+   d=>d.lunch.responsibilities[0].coverer_capacity_id=id(90),
+   d=>d.lunch.responsibilities[0].normal_owner_capacity_id=id(90),
+   d=>d.lunch.loans[0].normal_owner_capacity_id=id(90),
+   d=>d.lunch.document_identity='1'.repeat(64)
+  ])await rejects(change,'coverall_print_accepted_revision_required');
   await rejects(d=>d.snapshot.exceptions=[],'coverall_print_no_bounded_manual_capacity');
   data=structuredClone(original);
   Object.assign(data.snapshot,{week_start:serviceDate,week_end:'2027-01-10'});

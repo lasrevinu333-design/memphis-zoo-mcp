@@ -28,7 +28,7 @@ source drift and membership refusals.
 | regular-week-absence-pair.review.sql | Compare every proposed duty and lunch against the independent database inputs. |
 | regular-week-absence-stage.review.sql | Bind a private preview and refresh recipients to the existing command. |
 | regular-week-absence-accept.review.sql | Verify the locked preview, save the work and relief together, and read the current revision after an absence or return. |
-| regular-week-coverall.review.sql | Read an exact two-absence date and retain the Manager's actual-hours choice for the private worker. |
+| regular-week-coverall.review.sql | Bind the confirmed hours to the two saved absences, verify nonemployee assignment and lunch, and retain the exact return. |
 | recurring-current-roster.review.sql | Rollback only. Check current roster and notification eligibility. |
 | regular-week-lunch-interval.review.sql | Rollback only. Check the roster change with relief start and end alerts for each actual interval. |
 
@@ -155,7 +155,7 @@ and compares the same work and relief in the Manager service. The original
 frame, confirmed changes, restored duties and subsequent week are separate
 immutable records.
 
-The final two changes affect one date. A second employee who owns work
+The final four changes affect one date. A second employee who owns work
 that day calls out and then returns while the first employee remains out.
 Compare all other duties, loans and relief with the prior approval. After
 the return, compare all seven days with the earlier one-absence schedule.
@@ -173,9 +173,18 @@ ending 45 minutes early. Check the original command, saved projection,
 lunch identity, immutable selection and exact retry. Compare the worker's
 proposed changes against the saved day, including the uncovered closing
 intervals. Refuse a different actor, helper, time, slot or retained plan.
-Roll back this private selection before the return. The existing two-person
-absence limit in the database comparison still blocks staging the third
-absence. These checks do not qualify a contractor schedule for publication.
+Confirm the third change and reopen all seven days. The private writer
+checks that the assigned contractor matches the registered capacity, date,
+hours and original approval. Keep both sides of lunch relief separate
+from employee identity. Match each missing phone recipient. The contractor
+has no employee device. No shift is extended to fill the closing gaps.
+
+For the edited week, compare the English, Spanish and combined handouts
+against each saved duty, break and finish. Reject conflicting hours and
+identities. Use the same approved frame when reading a scoped handout.
+Returning the third employee must reproduce every duty, loan and relief
+from the two-absence schedule. Returning the second must reproduce the
+one-absence schedule. Each transition keeps the prior receipts.
 
 The comparison covers the selected functions on synthetic data only.
 It cannot establish installed function identity, recovery readiness, hosted

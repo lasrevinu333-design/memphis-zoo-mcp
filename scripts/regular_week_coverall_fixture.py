@@ -3,17 +3,16 @@ from pathlib import Path
 from regular_week_stage_fixture import part
 
 def coverall_defs():
- return '\n'.join(["""
- ALTER TABLE public.static_weekly_contractor_capacity_registrations ADD COLUMN source_id uuid,
-  ADD COLUMN slot_snapshot jsonb, ADD COLUMN source_digest text, ADD COLUMN slot_digest text;
- """,part('20261003140000',32,59),part('20260810220000',73,91),part('20260823113624',6,29),
- part('20261031125902',2586,2674),part('20261031125902',3677,3750),
+ return '\n'.join([part('20261003140000',32,59),part('20260810220000',73,91),part('20260823113624',6,29),
+ part('20261031125902',2586,2674),part('20261031125902',3660,3750),
  """
  REVOKE ALL ON FUNCTION public.static_weekly_capacity_registered(jsonb),public.static_weekly_capacity_assert_shape(jsonb),
  public.static_weekly_coverall_validate_choice_day(uuid,uuid,jsonb),public.static_weekly_coverall_bind_actor(uuid,uuid,uuid,text,text),
  public.static_weekly_prepare_coverall_choice(jsonb,uuid,text,text),
+ public.static_weekly_read_coverall_choice_summary(uuid,uuid),
  public.static_weekly_read_coverall_manager_basis(uuid,uuid,uuid,text,text) FROM PUBLIC;
  GRANT EXECUTE ON FUNCTION public.static_weekly_prepare_coverall_choice(jsonb,uuid,text,text),
+ public.static_weekly_read_coverall_choice_summary(uuid,uuid),
  public.static_weekly_read_coverall_manager_basis(uuid,uuid,uuid,text,text),
  public.static_weekly_coverall_bind_actor(uuid,uuid,uuid,text,text) TO static_weekly_control_plane;
  """,Path('proposals/regular-week-coverall.review.sql').read_text()])
@@ -55,6 +54,16 @@ def verify_coverall(scheduler,exchange):
   EXISTS(SELECT FROM public.static_weekly_staffing_commands WHERE operation_id=fixture_id(936) AND state='PREPARING')
   AND NOT EXISTS(SELECT FROM custodial_coverall.accepted_days WHERE operation_id=fixture_id(936))
   AND NOT EXISTS(SELECT FROM public.static_weekly_schedule_application_intents WHERE operation_id=fixture_id(936)))::text;
- ROLLBACK TO SAVEPOINT third;
  """) is True
- print('PASS Manager choice retained after retry, seven SQL refusals, no booking or publication')
+ print('PASS Manager choice retained after retry, seven SQL refusals, no booking or premature publication')
+ from regular_week_stage_fixture import drive
+ for op in (936,937):
+  req=exchange(f"SELECT 'RESULT:'||pg_temp.coverall_request(fixture_id({op}))::text;\n")
+  if op==936:
+   assert req['weeks']==[basis]
+   exchange("SELECT pg_temp.check_third_pair("+value(basis)+","+value(candidate)+");SELECT 'RESULT:true';\n")
+   print('PASS compared confirmed work and rejected four altered contractor plans')
+  saved=drive(scheduler,req,exchange,op,True)
+  if op==936:assert saved==[candidate]
+  assert exchange(f"SELECT 'RESULT:'||pg_temp.check_coverall(fixture_id({op}))::text;\n") is True
+ print('PASS Manager accepted and reopened actual CoverAll hours and restored the exact two-absence approval')

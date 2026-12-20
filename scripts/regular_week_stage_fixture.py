@@ -72,10 +72,10 @@ def drive(scheduler,request,exchange,operation=930,confirm=False):
  from tempfile import TemporaryFile
  command=request['weeks'][0]['originalCommand']
  identity=[command['operationId'],command['preparerId']]
- if operation not in (930,932,933,934,935) or identity!=[f'10000000-0000-4000-8000-{operation+1000:012d}',request['weeks'][0]['managerId']]:
+ if operation not in (930,932,933,934,935,936,937) or identity!=[f'10000000-0000-4000-8000-{operation+1000:012d}',request['weeks'][0]['managerId']]:
   raise ValueError('Only synthetic Manager and operation are permitted')
  approval=operation+30
- if confirm:request=dict(request,confirmationKey=f'10000000-0000-4000-8000-{approval+1000:012d}')
+ if confirm:request=dict(request,expectedDeviceIntents=int(operation in (934,935)),confirmationKey=f'10000000-0000-4000-8000-{approval+1000:012d}')
  parent,child=socket.socketpair()
  with parent,child,TemporaryFile() as output,TemporaryFile() as log,TemporaryFile() as source:
   source.write(json.dumps(request).encode())
@@ -105,6 +105,10 @@ def drive(scheduler,request,exchange,operation=930,confirm=False):
        if receipt.get('replayed') is not False:raise ValueError('First stage returned a replay')
       elif name=='accept' and confirm and args==[identity[0],data['preview'],request['confirmationKey'],identity[1]]:
        result=exchange(rpc(f"public.static_weekly_v11_accept_staffing_command(fixture_id({operation}),pg_temp.args()->>'preview',fixture_id({approval}),fixture_id(1))")+'COMMIT;BEGIN;\n')
+      elif name=='choice' and operation in (936,937) and args==identity:
+       result=exchange(rpc(f'public.static_weekly_read_coverall_choice_summary(fixture_id({operation}),fixture_id(1))'))
+      elif name=='bind' and operation==937 and args==identity+['10000000-0000-4000-8000-000000001200','fixture-200','full_access']:
+       result=exchange("SET ROLE static_weekly_control_plane;SELECT public.static_weekly_coverall_bind_actor(fixture_id(937),fixture_id(1),fixture_id(200),'fixture-200','full_access');RESET ROLE;SELECT 'RESULT:true';\n")
       elif name in ('read','cancel') and args==identity:
        fn='read_staffing_command' if name=='read' else 'cancel_staffing_preparation'
        result=exchange(rpc('public.static_weekly_v10_'+fn+f'(fixture_id({operation}),fixture_id(1))'))
@@ -127,7 +131,7 @@ def drive(scheduler,request,exchange,operation=930,confirm=False):
     if 'PASS Manager confirmation' not in report:raise ValueError('Manager receipt check missing')
     counts=exchange(f"SELECT 'RESULT:'||pg_temp.check_saved(fixture_id({operation}))::text;\n")
     views=exchange(manager_view(operation))
-    single=operation in (934,935)
+    single=operation in (934,935,936,937)
     if len(views)!=(1 if single else 2):raise ValueError('Private frame count changed')
     for view in views:
      q=view['projection']
@@ -137,8 +141,10 @@ def drive(scheduler,request,exchange,operation=930,confirm=False):
     display=subprocess.run(args+(['one-day'] if single else []),
       input=json.dumps(views),text=True,capture_output=True,timeout=45)
     if display.returncode or 'PASS Manager reopened accepted work' not in display.stdout:
+     for line in display.stderr.splitlines():
+      if line.startswith('    at '):print(line[:144])
      raise ValueError('Manager readback of the dated schedule failed')
-    if single:
+    if operation in (934,935):
      receipt_check=exchange(f"SELECT 'RESULT:'||pg_temp.check_one_day(fixture_id({operation}))::text;\n")
      print('PASS one-day recipients and unchanged duties',json.dumps(receipt_check))
     print(display.stdout.strip())
@@ -187,7 +193,7 @@ def verify_stage(image,sql,scheduler):
   value,=[line[len(prefix):] for line in lines if line.startswith(prefix)]
   return json.loads(value)
  with TemporaryFile() as log,subprocess.Popen(program,text=True,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=log) as pg:
-  timer=threading.Timer(320,pg.kill)
+  timer=threading.Timer(435,pg.kill)
   timer.start()
   stream=queue.SimpleQueue()
   def drain():
@@ -257,10 +263,11 @@ def verify_stage(image,sql,scheduler):
    thread.join(timeout=5)
 
 def manager_view(operation):
- if operation not in (930,932,933,934,935):raise ValueError('Synthetic operation required')
+ if operation not in (930,932,933,934,935,936,937):raise ValueError('Synthetic operation required')
  return f"""
  SELECT 'RESULT:'||jsonb_agg(jsonb_build_object(
   'source',s.canonical_source,'managerId',fixture_id(1),'authorityRevision',c.accepted_revision,
+  'exceptions',public.static_weekly_compiler_exception_set(q.publication_id,q.week_start),
   'projection',jsonb_build_object('projection_id',q.projection_id,'compiler_version',q.compiler_version,
    'publication_id',q.publication_id,'version_id',q.version_id,'week_start',q.week_start,'week_end',q.week_end,
    'replay_digest',q.replay_digest,'assignments',q.projection_envelope->'assignments'),

@@ -13,6 +13,8 @@ DECLARE
  start_day date:=(b->>'frameStart')::date;day jsonb;d date;wd integer;absent jsonb;ids jsonb;
  part jsonb;parts jsonb:=a->'dayBases';shifts jsonb;duty jsonb;expected jsonb;
  lunches jsonb:='[]';coverage jsonb;review jsonb;loans jsonb;at_date text;
+ link jsonb;selected jsonb;original jsonb;retained jsonb;saved jsonb;third jsonb;
+ cap jsonb;capacity jsonb;helper jsonb;template jsonb;
  ignored text[]:=ARRAY['workId','window','parentWorkIds','ownerSlotId','originSlotId','manualBaseOwnerSlotId',
   'coveragePurpose','serviceEffortMinutes'];
 BEGIN
@@ -49,6 +51,7 @@ BEGIN
   OR jsonb_array_length(b->'days') IS DISTINCT FROM 7 OR jsonb_typeof(parts) IS DISTINCT FROM 'array'
   OR jsonb_typeof(e->'assignments') IS DISTINCT FROM 'array' OR jsonb_array_length(e->'assignments') NOT BETWEEN 1 AND 1024
   OR jsonb_array_length(a->'projectionAvailability') IS DISTINCT FROM jsonb_array_length(v->'slotAvailability')
+    +(SELECT count(*) FROM jsonb_array_elements(parts) x WHERE x?'contractor')
  THEN RAISE EXCEPTION 'Mismatched regular staffing pair';END IF;
  IF EXISTS(SELECT FROM jsonb_array_elements(e->'assignments') z
     GROUP BY z->>'plan_work_id' HAVING count(*)<>1 OR z->>'plan_work_id' IS NULL)
@@ -66,20 +69,81 @@ BEGIN
    WHERE x->>'service_date'=at_date;
   SELECT coalesce(jsonb_agg(x ORDER BY n),'[]') INTO shifts FROM jsonb_array_elements(a->'projectionAvailability') WITH ORDINALITY t(x,n)
    WHERE x->>'serviceDate'=at_date;
-  IF day->>'serviceDate' IS DISTINCT FROM at_date OR jsonb_array_length(absent)>2
+  -- The regular basis is read again under the authority lock. A selected
+  -- day keeps every other employee's work, even on a later unrelated edit.
+  SELECT t INTO link FROM jsonb_array_elements(b#>'{coverAll,confirmations}') t
+    WHERE t#>>'{day,serviceDate}'=at_date;
+  IF link IS NOT NULL THEN
+   selected:=link->'day';
+   original:=b#>ARRAY['coverAll','frames',selected->>'retainedProjectionId'];
+   SELECT t INTO STRICT retained FROM jsonb_array_elements(original#>'{frame,envelope,authority,dayBases}') t
+    WHERE t->>'serviceDate'=at_date;
+   SELECT jsonb_agg(t ORDER BY n) INTO saved FROM jsonb_array_elements(original#>'{frame,envelope,assignments}')
+    WITH ORDINALITY u(t,n) WHERE t->>'service_date'=at_date;
+   IF retained?'contractor' OR jsonb_array_length(retained->'absentPersonIds') IS DISTINCT FROM 2
+    OR retained->'assignmentsDigest' IS DISTINCT FROM selected->'retainedPlanDigest'
+    OR public.static_weekly_digest_jsonb(saved) IS DISTINCT FROM selected->>'retainedPlanDigest'
+    OR original#>'{frame,envelope,database_projection_identity}' IS DISTINCT FROM selected->'retainedEnvelopeIdentity'
+   THEN RAISE EXCEPTION 'The original two-absence date changed';END IF;
+   IF link->'operationId'=b#>'{originalCommand,semanticBody,targetAbsenceId}' AND s->'scopeDates'?at_date THEN
+    IF part IS DISTINCT FROM retained OR duty IS DISTINCT FROM saved
+    THEN RAISE EXCEPTION 'A third return must restore the exact earlier plan';END IF;
+   ELSE
+    SELECT t->'employeeId' INTO STRICT third FROM jsonb_array_elements(day->'preparedAbsences') t
+     WHERE t->'absenceId'=link->'operationId';
+    cap:=selected->'capacityId';
+    SELECT z INTO STRICT capacity FROM jsonb_array_elements(shifts) z WHERE z->'slotId'=cap;
+    SELECT z INTO STRICT helper FROM jsonb_array_elements(retained->'availability') z
+     WHERE z->'slotId'=selected->'lunchCovererSlotId' AND z->>'status'='working' AND z->'incumbentPersonId'<>third;
+    -- Compare against the database's registered template with actual hours.
+    template:=public.static_weekly_coverall_capacity_availability(b->'originalSource',selected);
+    IF jsonb_array_length(absent)<>3 OR jsonb_array_length(ids)<>3 OR NOT ids @> (retained->'absenceIds')
+     OR NOT absent @> (retained->'absentPersonIds') OR retained->'absentPersonIds' @> jsonb_build_array(third)
+     OR part->'assignmentsDigest' IS DISTINCT FROM selected->'overlayDigest'
+     OR part->'retainedTwo' IS DISTINCT FROM jsonb_build_object('projectionId',selected->'retainedProjectionId',
+      'authorityRevision',original->'authorityRevision','envelopeIdentity',selected->'retainedEnvelopeIdentity',
+      'lunchDocumentIdentity',original#>'{frame,lunchDocument,document_identity}','assignmentsDigest',selected->'retainedPlanDigest')
+     OR part->'contractor' IS DISTINCT FROM jsonb_build_object('serviceDate',d,'slotId',cap,'capacityId',cap,
+      'replacedPersonId',third,'shift',selected->'shift','lunch',selected->'lunch','lunchCovererSlotId',helper->'slotId',
+      'confirmationReference',selected->'confirmationReference','managerConfirmed',true,'actualHoursConfirmed',true,
+      'kind','CONTRACTOR_CAPACITY')
+     OR capacity IS DISTINCT FROM template||jsonb_build_object('serviceDate',d,'lunch',selected->'lunch',
+      'ownerKind','CONTRACTOR_CAPACITY','capacityId',cap,'incumbentPersonId',NULL,'incumbentName',NULL)
+     OR shifts IS DISTINCT FROM (SELECT jsonb_agg(CASE WHEN t->'incumbentPersonId'=third
+       THEN t||'{"status":"absent"}'::jsonb ELSE t END ORDER BY n)||jsonb_build_array(capacity)
+       FROM jsonb_array_elements(retained->'availability') WITH ORDINALITY u(t,n))
+     OR NOT EXISTS(SELECT FROM jsonb_array_elements(part->'lunches') l WHERE l->'capacityId'=cap AND l->'owner'='null'
+       AND l->'relief'=helper->'incumbentPersonId')
+     OR EXISTS(SELECT FROM jsonb_array_elements(saved) t WHERE t->'owner_person_id' IS DISTINCT FROM third
+       AND t->'baseline_owner_person_id' IS DISTINCT FROM third AND NOT EXISTS(
+        SELECT FROM jsonb_array_elements(duty) new_row WHERE new_row=t))
+     OR EXISTS(SELECT FROM jsonb_array_elements(duty) z WHERE z->'owner_slot_id'=cap
+      AND (z->'owner_person_id' IS DISTINCT FROM 'null'::jsonb OR z->'capacity_id' IS DISTINCT FROM cap
+        OR z->>'owner_kind' IS DISTINCT FROM 'CONTRACTOR_CAPACITY'))
+     OR (SELECT coalesce(sum((z#>>'{work_snapshot,serviceEffortMinutes}')::numeric),0)
+      FROM jsonb_array_elements(duty) z WHERE z->'owner_slot_id'=cap)>(capacity->>'maxServiceEffortMinutes')::numeric
+    THEN RAISE EXCEPTION 'Changed CoverAll shift, retained work, relief or original approval';END IF;
+   END IF;
+  END IF;
+  IF (part?'contractor') IS DISTINCT FROM (CASE WHEN part IS NULL THEN NULL ELSE jsonb_array_length(absent)=3 END)
+   OR (part?'contractor' AND link IS NULL)
+   OR EXISTS(SELECT FROM jsonb_array_elements(duty) z WHERE (z?'capacity_id' OR z?'owner_kind')
+      AND (part->'contractor' IS NULL OR z->'owner_slot_id' IS DISTINCT FROM part#>'{contractor,capacityId}'))
+  THEN RAISE EXCEPTION 'An unconfirmed substitute cannot own duties';END IF;
+  IF day->>'serviceDate' IS DISTINCT FROM at_date OR jsonb_array_length(absent)>3
    OR (part IS NULL) IS DISTINCT FROM (absent='[]'::jsonb)
    OR (part IS NOT NULL AND (part->'absentPersonIds' IS DISTINCT FROM absent OR part->'absenceIds' IS DISTINCT FROM ids
     OR part->>'weekday' IS DISTINCT FROM wd::text OR part->'availability' IS DISTINCT FROM shifts
     OR part->>'assignmentsDigest' IS DISTINCT FROM public.static_weekly_digest_jsonb(duty)))
   THEN RAISE EXCEPTION 'The proposed day differs from the original command';END IF;
-  IF jsonb_array_length(shifts)<>jsonb_array_length(day->'shifts') OR EXISTS(
+  IF jsonb_array_length(shifts)<>jsonb_array_length(day->'shifts')+(CASE WHEN part?'contractor' THEN 1 ELSE 0 END) OR EXISTS(
    SELECT FROM jsonb_array_elements(day->'shifts') p WHERE
     (SELECT count(*) FROM jsonb_array_elements(shifts) x JOIN jsonb_array_elements(v->'slotAvailability') z
      ON z->>'dayOfWeek'=wd::text AND z->'slotId'=p->'slotId'
      JOIN jsonb_array_elements(b#>'{body,people}') who ON who->'position'=p->'slotId' AND who->'id'=p->'employeeId'
      WHERE x=z||jsonb_build_object('serviceDate',d,'incumbentName',who->'name','incumbentPersonId',who->'id',
       'status',CASE WHEN absent?(who->>'id') THEN 'absent' ELSE 'working' END,'lunch',x->'lunch')
-     AND (x->'lunch'=z->'lunch' OR (part IS NOT NULL AND x->>'status'='working'
+     AND (x->'lunch'=z->'lunch' OR part?'contractor' OR (part IS NOT NULL AND x->>'status'='working'
       AND NOT (day->'protectedLunchEmployeeIds'?(who->>'id'))
       AND (x#>>'{lunch,start}')::time>(x#>>'{shift,start}')::time AND (x#>>'{lunch,end}')::time<(x#>>'{shift,end}')::time
       AND abs(extract(epoch FROM ((x#>>'{lunch,start}')::time-(x#>>'{shift,start}')::time))
@@ -91,7 +155,8 @@ BEGIN
   ELSE loans:=part->'lunches';END IF;
   IF jsonb_array_length(loans) IS DISTINCT FROM (SELECT count(*) FROM jsonb_array_elements(shifts) z WHERE z->>'status'='working')
    OR EXISTS(SELECT FROM jsonb_array_elements(shifts) z WHERE z->>'status'='working' AND
-    (SELECT count(*) FROM jsonb_array_elements(loans) l WHERE l->'owner'=z->'incumbentPersonId' AND l->>'date'=at_date
+    (SELECT count(*) FROM jsonb_array_elements(loans) l WHERE l->'owner'=z->'incumbentPersonId'
+      AND l->'capacityId' IS NOT DISTINCT FROM z->'capacityId' AND l->>'date'=at_date
       AND l->>'weekday'=wd::text AND l->'start'=z#>'{lunch,start}' AND l->'end'=z#>'{lunch,end}')<>1)
   THEN RAISE EXCEPTION 'Missing or duplicated lunch';END IF;
   lunches:=lunches||loans;
@@ -159,14 +224,19 @@ BEGIN
  END LOOP;
  -- Rebuild in the reviewed employee order. The ledger order is by date,
  -- but the original publication is Monday through Sunday.
- SELECT coalesce(jsonb_agg(x ORDER BY n),'[]') INTO expected FROM jsonb_array_elements(b#>'{body,lunches}') WITH ORDINALITY t(original,n)
-  JOIN jsonb_array_elements(lunches) x ON x->'owner'=original->'owner' AND x->'weekday'=original->'weekday';
+ SELECT coalesce(jsonb_agg(x ORDER BY ((x->>'weekday')::integer+6)%7,n NULLS LAST),'[]') INTO expected
+ FROM jsonb_array_elements(lunches) x LEFT JOIN jsonb_array_elements(b#>'{body,lunches}') WITH ORDINALITY t(normal,n)
+ ON x->'owner'=normal->'owner' AND x->'weekday'=normal->'weekday'
+ WHERE n IS NOT NULL OR x?'capacityId';
  SELECT coalesce(jsonb_agg(jsonb_build_object('date',z->'service_date','weekday',z->'day_of_week','kind','relief',
   'area',z#>'{work_snapshot,locationCodeSnapshot}','start',z#>'{work_snapshot,window,start}','end',z#>'{work_snapshot,window,end}',
-  'forId',z->'baseline_owner_person_id','owner',z->'owner_person_id')),'[]') INTO coverage
+  'forId',z->'baseline_owner_person_id','owner',z->'owner_person_id',
+  'recipientSlot',z->'baseline_owner_slot_id','helperSlot',z->'owner_slot_id')),'[]') INTO coverage
   FROM jsonb_array_elements(e->'assignments') z WHERE z#>>'{explanation,kind}'='relief';
  IF EXISTS(SELECT FROM jsonb_array_elements(coverage) z WHERE NOT EXISTS(SELECT FROM jsonb_array_elements(expected) x
-   WHERE x->'date'=z->'date' AND x->'owner'=z->'forId' AND x->'relief'=z->'owner' AND x->>'start'<=z->>'start' AND x->>'end'>=z->>'end'))
+   WHERE x->'date'=z->'date' AND x->'owner'=z->'forId' AND x->'relief'=z->'owner' AND x->>'start'<=z->>'start' AND x->>'end'>=z->>'end'
+    AND (x->>'owner' IS NOT NULL OR x->'capacityId'=z->'recipientSlot')
+    AND (x->>'relief' IS NOT NULL OR x->'covererCapacityId'=z->'helperSlot')))
  THEN RAISE EXCEPTION 'Loan does not match the named recipient and helper';END IF;
  review:=jsonb_build_object('request',jsonb_build_object('effectiveStart',start_day,'binding',jsonb_build_object('publishedThrough',start_day+6)),
    'people',b#>'{body,people}','lunches',expected,'coverage',coverage);

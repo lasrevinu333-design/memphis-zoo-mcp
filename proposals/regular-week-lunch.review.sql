@@ -10,6 +10,7 @@ CREATE FUNCTION custodial_coverall.expected_regular_week_lunch(b jsonb,e jsonb)
 RETURNS jsonb LANGUAGE plpgsql STABLE SET search_path=pg_catalog,public AS $regular$
 DECLARE
  d date:=(e->>'week_start')::date; offset_days int:=d-(b#>>'{request,effectiveStart}')::date;
+ capacity_owner jsonb;capacity_helper jsonb;typed boolean:=e#>>'{adapter,schema}'='custodial.regular-week-dated-adapter.v1';
  people jsonb; relief jsonb; expected jsonb; actual jsonb; item jsonb; service_day date;
  beneficiary jsonb; w jsonb; slot jsonb; helper_slot jsonb; segments jsonb;
  loan_id text; responsibility_id text; helper_ids jsonb; planned boolean;
@@ -29,7 +30,8 @@ BEGIN
  WHERE a#>>'{explanation,kind}'='relief';
  SELECT jsonb_agg(v ORDER BY v) INTO expected FROM (
    SELECT jsonb_build_array((c->>'date')::date+offset_days,c->'weekday',c->'area',c->'start',c->'end',c->'forId',
-    people->(c->>'forId'),c->'owner',people->(c->>'owner'),'assigned') v FROM jsonb_array_elements(b->'coverage') c WHERE c->>'kind'='relief') q;
+    CASE WHEN typed AND c->>'forId' IS NULL THEN c->'recipientSlot' ELSE people->(c->>'forId') END,c->'owner',
+    CASE WHEN typed AND c->>'owner' IS NULL THEN c->'helperSlot' ELSE people->(c->>'owner') END,'assigned') v FROM jsonb_array_elements(b->'coverage') c WHERE c->>'kind'='relief') q;
  SELECT jsonb_agg(v ORDER BY v) INTO actual FROM (
    SELECT jsonb_build_array(a->'service_date',a->'day_of_week',a#>'{work_snapshot,locationCodeSnapshot}',a#>'{work_snapshot,window,start}',
     a#>'{work_snapshot,window,end}',a->'baseline_owner_person_id',a->'baseline_owner_slot_id',
@@ -38,6 +40,22 @@ BEGIN
 
  FOR item IN SELECT value FROM jsonb_array_elements(b->'lunches') LOOP
   service_day:=(item->>'date')::date+offset_days; slot:=people->(item->>'owner'); helper_slot:=people->(item->>'relief');
+  capacity_owner:='{}';capacity_helper:='{}';
+  IF item?'capacityId' OR item?'covererCapacityId' THEN
+   IF typed IS NOT TRUE OR item?'capacityId' AND item?'covererCapacityId'
+    OR NOT EXISTS(SELECT FROM jsonb_array_elements(e#>'{authority,projectionAvailability}') c
+     WHERE c->>'serviceDate'=service_day::text AND c->>'ownerKind'='CONTRACTOR_CAPACITY' AND c->>'status'='working'
+      AND c->'incumbentPersonId'='null' AND c->'capacityId'=coalesce(item->'capacityId',item->'covererCapacityId')
+      AND c->'slotId'=c->'capacityId')
+   THEN RAISE EXCEPTION 'A loan needs one confirmed nonemployee identity';END IF;
+   IF item?'capacityId' THEN
+    IF item->'owner' IS DISTINCT FROM 'null'::jsonb THEN RAISE EXCEPTION 'Ambiguous lunch recipient';END IF;
+    slot:=item->'capacityId';capacity_owner:=jsonb_build_object('normal_owner_capacity_id',slot);
+   ELSE
+    IF item->'relief' IS DISTINCT FROM 'null'::jsonb THEN RAISE EXCEPTION 'Ambiguous relief worker';END IF;
+    helper_slot:=item->'covererCapacityId';capacity_helper:=jsonb_build_object('coverer_capacity_id',helper_slot);
+   END IF;
+  END IF;
   w:=jsonb_build_object('start',item->'start','end',item->'end');
   IF slot IS NULL OR service_day NOT BETWEEN d AND d+6 OR (item->>'end')::time-(item->>'start')::time IS DISTINCT FROM interval '1 hour'
    OR (SELECT count(*) FROM jsonb_array_elements(e#>'{authority,projectionAvailability}') v
@@ -45,32 +63,35 @@ BEGIN
      AND v->>'status'='working' AND v->'lunch'=w)<>1
   THEN RAISE EXCEPTION 'Regular lunch outside its published employee shift'; END IF;
   beneficiary:=jsonb_build_object('normalOwnerSlotId',slot,'normalOwnerPersonId',item->'owner');
+  IF item?'capacityId' THEN beneficiary:=beneficiary||jsonb_build_object('normalOwnerCapacityId',slot);END IF;
   loan_id:=public.static_weekly_digest_jsonb(beneficiary||jsonb_build_object('window',w,'serviceDate',service_day));
   SELECT coalesce(jsonb_agg(jsonb_build_object('planWorkId',a->'plan_work_id','workId',a->'work_id',
     'serviceMode',a#>'{work_snapshot,serviceMode}','window',a#>'{work_snapshot,window}',
     'includedLocations',a#>'{work_snapshot,includedLocations}') ORDER BY a#>>'{work_snapshot,window,start}',n),'[]') INTO segments
     FROM jsonb_array_elements(relief) WITH ORDINALITY z(a,n)
-    WHERE a->>'service_date'=service_day::text AND a->'baseline_owner_person_id'=item->'owner';
+    WHERE a->>'service_date'=service_day::text AND a->'baseline_owner_person_id'=item->'owner' AND a->'baseline_owner_slot_id'=slot;
   planned:=jsonb_array_length(segments)>0; helper_ids:='[]';duties_raw:='[]';ranges_raw:='[]';
-  normalized:=jsonb_build_object('loan_id',loan_id,'service_date',service_day,'day_of_week',item->'weekday',
+  normalized:=capacity_owner||jsonb_build_object('loan_id',loan_id,'service_date',service_day,'day_of_week',item->'weekday',
    'normal_owner_slot_id',slot,'normal_owner_person_id',item->'owner','coverage_start',item->'start','coverage_end',item->'end');
   IF planned THEN
    IF helper_slot IS NULL OR helper_slot=slot OR EXISTS (
-    SELECT FROM jsonb_array_elements(relief) a WHERE a->>'service_date'=service_day::text AND a->'baseline_owner_person_id'=item->'owner'
+    SELECT FROM jsonb_array_elements(relief) a WHERE a->>'service_date'=service_day::text AND a->'baseline_owner_person_id'=item->'owner' AND a->'baseline_owner_slot_id'=slot
       AND (a->'owner_slot_id' IS DISTINCT FROM helper_slot OR a->'owner_person_id' IS DISTINCT FROM item->'relief'
        OR a#>>'{work_snapshot,window,start}'<item->>'start' OR a#>>'{work_snapshot,window,end}'>item->>'end'))
    THEN RAISE EXCEPTION 'Unapproved regular lunch helper or interval'; END IF;
    helper_ids:=jsonb_build_array(helper_slot);
    responsibility_id:=public.static_weekly_digest_jsonb(jsonb_build_object('loanId',loan_id,'covererSlotId',helper_slot,'segments',segments));
-   duties_raw:=jsonb_build_array(beneficiary||jsonb_build_object('responsibilityId',responsibility_id,
+   duties_raw:=jsonb_build_array(beneficiary||
+     CASE WHEN item?'covererCapacityId' THEN jsonb_build_object('covererCapacityId',helper_slot) ELSE '{}'::jsonb END||
+     jsonb_build_object('responsibilityId',responsibility_id,
      'covererSlotId',helper_slot,'covererPersonId',item->'relief','coveragePurpose','lunch_coverage',
      'checkDeadlinePolicy','inherit_existing_90_minute_deadline','createsDeepClean',false,'segments',segments));
-   duties:=duties||jsonb_build_object('responsibility_id',responsibility_id,'coverer_slot_id',helper_slot,
+   duties:=duties||(capacity_owner||capacity_helper||jsonb_build_object('responsibility_id',responsibility_id,'coverer_slot_id',helper_slot,
      'coverer_person_id',item->'relief','coverage_purpose','lunch_coverage',
      'check_deadline_policy','inherit_existing_90_minute_deadline','creates_deep_clean',false,
      'proximity_evidence','[]'::jsonb,'segments',segments,'loan_id',loan_id,'service_date',service_day,
      'day_of_week',item->'weekday','normal_owner_slot_id',slot,'normal_owner_person_id',item->'owner',
-     'coverage_start',item->'start','coverage_end',item->'end');
+     'coverage_start',item->'start','coverage_end',item->'end'));
    -- Union touching and overlapping duties. Do not bridge an uncovered gap.
    FOR t IN
     SELECT jsonb_build_object('startTime',to_char(lower(period),'HH24:MI'),'endTime',to_char(upper(period),'HH24:MI'))

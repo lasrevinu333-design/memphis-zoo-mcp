@@ -63,7 +63,7 @@ BEGIN
     WHERE x.publication_id=p.publication_id AND f.frame_start=p.week_start
      AND coalesce(f.continuation_xid,x.owner_xid)=pg_current_xact_id()
      AND coalesce(f.continuation_manager_id,x.manager_id)=p_manager$new$),
- (3,'custodial_coverall.expected_regular_week_lunch(jsonb,jsonb)','5917ef3a72ce8f79c2abdcd653f49967e20ccd3c5fa846805daf8bba61cf298b','dec9f1d747ba70d48a987e713ee3eb0efeabd5b4096fc62f0e27ccd22bed0d7a',$old$OR d+6>(b#>>'{request,binding,publishedThrough}')::date$old$,$new$OR (d+6>(b#>>'{request,binding,publishedThrough}')::date AND NOT EXISTS(
+ (3,'custodial_coverall.expected_regular_week_lunch(jsonb,jsonb)','bb30525e88f0f2314e49228efb4c3a44a0d22263877af25c9ac6a88757e0591e','3044301deff4e95334d448602bce6e96917b59740d4a3002b033addfcac7b32f',$old$OR d+6>(b#>>'{request,binding,publishedThrough}')::date$old$,$new$OR (d+6>(b#>>'{request,binding,publishedThrough}')::date AND NOT EXISTS(
     SELECT FROM custodial_coverall.regular_week_native_frames f JOIN custodial_coverall.regular_week_native_admissions n USING(publication_id)
     WHERE f.frame_start=d AND f.continuation_key IS NOT NULL AND n.body=b
      AND n.publication_id::text=e#>>'{authority,compilerInput,version,publicationId}'

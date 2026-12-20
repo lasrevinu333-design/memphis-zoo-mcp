@@ -52,7 +52,8 @@ async function attempt(mode){
  let staged=null,seen=null,reads=0,witness=0,catalog,requested;
  const integrated=pipe&&mode==='valid';
  const manager={manager_id:managerId,manager_display_name:'Synthetic Manager A',auth_mode:'trusted_device',
-  trusted_device:true,read_only:false,access_level:'full_access'};
+  trusted_device:true,read_only:false,access_level:'full_access',
+  ...(payload.coverAll?{credential_id:'10000000-0000-4000-8000-000000001200',device_id:'fixture-200'}:{})};
  const byDate=date=>weeks.find(w=>w.frameStart===date);
  const client={async query(sql,args=[]){
   let result;
@@ -67,7 +68,14 @@ async function attempt(mode){
    assert.deepEqual(args,[c.operationId,managerId]);
    result=await databaseCall('cancel',args);
   }
-  else if(sql.includes('static_weekly_read_coverall_choice_summary'))result=null;
+  else if(sql.includes('static_weekly_read_coverall_choice_summary')){
+   result=integrated&&payload.coverAll?await databaseCall('choice',args):null;
+   if(payload.coverAll)assert.deepEqual(result,payload.coverAll);
+  }else if(sql.includes('static_weekly_coverall_bind_actor')){
+   assert.ok(integrated&&payload.coverAll);
+   assert.equal(c.semanticBody.commandKind,'cancel_absence');
+   result=await databaseCall('bind',args);
+  }
   else if(sql.includes('static_weekly_staffing_period_frames'))result=payload.period??{schema:'custodial.staffing-source-period-frames.v1',originalCommand:c,frames};
   else if(sql.includes('static_weekly_v11_read_current_refresh_targets'))result=targets??[{serviceDate:first.frameStart,employeeId:priorOnly}];
   else if(sql.includes('static_weekly_v3_read_manager_snapshot')){
@@ -171,7 +179,8 @@ async function attempt(mode){
     const {replayed,...original}=saved;
     assert.deepEqual(current.accepted_receipt,original);
     assert.equal(Object.keys(saved.projections).length,weeks.length);
-    assert.equal(saved.device_intent_count,single?1:0);
+    assert.ok([0,1].includes(payload.expectedDeviceIntents));
+    assert.equal(saved.device_intent_count,payload.expectedDeviceIntents);
     assert.equal(saved.missing_device_targets.length,refresh.length-saved.device_intent_count);
     for(const pair of pairs){
      const proof=saved.projections[pair.envelope.week_start];
