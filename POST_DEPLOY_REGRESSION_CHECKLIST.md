@@ -1,9 +1,10 @@
-# Post Deploy Regression Checklist
+# Service verification
 
-- Public protected write routes reject missing/bogus auth before validation.
+Use the approved release candidate and its matching database and clients. These checks do not authorize writes or release a hold.
 
-## Moxie status
-
-- Moxie source exists under `src/routes/moxie.js`, but it is intentionally not mounted in the current running server.
-- `/moxie/health` returning `404` is expected unless Moxie is explicitly mounted in `src/index.js`.
-- If Moxie is mounted later, all write/admin/private routes must remain protected by Moxie's password/session middleware and should be re-smoked locally and on Render.
+- [ ] Match the served `/version` and `/release-manifest` to the approved source. Confirm database migration identities, service dependencies and Scheduler publication before relying on client results.
+- [ ] With a named manager session, confirm `/dashboard-api/canary` reports valid restroom, exhibit and summary results. Check `/dashboard-api/operations` for the expected visibility and freshness of each feed.
+- [ ] Check `/schedule-api/health`. Compare the same dated publication across manager, employee and viewer surfaces where applicable. Check assignments, active absences, relief, lunch times, exceptions, uncovered intervals and revision.
+- [ ] In isolated tests, protected writes must reject unauthenticated calls before validating business data. Check manager read-only access and employee isolation. Verify a lost response resolves to the original outcome without a repeat write.
+- [ ] Verify that the current user sees only authorized messages, events and locations. Missing or stale data must be explicit. Check original notifications for duplication after reconnect.
+- [ ] Stop rollout on any discrepancy. Preserve evidence and queued work. Use the approved recovery procedure for the affected revision. Reopen the dated result and verify the affected workflow again.

@@ -83,9 +83,26 @@ const managerRouteBlock = scheduleApi.slice(
 );
 assert.match(managerRouteBlock, /loadCanonicalScheduleSegments/g,
   "manager and enrolled-phone schedule routes must use canonical segments");
-assert.match(managerRouteBlock, /loadCanonicalRoster/g,
-  "manager schedule routes must use the static-weekly-aware roster");
-assert.doesNotMatch(managerRouteBlock, /sch_get_daily_schedule_with_purpose|daily_work_roster/i,
+const managerDay = scheduleApi.slice(scheduleApi.indexOf("async function loadCanonicalScheduleDay("),
+  scheduleApi.indexOf("function validEmployeeShift("));
+const snapshot = scheduleApi.slice(scheduleApi.indexOf("async function loadScheduleAuthorityState("),
+  scheduleApi.indexOf("async function assertScheduleReadyForRead("));
+for (const [start, end] of [["today", "day"], ["day", "my-day"]]) {
+  const route = managerRouteBlock.slice(managerRouteBlock.indexOf(`router.get("/${start}"`),
+    managerRouteBlock.indexOf(`router.get("/${end}"`));
+  assert.match(route, /await loadCanonicalScheduleDay\(serviceDate\)/, start + " must read the canonical day");
+}
+assert.match(managerDay, /loadScheduleAuthorityState\(serviceDate, \{ includeDay: true \}\)/);
+assert.match(managerDay, /assertScheduleReadyForRead\(serviceDate, authority\)/);
+assert.match(managerDay, /day_roster: roster, day_segments: segments/);
+assert.match(managerDay, /row\.publication_id === readiness\.publication_id && row\.projection_id === readiness\.projection_id/);
+assert.match(managerDay, /roster\.some\([\s\S]*segments\.some\([\s\S]*schedule_authority_invalid/);
+const dayQuery = snapshot.match(/if \(includeDay\)[\s\S]*?runReadOnlySql\(`([^`]*)`\)/)?.[1];
+assert.ok(dayQuery, "the manager day must read one database snapshot");
+for (const reader of ["read_roster", "read_schedule_segments", "schedule_authority_state"]) {
+  assert.ok(dayQuery.includes("public.static_weekly_v6_" + reader + "(${day})"), "missing canonical " + reader);
+}
+assert.doesNotMatch([managerRouteBlock,managerDay,snapshot].join("\n"), /sch_get_daily_schedule_with_purpose|daily_work_roster/i,
   "normal governed manager/phone routes must not query legacy schedule tables");
 assert.match(scheduleApi, /schedule_authority_unavailable[\s\S]*authority_adapter_missing/i,
   "a source/migration mismatch must fail closed with explicit readiness");

@@ -1,6 +1,6 @@
 # Memphis Messenger Regression Fixtures
 
-Use these after each deploy to catch routing, context, and wording regressions.
+Use approved test data and an authorized test thread. Replace bracketed values with actual fixture values. Compare replies against the publication and absence records for that date. Check follow-up questions in the same conversation.
 
 ## Daily staffing context
 
@@ -22,10 +22,10 @@ Use these after each deploy to catch routing, context, and wording regressions.
 
 5. `Who has Teton today?`
    - Intent: `area_schedule` or `current_owner`
-   - Must name assigned owner without fake per-location station times.
+   - Name the actual assigned owner when covered. For an uncovered interval give the area and exact local times. Keep unavailable data explicit.
 
 6. `Who has East End Restrooms?`
-   - Must return owner/assigned employee.
+   - Identify the actual assigned employee or the applicable coverage gap.
    - Must not rebalance static ownership in the answer.
 
 7. `What about North West Passage?`
@@ -33,7 +33,7 @@ Use these after each deploy to catch routing, context, and wording regressions.
 
 ## Employee schedule/status
 
-8. `Where is Tammy assigned today?`
+8. `Where is [employee] assigned today?`
    - Intent: `employee_work_status` or `employee_schedule`
    - Must say assigned areas for the shift, not timed station duty.
 
@@ -45,15 +45,15 @@ Use these after each deploy to catch routing, context, and wording regressions.
 
 ## PTO and absences
 
-11. `Who is PTO on 2026-05-20?`
+11. `Who is PTO on [service date]?`
     - Intent: `absence_coverage`
     - Must read all absence sources and dedupe employees.
     - Sources should include `daily_absence_overrides`, `employee_planned_time_off`, `employee_pto`.
 
-12. `Is Sherita out today?`
-    - Must resolve Sherita and answer based on active PTO/absence rows.
+12. `Is [employee with approved leave] out today?`
+    - Must resolve [employee with approved leave] and answer based on active PTO/absence rows.
 
-13. `Who is covering her?`
+13. `Who is covering them?`
     - Must use prior employee context when available.
 
 ## Coverage and open segments
@@ -80,25 +80,6 @@ Use these after each deploy to catch routing, context, and wording regressions.
     - Intent: `dashboard` or `attendance`
     - Sources should include `current_attendance_state`.
 
-## Diagnostics endpoint
+## Routing diagnostics
 
-POST `/messaging-api/memphis/diagnose` with:
-
-```json
-{
-  "user_id": "<user_uuid>",
-  "device_id": "<device_id>",
-  "body": "What about Wednesday?"
-}
-```
-
-Expected payload fields:
-
-- `original_message`
-- `rewritten_message`
-- `route.intent`
-- `route.confidence`
-- `service_date`
-- `thread_context`
-- `recent_messages`
-- `likely_tool`
+For a single prompt, a named manager can send `{"body":"Who works Thursday?"}` to `POST /messaging-api/memphis/diagnose`. Check the returned intent and service date in the data for that request. The endpoint takes the message text. To verify identity, thread history and context across turns, exercise the actual conversation separately.

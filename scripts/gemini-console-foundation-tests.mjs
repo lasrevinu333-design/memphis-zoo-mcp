@@ -336,6 +336,9 @@ assert.match(router,/textSearch\("body"/);
 assert.doesNotMatch(router,/node:child_process|from ["']child_process|execFile\(|spawn\(|process\.chdir/);
 assert.doesNotMatch(router,/console\.(log|error|warn)/);
 assert.match(messaging,/retiredGeminiAdminRoute/);
+// No provider call, audit query or thread creation handler may follow a retirement response.
+assert.doesNotMatch(messaging, /runGeminiAdminAudit|summarizeAdminAudit|messaging_admin_runtime|read_only_admin_audit/);
+assert.equal((messaging.match(/retiredGeminiAdminRoute\);/g) || []).length, 4);
 assert.match(sharedAuth,/legacy Gemini password session is retired/);
 assert.doesNotMatch(`${router}\n${index}\n${messaging}`,/from ["']\.\/auth\/gemini-admin-auth\.js["']/);
 

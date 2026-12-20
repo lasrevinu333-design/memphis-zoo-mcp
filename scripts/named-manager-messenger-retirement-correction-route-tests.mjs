@@ -5,6 +5,9 @@ import { createServer } from "node:http";
 import express from "express";
 import { createMessagingRouter } from "../src/messaging-api.js";
 
+const DEVICE_PK = "00000000-0000-4000-8000-00000000e113";
+const EMPLOYEE_ID = "00000000-0000-4000-8000-00000000e119";
+const CREDENTIAL_ID = "00000000-0000-4000-8000-00000000e118";
 const DEVICE_USER = "00000000-0000-4000-8000-00000000e112";
 const MANAGER_ID = "00000000-0000-4000-8000-00000000e501";
 const GENERATED_MANAGER_PRINCIPAL = "00000000-0000-4000-8000-00000000e503";
@@ -24,7 +27,7 @@ function retiredOrInactiveError() {
 async function runReadOnlySql(sql) {
   const query = String(sql || "");
   if (/from public\.device_aliases/i.test(query) && /from public\.devices/i.test(query)) {
-    return [{ canonical_device_id: "NMMS-ROUTE-DEVICE", device_id: "NMMS-ROUTE-DEVICE", device_active: true, assigned_employee_id: "employee-fixture", employee_active: true }];
+    return [{ canonical_device_id: "NMMS-ROUTE-DEVICE", device_id: "NMMS-ROUTE-DEVICE", device_active: true, assigned_employee_id: EMPLOYEE_ID, employee_active: true }];
   }
   if (/msg_get_user_by_device\('NMMS-ROUTE-DEVICE'\)/i.test(query)) {
     return [{ msg_user_id: DEVICE_USER, role: "employee", display_name: "Route Fixture Employee" }];
@@ -68,7 +71,16 @@ function boundary(req, _res, next) {
   if (String(req.header("authorization") || "") === "Bearer manager") {
     req.memphisAuth = { manager_id: MANAGER_ID, manager_display_name: "Same Name Collision", device_id: "manager-route-device", roles: ["OPS_MANAGER"], read_only: false };
   } else {
-    req.memphisDevice = { canonical_device_id: "NMMS-ROUTE-DEVICE", device_id: "NMMS-ROUTE-DEVICE" };
+    const device = { canonical_device_id: "NMMS-ROUTE-DEVICE", device_id: "NMMS-ROUTE-DEVICE",
+      canonical_device_pk: DEVICE_PK, assigned_employee_id: EMPLOYEE_ID, assignment_epoch: "1",
+      employee_active: true, device_active: true };
+    req.memphisDevice = device;
+    if (req.header("x-fixture-admission") !== "incomplete") {
+      const credential = { credential_id: CREDENTIAL_ID, device_id: DEVICE_PK, token_hash: "a".repeat(64),
+        confirmed_at: "2026-01-01T00:00:00Z", revoked_at: null, expires_at: "2099-01-01T00:00:00Z" };
+      req.memphisDeviceCredential = credential;
+      req.memphisDeviceAuth = { ok: true, credentialed: true, device, credential };
+    }
   }
   next();
 }
@@ -129,11 +141,16 @@ try {
   assert.equal(calls.some((call) => call.fn === "ack_device_notification" || call.fn === "msg_acknowledge_message"), false,
     "route must not commit native acknowledgement before linked-message rejection");
 
+  const incomplete = await post(`/thread/${INACTIVE_THREAD}/delete`, {
+    device_id: "NMMS-ROUTE-DEVICE",
+    operation_id: "00000000-0000-4000-8000-00000000e116",
+  }, { "x-fixture-admission": "incomplete" });
+  assert.equal(incomplete.status, 401, "an incomplete enrollment must fail before a deletion");
   const inactiveDelete = await post(`/thread/${INACTIVE_THREAD}/delete`, {
     device_id: "NMMS-ROUTE-DEVICE",
     operation_id: "00000000-0000-4000-8000-00000000e116",
   });
-  assert.equal(inactiveDelete.status, 409);
+  assert.equal(inactiveDelete.status, 409, JSON.stringify(inactiveDelete.body));
   const inactiveTombstone = await post(`/thread/${INACTIVE_THREAD}/admin-tombstone`, {
     operation_id: "00000000-0000-4000-8000-00000000e117",
   }, { Authorization: "Bearer manager" });
