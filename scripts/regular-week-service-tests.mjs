@@ -111,6 +111,50 @@ try{
    b=>b.people.pop(),b=>b.plan.days[0].shifts[0].id=id(900),b=>b.sourceDigest='a'.repeat(64),b=>b.plan.days[0].shifts.pop(),b=>b.published=true]){
   const bad=structuredClone(draft);change(bad);await assert.rejects(verify(bad));
  }
+ // A count of people, assignments or gaps cannot establish a whole week.
+ assert.deepEqual(reply.areaMinutes,{total:100020,assigned:99660,uncovered:360});
+ const cleared=body(seed),emptyDay=cleared.plan.days[3];
+ emptyDay.shifts=[];
+ for(const rows of Object.values(emptyDay.areas))for(const row of rows)row.owner=null;
+ const uncovered=await verify(cleared);
+ const minutes=t=>Number(t.slice(0,2))*60+Number(t.slice(3));
+ const lost=Object.values(seed.plan.days[3].areas).reduce((n,rows)=>
+  n+minutes(seed.windows[3].end)-minutes(rows[0].start),0);
+ assert.equal(uncovered.counts[3],0);assert.equal(uncovered.gaps.length,23);
+ assert.deepEqual(uncovered.areaMinutes,{total:100020,assigned:100020-lost,uncovered:lost});
+ const split=body(seed),sections=split.plan.days[0].areas.TETON;
+ sections.splice(1,0,{start:'06:00',owner:null},{start:'06:15',owner:sections[0].owner},
+  {start:'06:25',owner:null},{start:'06:45',owner:sections[0].owner});
+ const divided=await verify(split);
+ assert.deepEqual(divided.gaps.map(g=>[g.date,g.area,g.start,g.end]),[
+  ['2027-01-11','TETON','06:00','06:15'],['2027-01-11','TETON','06:25','06:45']]);
+ assert.deepEqual(divided.areaMinutes,{total:100020,assigned:99985,uncovered:35});
+ console.log('PASS 100020 area-minutes, six lunch gaps, 23 unstaffed areas and split gaps with retained coverage');
+ // The date is a Tuesday. Monday is the last day under review, normally
+ // off for this employee. The first inactive date is exclusive.
+ const extra=body(seed),addId=peopleByName('Kathy');
+ const assigned=extra.plan.days[0].shifts;
+ assert.ok(!assigned.some(s=>s.id===addId));
+ assigned.push({id:addId,start:'07:00',end:'16:00',lunch:'11:00',relief:null});
+ for(const area of ['WEST_ADMIN','EAST_ADMIN'])extra.plan.days[0].areas[area][0].owner=addId;
+ assert.equal((await verify(extra)).counts[0],7);
+ const position=seed.people.find(p=>p.id===addId).position;
+ const onFile=()=>roster.employees.find(e=>e.employeeId===addId);
+ const leaves=()=>at(position).incumbencies[0];
+ leaves().effectiveEnd='2027-01-11';
+ const closed=body((await request()).data);
+ closed.plan=extra.plan;
+ await assert.rejects(verify(closed),{code:'regular_week_basis_changed'},'An added shift cannot outlast the appointment');
+ reset();
+ leaves().effectiveEnd='2027-01-12';
+ const finalDay=body((await request()).data);finalDay.plan=extra.plan;
+ assert.equal((await verify(finalDay)).counts[0],7);
+ reset();
+ for(const alter of [()=>onFile().active=false,()=>onFile().displayName='Different person',
+   ()=>roster.employees.push({...onFile()}),()=>roster.employees.splice(roster.employees.indexOf(onFile()),1)]){
+  alter();await assert.rejects(verify(extra),{code:'regular_week_basis_changed'});reset();
+ }
+ console.log('PASS added shift on employment boundary, prior day, inactive, renamed, duplicate and absent staff records');
  for(const n of [0,1]){
   eligible.push({hireId:id(800+n),employeeId:id(810+n),slotId:ordinary[n],displayName:'New employee '+n,effectiveStart:date});
   const res=await request();assert.equal(res.status,200);assert.equal(res.data.people.length,8+n);
