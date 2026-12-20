@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 
-const DATA_SHA256='fd0b4a2ee4b6dfdf5287b774999abdebf269ba4527fc3802c7c425679cb2c192';
+const DATA_SHA256='09ccb93cb19ee01bb51786355ebfef71180fb70e6a5bbacf2e93551a9ea7dc41';
 const UUID=/^[a-f0-9]{8}-[a-f0-9]{4}-[1-5][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
 const SUBJECTS=Object.freeze([
  Object.freeze({employeeId:'1318b295-fd70-4e78-8828-62c29302f96f',slotId:'5d2d2a0e-230f-5b03-9867-2e4c2826871f',employeeName:'Xavier Green'}),
@@ -33,10 +33,19 @@ function fact(value){
  return value;
 }
 export function readOwnerConfirmedEmploymentAdmissionData(){
- const bytes=readFileSync(new URL('../release/worker1-employment-admission-20261030/OWNER_APPROVED_EIGHT_ACTIVE_20261031.json',import.meta.url));
+ const bytes=readFileSync(new URL('../config/schedules/accepted-seven-20261115/employment-facts.json',import.meta.url));
  assert.equal(createHash('sha256').update(bytes).digest('hex'),DATA_SHA256,'Dated owner facts changed');
  const data=JSON.parse(bytes);assert.equal(data.schema,'custodial.owner-confirmed-employment-facts.v1');
- assert.equal(data.admitted,false);assert.equal(data.normalSchedulesMayChange,false);return data;
+ // Only the two dated employment facts belong here. The accepted
+ // weekly publication supplies the roster independently.
+ assert.equal(data.admitted,false);assert.equal(data.normalSchedulesMayChange,false);
+ assert.equal(data.scheduleAvailabilityOnly,true);assert.equal(data.actualHireDatesUnchanged,true);
+ assert.equal(data.productionWritten,false);assert.equal(data.employees.length,SUBJECTS.length);
+ for(const [i,s] of SUBJECTS.entries()){
+  const row=data.employees[i];
+  assert.equal(row.employeeId,s.employeeId);assert.equal(row.slotId,s.slotId);assert.equal(row.employeeName,s.employeeName);
+ }
+ return data;
 }
 // explicitFact is a new proposed owner instruction, never an accepted capability.
 // Only the private RPC, with a current authenticated owner credential, can admit it.

@@ -45,6 +45,24 @@ try{
  assert.throws(()=>load(moved));
  const blank=structuredClone(input);
  blank.version.assignments[0].ownerSlotId=blank.version.vacantSlotIds[0];assert.throws(()=>load(blank));
+ const admission=await import(pathToFileURL(join(temp,'src/approved-manual-employment-admission.js')));
+ const records=admission.readOwnerConfirmedEmploymentAdmissionData();
+ assert.equal(records.employees.length,2);assert.equal(Object.hasOwn(records,'launchRoster'),false);
+ for(const [i,row] of records.employees.entries()){
+  const employee=current.referenceBindings.people.find(p=>p.employeeId===row.employeeId);
+  assert.equal(employee.slotId,row.slotId);
+  const request=admission.prepareApprovedManualEmploymentAdmission({employeeId:row.employeeId,
+   requestId:'18000000-0000-4000-8000-00000000001'+i,managerId:'18000000-0000-4000-8000-000000000020',
+   expectedAuthorityRevision:42,expectedEmploymentRevision:0});
+  assert.equal(request.status,'PREPARED_NOT_ADMITTED');
+  assert.equal(request.command.fact.ownerEvidenceSha256,records.source.sha256);
+  assert.equal(request.command.fact.firstServiceDate,null);
+  assert.deepEqual(request.command.fact.approvedLunch,row.approvedLunch);
+ }
+ const employment=join(temp,'config/schedules/accepted-seven-20261115/employment-facts.json');
+ writeFileSync(employment,'{}');
+ assert.throws(()=>admission.readOwnerConfirmedEmploymentAdmissionData(),/Dated owner facts changed/);
+ console.log('PASS two approved employee records without an archived roster and altered evidence rejected');
  const facts=join(temp,'config/schedules/accepted-seven-20261115/runtime-facts.json');
  writeFileSync(facts,'{}');
  assert.throws(()=>load(input));

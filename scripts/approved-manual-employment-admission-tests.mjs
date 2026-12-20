@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {readCurrentWeekSource} from '../src/accepted-seven-manual-week.js';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {readOwnerConfirmedEmploymentAdmissionData,prepareApprovedManualEmploymentAdmission,
@@ -20,14 +21,32 @@ const evaluate=(day='2026-11-01',read=acceptedRead(day))=>prepareApprovedManualE
 const row=(v,id)=>v.employees.find(p=>p.employeeId===id);
 const build=changes=>prepareApprovedManualEmploymentAdmission({employeeId:jada.employeeId,managerId,requestId:requestIds[1],
  expectedAuthorityRevision:42,expectedEmploymentRevision:0,...changes});
-check('Current launch uses all eight active schedule identities without fabricated hire dates',()=>{
- assert.equal(launchData.launchRoster.length,8);assert.equal(new Set(launchData.launchRoster.map(p=>p.employeeId)).size,8);
- assert.ok(launchData.launchRoster.every(p=>p.activeForApprovedSchedule===true));assert.equal(launchData.actualHireDatesUnchanged,true);
+check('The two retained facts match the signed-off employment evidence',()=>{
+ const evidence=readFileSync(new URL('../release/worker1-employment-admission-20261030/OWNER_APPROVED_EIGHT_ACTIVE_20261031.json',import.meta.url));
+ assert.equal(createHash('sha256').update(evidence).digest('hex'),'fd0b4a2ee4b6dfdf5287b774999abdebf269ba4527fc3802c7c425679cb2c192');
+ const archived=JSON.parse(evidence);
+ assert.equal(archived.launchRoster.length,8);assert.equal(new Set(archived.launchRoster.map(p=>p.employeeId)).size,8);
+ assert.ok(archived.launchRoster.every(p=>p.activeForApprovedSchedule===true));
+ assert.deepEqual(launchData.employees,archived.employees);
+ assert.equal(launchData.source.sha256,archived.source.sha256);
+ assert.equal(launchData.recordedServiceDate,archived.recordedServiceDate);
+ assert.equal(Object.hasOwn(launchData,'launchRoster'),false);
+ assert.equal(Object.hasOwn(launchData.source,'path'),false);
+});
+check('Current week uses seven approved identities without fabricated hire dates',()=>{
+ const people=readCurrentWeekSource().week.referenceBindings.people;
+ const employeeIds=people.map(p=>p.employeeId);
+ assert.equal(people.length,7);assert.equal(new Set(employeeIds).size,7);
+ assert.equal(launchData.actualHireDatesUnchanged,true);
+ for(const row of launchData.employees){
+  const match=people.find(p=>p.employeeId===row.employeeId);
+  assert.equal(match.approvedName,row.employeeName);assert.equal(match.slotId,row.slotId);
+ }
  const commands=launchData.employees.map((p,i)=>prepareApprovedManualEmploymentAdmission({employeeId:p.employeeId,managerId,requestId:requestIds[i],expectedAuthorityRevision:42,expectedEmploymentRevision:0}).command);
- for(const day of ['2026-10-30','2026-10-31','2026-11-01','2026-11-03','2026-11-30']){
+ for(const day of ['2026-10-30','2026-10-31','2026-11-01','2026-11-03','2026-11-30','2026-12-19','2027-01-01']){
   const read={schema:'custodial.employment-admission-read.v1',serviceDate:day,authorityRevision:42,employees:commands.map(command=>({employeeId:command.employeeId,employmentRevision:1,acceptedByManagerId:managerId,command:copy(command)}))};
   const v=evaluate(day,read);assert.ok(v.employees.every(p=>p.actualCoverageEligible&&p.actualLunchReliefEligible&&!p.preStart&&p.firstServiceDate===null&&p.unavailabilityClassification===null));
-  assertApprovedManualEmploymentParticipants({availability:v,assignmentEmployeeIds:launchData.launchRoster.map(p=>p.employeeId),lunchCovererEmployeeIds:launchData.launchRoster.map(p=>p.employeeId)});
+  assertApprovedManualEmploymentParticipants({availability:v,assignmentEmployeeIds:employeeIds,lunchCovererEmployeeIds:employeeIds});
  }
  const bad=copy(commands[1].fact);bad.firstServiceDate='2026-11-01';assert.throws(()=>build({explicitFact:bad}),'Schedule-active state cannot smuggle an invented hire date');
 });

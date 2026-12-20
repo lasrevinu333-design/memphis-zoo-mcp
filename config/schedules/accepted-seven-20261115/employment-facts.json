@@ -1,0 +1,37 @@
+{
+  "schema": "custodial.owner-confirmed-employment-facts.v1",
+  "recordedServiceDate": "2026-10-31",
+  "employees": [
+    {
+      "employeeId": "1318b295-fd70-4e78-8828-62c29302f96f",
+      "slotId": "5d2d2a0e-230f-5b03-9867-2e4c2826871f",
+      "employeeName": "Xavier Green",
+      "effectiveFrom": "2026-10-30",
+      "state": "ACTIVE_FOR_APPROVED_SCHEDULE",
+      "firstServiceDate": null,
+      "approvedLunch": {
+        "start": "12:30",
+        "end": "13:30"
+      },
+      "unavailabilityClassification": null
+    },
+    {
+      "employeeId": "d5fecc86-659b-464a-bc99-f0d914385db4",
+      "slotId": "ae56a131-e2fd-5465-8ab8-6e5dbf543204",
+      "employeeName": "Jada Rawlings",
+      "effectiveFrom": "2026-10-30",
+      "state": "ACTIVE_FOR_APPROVED_SCHEDULE",
+      "firstServiceDate": null,
+      "approvedLunch": null,
+      "unavailabilityClassification": null
+    }
+  ],
+  "normalSchedulesMayChange": false,
+  "productionWritten": false,
+  "admitted": false,
+  "scheduleAvailabilityOnly": true,
+  "actualHireDatesUnchanged": true,
+  "source": {
+    "sha256": "e2e578dc508efde0bec1cc9b0cfaeac765a44fe36b71417960c7bae3323fbeb4"
+  }
+}
