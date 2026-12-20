@@ -672,9 +672,8 @@ export function createMessagingRouter({ runReadOnlySql, runRpc, buildHealthPaylo
     return resolveCanonicalDevice({ runReadOnlySql, deviceIdentifier: normalizedDeviceId });
   }
 
-  function buildThreadListSql({ viewerUserId = "", deviceIdentifier = "", managerOverview = false }) {
+  function buildThreadListSql({ viewerUserId = "", managerOverview = false }) {
     const viewer = esc(viewerUserId);
-    const device = esc(deviceIdentifier);
     const visibilityClause = managerOverview
       ? "true"
       : "tp.viewer_is_participant = true";
@@ -775,9 +774,8 @@ export function createMessagingRouter({ runReadOnlySql, runRpc, buildHealthPaylo
     `;
   }
 
-  function buildThreadChangesSql({ viewerUserId = "", deviceIdentifier = "", managerOverview = false, after, afterId, limit = 100 }) {
+  function buildThreadChangesSql({ viewerUserId = "", managerOverview = false, after, afterId, limit = 100 }) {
     const viewer = esc(viewerUserId);
-    const device = esc(deviceIdentifier);
     const cursorTime = esc(after);
     const cursorId = esc(afterId);
     const visibilityClause = managerOverview
@@ -1218,7 +1216,6 @@ export function createMessagingRouter({ runReadOnlySql, runRpc, buildHealthPaylo
       const suppressUnreadForPhone = deviceId && !req.memphisAuth && shouldSuppressPhoneNotificationPayloads(notificationState);
       const sql = buildThreadListSql({
         viewerUserId: viewer.effectiveUserId,
-        deviceIdentifier: canonicalViewerDevice,
         managerOverview: viewer.isManagerOverview,
       });
       const rows = await runReadOnlySql(sql);
@@ -1249,13 +1246,11 @@ export function createMessagingRouter({ runReadOnlySql, runRpc, buildHealthPaylo
       if (!after || Number.isNaN(Date.parse(after))) throw Object.assign(new Error("A valid server thread cursor is required."), { status: 422 });
       if (!isUuid(afterId)) throw Object.assign(new Error("A valid cursor thread id is required."), { status: 422 });
       const viewer = await resolveViewerContext({ userId, deviceId, managerSession: req.memphisAuth || null,request:req });
-      const canonicalViewerDevice = String(viewer.identity?.canonical_device_id || viewer.deviceId || deviceId).trim();
       const owner = longPollOwner(req, viewer);
       let rows = [];
       do {
         rows = await runReadOnlySql(buildThreadChangesSql({
           viewerUserId: viewer.effectiveUserId,
-          deviceIdentifier: canonicalViewerDevice,
           managerOverview: viewer.isManagerOverview,
           after,
           afterId,
