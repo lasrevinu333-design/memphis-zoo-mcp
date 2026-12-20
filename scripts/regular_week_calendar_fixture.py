@@ -89,12 +89,33 @@ BEGIN
   ASSERT cur->>'reason'='UNVERIFIED_LUNCH' AND cur->>'date'=(first_day+1)::text,cur::text;
   RAISE EXCEPTION USING ERRCODE='P0101';
  EXCEPTION WHEN SQLSTATE 'P0101' THEN NULL;END;
- SET ROLE static_weekly_control_plane;
- PERFORM set_config('test.exceptions','[{"serviceDate":"2027-01-20"}]',true);
- cur:=public.static_weekly_approved_calendar();
- ASSERT cur->>'reason'='DATED_STAFFING',cur::text;
- PERFORM set_config('test.exceptions','[]',true);
- RESET ROLE;
+ BEGIN
+  IF to_regclass('public.weekly_schedule_exception_commands') IS NULL THEN
+   PERFORM set_config('test.exceptions',jsonb_build_array(jsonb_build_object('serviceDate',next_day+6))::text,true);
+  ELSE
+   INSERT INTO public.weekly_schedule_exception_commands(authority_revision,exception_type,service_date,
+     base_version_id,publication_id,expected_revision,idempotency_key,actor_manager_id,actor_manager_name_snapshot,
+     reason,payload_json,payload_digest)
+   SELECT authority_revision,'manager_correction',next_day+6,version_id,publication_id,expected_revision,
+     'calendar-block',fixture_id(1),'Synthetic Manager','Calendar must preserve a dated fact','{}',public.static_weekly_digest_jsonb('{}')
+    FROM public.weekly_schedule_publications WHERE publication_id=(expected->>'publicationId')::uuid;
+  END IF;
+  ASSERT public.static_weekly_compiler_exception_set((expected->>'publicationId')::uuid,next_day)<>'[]'::jsonb;
+  SET ROLE static_weekly_control_plane;
+  cur:=public.static_weekly_approved_calendar();
+  ASSERT cur->>'reason'='DATED_STAFFING',cur::text;
+  RAISE EXCEPTION USING ERRCODE='P0101';
+ EXCEPTION WHEN SQLSTATE 'P0101' THEN NULL;END;
+ BEGIN
+  INSERT INTO public.static_weekly_staffing_commands(operation_id,command_kind,employee_id,start_date,end_date,absence_kind,
+    semantic_body,semantic_digest,client_prepare_key,expected_revision,prepared_by_manager_id)
+   VALUES(gen_random_uuid(),'absence',(test_case()#>>'{people,0,id}')::uuid,next_day+6,next_day+7,'pto',
+    '{}',public.static_weekly_digest_jsonb('{}'),gen_random_uuid(),prior_rev,fixture_id(1));
+  SET ROLE static_weekly_control_plane;
+  cur:=public.static_weekly_approved_calendar();
+  ASSERT cur->>'reason'='DATED_STAFFING',cur::text;
+  RAISE EXCEPTION USING ERRCODE='P0101';
+ EXCEPTION WHEN SQLSTATE 'P0101' THEN NULL;END;
  BEGIN
   UPDATE public.employees SET active=false WHERE id=(test_case()#>>'{people,0,id}')::uuid;
   SET ROLE static_weekly_control_plane;

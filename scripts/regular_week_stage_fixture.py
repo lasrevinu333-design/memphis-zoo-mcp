@@ -169,7 +169,10 @@ def verify_stage(image,sql,scheduler):
  # during original issuance and must never be transplanted between runs.
  boundary=sql.index('-- Private synthetic edited week.')
  from regular_week_confirmation_fixture import confirmation_defs,empty_targets
- origin=sql.index('CREATE OR REPLACE FUNCTION fixture_id(i int)')
+ # Move complete test transactions, including the independent initial
+ # publication fixture. Installing the staging definitions closes its own
+ # transaction and must never commit the fixture's throwaway records.
+ origin=sql.index('BEGIN;\nCREATE OR REPLACE FUNCTION fixture_id(i int)')
  check=sql.index('DO $fixture$ BEGIN IF to_regprocedure')
  end=sql.index('END $fixture$;',check)+len('END $fixture$;')
  assert origin<check<end<boundary
@@ -226,8 +229,12 @@ def verify_stage(image,sql,scheduler):
    checks+='\n'+Path('scripts/fixtures/regular-week-one-day.sql').read_text()
    exchange(negative+"\nROLLBACK TO SAVEPOINT original_request;\n"+checks+"\nSELECT 'RESULT:true';\n")
    if drive(scheduler,request,exchange,930,True)!=pairs:raise ValueError('Saved staffing pair changed')
+   called_out=calendar_after_change(exchange)
    returned=exchange(remaining_window(932,True))
    drive(scheduler,returned,exchange,932,True)
+   back=calendar_after_change(exchange)
+   if called_out['frameStart']!=back['frameStart'] or called_out['basisDigest']==back['basisDigest']:
+    raise ValueError('Returning to the standing week lost the dates or reused the absence')
    earlier=exchange(r"""
  SET ROLE static_weekly_control_plane;
  SELECT 'RESULT:'||(public.static_weekly_read_regular_week_continuation(fixture_id(2),
@@ -236,7 +243,11 @@ def verify_stage(image,sql,scheduler):
  RESET ROLE;
  """)
    if earlier['previousPublishedThrough']!=request['weeks'][1]['frameEnd']:raise ValueError('Lost publication horizon')
+   if earlier['frameStart']!=back['frameStart']:raise ValueError('Automatic and manual calendar disagree')
    issue_following_week(exchange,earlier,request['weeks'][1],scheduler)
+   current=calendar_after_change(exchange,True)
+   if current['publishedThrough']!=back['frameEnd']:raise ValueError('Issued week still due')
+   print('PASS calendar followed absence and return without changing future dates and recognized the issued week')
    again=exchange(remaining_window(933,False))
    drive(scheduler,again,exchange,933,True)
    print('PASS two interrupted approvals rolled back and retried without partial work')
@@ -335,3 +346,20 @@ def issue_following_week(exchange,reference,week,scheduler):
  """)!=7:
   raise ValueError('Following week differs after commit')
  print('PASS issued, retried and reopened all seven days following the return')
+
+def calendar_after_change(exchange,issued=False):
+ # At the first day requiring another week, the 14-day range includes
+ # both amended frames. Use a savepoint to restore the original test day.
+ value=exchange("""
+ SAVEPOINT calendar_day;
+ CREATE OR REPLACE FUNCTION public.sch_service_date(p_at timestamptz DEFAULT now())
+ RETURNS date LANGUAGE sql STABLE AS $$SELECT (fixture_continuation()->>'frameStart')::date-6$$;
+ SET ROLE static_weekly_control_plane;
+ SELECT 'RESULT:'||public.static_weekly_approved_calendar()::text;
+ RESET ROLE;
+ ROLLBACK TO SAVEPOINT calendar_day;
+ RELEASE SAVEPOINT calendar_day;
+ """)
+ if value.get('state')!=('CURRENT' if issued else 'DUE'):
+  raise ValueError('Dated calendar mismatch '+str(value.get('reason')))
+ return value
