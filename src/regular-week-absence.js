@@ -74,8 +74,22 @@ export async function prepareRegularAbsenceFrame({packet,source,frameStart,sourc
  appliedExceptions=[],snapshot=null,prior=null,retained=[],deadline=performance.now()+30000}){
  check(uuid(operationId)&&uuid(sourceId)&&/^[0-9a-f]{64}$/.test(basisDigest)&&Number.isFinite(deadline));
  const before=rebuildRegularFrame(packet,source,frameStart),{frameEnd,envelope:base}=before;
- if(prior&&!prior.originalExceptions.length)check(prior.priorProjection.envelopeIdentity===base.database_projection_identity&&
-  prior.priorProjection.lunchDocumentIdentity===before.lunchDocument.document_identity);
+ // A full return restores ordinary duties under its own approved revision.
+ // Bind its receipt and compare the effective work, loans and helpers with
+ // the issued week. Its dated authority and document IDs must stay distinct.
+ if(prior?.acceptedReturn){
+  const r=prior.acceptedReturn,f=r.frame,p=prior.priorProjection;
+  check(!prior.originalExceptions.length&&!p.dayBases.length&&uuid(r.operationId)&&
+   r.operationId!==operationId&&r.revision===p.authorityRevision&&f?.publication_id===source.version.publicationId&&
+   f.projection_id===p.projectionId&&f.projection_identity===p.envelopeIdentity&&
+   f.lunch_document_identity===p.lunchDocumentIdentity&&f.reused===false&&
+   p.envelopeIdentity!==base.database_projection_identity&&p.lunchDocumentIdentity!==before.lunchDocument.document_identity&&
+   r.assignmentsDigest===digest(base.assignments)&&r.loanDigest===digest(before.lunchDocument.loans)&&
+   r.responsibilityDigest===digest(before.lunchDocument.responsibilities));
+ }else if(prior&&!prior.originalExceptions.length){
+  check(prior.priorProjection.envelopeIdentity===base.database_projection_identity&&
+   prior.priorProjection.lunchDocumentIdentity===before.lunchDocument.document_identity);
+ }
  const rules=datedRules(readCurrentWeekSource().week,source);
  check(Array.isArray(changes)&&changes.length<=7&&Array.isArray(appliedExceptions));
  check(Array.isArray(retained)&&retained.length===changes.filter(c=>c.proof).length);

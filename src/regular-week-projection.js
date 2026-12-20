@@ -302,9 +302,13 @@ export function matchesRegularLunchRows(day,expected,date){
 
 // The dated read hydrates current slot occupants. The registered input retains
 // the publication's original service date and is the basis for its identities.
-export async function readRegularFrame(client,call,managerId,registered,frameStart){
+export async function readRegularFrame(client,call,managerId,registered,frameStart,projection,revision){
  const {publication_id:publicationId,source_id:sourceId,version_id:versionId,compiler_input:input}=registered;
- const saved=await call(client,'static_weekly_read_published_regular_week',[managerId,publicationId]);
+ const saved=await call(client,'static_weekly_read_regular_week_frame',[managerId,publicationId,frameStart,projection.projection_id]);
+ const proof=saved?.frame;
+ check(proof?.schema==='custodial.regular-week-frame.v1'&&proof.publicationId===publicationId&&
+  proof.versionId===versionId&&proof.frameStart===frameStart&&proof.projectionId===projection.projection_id&&
+  Number.isSafeInteger(proof.revision)&&proof.revision===revision&&proof.replayDigest===projection.replay_digest);
  const registeredSource=await call(client,'static_weekly_v3_read_authority_source',[sourceId]);
  const source=registeredSource?.compiler_input,r=saved?.receipt;
  check(registeredSource?.source_id===sourceId&&r?.schema==='custodial.regular-week-receipt.v1'&&
@@ -317,7 +321,19 @@ export async function readRegularFrame(client,call,managerId,registered,frameSta
    (!i.effectiveEnd||i.effectiveEnd>a.serviceDate));
   check(matches?.length===1&&matches[0].personId===a.incumbentPersonId&&matches[0].displayName===a.incumbentName);
  }
- return frame;
+ if(proof.adapter===adapter.schema)return frame;
+ // A dated change and a later return can each have different duties, proof
+ // and lunches. Keep comparing all seven reads against the exact receipt.
+ check(proof.adapter==='custodial.regular-week-dated-adapter.v1'&&proof.sourceDigest===digest(source)&&
+  proof.reviewedDigest===r.reviewedDigest&&proof.revision>r.authorityRevision&&
+  proof.assignmentsDigest===digest(projection.assignments)&&Array.isArray(proof.availability)&&
+  Array.isArray(proof.lunchDocument?.loans)&&Array.isArray(proof.lunchDocument?.responsibilities));
+ const {document_identity,...document}=proof.lunchDocument;
+ check(document_identity===digest(document)&&document.base_authority_digest===proof.authorityDigest&&
+  document.base_replay_digest===proof.replayDigest);
+ return {frameStart,frameEnd:frame.frameEnd,lunchDocument:proof.lunchDocument,
+  envelope:{assignments:projection.assignments,replay_digest:proof.replayDigest,
+   authority:{projectionAvailability:proof.availability}}};
 }
 
 export function prepareRegularProjection(packet,parent){

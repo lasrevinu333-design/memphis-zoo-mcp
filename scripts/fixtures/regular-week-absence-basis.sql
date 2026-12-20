@@ -1,4 +1,4 @@
--- Private synthetic case 8. Never point this at an operational cluster.
+-- Private synthetic edited week. Never point this at an operational cluster.
 BEGIN;
 SET LOCAL plpgsql.check_asserts=on;
 CREATE FUNCTION pg_temp.stage_fixture(op uuid,employee uuid,lo date,hi date,target uuid,manager uuid,rev bigint)
@@ -16,12 +16,18 @@ DO $test$
 DECLARE f jsonb:=fixture_continuation();d date:=(f->>'frameStart')::date;
  pub uuid:=(f#>>'{envelope,authority,compilerInput,version,publicationId}')::uuid;
  manager uuid:=fixture_id(1);op uuid:=fixture_id(930);employee uuid:=(test_case()#>>'{people,0,id}')::uuid;
- rev bigint;basis jsonb;frame jsonb;r record;hire uuid;wrong uuid:=fixture_id(2);
+ rev bigint;basis jsonb;frame jsonb;r record;peer uuid;wrong uuid:=fixture_id(2);
 BEGIN
  SELECT current_revision INTO STRICT rev FROM public.static_weekly_schedule_control WHERE singleton;
- SELECT h.employee_id INTO STRICT hire FROM custodial_coverall.regular_hires h;
+ -- Prefer the newest appointment. At seven use a different incumbent.
+ SELECT (p->>'id')::uuid INTO STRICT peer FROM jsonb_array_elements(test_case()->'people') p
+  WHERE p->>'id'<>employee::text ORDER BY (p?'hireId') DESC,p->>'id' LIMIT 1;
+ ASSERT (SELECT count(*) FROM custodial_coverall.regular_hires)=jsonb_array_length(test_case()->'people')-7;
+ IF jsonb_array_length(test_case()->'people')>7 THEN
+  ASSERT EXISTS(SELECT FROM custodial_coverall.regular_hires h WHERE h.employee_id=peer);
+ END IF;
  PERFORM pg_temp.stage_fixture(op,employee,d-7,d+6,NULL,manager,rev);
- PERFORM pg_temp.stage_fixture(fixture_id(931),hire,d,d+6,NULL,manager,rev);
+ PERFORM pg_temp.stage_fixture(fixture_id(931),peer,d,d+6,NULL,manager,rev);
  ASSERT NOT EXISTS(SELECT FROM pg_roles WHERE rolname IN('anon','authenticated','service_role','static_weekly_release_operator',
    'custodial_application_reader') AND has_function_privilege(oid,
    'public.static_weekly_read_regular_week_absence_basis(uuid,uuid,uuid,date,bigint)'::regprocedure,'EXECUTE'));
@@ -35,7 +41,7 @@ BEGIN
  ASSERT jsonb_array_length(basis->'days')=7 AND jsonb_array_length(basis->'preparedExceptions')=7 AND jsonb_array_length(basis->'preparedSummary')=7;
  ASSERT basis=public.static_weekly_read_regular_week_absence_basis(manager,op,pub,d,rev);
  ASSERT (public.static_weekly_read_regular_week_absence_basis(manager,op,pub,d-7,rev)->'originalSource')=basis->'originalSource';
- ASSERT (public.static_weekly_read_regular_week_absence_basis(manager,fixture_id(931),pub,d,rev)#>>'{originalCommand,semanticBody,employeeId}')=hire::text;
+ ASSERT (public.static_weekly_read_regular_week_absence_basis(manager,fixture_id(931),pub,d,rev)#>>'{originalCommand,semanticBody,employeeId}')=peer::text;
  FOR r IN SELECT z,n FROM jsonb_array_elements(basis->'days') WITH ORDINALITY t(z,n) LOOP
   ASSERT r.z->>'serviceDate'=(d+r.n::integer-1)::text;
   ASSERT r.z->'acceptedAbsences'='[]'::jsonb AND r.z->'offShiftAcceptedAbsences'='[]'::jsonb;
@@ -67,10 +73,10 @@ BEGIN
  ASSERT basis->>'sourceDigest'=public.static_weekly_digest_jsonb(basis->'originalSource');
  ASSERT basis->'reviewedDigest'=test_case()->'reviewedDigest';
  BEGIN
-  UPDATE public.employees SET active=false WHERE id=hire;
+  UPDATE public.employees SET active=false WHERE id=peer;
   SET ROLE static_weekly_control_plane;
   PERFORM public.static_weekly_read_regular_week_absence_basis(manager,op,pub,d,rev);
-  RAISE EXCEPTION 'Stale hire accepted';
+  RAISE EXCEPTION 'Inactive coworker accepted';
  EXCEPTION WHEN SQLSTATE '55000' THEN NULL;END;
  BEGIN
   INSERT INTO custodial_employment.admissions(employee_id,employment_revision,request_id,manager_id,authority_revision,effective_from,command)
@@ -92,7 +98,7 @@ SELECT 'FIRST:'||public.static_weekly_read_regular_week_absence_basis(fixture_id
  (fixture_continuation()->>'frameStart')::date-7,
  :fixture_revision)::text;
 RESET ROLE;
-SELECT 'PASS regular-week absence basis original and continued weeks, stale identity, dated shifts, active hire and off days';
+SELECT 'PASS regular-week absence basis original and continued weeks, stale identity, dated shifts, appointed employees and off days';
 
 -- Synthetic ledger-only checks. No fabricated accepted dated projections.
 -- The complete reader must fail until a real dated admission also exists.

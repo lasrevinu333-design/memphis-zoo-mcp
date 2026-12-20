@@ -6,7 +6,7 @@ The foundation and the 24 reviewed units remain separate prerequisites.
 No installation, recovery or publication authority comes from this review.
 
 Run `node scripts/regular-week-review-inventory.mjs` from Database. It compares
-the exact ten sources, transaction endings and prerequisites, rebuilds the
+the exact fourteen sources, transaction endings and prerequisites, rebuilds the
 prospective predecessor in memory and lists the six additional tables.
 It never opens a connection or prints SQL. Run
 `node --test scripts/regular-week-review-inventory-tests.mjs` to check
@@ -24,6 +24,10 @@ source drift and membership refusals.
 | regular-week-lunch-readers.review.sql | Read dated relief work through the employee and operations interfaces. |
 | regular-week-native-writer.review.sql | Publish one revision with all shifts, work, uncovered periods and lunch records. |
 | regular-week-continuation.review.sql | Issue only the next unissued period. Requires the preceding proposals before the first manager publication. |
+| regular-week-absence-basis.review.sql | Read the original approved week and exact current employees, dates, absences and receipts. |
+| regular-week-absence-pair.review.sql | Compare every proposed duty and lunch against the independent database inputs. |
+| regular-week-absence-stage.review.sql | Bind a private preview and refresh recipients to the existing command. |
+| regular-week-absence-accept.review.sql | Verify the locked preview, save the work and relief together, and read the current revision after an absence or return. |
 | recurring-current-roster.review.sql | Rollback only. Check current roster and notification eligibility. |
 | regular-week-lunch-interval.review.sql | Rollback only. Check the roster change with relief start and end alerts for each actual interval. |
 
@@ -111,34 +115,46 @@ Python checks with the nine-person inputs to cover failure and continuation.
 
 ## Dated changes to an edited week
 
-The absence basis, pair comparison and staging proposals are ordered review
-inputs. The staging proposal requires the exact source of the repaired
-staffing writer and the prepared preview reader. It preserves both function
-identities, metadata, permissions and their existing control checks. It adds
-no public RPC and changes no release selection. A private preview has no
-publication authority.
+The four staffing inputs are ordered proposals. The confirmation change
+requires the reviewed, empty regular-week tables. It extends the lunch proof
+before the first issuance and refuses a later attempt to change that proof.
+Keep the native projection writer, the v11 confirmation and the existing
+seasonal gate together. The Manager services require the new restricted
+frame read. The current reader checks the original admission, the accepted
+change, the saved lunch document and the same projection revision. The
+initial publication receipt remains the record of the original decision.
 
-To exercise the isolated staging test, run the continuation check with the
-three case 8 fixtures followed by the matching Scheduler checkout. The
-fixtures must cover two original weeks and a third issued by continuation.
-The check uses the local PostgreSQL 17.6 test image without network or host
-mounts. The service gets synthetic inputs from two issued weeks. An inherited
-local pipe connects the Manager's command reads, season check, preparation
-and discard to the database in the same transaction. The service still
-receives the original weeks, sources, manager and recipients as fixture data.
+In a prepared isolated environment, use the same inputs as the earlier
+continuation test. Append the matching Scheduler directory to exercise the
+Manager service and the real compiler with the PostgreSQL fixture.
 
-Check all of the following before trusting the result.
+```bash
+for size in 7 8 9
+do
+  python3 scripts/verify-regular-week-continuation.py \
+    "$CASES"/{case,prior,continuation}-"$size".json "$SCHEDULER" || exit 1
+done
+```
 
-- A valid preview reaches PREPARED and reopens with both weeks intact.
-- Discard and retry leave one discard receipt and no change to the published
-  revision. This discards a private preview. Returning a published absence
-  uses a different command.
-- Five changed inputs, an unbound Splash Pad duty and a changed seasonal
-  witness must fail. No failed preparation can leave a staged candidate,
-  witness or PREPARED receipt.
-- Each test branch rolls back. The synthetic ledger tests run separately
-  from the guarded Manager path. No active seasonal duty is issued here.
+This uses a disposable PostgreSQL cluster without network or data mounts.
+Actor, dates, employment and source reads are synthetic. The driver connects
+the Manager's command reads, season check, stage, discard and confirmation
+to selected database functions through a private pipe. Synthetic ledger
+checks run in their own rolled-back transaction. A private discard remains
+distinct from a return after confirmation. A prepared change alone confers
+no publication authority.
 
-Confirmation, delivery, dated cancellation and actual third-absence booking
-still require integrated evidence. The existing writers, recovery inputs
-and deployment controls remain in force.
+The fixture must refuse altered candidates, a changed seasonal witness,
+an unbound Splash Pad assignment, the wrong actor, a stale revision and
+a changed receipt key. An interruption while writing the second lunch
+document must leave the first week unchanged and the preview available.
+The fixture commits in its temporary cluster to exercise deferred checks.
+It reopens the absence, return and subsequent absence in fresh transactions
+and compares the same work and relief in the Manager service. The original
+frame, confirmed changes, restored duties and subsequent week are separate
+immutable records. No handset is enrolled and no delivery worker runs.
+
+The comparison covers the selected functions on synthetic data only.
+It cannot establish installed function identity, recovery readiness, hosted
+behavior, delivery or a booking for a third simultaneous absence. The
+existing recovery inputs and deployment controls remain in force.

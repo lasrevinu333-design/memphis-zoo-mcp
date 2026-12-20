@@ -33,6 +33,8 @@ const units=[
   'b6f7dee29a2608fd27e4e51727eec151d55e7c68effa88bf5ff2afb681080dad'],
  ['regular-week-absence-stage',['regular-week-absence-pair'],false,
   '2b83b1874aea4b1dd677b9d682251bd1b893b3dc3b06d03522e43b167cafd2fb'],
+ ['regular-week-absence-accept',['regular-week-absence-stage'],false,
+  '807b6a4ab78ea8bdf9afb8f932c1b1cc06c6854ba4b96b637eef91ab72d8df79'],
  ['recurring-current-roster',[],true,
   'baab7c33c9978bc7843e289e3f6c2a4b45659d01be105ec9051733a7e9a8dbbe'],
  ['regular-week-lunch-interval',['recurring-current-roster', 'regular-week-lunch'],true,

@@ -2037,7 +2037,8 @@ export function createStaticWeeklyControlPlane({
             ||Object.entries({publication_id:publicationId,version_id:versionId,week_start:frame,week_end:frameEnd})
              .some(([key,value])=>Object.hasOwn(projection,key)&&projection[key]!==value))
             throw fail('static_manual_current_projection_view_changed');
-          const expected=await readRegularFrame(client,call,actor.managerId,registered,frame);
+          const expected=await readRegularFrame(client,call,actor.managerId,registered,frame,
+            projection,snapshot.projection_authority_revision);
           if(!matchesRegularFrame(projection,expected))throw fail('static_manual_current_projection_view_changed');
           const lunchDocument=await managerLunchWeekFor(client,frame,projection.projection_id,expected.lunchDocument);
           return {...snapshot,approved_manual_schedule:approvedManualManagerView({

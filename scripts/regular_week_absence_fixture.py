@@ -18,7 +18,7 @@ def suffix():
     manual=props/'approved-manual-native-period.sql'
     cover=props/'approved-manual-coverall-workflow.sql'
     setup='\n'.join([
-        "DO $fixture$ BEGIN IF to_regprocedure('public.fixture_continuation()') IS NULL OR to_regprocedure('public.test_case()') IS NULL THEN RAISE EXCEPTION 'Run after synthetic case 8 only';END IF;END $fixture$;",
+        "DO $fixture$ BEGIN IF to_regprocedure('public.fixture_continuation()') IS NULL OR to_regprocedure('public.test_case()') IS NULL THEN RAISE EXCEPTION 'Run after the synthetic continuation only';END IF;END $fixture$;",
         "BEGIN;",
         migration('20260925050718',52,111),migration('20260925054802',15,24),
         migration('20260810200000',201,217), migration('20260925054802',91,136),

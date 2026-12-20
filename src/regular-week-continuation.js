@@ -85,7 +85,7 @@ export async function continueRegularWeek({client,call,manager,managerId,source,
  const current=await snapshotFor(client,weekStart);
  let verified=false;
  if(matchesPublishedFrame(current,receipt,version.effectiveStart,receipt.authorityRevision)){
-  frame??=await readRegularFrame(client,call,managerId,source,weekStart);
+  frame??=await readRegularFrame(client,call,managerId,source,weekStart,current.latest_projection,current.projection_authority_revision);
   verified=matchesRegularFrame(current.latest_projection,frame)&&
    receipt.lunchDocumentIdentity===frame.lunchDocument.document_identity&&
    await matchesPublishedLunchWeek(receipt,await readLunch(weekStart),readLunch);

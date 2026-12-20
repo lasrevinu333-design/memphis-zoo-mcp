@@ -53,6 +53,9 @@ async function attempt(mode){
    assert.deepEqual(args,[c.operationId,managerId]);
    result=integrated?await databaseCall('read',args):seen||command;
    if(integrated&&result.state==='PREPARED')seen=result;
+  }else if(integrated&&sql.includes('static_weekly_v11_accept_staffing_command')){
+   assert.deepEqual(args,[c.operationId,seen.preview_digest,payload.confirmationKey,managerId]);
+   result=await databaseCall('accept',args);
   }else if(integrated&&sql.includes('static_weekly_v10_cancel_staffing_preparation')){
    assert.deepEqual(args,[c.operationId,managerId]);
    result=await databaseCall('cancel',args);
@@ -137,7 +140,7 @@ async function attempt(mode){
    assert.deepEqual(out.preview.weeks[i].prearrivalUnowned,gaps);
    for(const day of w.days){
     const included=refresh.filter(r=>r.serviceDate===day.serviceDate);
-    assert.ok(included.some(r=>r.payload.employeeId===c.semanticBody.employeeId));
+    if(c.semanticBody.commandKind==='absence')assert.ok(included.some(r=>r.payload.employeeId===c.semanticBody.employeeId));
     assert.ok(included.every(r=>r.payload.projectionIdentity===env.database_projection_identity&&
      r.payload.lunchDocumentIdentity===lunchDocument.document_identity&&r.payload.weekStart===w.frameStart));
    }
@@ -145,15 +148,35 @@ async function attempt(mode){
   }
   if(integrated){
    assert.equal(seen.candidate_set_digest,ack.candidate_set_digest);
-   const cancel=()=>plane.cancelStaffingPreparation({manager,operationId:c.operationId});
-   for(const replayed of [false,true]){
-    const response=await cancel();
-    assert.equal(response.operation_id,c.operationId);assert.equal(response.state,'CANCELLED');
-    assert.equal(response.cancelled,true);assert.equal(response.replayed,replayed);
+   if(payload.confirmationKey){
+    const confirm=()=>plane.acceptStaffingCommand({manager,operationId:c.operationId,
+     previewDigest:reopened.preview_digest,confirmationKey:payload.confirmationKey});
+    const saved=await confirm();
+    assert.equal(saved.operation_id,c.operationId);assert.equal(saved.event,'ACCEPTED');
+    assert.equal(saved.preview_digest,seen.preview_digest);assert.equal(saved.authority_revision,authorityRevision+1);
+    assert.equal(saved.replayed,false);assert.deepEqual(await confirm(),{...saved,replayed:true});
+    const current=await plane.getStaffingCommand({manager,operationId:c.operationId});
+    assert.equal(current.state,'ACCEPTED');assert.equal(current.accepted_revision,saved.authority_revision);
+    const {replayed,...original}=saved;
+    assert.deepEqual(current.accepted_receipt,original);
+    assert.equal(Object.keys(saved.projections).length,2);
+    for(const pair of pairs){
+     const proof=saved.projections[pair.envelope.week_start];
+     assert.equal(proof.projection_identity,pair.envelope.database_projection_identity);
+     assert.equal(proof.lunch_document_identity,pair.lunchDocument.document_identity);
+    }
+    console.log('PASS Manager confirmation, exact retry and reopening accepted receipt');
+   }else{
+    const cancel=()=>plane.cancelStaffingPreparation({manager,operationId:c.operationId});
+    for(const replayed of [false,true]){
+     const response=await cancel();
+     assert.equal(response.operation_id,c.operationId);assert.equal(response.state,'CANCELLED');
+     assert.equal(response.cancelled,true);assert.equal(response.replayed,replayed);
+    }
+    const after=await plane.getStaffingCommand({manager,operationId:c.operationId});
+    assert.equal(after.state,'CANCELLED');assert.ok(!after.preview?.weeks?.length);
+    console.log('PASS PostgreSQL seasonal preview, staging, two Manager reads, discard, retry and reopen');
    }
-   const after=await plane.getStaffingCommand({manager,operationId:c.operationId});
-   assert.equal(after.state,'CANCELLED');assert.ok(!after.preview?.weeks?.length);
-   console.log('PASS PostgreSQL seasonal preview, staging, two Manager reads, discard, retry and reopen');
   }
   if(process.argv[2]){
    const fd=Number(process.argv[2]);assert.ok(Number.isSafeInteger(fd)&&fd>=3);writeFileSync(fd,JSON.stringify(pairs));
@@ -162,8 +185,9 @@ async function attempt(mode){
  }finally{await plane.close();}
 }
 try{
- if(stored){await attempt('valid');console.log('PASS actual PostgreSQL preview through both Manager reads');}
+ if(pipe&&payload.confirmationKey)await attempt('valid');
+ else if(stored){await attempt('valid');console.log('PASS actual PostgreSQL preview through both Manager reads');}
  else for(const mode of ['valid','prior','employee','source','revision','actor','command','race'])await attempt(mode);
- if(!stored)console.log('PASS refused seven original, identity and stale read cases before staging');
+ if(!stored&&!payload.confirmationKey)console.log('PASS refused seven original, identity and stale read cases before staging');
 }catch(e){console.error(e.code||e.name,e.stack?.split('\n').filter(l=>l.startsWith('    at ')).slice(0,4).join('\n'));process.exitCode=1;}
 finally{pipe?.destroy();await terminateStaticWeeklyCompilerForTest();}

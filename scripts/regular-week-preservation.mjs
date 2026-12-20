@@ -44,7 +44,10 @@ const definitions=[
 export function regularWeekPreservationInventory(){
  const {predecessor,additionalTables,units}=reviewWeekInputs();
  assert.equal(predecessor.expectedLedgerCount,462);
- assert.equal(units.filter(u=>!u.rollbackOnly).length,8);
+ const reviewed=units.filter(u=>!u.rollbackOnly);
+ assert.equal(reviewed.length,12);
+ assert.deepEqual(reviewed.slice(-4).map(u=>u.file),
+  ['basis','pair','stage','accept'].map(s=>'regular-week-absence-'+s+'.review.sql'));
  assert.deepEqual(additionalTables,definitions.slice(0,-1).map(([name])=>schema+'.'+name));
  const tables=definitions.map(([table_name,key,fields])=>({
   schema_name:schema,table_name,primary_key:key.split(','),
@@ -56,7 +59,7 @@ export function regularWeekPreservationInventory(){
  }));
  return {schema:'custodial.regular-week-preservation.v1',executionAuthorized:false,
   recoveryBound:false,installedState:'UNVERIFIED',predecessor,
-  inputs:units.filter(u=>!u.rollbackOnly).map(({file,sha256})=>({file,sha256})),tables};
+  inputs:reviewed.map(({file,sha256})=>({file,sha256})),tables};
 }
 
 // Use both production scope checks on complete same-snapshot metadata. Check

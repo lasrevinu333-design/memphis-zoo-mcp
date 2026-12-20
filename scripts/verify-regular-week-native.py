@@ -180,6 +180,9 @@ def installed_fragments():
   return s.replace(old,new)
  for prefix,a,b in [('202608102000',119,138),('202608102000',160,169),('202608102000',330,349),('202608102000',513,537),('20260827010500',95,118),('20260923065000',372,428)]:
   print(block(prefix,a,b))
+ # Use the later per-authority projection key. A return can restore
+ # the exact same empty exception set under a different approved revision.
+ print(block('20260812130000',430,434))
  print('CREATE TABLE custodial_coverall.activation_receipts(operation_id uuid PRIMARY KEY);')
  print(block('202610311259',6272,6287))
  t=m('20261115094558').split('$new_body$')[1]

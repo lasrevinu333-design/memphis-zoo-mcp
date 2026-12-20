@@ -4,11 +4,10 @@ import {test} from 'node:test';
 import {productionBackupAllowedDataSchemas as schemas} from './production-backup-pg-dump-command.mjs';
 import {regularWeekPreservationInventory,compareRegularWeekBackupMetadata as compare} from './regular-week-preservation.mjs';
 
-const {tables}=regularWeekPreservationInventory();
+const {tables,inputs}=regularWeekPreservationInventory();
 const read=file=>readFileSync(new URL('../'+file,import.meta.url),'utf8');
 test('ordered column types and primary keys match the original CREATE and both ALTER sources',()=>{
- const sources=['regular-manager-hires','regular-week-publication','regular-week-native-authority',
-  'regular-week-continuation','regular-week-native-writer'].map(n=>read('proposals/'+n+'.review.sql'));
+ const sources=inputs.map(({file})=>read('proposals/'+file));
  sources.push(read('supabase/migrations/20261031125902_approved_manual_native_operations.sql'));
  // Limited to these reviewed statements. No untrusted SQL or database.
  const sql=sources.join('\n').replace(/--[^\n]*/g,'');

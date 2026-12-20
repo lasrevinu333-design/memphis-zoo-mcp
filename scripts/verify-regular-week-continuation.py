@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Isolated successor test. Run from the candidate database root with matching
 untracked case-8.json, prior-8.json and continuation-8.json positional paths.
-Optionally include a Scheduler checkout as a fourth argument for case 8.
+Optionally include a Scheduler checkout as a fourth argument for case 7, 8 or 9.
 Tests use only the cached PG17.6 image, no network or host data mounts.
 """
 from pathlib import Path
@@ -58,7 +58,21 @@ BEGIN
   RAISE EXCEPTION 'Skipped earliest open date';
  EXCEPTION WHEN SQLSTATE '40001' THEN NULL;END;
  BEGIN
-  PERFORM set_config('test.exceptions','[{"serviceDate":"2027-01-20"}]',true);
+  IF to_regclass('public.weekly_schedule_exception_commands') IS NULL THEN
+   PERFORM set_config('test.exceptions','[{"serviceDate":"2027-01-20"}]',true);
+  ELSE
+   -- The integrated case uses the real exception reader. Insert a fixture
+   -- fact inside this rejected subtransaction only.
+   RESET ROLE;
+   INSERT INTO public.weekly_schedule_exception_commands(authority_revision,exception_type,service_date,
+     base_version_id,publication_id,expected_revision,idempotency_key,actor_manager_id,actor_manager_name_snapshot,
+     reason,payload_json,payload_digest)
+   SELECT authority_revision,'manager_correction',(ref->>'frameStart')::date,version_id,publication_id,expected_revision,
+     'test-block',m,'Synthetic Manager','Continuation must refuse a dated fact','{}',public.static_weekly_digest_jsonb('{}')
+    FROM public.weekly_schedule_publications WHERE publication_id=pub;
+   ASSERT public.static_weekly_compiler_exception_set(pub,(ref->>'frameStart')::date)<>'[]'::jsonb;
+   SET ROLE static_weekly_control_plane;
+  END IF;
   PERFORM public.static_weekly_continue_regular_week(m,k,ref,cred,dev,access_level,f);
   RAISE EXCEPTION 'Dated exception ignored';
  EXCEPTION WHEN SQLSTATE '55000' THEN NULL;END;
@@ -151,8 +165,11 @@ definitions='\n'.join([capture(lib['predecessor']),candidate('regular-manager-hi
  candidate('regular-week-lunch'),candidate('regular-week-lunch-readers'),candidate('regular-week-native-writer'),
  extra,candidate('regular-week-continuation'),lib['guard_checks'](True)])
 sql='\n'.join([definitions,initial,test])
-check_absence=len(json.loads(Path(sys.argv[1]).read_text())['body']['people'])==8
-if len(sys.argv)==5 and not check_absence:raise SystemExit('Use synthetic case 8 for the staffing pair check')
+people=len(json.loads(Path(sys.argv[1]).read_text())['body']['people'])
+check_absence=people==8 or len(sys.argv)==5
+if len(sys.argv)==5:
+ if people not in (7,8,9) or Path(sys.argv[1]).name!=f'case-{people}.json':raise SystemExit('Use synthetic case 7, 8 or 9 for the staffing check')
+ print('Testing synthetic edited week with',people,'employees')
 if check_absence:
  sql+='\n'+runpy.run_path('scripts/regular_week_absence_fixture.py')['suffix']()
 image=['docker','run','--rm','--pull','never','--network','none','--user','postgres','--read-only',

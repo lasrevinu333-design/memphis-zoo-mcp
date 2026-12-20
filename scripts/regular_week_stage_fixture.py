@@ -1,4 +1,4 @@
-"""Synthetic PG17 staging extension for verify-regular-week-continuation.py.
+"""Synthetic PG17 staging and confirmation extension for verify-regular-week-continuation.py.
 
 Use only with the pinned disposable image and generated fixture data. Never
 print roster documents or pass them in command-line arguments.
@@ -66,14 +66,16 @@ stage_call="""public.static_weekly_sch022_stage_staffing_command(
  fixture_id(930),pg_temp.args()->'candidates',pg_temp.args()->>'preview',pg_temp.args()->>'input',
  pg_temp.args()->'vector',fixture_id(1),pg_temp.args()->>'witness')"""
 
-def drive(scheduler,request,exchange):
+def drive(scheduler,request,exchange,operation=930,confirm=False):
  """Connect the actual service's preparation commands to the pinned fixture."""
  import json,subprocess,socket,threading
  from tempfile import TemporaryFile
  command=request['weeks'][0]['originalCommand']
  identity=[command['operationId'],command['preparerId']]
- if identity!=['10000000-0000-4000-8000-000000001930','10000000-0000-4000-8000-000000000051']:
+ if operation not in (930,932,933) or identity!=[f'10000000-0000-4000-8000-{operation+1000:012d}',request['weeks'][0]['managerId']]:
   raise ValueError('Only synthetic Manager and operation are permitted')
+ approval=operation+30
+ if confirm:request=dict(request,confirmationKey=f'10000000-0000-4000-8000-{approval+1000:012d}')
  parent,child=socket.socketpair()
  with parent,child,TemporaryFile() as output,TemporaryFile() as log,TemporaryFile() as source:
   source.write(json.dumps(request).encode())
@@ -94,12 +96,16 @@ def drive(scheduler,request,exchange):
        witness=result=exchange(rpc('public.static_weekly_sch022_preview_staffing_witness('+value(json.loads(raw))+',fixture_id(1))'))
       elif name=='stage' and receipt is None and raw==args[1] and [args[0],args[5]]==identity and args[6]==witness['digest']:
        data=dict(candidates=json.loads(raw),preview=args[2],input=args[3],vector=args[4],witness=args[6])
-       setup='CREATE FUNCTION pg_temp.args() RETURNS jsonb LANGUAGE sql AS $$SELECT '+value(data)+'$$;\nSAVEPOINT original_request;\n'
-       receipt=result=exchange(setup+rpc(stage_call))
+       setup='CREATE OR REPLACE FUNCTION pg_temp.args() RETURNS jsonb LANGUAGE sql AS $$SELECT '+value(data)+'$$;\nSAVEPOINT original_request;\n'
+       receipt=result=exchange(setup+rpc(stage_call.replace('fixture_id(930)',f'fixture_id({operation})')))
+       if confirm:
+        exchange(f"COMMIT;BEGIN;SELECT pg_temp.check_confirm(fixture_id({operation}),fixture_id({approval}));SELECT 'RESULT:true';\n")
        if receipt.get('replayed') is not False:raise ValueError('First stage returned a replay')
+      elif name=='accept' and confirm and args==[identity[0],data['preview'],request['confirmationKey'],identity[1]]:
+       result=exchange(rpc(f"public.static_weekly_v11_accept_staffing_command(fixture_id({operation}),pg_temp.args()->>'preview',fixture_id({approval}),fixture_id(1))")+'COMMIT;BEGIN;\n')
       elif name in ('read','cancel') and args==identity:
        fn='read_staffing_command' if name=='read' else 'cancel_staffing_preparation'
-       result=exchange(rpc('public.static_weekly_v10_'+fn+'(fixture_id(930),fixture_id(1))'))
+       result=exchange(rpc('public.static_weekly_v10_'+fn+f'(fixture_id({operation}),fixture_id(1))'))
        if result.get('state')=='PREPARED':
         if stored is not None and result!=stored:raise ValueError('Prepared command changed on read')
         stored=result
@@ -108,14 +114,29 @@ def drive(scheduler,request,exchange):
     if runner.wait(timeout=15):
      log.seek(0)
      for line in log.read().decode().splitlines():
-      if '    at ' in line:print(line[:154])
+      if '    at ' in line:print(line[:154],flush=True)
      raise ValueError('Manager command failed')
    finally:
     timer.cancel()
     if runner.poll() is None:runner.kill()
    log.seek(0)
    report=log.read().decode()
-   if 'PASS PostgreSQL seasonal preview' not in report or 'PASS refused seven' not in report:
+   if confirm:
+    if 'PASS Manager confirmation' not in report:raise ValueError('Manager receipt check missing')
+    counts=exchange(f"SELECT 'RESULT:'||pg_temp.check_saved(fixture_id({operation}))::text;\n")
+    views=exchange(manager_view(operation))
+    if len(views)!=2:raise ValueError('Private frame count changed')
+    for view in views:
+     q=view['projection']
+     params=value([q['publication_id'],q['week_start'],q['projection_id']])
+     view['frameRead']=exchange(rpc('public.static_weekly_read_regular_week_frame(fixture_id(1),('+params+'->>0)::uuid,('+params+'->>1)::date,('+params+'->>2)::uuid)'))
+    display=subprocess.run(['unshare','-Urn','node','scripts/regular-week-dated-manager-roundtrip.mjs'],
+      input=json.dumps(views),text=True,capture_output=True,timeout=45)
+    if display.returncode or 'PASS Manager reopened accepted work' not in display.stdout:
+     raise ValueError('Manager readback of the dated schedule failed')
+    print(display.stdout.strip())
+    print('PASS saved',command['semanticBody']['commandKind'],json.dumps(counts),flush=True)
+   elif 'PASS PostgreSQL seasonal preview' not in report or 'PASS refused seven' not in report:
     raise ValueError('Missing Manager fixture results')
    if not stored or stored['preview_digest']!=data['preview'] or receipt['candidate_set_digest']!=stored['candidate_set_digest']:
     raise ValueError('Original preview receipt changed')
@@ -133,13 +154,23 @@ def verify_stage(image,sql,scheduler):
  from tempfile import TemporaryFile
  # Keep one isolated backend. Projection identities are newly generated
  # during original issuance and must never be transplanted between runs.
- boundary=sql.index('-- Private synthetic case 8.')
- setup=sql[:boundary]+stage_defs()+'\n'+part('20260925054802',164,203)
+ boundary=sql.index('-- Private synthetic edited week.')
+ from regular_week_confirmation_fixture import confirmation_defs,empty_targets
+ origin=sql.index('CREATE OR REPLACE FUNCTION fixture_id(i int)')
+ check=sql.index('DO $fixture$ BEGIN IF to_regprocedure')
+ end=sql.index('END $fixture$;',check)+len('END $fixture$;')
+ assert origin<check<end<boundary
+ setup=sql[:origin]+sql[end:boundary]+stage_defs()+'\n'+part('20260925054802',164,203)
  setup+=Path('proposals/regular-week-absence-stage.review.sql').read_text()+'\n'
+ setup+=confirmation_defs()+Path('proposals/regular-week-absence-accept.review.sql').read_text()+'\n'
+ setup+=sql[origin:check]+sql[check:end]+'\n'
  fixture=sql[boundary:]
  split=fixture.index('RESET ROLE;',fixture.index("SELECT 'FIRST:'"))+len('RESET ROLE;')
- setup+=fixture[:split]+'\n'+"SAVEPOINT private_stage;\n"+gate_defs()+command_setup()
- rest=fixture[split:]
+ # Check the incomplete ledger separately. Its rollback precedes the
+ # guarded Manager case. No data or command states carry across.
+ setup+=fixture.replace("'FIRST:'","'FIXTURE_FIRST:'").replace("'BASIS:'","'FIXTURE_BASIS:'")+'\n'
+ setup+=fixture[:split]+'\n'+gate_defs()+empty_targets()+command_setup()
+
  program=image.copy()
  program[-1]=image[-1].replace('cat > /tmp/unit.sql\n','').replace('-f /tmp/unit.sql','-f -')
  assert program[-1]!=image[-1] and '/tmp/unit.sql' not in program[-1]
@@ -147,7 +178,7 @@ def verify_stage(image,sql,scheduler):
   value,=[line[len(prefix):] for line in lines if line.startswith(prefix)]
   return json.loads(value)
  with TemporaryFile() as log,subprocess.Popen(program,text=True,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=log) as pg:
-  timer=threading.Timer(155,pg.kill)
+  timer=threading.Timer(320,pg.kill)
   timer.start()
   stream=queue.SimpleQueue()
   def drain():
@@ -171,11 +202,29 @@ def verify_stage(image,sql,scheduler):
     batch=[]
     for line in iter(stream.get,None):
      if line.strip()=='BOUNDARY':return get(batch,'RESULT:')
+     if line.startswith('PASS '):lines.append(line)
      batch.append(line)
     raise ValueError('Missing isolated database response')
    pairs=drive(scheduler,request,exchange)
-   more=Path('scripts/fixtures/regular-week-stage-refusals.sql').read_text()+'\nROLLBACK TO SAVEPOINT private_stage;\n'+rest
-   pg.stdin.write(more)
+   negative=Path('scripts/fixtures/regular-week-stage-refusals.sql').read_text()
+   checks=Path('scripts/fixtures/regular-week-confirmation.sql').read_text()
+   exchange(negative+"\nROLLBACK TO SAVEPOINT original_request;\n"+checks+"\nSELECT 'RESULT:true';\n")
+   if drive(scheduler,request,exchange,930,True)!=pairs:raise ValueError('Saved staffing pair changed')
+   returned=exchange(remaining_window(932,True))
+   drive(scheduler,returned,exchange,932,True)
+   earlier=exchange(r"""
+ SET ROLE static_weekly_control_plane;
+ SELECT 'RESULT:'||(public.static_weekly_read_regular_week_continuation(fixture_id(2),
+  (fixture_continuation()#>>'{envelope,authority,compilerInput,version,publicationId}')::uuid,
+  fixture_id(210),'fixture-210','read_only')->'reference')::text;
+ RESET ROLE;
+ """)
+   if earlier['previousPublishedThrough']!=request['weeks'][1]['frameEnd']:raise ValueError('Lost publication horizon')
+   issue_following_week(exchange,earlier,request['weeks'][1],scheduler)
+   again=exchange(remaining_window(933,False))
+   drive(scheduler,again,exchange,933,True)
+   print('PASS two interrupted approvals rolled back and retried without partial work')
+   pg.stdin.write("ROLLBACK;\n")
    pg.stdin.close()
    lines+=list(iter(stream.get,None))
    if pg.wait(timeout=15):raise ValueError('Database staging failed')
@@ -187,8 +236,81 @@ def verify_stage(image,sql,scheduler):
    if pg.poll() is None:pg.wait(timeout=15)
    log.seek(0)
    for l in log.read().decode().splitlines():
-    if 'ERROR:' in l or 'CONTEXT:' in l:print(l[:154])
+    if 'ERROR:' in l or 'CONTEXT:' in l or 'PL/pgSQL function' in l:print(l[:160])
    raise
   finally:
    timer.cancel()
    thread.join(timeout=5)
+
+def manager_view(operation):
+ if operation not in (930,932,933):raise ValueError('Synthetic operation required')
+ return f"""
+ SELECT 'RESULT:'||jsonb_agg(jsonb_build_object(
+  'source',s.canonical_source,'managerId',fixture_id(1),'authorityRevision',c.accepted_revision,
+  'projection',jsonb_build_object('projection_id',q.projection_id,'compiler_version',q.compiler_version,
+   'publication_id',q.publication_id,'version_id',q.version_id,'week_start',q.week_start,'week_end',q.week_end,
+   'replay_digest',q.replay_digest,'assignments',q.projection_envelope->'assignments'),
+  'lunch',(SELECT jsonb_agg(public.static_weekly_v8_read_lunch_document(q.week_start+i) ORDER BY i)
+    FROM generate_series(0,6) g(i))) ORDER BY q.week_start)::text
+ FROM public.weekly_schedule_compiled_projections q JOIN custodial_coverall.regular_week_native_admissions a USING(publication_id)
+ JOIN public.static_weekly_authority_source_documents s ON s.source_id=a.source_id
+ JOIN public.static_weekly_staffing_commands c ON c.operation_id=fixture_id({operation})
+  AND c.operation_id::text=q.projection_envelope#>>'{{authority,operationId}}';
+ """
+
+
+def remaining_window(operation,cancel):
+ if operation not in (932,933):raise ValueError('Synthetic operation required')
+ target='fixture_id(930)' if cancel else 'NULL'
+ return f"""
+ DO $create$
+ DECLARE c public.static_weekly_staffing_commands%rowtype;
+ BEGIN
+  SELECT * INTO STRICT c FROM public.static_weekly_staffing_commands WHERE operation_id=fixture_id(930);
+  PERFORM pg_temp.stage_fixture(fixture_id({operation}),c.employee_id,c.start_date,c.end_date,{target},fixture_id(1),
+   (SELECT current_revision FROM public.static_weekly_schedule_control WHERE singleton));
+ END $create$;
+ SELECT current_revision AS check_rev FROM public.static_weekly_schedule_control WHERE singleton \\gset
+ SET ROLE static_weekly_control_plane;
+ WITH params AS (SELECT (fixture_continuation()->>'frameStart')::date d,
+  (fixture_continuation()#>>'{{envelope,authority,compilerInput,version,publicationId}}')::uuid pub)
+ SELECT 'RESULT:'||jsonb_build_object('weeks',jsonb_build_array(
+   public.static_weekly_read_regular_week_absence_basis(fixture_id(1),fixture_id({operation}),pub,d-7,:check_rev),
+   public.static_weekly_read_regular_week_absence_basis(fixture_id(1),fixture_id({operation}),pub,d,:check_rev)),
+  'targets',public.static_weekly_v11_read_current_refresh_targets(d-7,d+6,fixture_id(1)))::text FROM params;
+ RESET ROLE;
+ """
+
+def issue_following_week(exchange,reference,week,scheduler):
+ """After a published return, issue the next frame in its own transaction."""
+ import json,subprocess
+ worker="""import {readFileSync} from 'node:fs';
+ import {createHash} from 'node:crypto';
+ import {prepareRegularContinuation} from './src/regular-week-projection.js';
+ import {installStaticWeeklySha256HexAccelerator} from './src/static-weekly-schedule-model.js';
+ installStaticWeeklySha256HexAccelerator(s=>createHash('sha256').update(s).digest('hex'));
+ const {body,source,date}=JSON.parse(readFileSync(0));
+ process.stdout.write(JSON.stringify(prepareRegularContinuation(body,source,date)));"""
+ result=subprocess.run(['unshare','-Urn','node','--input-type=module','-e',worker],
+    input=json.dumps(dict(body=week['body'],source=week['originalSource'],date=reference['frameStart'])),
+    text=True,cwd=scheduler,capture_output=True,timeout=30)
+ if result.returncode:raise ValueError('Unable to compile next frame')
+ frame=json.loads(result.stdout)
+ create="CREATE FUNCTION pg_temp.next_frame() RETURNS jsonb LANGUAGE sql AS $$SELECT "+value(frame)+"$$;\n"
+ submit=rpc("public.static_weekly_continue_regular_week(fixture_id(2),'regular-week-next-'||repeat('b',64),"+
+    value(reference)+",fixture_id(210),'fixture-210','read_only',pg_temp.next_frame())")+'COMMIT;BEGIN;\n'
+ saved=exchange(create+submit)
+ if saved['status']!='PERSISTED_CURRENT' or saved['authorityRevision']!=reference['authorityRevision']+1 or saved!=exchange(submit):
+  raise ValueError('Inconsistent weekly continuation receipt')
+ if saved['frameStart']!=frame['frameStart'] or saved['publishedThrough']!=frame['frameEnd']:
+  raise ValueError('Incorrect continuation dates')
+ if exchange("""
+ SELECT 'RESULT:'||to_jsonb(count(*))::text FROM generate_series(0,6) i
+ CROSS JOIN LATERAL public.static_weekly_v6_schedule_authority_state((pg_temp.next_frame()->>'frameStart')::date+i) s
+ JOIN public.weekly_schedule_compiled_projections p ON p.projection_id=s.projection_id
+ JOIN public.weekly_schedule_lunch_documents l ON l.projection_id=p.projection_id
+ WHERE s.projection_status='current' AND p.projection_envelope=pg_temp.next_frame()->'envelope'
+  AND l.document_json=pg_temp.next_frame()->'lunchDocument';
+ """)!=7:
+  raise ValueError('Following week differs after commit')
+ print('PASS issued, retried and reopened all seven days following the return')

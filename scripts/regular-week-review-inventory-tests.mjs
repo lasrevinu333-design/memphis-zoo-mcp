@@ -13,7 +13,9 @@ test('keep the separate proposal outside the 24-unit plan and deployments',()=>{
  assert.equal(result.predecessor.expectedLedgerCount,462);
  assert.equal(result.executionAuthorized,false);
  assert.equal(result.installedState,'UNVERIFIED');
- assert.equal(result.units.length,13);
+ assert.equal(result.units.length,14);
+ assert.deepEqual(result.units.find(u=>u.file==='regular-week-absence-accept.review.sql').requires,
+  ['regular-week-absence-stage.review.sql']);
  assert.deepEqual(result.units.find(u=>u.file==='regular-week-absence-stage.review.sql').requires,
   ['regular-week-absence-pair.review.sql']);
  assert.deepEqual(result.units.find(u=>u.file==='regular-week-absence-pair.review.sql').requires,
@@ -27,10 +29,11 @@ test('keep the separate proposal outside the 24-unit plan and deployments',()=>{
  assert.ok(!JSON.stringify(result).includes('CREATE '));
 });
 test('reject drift, missing and unclassified sources without executing SQL',()=>{
- const file='regular-week-publication.review.sql';
- assert.throws(()=>reviewWeekInputs(names.filter(n=>n!==file),read),/membership/);
  assert.throws(()=>reviewWeekInputs([...names,'regular-week-other.review.sql'],read),/membership/);
- assert.throws(()=>reviewWeekInputs(names,f=>f===file?Buffer.concat([read(f),Buffer.from(' ')]):read(f)),/source changed/);
+ for(const {file} of reviewWeekInputs().units){
+  assert.throws(()=>reviewWeekInputs(names.filter(n=>n!==file),read),/membership/);
+  assert.throws(()=>reviewWeekInputs(names,f=>f===file?Buffer.concat([read(f),Buffer.from(' ')]):read(f)),/source changed/);
+ }
  assert.throws(()=>reviewWeekInputs(names,f=>f==='regular-week-lunch-interval.review.sql'
   ?Buffer.from(read(f).toString().replace('ROLLBACK;','COMMIT;')):read(f)),/source changed/);
 });

@@ -138,6 +138,16 @@ const database={async connect(){return {async query(sql,args){
   assert.deepEqual(args.slice(2),[credentialId,deviceId,'full_access']);
   result=structuredClone(saved.get(args[1])??null);
  }
+ else if(sql.includes('static_weekly_read_regular_week_frame')){
+  const f=continued??lastProjection.frames[0];
+  const {publicationId,versionId}=roster.parentPublication;
+  const projectionId=after?.projectionId??id(911);
+  assert.deepEqual(args,[manager.manager_id,publicationId,f.frameStart,projectionId]);
+  result=structuredClone([...saved.values()].find(s=>s.receipt.publicationId===publicationId));
+  result.frame={schema:'custodial.regular-week-frame.v1',publicationId,versionId,projectionId,frameStart:f.frameStart,
+   revision:after?.authorityRevision??roster.authorityRevision,adapter:f.envelope.adapter.schema,replayDigest:f.envelope.replay_digest};
+  if(corruptRead)result.request.coverage.pop();
+ }
  else if(sql.includes('static_weekly_read_published_regular_week')){
   result=structuredClone([...saved.values()].find(s=>s.receipt.publicationId===args[1]));
   if(corruptRead)result.request.coverage.pop();
