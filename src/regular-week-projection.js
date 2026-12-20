@@ -1,9 +1,12 @@
-import {randomUUID} from 'node:crypto';
+import {isDeepStrictEqual as equal} from 'node:util';
+import {readCurrentWeekSource} from './accepted-seven-manual-week.js';
+import {canonicalJson} from './static-weekly-schedule-model.js';
+import {randomUUID,createHash} from 'node:crypto';
 import {canonicalAuthorityInput,postgresJsonbContentDigest as digest} from './static-weekly-schedule-program.js';
 import {splitPreservedWorkloadBudget} from './static-weekly-shift-end-coverage.js';
 import {createFullHourLunchPolicy} from './static-weekly-lunch-policy.js';
 import {serializePreparedStaticWeeklyLunchAuthorityDocument} from './static-weekly-lunch-authority-adapter.js';
-import {dateForWeekday} from './regular-week-model.mjs';
+import {dateForWeekday,regularWeekSeed,reviewRegularWeek} from './regular-week-model.mjs';
 
 const adapter={schema:'custodial.regular-week-adapter.v1',version:'regular-week-v1'};
 const objective={contract:'MANAGER_REVIEWED_REGULAR_WEEK_WITH_EXPLICIT_GAPS'};
@@ -221,17 +224,82 @@ function issuedFrame(packet,source,issued,frameStart,person,sourceDigest){
  return {frameStart,frameEnd,envelope,lunchDocument};
 }
 
-// Reissue only the immutable body and canonical source of this publication.
-// A later frame never changes the week, its protected identities or budget.
-export function prepareRegularContinuation(packet,source,frameStart){
- const marker=source.version.regularWeekRevision;
- check(marker?.schema==='custodial.regular-week-revision.v1'&&marker.reviewedDigest===packet.reviewedDigest&&
-  packet.reviewedDigest===digest({request:packet.request,coverage:packet.coverage,lunches:packet.lunches})&&
-  source.serviceDate===packet.request.effectiveStart&&frameStart>packet.request.binding.publishedThrough&&
-  (Date.parse(frameStart)-Date.parse(source.serviceDate))%604800000===0);
- const person=id=>packet.people.find(p=>p.id===id);
- const {issued}=prepareDuties(packet,source.version,person);
+export function openings(coverage){
+ return ['CHINA','EVENT_CENTER'].flatMap(area=>{
+  const first=coverage.find(r=>r.weekday===1&&r.area===area);
+  check(first);
+  return first.start<='07:00'?[]:[{date:first.date,weekday:1,area,start:'07:00',end:first.start,owner:null,kind:'uncovered'}];
+ });
+}
+// Rebuild both initially issued and later frames from the original approval.
+// Reviewed coverage does not itself bind the opening gaps, slots or shifts.
+// Derive those again so they cannot disappear on a subsequent read.
+export function rebuildRegularFrame(packet,source,frameStart){
+ const {request,people,coverage,lunches,reviewedDigest}=packet;
+ const {serviceDate:origin,version:v}=source,marker=v.regularWeekRevision;
+ dateForWeekday(frameStart,1);
+ const end=plus(frameStart,6);
+ check(packet.schema==='custodial.regular-week-publication.v1'&&request.schema==='custodial.regular-week-draft.v1'&&
+  marker?.schema==='custodial.regular-week-revision.v1'&&marker.reviewedDigest===reviewedDigest&&
+  reviewedDigest===digest({request,coverage,lunches})&&origin===request.effectiveStart&&origin===request.binding.effectiveStart&&
+  origin===v.effectiveStart&&v.status==='published'&&(!v.effectiveEnd||end<v.effectiveEnd)&&equal(source.exceptions,[])&&
+  frameStart>=origin&&(Date.parse(frameStart)-Date.parse(origin))%604800000===0);
+ const {week,fixed,proximity}=readCurrentWeekSource(),seed=regularWeekSeed(week,origin);
+ const hash=value=>createHash('sha256').update(canonicalJson(value)).digest('hex');
+ check(hash(marker.referenceRatings)===fixed.manualGroupRatingAuthority&&hash(marker.qualificationReference)===fixed.slotAvailability&&
+  hash(source.proximity)===proximity&&hash([...v.vacancyCapableSlotIds].sort())===fixed.vacancyCapableSlotIds&&
+  ['manualPolicyDeltaSha256','manualNormalRestrictionAuthority','manualAreaScopeDefinitions','namedAbsentSlotIds'].every(k=>hash(v[k])===fixed[k]));
+ const confirmed=people.map(({id,name,position})=>({id,name,position}));
+ check(request.sourceDigest===seed.sourceDigest&&equal(packet.windows,seed.windows)&&equal(packet.openings,openings(coverage))&&
+  equal(marker.people,confirmed)&&confirmed.length>=seed.people.length&&confirmed.length<=9&&
+  equal(confirmed.slice(0,seed.people.length),seed.people)&&new Set(confirmed.map(p=>p.position)).size===confirmed.length&&
+  new Set(confirmed.map(p=>p.id)).size===confirmed.length&&equal(request.people,confirmed.map(({id,name})=>({id,name})))&&
+  equal(packet.qualifiedHireIds,people.filter(p=>p.hireId).map(p=>p.hireId).sort()));
+ for(const p of confirmed){
+  const slot=source.slots.find(s=>s.id===p.position);
+  check(slot&&!slot.contractorCapacity&&v.vacancyCapableSlotIds.includes(p.position));
+  const active=slot.incumbencies.filter(i=>i.effectiveStart<=end&&(!i.effectiveEnd||i.effectiveEnd>frameStart));
+  check(active.length===1&&active[0].personId===p.id&&active[0].displayName===p.name&&active[0].effectiveStart<=frameStart&&
+   (!active[0].effectiveEnd||active[0].effectiveEnd>end));
+ }
+ const reviewed=reviewRegularWeek({...seed,people},request.plan);
+ check(!reviewed.issues.length&&equal(reviewed.coverage,coverage)&&equal(reviewed.lunches,lunches));
+ // Already appointed hires have real incumbencies. Do not insert them twice.
+ const person=id=>confirmed.find(p=>p.id===id);
+ const {source:rebuilt,issued}=scheduleSource({...packet,people:confirmed},source,
+   {versionId:v.id,publicationId:v.publicationId},person);
+ check(equal(rebuilt,source));
  return issuedFrame(packet,source,issued,frameStart,person,digest(source));
+}
+
+export function prepareRegularContinuation(packet,source,frameStart){
+ check(frameStart>packet.request.binding.publishedThrough);
+ return rebuildRegularFrame(packet,source,frameStart);
+}
+
+export function matchesRegularFrame(projection,frame){
+ return projection?.compiler_version===adapter.version&&projection.week_start===frame.frameStart&&projection.week_end===frame.frameEnd&&
+   projection.replay_digest===frame.envelope.replay_digest&&equal(projection.assignments,frame.envelope.assignments);
+}
+
+// The dated read hydrates current slot occupants. The registered input retains
+// the publication's original service date and is the basis for its identities.
+export async function readRegularFrame(client,call,managerId,registered,frameStart){
+ const {publication_id:publicationId,source_id:sourceId,version_id:versionId,compiler_input:input}=registered;
+ const saved=await call(client,'static_weekly_read_published_regular_week',[managerId,publicationId]);
+ const registeredSource=await call(client,'static_weekly_v3_read_authority_source',[sourceId]);
+ const source=registeredSource?.compiler_input,r=saved?.receipt;
+ check(registeredSource?.source_id===sourceId&&r?.schema==='custodial.regular-week-receipt.v1'&&
+  r.publicationId===publicationId&&r.versionId===versionId&&r.sourceId===sourceId&&r.reviewedDigest===saved.request.reviewedDigest&&
+  source?.version.id===versionId&&source.version.publicationId===publicationId&&source.serviceDate===r.effectiveStart&&
+  input.serviceDate===frameStart&&equal(input.version,source.version)&&equal(input.proximity,source.proximity));
+ const frame=rebuildRegularFrame(saved.request,source,frameStart);
+ for(const a of frame.envelope.authority.projectionAvailability){
+  const matches=input.slots.find(s=>s.id===a.slotId)?.incumbencies.filter(i=>i.effectiveStart<=a.serviceDate&&
+   (!i.effectiveEnd||i.effectiveEnd>a.serviceDate));
+  check(matches?.length===1&&matches[0].personId===a.incumbentPersonId&&matches[0].displayName===a.incumbentName);
+ }
+ return frame;
 }
 
 export function prepareRegularProjection(packet,parent){

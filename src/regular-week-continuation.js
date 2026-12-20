@@ -2,7 +2,7 @@ import {createHash} from 'node:crypto';
 import {isDeepStrictEqual as equal} from 'node:util';
 import {postgresJsonbContentDigest as digest} from './static-weekly-schedule-program.js';
 import {matchesPublishedFrame,matchesPublishedLunchWeek} from './accepted-seven-publication-coverage.js';
-import {prepareRegularContinuation} from './regular-week-projection.js';
+import {prepareRegularContinuation,readRegularFrame,matchesRegularFrame} from './regular-week-projection.js';
 import {regularWeekScope} from './regular-week-scope.js';
 
 const hash=v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
@@ -60,7 +60,7 @@ export async function continueRegularWeek({client,call,manager,managerId,source,
  const previous=await continuationOutcome(client,call,manager,managerId,storedKey);
  const bound=r=>r.publicationId===publicationId&&r.sourceId===source.source_id&&r.versionId===source.version_id&&
   r.reviewedDigest===marker.reviewedDigest&&r.frameStart===weekStart&&r.authorityRevision===expectedRevision;
- let saved=previous;
+ let saved=previous,frame;
  if(!previous){
   active();
   const basis=await call(client,'static_weekly_read_regular_week_continuation',[managerId,publicationId,...identity]);
@@ -69,7 +69,7 @@ export async function continueRegularWeek({client,call,manager,managerId,source,
   check(bound(ref)&&source.authority_revision===expectedRevision&&ref.sourceDigest===digest(basis.source)&&
    basis.source.version.publicationId===publicationId&&basis.source.version.id===ref.versionId&&
    basis.source.version.effectiveStart===version.effectiveStart&&equal(basis.source.version.regularWeekRevision,marker));
-  const frame=prepareRegularContinuation(basis.body,basis.source,weekStart);
+  frame=prepareRegularContinuation(basis.body,basis.source,weekStart);
   active();
   const r=await call(client,'static_weekly_continue_regular_week',[managerId,keyFor(storedKey),ref,...identity,frame]);
   check(r?.lunchDocumentIdentity===frame.lunchDocument.document_identity);
@@ -82,8 +82,13 @@ export async function continueRegularWeek({client,call,manager,managerId,source,
   return call(client,'static_weekly_v8_read_lunch_document',[date]);
  };
  const current=await snapshotFor(client,weekStart);
- const verified=matchesPublishedFrame(current,receipt,version.effectiveStart,receipt.authorityRevision)&&
-  await matchesPublishedLunchWeek(receipt,await readLunch(weekStart),readLunch);
+ let verified=false;
+ if(matchesPublishedFrame(current,receipt,version.effectiveStart,receipt.authorityRevision)){
+  frame??=await readRegularFrame(client,call,managerId,source,weekStart);
+  verified=matchesRegularFrame(current.latest_projection,frame)&&
+   receipt.lunchDocumentIdentity===frame.lunchDocument.document_identity&&
+   await matchesPublishedLunchWeek(receipt,await readLunch(weekStart),readLunch);
+ }
  if(!previous)check(verified);
  return {operation:'materialize_projection',revision:receipt.authorityRevision,replayed:!!previous,
   data:{projection_id:receipt.projectionId,...(verified?{current_projection:current.latest_projection}:{}),

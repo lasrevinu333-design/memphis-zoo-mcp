@@ -300,11 +300,13 @@ try {
   assert.equal(recurringPreviewRequest.deadlineAt<=performance.now()+60_000,true,'preview has one absolute minute');
 
   const fixedPreviewRequest=recurringPreviewRequest;
-  const forbiddenLegacy=await fetch(previewUrl,{method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${session.token}`},
-    body:JSON.stringify({...previewBody,full_nine_source_id:'22222222-2222-4222-8222-222222222222'})});
-  assert.equal(forbiddenLegacy.status,409,'the retired optimizer source selector cannot enter fixed-pattern preview');
-  assert.equal((await forbiddenLegacy.json()).code,'static_template_legacy_source_selector_not_supported');
-  assert.equal(recurringPreviewRequest,fixedPreviewRequest,'no approved-template call or solver fallback occurs');
+  for(const field of ['full_nine_source_id','source_id','client_schedule']){
+    const disallowed=await fetch(previewUrl,{method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${session.token}`},
+      body:JSON.stringify({...previewBody,[field]:'22222222-2222-4222-8222-222222222222'})});
+    assert.equal(disallowed.status,422,'only the current preview inputs can reach the controller');
+    assert.equal((await disallowed.json()).code,'static_weekly_recurring_confirmation_request_invalid');
+    assert.equal(recurringPreviewRequest,fixedPreviewRequest,'no approved-template call or solver fallback occurs');
+  }
 
   const confirmationKey='30000000-0000-4000-8000-000000000091';
   const confirmationUrl=`${origin}/static-weekly/recurring-adaptation/confirm`;

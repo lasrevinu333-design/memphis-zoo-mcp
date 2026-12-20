@@ -1,3 +1,4 @@
+import * as regularFrames from '../src/regular-week-projection.js';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {installStaticWeeklySha256HexAccelerator} from '../src/static-weekly-schedule-model.js';
@@ -73,7 +74,7 @@ const database={async connect(){return {async query(sql,args){
     roster:roster.rosterSlots.map(s=>({slot_id:s.slotId})),current_service_date:roster.serviceDate,authority_revision:roster.authorityRevision,
     current_publication:{version_id:versionId,publication_id:publicationId,authority_source_id:sourceId,effective_start:roster.parentPublication.effectiveStart},
     projection_authority_revision:after?.authorityRevision??roster.authorityRevision,
-    projection_status:'current',latest_projection:{compiler_version:f.envelope.compiler_version,
+    projection_status:'current',latest_projection:{compiler_version:f.envelope.compiler_version,replay_digest:f.envelope.replay_digest,
       projection_id:after?.projectionId??id(911),assignments:f.envelope.assignments,
       publication_id:publicationId,version_id:versionId,week_start:f.frameStart,week_end:f.frameEnd}};
  }
@@ -397,6 +398,21 @@ try{
    assert.equal(lunchDocument.notification_intents.length%2,0);
   }
   edited=structuredClone(saved.get(cmd.key).request);
+  const nextFrame=plus(edited.request.binding.publishedThrough,1);
+  for(const change of [
+   b=>b.openings.pop(),b=>b.windows[0].end='18:00',b=>b.people.at(-1).position=b.people[0].position,
+   (_,s)=>s.version.slotAvailability[0].shift.start='03:00',
+   (_,s)=>s.version.slotAvailability.pop(),(_,s)=>s.version.assignments[0].window.end='23:00',
+   (_,s)=>s.version.slotAvailability[0].lunch.start='04:00',(_,s)=>s.exceptions.push({}),
+   (_,s)=>s.slots.find(x=>x.id===hire.slotId).incumbencies[0].effectiveEnd=plus(nextFrame,6)
+  ]){
+   const b=structuredClone(edited),copy=structuredClone(source);
+   change(b,copy);
+   assert.throws(()=>regularFrames.prepareRegularContinuation(b,copy,nextFrame),String(change));
+  }
+  for(const f of frames){
+   assert.deepEqual(regularFrames.rebuildRegularFrame(edited,source,f.frameStart),f);
+  }
   roster.parentPublication={publicationId,sourceId,versionId,effectiveStart};
   roster.serviceDate=start;roster.authorityRevision=authorityRevision;
   // The legacy transition roster is deliberately limited to its original participants.
@@ -417,6 +433,12 @@ try{
   last.projection_id=id(933);
   await assert.rejects(cp.getManagerSnapshot({manager:operator,weekStart:selected}));
   delete last.projection_id;
+  const owned=frames[0].envelope.assignments.find(r=>r.owner_person_id===hire.employeeId);
+  const startTime=owned.work_snapshot.window.start;
+  owned.work_snapshot.window.start='00:01';
+  await assert.rejects(cp.getManagerSnapshot({manager:operator,weekStart:selected}));
+  owned.work_snapshot.window.start=startTime;
+  assert.equal((await cp.getManagerSnapshot({manager:operator,weekStart:selected})).approved_manual_schedule.days.length,7);
  }
  eligible=[];
  const recheck=()=>get('?effective_start='+plus(date,14));
@@ -448,6 +470,15 @@ try{
  assert.equal(await find('unknown'),null);
  const replay=await cp.materializeProjection(extend);
  assert.equal(replay.replayed,true);assert.equal(replay.data.current_readback_repeated,true);
+ const altered=continued.envelope.assignments.find(r=>r.owner_person_id);
+ const originalOwner=altered.owner_person_id;
+ altered.owner_person_id=id(123);
+ const wrongOwner=await cp.materializeProjection(extend);
+ assert.equal(wrongOwner.data.current_readback_repeated,false);
+ assert.ok(!wrongOwner.data.current_projection);
+ assert.deepEqual(wrongOwner.data.original_receipt,issuedReceipt);
+ altered.owner_person_id=originalOwner;
+ console.log('PASS exact edited frames, dated gaps, immutable shifts, current owner and repeated receipt checks');
  assert.equal(repeats,1);
  await assert.rejects(cp.materializeProjection({...extend,serviceDate:plus(first,7)}));
  badLunch=true;

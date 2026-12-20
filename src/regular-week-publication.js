@@ -2,7 +2,7 @@ import {isDeepStrictEqual as equal} from 'node:util';
 import {postgresJsonbContentDigest as digest} from './static-weekly-schedule-program.js';
 import {readCurrentWeekSource} from './accepted-seven-manual-week.js';
 import {dateForWeekday} from './regular-week-model.mjs';
-import {prepareRegularProjection} from './regular-week-projection.js';
+import {openings,prepareRegularProjection} from './regular-week-projection.js';
 
 const uuid=v=>typeof v==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(v);
 const hash=v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
@@ -12,13 +12,7 @@ function reject(){
  throw Object.assign(Error('The original week, roster or publication could not be verified. Check the saved result before trying again.'),
    {code:'regular_week_publication_conflict'});
 }
-export function openings(coverage){
- return ['CHINA','EVENT_CENTER'].flatMap(area=>{
-  const first=coverage.find(r=>r.weekday===1&&r.area===area);
-  if(!first)reject();
-  return first.start<='07:00'?[]:[{date:first.date,weekday:1,area,start:'07:00',end:first.start,owner:null,kind:'uncovered'}];
- });
-}
+export {openings};
 export function checkPublicationBasis(basis,review,managerId){
  if(!basis||basis.schema!=='custodial.regular-week-basis.v1'||basis.managerId!==managerId
   ||typeof basis.nativeWriterReady!=='boolean'||!Object.hasOwn(basis,'edited')
