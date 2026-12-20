@@ -9,7 +9,6 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { getGeminiApiKey } from "./utils/gemini-config.js";
 import { resolveCanonicalDevice } from "./device-identity.js";
 import { consolidateScheduleItems } from "./schedule-display.js";
-import { partitionCustodialAbsences } from "./custodial-coverage-policy.js";
 
 const MONTH_LOOKUP = {
   january: 1, jan: 1,
@@ -33,34 +32,6 @@ const PTO_GEMINI_MAX_OUTPUT_TOKENS = Math.max(256, Number.parseInt(String(proces
 const CANONICAL_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const SHA256_HEX = /^[0-9a-f]{64}$/;
 
-function timeToMinutes(value) {
-  const match = String(value || "").match(/^(\d{1,2}):(\d{2})(?::\d{2})?$/);
-  if (!match) return null;
-  const hours = Number.parseInt(match[1], 10);
-  const minutes = Number.parseInt(match[2], 10);
-  if (!Number.isFinite(hours) || !Number.isFinite(minutes) || hours < 0 || hours > 24 || minutes < 0 || minutes > 59) return null;
-  return (hours % 24) * 60 + minutes;
-}
-
-function isProtectedAssignmentSource(sourceType = "") {
-  return /manual|override|manager/i.test(String(sourceType || ""));
-}
-
-function loadSpread(loadByEmployee) {
-  const values = Array.from(loadByEmployee.values()).map((value) => Number(value || 0));
-  if (!values.length) return 0;
-  return Math.max(...values) - Math.min(...values);
-}
-
-function canRosterEmployeeCoverAssignment(employee = {}, assignment = {}) {
-  const shiftStart = timeToMinutes(employee.shift_start);
-  const shiftEnd = timeToMinutes(employee.shift_end);
-  const coverageStart = timeToMinutes(assignment.coverage_start);
-  const coverageEnd = timeToMinutes(assignment.coverage_end);
-  if (shiftStart == null || shiftEnd == null || coverageStart == null || coverageEnd == null) return false;
-  return shiftStart <= coverageStart && shiftEnd >= coverageEnd;
-}
-
 function getScheduleGeminiApiKey() {
   return getGeminiApiKey(["SCHEDULE_GEMINI_API_KEY"]);
 }
@@ -73,14 +44,6 @@ async function fetchWithTimeout(url, options = {}, timeoutMs = PTO_GEMINI_TIMEOU
   } finally {
     clearTimeout(timeout);
   }
-}
-
-function normalizeLoose(value) {
-  return String(value || "")
-    .toLowerCase()
-    .normalize("NFKD")
-    .replace(/[^a-z0-9]+/g, " ")
-    .trim();
 }
 
 function buildDate(year, month, day) {
@@ -171,9 +134,6 @@ export function createScheduleRouter({
     requireManagerRead(req, res, next);
   }
 
-  const AUTO_GENERATE_WINDOW_DAYS = 7;
-  const AUTO_GENERATE_COOLDOWN_MS = 6 * 60 * 60 * 1000;
-
   async function loadScheduleAuthorityState(serviceDate, { includeDay = false } = {}) {
     const requested = String(serviceDate || "").trim();
     if (!requested) throw new Error("service_date is required.");
@@ -238,7 +198,7 @@ export function createScheduleRouter({
       }
       const error = new Error(authority.projection_status === "stale_staffing_change"
         ? "The weekly schedule changed and must be rebuilt before it can be used."
-        : "The published weekly schedule must be generated before it can be used.");
+        : "Check the publication and current dates in Weekly Schedule.");
       error.status = 503;
       error.code = "weekly_schedule_rebuild_required";
       error.readiness = {
@@ -275,27 +235,11 @@ export function createScheduleRouter({
     const error = new Error(
       requested < currentServiceDate
         ? `No published schedule exists for historical date ${requested}.`
-        : `Schedule for ${requested} is not ready. Use the explicit schedule generation control before opening employee schedules.`
+        : `Schedule for ${requested} is not ready. Ask a manager to check publication in Weekly Schedule.`
     );
     error.status = requested < currentServiceDate ? 404 : 503;
     error.code = requested < currentServiceDate ? "schedule_not_found" : "schedule_not_ready";
     error.readiness = { service_date: requested, roster_count: rosterCount, assignment_count: assignmentCount };
-    throw error;
-  }
-
-  async function assertScheduleReadyForMutation(serviceDate) {
-    const readiness = await assertScheduleReadyForRead(serviceDate);
-    if (readiness.source === "static_weekly_projection" && readiness.projection_status === "current") {
-      return readiness;
-    }
-    const error = new Error("Publish the weekly schedule before changing today's operational coverage.");
-    error.status = 409;
-    error.code = "static_weekly_authority_required";
-    error.readiness = {
-      service_date: String(serviceDate || ""),
-      source: readiness.source || "legacy_daily_schedule",
-      projection_status: readiness.projection_status || "legacy_ungoverned",
-    };
     throw error;
   }
 
@@ -390,7 +334,7 @@ export function createScheduleRouter({
     if (data.projection_status !== 'current') {
       const error = new Error(data.projection_status === 'stale_staffing_change'
         ? 'The weekly schedule changed and must be rebuilt before employee phones can display it.'
-        : 'The published weekly schedule must be generated before employee phones can display it.');
+        : 'Check publication in Weekly Schedule before using employee schedules.');
       error.status = 503;
       error.code = 'weekly_schedule_rebuild_required';
       error.readiness = {
@@ -511,8 +455,6 @@ export function createScheduleRouter({
   };
 }
 
-  let autoGenerateState = { lastStartedAt: 0, running: false, lastCompletedAt: 0, lastWindowStart: null, lastResult: [] };
-
   function fail(res, error, fallback = "Schedule request failed", status = 400) {
     res.status(Number(error?.status) || status).json({
       ok: false,
@@ -552,117 +494,12 @@ export function createScheduleRouter({
     return `'${esc(raw)}'::timestamptz`;
   }
 
-  function uuidArrayLiteral(values) {
-    if (!Array.isArray(values)) throw new Error("absent_employee_ids must be an array of UUID strings.");
-    const cleaned = values.map((x) => String(x || "").trim()).filter(Boolean);
-    for (const id of cleaned) {
-      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) {
-        throw new Error(`Invalid UUID: ${id}`);
-      }
-    }
-    return `array[${cleaned.map((id) => `'${esc(id)}'::uuid`).join(",")}]::uuid[]`;
-  }
-
-  function normalizeUuidList(values) {
-    if (!Array.isArray(values)) return [];
-    const cleaned = values.map((x) => String(x || "").trim()).filter(Boolean);
-    for (const id of cleaned) {
-      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) {
-        throw new Error(`Invalid UUID: ${id}`);
-      }
-    }
-    return Array.from(new Set(cleaned));
-  }
-
   function requireUuid(value, fieldName = "id") {
     const raw = String(value || "").trim();
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(raw)) {
       throw new Error(`${fieldName} must be a valid UUID.`);
     }
     return raw;
-  }
-
-  function optionalBoolean(value, fallback = false) {
-    if (value === undefined || value === null || value === "") return fallback;
-    if (value === true || value === "true" || value === "1" || value === 1) return true;
-    if (value === false || value === "false" || value === "0" || value === 0) return false;
-    return Boolean(value);
-  }
-
-
-  function isSch2PublishPrivilegeError(error) {
-    const message = String(error?.message || error || "");
-    return /permission denied for function sch2_publish_solution/i.test(message)
-      || /SCH2 publish confirm requires service_role backend execution/i.test(message);
-  }
-
-  async function runSch2PublishWithFallback(runId, confirm) {
-    try {
-      return await runRpc("sch2_publish_solution", { p_run_id: runId, p_confirm: confirm });
-    } catch (error) {
-      if (!isSch2PublishPrivilegeError(error)) throw error;
-      if (!confirm) {
-        const rows = await runReadOnlySql(`
-          select
-            r.id as run_id,
-            r.service_date,
-            r.audit_summary as audit,
-            public.sch2_compare_current_vs_preview(r.id) as diff
-          from public.schedule_generation_runs r
-          where r.id = '${esc(runId)}'::uuid
-          limit 1
-        `);
-        const row = Array.isArray(rows) && rows.length ? rows[0] : null;
-        if (!row) throw error;
-        return {
-          ok: true,
-          dry_run: true,
-          fallback: "read_only_guarded_sql",
-          publish_audit_id: null,
-          run_id: runId,
-          service_date: row.service_date,
-          audit: row.audit,
-          diff: row.diff,
-        };
-      }
-      await runCommand("sch2_guarded_publish", { run_id: runId });
-      const rows = await runReadOnlySql(`
-        select
-          r.id as run_id,
-          r.service_date,
-          r.status,
-          r.published_at,
-          r.published_by,
-          spa.id as publish_audit_id,
-          jsonb_array_length(coalesce(spa.published_rows, '[]'::jsonb)) as inserted_rows,
-          r.audit_summary as audit,
-          spa.diff_summary as diff
-        from public.schedule_generation_runs r
-        left join public.schedule_publish_audit spa
-          on spa.run_id = r.id
-         and spa.status = 'published'
-        where r.id = '${esc(runId)}'::uuid
-        order by spa.published_at desc nulls last
-        limit 1
-      `);
-      const row = Array.isArray(rows) && rows.length ? rows[0] : null;
-      if (!row || row.status !== "published" || !row.publish_audit_id) {
-        throw new Error("SCH2 guarded publish fallback did not produce a verified published audit row.");
-      }
-      return {
-        ok: true,
-        dry_run: false,
-        fallback: "bounded_command",
-        publish_audit_id: row.publish_audit_id,
-        run_id: row.run_id,
-        service_date: row.service_date,
-        inserted_rows: row.inserted_rows,
-        audit: row.audit,
-        diff: row.diff,
-        published_at: row.published_at,
-        published_by: row.published_by,
-      };
-    }
   }
 
   async function listPtoRows({ startDate, endDate = startDate } = {}) {
@@ -747,65 +584,10 @@ export function createScheduleRouter({
     return Boolean(Array.isArray(rows) && rows.length && rows[0].exists);
   }
 
-  async function getPtoAbsentEmployeeIds(serviceDate) {
-    const rows = await runReadOnlySql(`
-      select distinct employee_id
-      from (
-        select employee_id
-        from public.employee_planned_time_off
-        where active = true
-          and start_date <= '${esc(serviceDate)}'::date
-          and end_date >= '${esc(serviceDate)}'::date
-
-        union
-
-        select employee_id
-        from public.employee_pto
-        where active = true
-          and start_date <= '${esc(serviceDate)}'::date
-          and end_date >= '${esc(serviceDate)}'::date
-
-        union
-
-        select employee_id
-        from public.daily_absence_overrides
-        where active = true
-          and absence_date = '${esc(serviceDate)}'::date
-      ) absent
-      order by employee_id
-    `);
-    return Array.isArray(rows) ? rows.map((row) => String(row.employee_id || "").trim()).filter(Boolean) : [];
-  }
-
-  async function mergeExplicitAndPtoAbsences(serviceDate, explicitIds = []) {
-    const explicit = await filterAbsenceEligibleEmployeeIds(explicitIds);
-    const ptoIds = await filterAbsenceEligibleEmployeeIds(await getPtoAbsentEmployeeIds(serviceDate));
-    return {
-      explicit,
-      pto_ids: ptoIds,
-      merged: Array.from(new Set([...explicit, ...ptoIds])),
-    };
-  }
-
   const COVERALL_SLOT_CODES = ["COVERALL_01", "COVERALL_02", "COVERALL_03", "COVERALL_04"];
 
   function coverAllEmployeeCodeSqlList() {
     return COVERALL_SLOT_CODES.map((slotCode) => `'${esc(slotCode)}'`).join(",");
-  }
-
-  async function filterAbsenceEligibleEmployeeIds(ids = []) {
-    const normalized = normalizeUuidList(ids);
-    if (!normalized.length) return [];
-    const rows = await runReadOnlySql(`
-      select id::text as employee_id
-      from public.employees
-      where active = true
-        and id = any(${uuidArrayLiteral(normalized)})
-        and coalesce(employee_code, '') not in (${coverAllEmployeeCodeSqlList()})
-      order by display_name
-    `);
-    const eligible = new Set((Array.isArray(rows) ? rows : []).map((row) => String(row.employee_id || "").trim()).filter(Boolean));
-    return normalized.filter((id) => eligible.has(id));
   }
 
   function normalizeCoverAllSlotCode(value) {
@@ -958,343 +740,6 @@ export function createScheduleRouter({
         secure_link_required: true,
       };
     });
-  }
-
-  async function publishCoverAllSlotsForDate(serviceDate, inputSlots = [], { regenerate = true, restoreStatic = true, rebalance = true } = {}) {
-    if (!Array.isArray(inputSlots)) throw new Error("slots must be an array.");
-    const slots = await getCoverAllSlots();
-    const byCode = new Map(slots.map((slot) => [String(slot.employee_code || "").toUpperCase(), slot]));
-    const operations = [];
-
-    for (const input of inputSlots) {
-      const slotCode = normalizeCoverAllSlotCode(input?.slot_code || input?.slot || input?.employee_code || input?.number);
-      if (!slotCode) throw new Error("Each CoverAll slot must be COVERALL_01 through COVERALL_04.");
-      const slot = byCode.get(slotCode);
-      if (!slot) throw new Error(`CoverAll slot not found: ${slotCode}`);
-      const active = input?.active !== false;
-      const shiftStart = requireTime(input?.shift_start || "07:00:00");
-      const shiftEnd = requireTime(input?.shift_end || "16:00:00");
-      const notes = String(input?.notes || "Extra CoverAll help added from scheduler.").trim();
-      operations.push({ slotCode, slot, active, shiftStart, shiftEnd, notes });
-    }
-
-    if (!operations.length) throw new Error("At least one CoverAll slot operation is required.");
-
-    await runCommand("coverall_slots_publish", {
-      service_date: serviceDate,
-      operations: operations.map((op) => ({
-        employee_id: op.slot.employee_id, active: op.active, shift_start: op.shiftStart,
-        shift_end: op.shiftEnd, notes: op.notes,
-      })),
-    });
-    let generateResult = null;
-    let staticRestoreResult = null;
-    let balanceResult = null;
-    let lunchCoverageResult = null;
-    if (regenerate) {
-      generateResult = await runRpc("sch_generate_daily_schedule", { p_service_date: serviceDate, p_force: true });
-      if (restoreStatic) staticRestoreResult = await restoreStaticOwnersForDate(serviceDate);
-    }
-    if (rebalance) {
-      balanceResult = await rebalanceCoverAllAssignments(serviceDate);
-      lunchCoverageResult = await applyLunchCoverage(serviceDate);
-    }
-    const currentSlots = await listCoverAllSlotsForDate(serviceDate);
-    return { service_date: serviceDate, slots: currentSlots, generate_result: generateResult, static_restore_result: staticRestoreResult, balance_result: balanceResult, lunch_coverage_result: lunchCoverageResult };
-  }
-
-  function buildCoverAllRebalancePlan(assignments = [], activeRoster = [], activeCoverAllIds = []) {
-    const employeeMeta = new Map();
-    const loadByEmployee = new Map();
-    for (const row of Array.isArray(activeRoster) ? activeRoster : []) {
-      const employeeId = String(row.employee_id || row.id || "").trim();
-      if (!employeeId) continue;
-      employeeMeta.set(employeeId, {
-        employee_id: employeeId,
-        employee_name: String(row.employee_name || row.display_name || "").trim(),
-        employee_code: String(row.employee_code || "").trim(),
-        shift_start: String(row.shift_start || "").trim(),
-        shift_end: String(row.shift_end || "").trim(),
-      });
-      loadByEmployee.set(employeeId, 0);
-    }
-
-    const coverAllEmployeeIds = Array.from(new Set((Array.isArray(activeCoverAllIds) ? activeCoverAllIds : []).map((value) => String(value || "").trim()).filter(Boolean)));
-    if (!coverAllEmployeeIds.length) {
-      return { applied: false, reason: "no_active_coverall_slots", moved_count: 0, moves: [] };
-    }
-    if (!loadByEmployee.size) {
-      return { applied: false, reason: "no_active_employees", moved_count: 0, moves: [] };
-    }
-
-    const activeEmployeeIds = new Set(loadByEmployee.keys());
-    const regularEmployeeIds = Array.from(activeEmployeeIds).filter((id) => !coverAllEmployeeIds.includes(id));
-    if (!regularEmployeeIds.length) {
-      return { applied: false, reason: "no_regular_employees_to_balance_from", moved_count: 0, moves: [] };
-    }
-
-    const normalizedAssignments = (Array.isArray(assignments) ? assignments : [])
-      .map((row) => ({
-        assignment_id: String(row.assignment_id || row.id || "").trim(),
-        assigned_employee_id: String(row.assigned_employee_id || "").trim(),
-        assigned_employee_name: String(row.assigned_employee_name || row.employee_name || "").trim(),
-        group_name: String(row.group_name || row.group_code || "Area").trim(),
-        group_code: String(row.group_code || "").trim(),
-        segment_number: Number(row.segment_number || 0),
-        coverage_start: String(row.coverage_start || "").trim(),
-        coverage_end: String(row.coverage_end || "").trim(),
-        load_points: Math.max(1, Number(row.load_points || 1)),
-        source_type: String(row.source_type || "").trim(),
-      }))
-      .filter((row) => row.assignment_id && activeEmployeeIds.has(row.assigned_employee_id));
-
-    if (!normalizedAssignments.length) {
-      return { applied: false, reason: "no_assignments_to_balance", moved_count: 0, moves: [] };
-    }
-
-    for (const assignment of normalizedAssignments) {
-      loadByEmployee.set(assignment.assigned_employee_id, (loadByEmployee.get(assignment.assigned_employee_id) || 0) + assignment.load_points);
-    }
-
-    const initialLoads = new Map(loadByEmployee);
-    const totalLoad = Array.from(loadByEmployee.values()).reduce((sum, value) => sum + Number(value || 0), 0);
-    const targetLoad = totalLoad / Math.max(1, loadByEmployee.size);
-    const movableAssignments = normalizedAssignments.filter((assignment) => !isProtectedAssignmentSource(assignment.source_type));
-    if (!movableAssignments.length) {
-      return {
-        applied: false,
-        reason: loadSpread(initialLoads) <= 1 ? "already_balanced" : "no_safe_coverall_moves",
-        moved_count: 0,
-        target_load: Number(targetLoad.toFixed(2)),
-        initial_loads: Object.fromEntries(Array.from(initialLoads.entries()).map(([key, value]) => [key, Number(Number(value || 0).toFixed(2))])),
-        loads: Object.fromEntries(Array.from(loadByEmployee.entries()).map(([key, value]) => [key, Number(Number(value || 0).toFixed(2))])),
-        moves: [],
-      };
-    }
-
-    const movedAssignmentIds = new Set();
-    const moves = [];
-    const maxMoves = movableAssignments.length;
-
-    function employeeExcess(employeeId) {
-      return (loadByEmployee.get(employeeId) || 0) - targetLoad;
-    }
-
-    for (let guard = 0; guard < maxMoves; guard += 1) {
-      const beforeSpread = loadSpread(loadByEmployee);
-      if (beforeSpread <= 1) break;
-
-      const donorIds = Array.from(activeEmployeeIds)
-        .slice()
-        .sort((a, b) => employeeExcess(b) - employeeExcess(a) || String(a).localeCompare(String(b)));
-      const receiverIds = coverAllEmployeeIds
-        .slice()
-        .sort((a, b) => employeeExcess(a) - employeeExcess(b) || String(a).localeCompare(String(b)));
-
-      let bestCandidate = null;
-
-      for (const donorId of donorIds) {
-        if (employeeExcess(donorId) <= 0.25) continue;
-        const donorAssignments = movableAssignments
-          .filter((assignment) => assignment.assigned_employee_id === donorId && !movedAssignmentIds.has(assignment.assignment_id))
-          .sort((a, b) => a.load_points - b.load_points || String(a.group_name).localeCompare(String(b.group_name)));
-        if (!donorAssignments.length) continue;
-
-        for (const receiverId of receiverIds) {
-          if (receiverId === donorId) continue;
-          if (employeeExcess(receiverId) >= -0.25) continue;
-          const receiverMeta = employeeMeta.get(receiverId) || {};
-
-          for (const assignment of donorAssignments) {
-            if (!canRosterEmployeeCoverAssignment(receiverMeta, assignment)) continue;
-            const donorLoad = loadByEmployee.get(donorId) || 0;
-            const receiverLoad = loadByEmployee.get(receiverId) || 0;
-            const after = new Map(loadByEmployee);
-            after.set(donorId, donorLoad - assignment.load_points);
-            after.set(receiverId, receiverLoad + assignment.load_points);
-            const afterSpread = loadSpread(after);
-            if (afterSpread >= beforeSpread) continue;
-
-            const beforeDistance = Math.abs(donorLoad - targetLoad) + Math.abs(receiverLoad - targetLoad);
-            const afterDistance = Math.abs((donorLoad - assignment.load_points) - targetLoad) + Math.abs((receiverLoad + assignment.load_points) - targetLoad);
-            const candidate = {
-              donorId,
-              receiverId,
-              assignment,
-              afterSpread,
-              distanceImprovement: beforeDistance - afterDistance,
-            };
-
-            if (!bestCandidate
-              || candidate.afterSpread < bestCandidate.afterSpread
-              || (candidate.afterSpread === bestCandidate.afterSpread && candidate.distanceImprovement > bestCandidate.distanceImprovement)
-              || (candidate.afterSpread === bestCandidate.afterSpread && candidate.distanceImprovement === bestCandidate.distanceImprovement && assignment.load_points < bestCandidate.assignment.load_points)
-              || (candidate.afterSpread === bestCandidate.afterSpread
-                && candidate.distanceImprovement === bestCandidate.distanceImprovement
-                && assignment.load_points === bestCandidate.assignment.load_points
-                && String(assignment.group_name).localeCompare(String(bestCandidate.assignment.group_name)) < 0)) {
-              bestCandidate = candidate;
-            }
-          }
-        }
-      }
-
-      if (!bestCandidate) break;
-
-      const { donorId, receiverId, assignment: chosen } = bestCandidate;
-      const donorLoad = loadByEmployee.get(donorId) || 0;
-      const receiverLoad = loadByEmployee.get(receiverId) || 0;
-      movedAssignmentIds.add(chosen.assignment_id);
-      loadByEmployee.set(donorId, donorLoad - chosen.load_points);
-      loadByEmployee.set(receiverId, receiverLoad + chosen.load_points);
-
-      const donorMeta = employeeMeta.get(donorId) || {};
-      const receiverMeta = employeeMeta.get(receiverId) || {};
-      moves.push({
-        assignment_id: chosen.assignment_id,
-        from_employee_id: donorId,
-        from_employee_name: donorMeta.employee_name || chosen.assigned_employee_name,
-        to_employee_id: receiverId,
-        to_employee_name: receiverMeta.employee_name || "CoverAll",
-        group_name: chosen.group_name,
-        group_code: chosen.group_code,
-        segment_number: chosen.segment_number,
-        coverage_start: chosen.coverage_start,
-        coverage_end: chosen.coverage_end,
-        load_points: chosen.load_points,
-      });
-    }
-
-    const loadsObject = Object.fromEntries(Array.from(loadByEmployee.entries()).map(([key, value]) => [key, Number(Number(value || 0).toFixed(2))]));
-    const initialLoadsObject = Object.fromEntries(Array.from(initialLoads.entries()).map(([key, value]) => [key, Number(Number(value || 0).toFixed(2))]));
-
-    if (!moves.length) {
-      return {
-        applied: false,
-        reason: loadSpread(initialLoads) <= 1 ? "already_balanced" : "no_safe_coverall_moves",
-        moved_count: 0,
-        target_load: Number(targetLoad.toFixed(2)),
-        initial_loads: initialLoadsObject,
-        loads: loadsObject,
-        moves: [],
-      };
-    }
-
-    return {
-      applied: true,
-      reason: "coverall_rebalanced",
-      moved_count: moves.length,
-      target_load: Number(targetLoad.toFixed(2)),
-      initial_loads: initialLoadsObject,
-      loads: loadsObject,
-      moves,
-    };
-  }
-
-  async function rebalanceCoverAllAssignments(serviceDate) {
-    const slots = await listCoverAllSlotsForDate(serviceDate);
-    const activeCoverAllSlots = slots.filter((slot) => slot.active_today);
-    if (!activeCoverAllSlots.length) {
-      return { applied: false, reason: "no_active_coverall_slots", moved_count: 0, moves: [] };
-    }
-
-    const activeRosterRows = await runReadOnlySql(`
-      select r.employee_id, e.display_name as employee_name, e.employee_code,
-             to_char(r.shift_start, 'HH24:MI:SS') as shift_start,
-             to_char(r.shift_end, 'HH24:MI:SS') as shift_end
-      from public.daily_work_roster r
-      join public.employees e on e.id = r.employee_id
-      where r.service_date = '${esc(serviceDate)}'::date
-        and r.active = true
-      order by e.display_name
-    `);
-    const activeRoster = Array.isArray(activeRosterRows) ? activeRosterRows : [];
-    const activeCoverAllIds = activeCoverAllSlots.map((slot) => String(slot.employee_id || "")).filter(Boolean);
-
-    const assignmentRows = await runReadOnlySql(`
-      select dsa.id as assignment_id, dsa.assigned_employee_id, e.display_name as assigned_employee_name, e.employee_code,
-             dsa.location_group_id, lg.group_name, lg.group_code, dsa.segment_number, dsa.source_type,
-             to_char(dsa.coverage_start, 'HH24:MI:SS') as coverage_start,
-             to_char(dsa.coverage_end, 'HH24:MI:SS') as coverage_end,
-             greatest(coalesce(dsa.load_points, 1), 1)::numeric as load_points
-      from public.daily_schedule_assignments dsa
-      join public.location_groups lg on lg.id = dsa.location_group_id
-      join public.employees e on e.id = dsa.assigned_employee_id
-      where dsa.service_date = '${esc(serviceDate)}'::date
-        and dsa.status = 'ASSIGNED'
-        and dsa.assigned_employee_id is not null
-        and coalesce(dsa.coverage_purpose, '') <> 'lunch_coverage'
-        and (dsa.service_date <> public.sch_service_date(now())::date or dsa.coverage_end > now()::time)
-      order by dsa.coverage_start, lg.group_name, dsa.segment_number
-    `);
-    const assignments = Array.isArray(assignmentRows) ? assignmentRows : [];
-    const plan = buildCoverAllRebalancePlan(assignments, activeRoster, activeCoverAllIds);
-
-    if (!plan.applied || !plan.moves?.length) {
-      return { service_date: serviceDate, ...plan };
-    }
-
-    await runCommand("coverall_load_balance", { service_date: serviceDate, moves: plan.moves });
-
-    return { service_date: serviceDate, ...plan };
-  }
-
-  async function applyLunchCoverage(serviceDate) {
-    try {
-      return await runRpc("sch_apply_lunch_coverage", { p_service_date: serviceDate });
-    } catch (error) {
-      return { ok: false, error: error?.message || String(error || "lunch coverage failed") };
-    }
-  }
-
-  function normalizeAssignmentCapture(row = {}, source = "baseline") {
-    const locationGroupId = String(row.location_group_id || "").trim();
-    const start = String(row.original_coverage_start || row.coverage_start || "").slice(0, 8);
-    const end = String(row.original_coverage_end || row.coverage_end || "").slice(0, 8);
-    if (!locationGroupId || !start || !end) return null;
-    const segmentNumber = Number.parseInt(String(row.segment_number || ""), 10);
-    if (!Number.isInteger(segmentNumber) || segmentNumber < 1) return null;
-    return {
-      location_group_id: locationGroupId,
-      segment_number: segmentNumber,
-      coverage_start: start,
-      coverage_end: end,
-      group_name: String(row.group_name || row.location_name || row.group_code || "Area").trim(),
-      group_code: String(row.group_code || "").trim(),
-      source,
-      original_employee_id: String(row.assigned_employee_id || row.employee_id || "").trim(),
-      original_employee_name: String(row.assigned_employee_name || row.employee_name || "").trim(),
-    };
-  }
-
-  async function buildCoverAllPlan(serviceDate, explicitIds = []) {
-    const explicit = await filterAbsenceEligibleEmployeeIds(explicitIds);
-    const activeRows = await listPtoRows({ startDate: serviceDate, endDate: serviceDate });
-    const nonManualActiveIds = [];
-    for (const row of activeRows) {
-      const id = String(row.employee_id || "").trim();
-      const type = String(row.pto_type || "").toLowerCase();
-      if (!id || type === "manual_override") continue;
-      nonManualActiveIds.push(id);
-    }
-    const eligibleNonManualActiveIds = await filterAbsenceEligibleEmployeeIds(nonManualActiveIds);
-    const policy = partitionCustodialAbsences([...eligibleNonManualActiveIds, ...explicit]);
-    return {
-      triggered: false,
-      absent_count: policy.absentCount,
-      ordered_absent_employee_ids: policy.orderedAbsentEmployeeIds,
-      internally_redistributed_employee_ids: policy.internallyRedistributedEmployeeIds,
-      coverall_employee_ids: [],
-      assignments: [],
-    };
-  }
-
-  async function applyCoverAllPlan(_serviceDate, plan = {}) {
-    // OC24-01: absence/PTO processing never manufactures contractor capacity.
-    // Explicit dated manager additions continue through publishCoverAllSlotsForDate.
-    if (plan?.triggered) throw Object.assign(new Error("CoverAll must be added manually."),
-      { status: 409, code: "coverall_manual_addition_required" });
-    return { ...(plan || {}), applied: false, assigned_count: 0, assigned_assignments: [] };
   }
 
   async function importPtoRows(inputRows = []) {
@@ -1637,26 +1082,6 @@ export function createScheduleRouter({
     return Array.isArray(rows) && rows.length ? rows[0].service_date : null;
   }
 
-  async function getDailyGenerationState(serviceDate) {
-    const rows = await runReadOnlySql(`
-      select
-        (select count(*)::int from public.daily_work_roster where service_date = '${esc(serviceDate)}'::date) as roster_count,
-        (select count(*)::int from public.daily_schedule_assignments where service_date = '${esc(serviceDate)}'::date) as assignment_count
-    `);
-    return Array.isArray(rows) && rows.length
-      ? {
-          roster_count: Number(rows[0].roster_count || 0),
-          assignment_count: Number(rows[0].assignment_count || 0),
-        }
-      : { roster_count: 0, assignment_count: 0 };
-  }
-
-  async function restoreStaticOwnersForDate(serviceDate) {
-    if (typeof runCommand !== "function") return { applied: false, reason: "write_path_unavailable" };
-    await runCommand("restore_static_schedule_owners", { service_date: serviceDate });
-    return { applied: true };
-  }
-
   function addDaysToIsoDate(serviceDate, daysToAdd = 0) {
     const base = new Date(`${serviceDate}T12:00:00Z`);
     if (Number.isNaN(base.getTime())) return serviceDate;
@@ -1698,104 +1123,6 @@ export function createScheduleRouter({
     });
   }
 
-  async function getScheduleRangeStatus(startDate, days = 7) {
-    const totalDays = Math.max(1, Math.min(14, Number.parseInt(String(days || 7), 10) || 7));
-    const rows = [];
-    for (let offset = 0; offset < totalDays; offset += 1) {
-      const serviceDate = addDaysToIsoDate(startDate, offset);
-      const state = await getDailyGenerationState(serviceDate);
-      rows.push({
-        service_date: serviceDate,
-        roster_count: state.roster_count,
-        assignment_count: state.assignment_count,
-        ready: state.roster_count > 0 && state.assignment_count > 0,
-      });
-    }
-    return rows;
-  }
-
-  async function ensureScheduleRange(startDate, days = 7, { force = false } = {}) {
-    const statuses = await getScheduleRangeStatus(startDate, days);
-    const generated = [];
-    for (const row of statuses) {
-      const shouldGenerate = force || !row.ready;
-      let operational_balance = null;
-      if (shouldGenerate) {
-        const generate_result = await runRpc("sch_generate_daily_schedule", { p_service_date: row.service_date, p_force: force });
-        const static_restore_result = await restoreStaticOwnersForDate(row.service_date);
-        const coverall_balance_result = await rebalanceCoverAllAssignments(row.service_date);
-        const lunch_coverage_result = await applyLunchCoverage(row.service_date);
-        operational_balance = { generate_result, static_restore_result, coverall_balance_result, lunch_coverage_result };
-      }
-      const after = await getDailyGenerationState(row.service_date);
-      generated.push({
-        service_date: row.service_date,
-        generated: shouldGenerate,
-        roster_count: after.roster_count,
-        assignment_count: after.assignment_count,
-        ready: after.roster_count > 0 && after.assignment_count > 0,
-        operational_balance,
-      });
-    }
-    return generated;
-  }
-
-  async function maybeAutoGenerateWindow(anchorDate = null) {
-    const now = Date.now();
-    if (autoGenerateState.running) return autoGenerateState;
-    if (now - autoGenerateState.lastStartedAt < AUTO_GENERATE_COOLDOWN_MS) return autoGenerateState;
-    const startDate = requireDate(anchorDate || (await getServiceDate()));
-    autoGenerateState = { ...autoGenerateState, running: true, lastStartedAt: now, lastWindowStart: startDate };
-    try {
-      const generated = await ensureScheduleRange(startDate, AUTO_GENERATE_WINDOW_DAYS, { force: false });
-      autoGenerateState = { ...autoGenerateState, running: false, lastCompletedAt: Date.now(), lastResult: generated, lastWindowStart: startDate };
-    } catch (error) {
-      console.error("schedule auto-generate window failed:", error);
-      autoGenerateState = { ...autoGenerateState, running: false };
-    }
-    return autoGenerateState;
-  }
-
-  function summarizeAssignmentDiff(data = {}, { absentEmployeeIds = [] } = {}) {
-    const removed = Array.isArray(data?.removed_assignments) ? data.removed_assignments : [];
-    const reassigned = Array.isArray(data?.reassigned_assignments) ? data.reassigned_assignments : [];
-    const openSegments = Array.isArray(data?.open_segments) ? data.open_segments : [];
-    const warnings = Array.isArray(data?.overload_warnings) ? data.overload_warnings : [];
-    const absentSet = new Set((Array.isArray(absentEmployeeIds) ? absentEmployeeIds : []).map((x) => String(x || "").trim()).filter(Boolean));
-    const groups = new Set();
-    const recipientEmployees = new Set();
-    const removedEmployees = new Set();
-    const collectGroup = (row) => {
-      const groupName = String(row?.group_name || row?.area_name || row?.location_name || row?.group_code || "").trim();
-      if (groupName) groups.add(groupName);
-    };
-    const employeeIdFor = (row) => String(row?.employee_id || row?.assigned_employee_id || "").trim();
-    const employeeNameFor = (row) => String(row?.employee_name || row?.assigned_employee_name || row?.display_name || "").trim();
-    removed.forEach((row) => {
-      collectGroup(row);
-      const employeeName = employeeNameFor(row);
-      if (employeeName) removedEmployees.add(employeeName);
-    });
-    reassigned.forEach((row) => {
-      collectGroup(row);
-      const employeeId = employeeIdFor(row);
-      const employeeName = employeeNameFor(row);
-      if (employeeName && !absentSet.has(employeeId)) recipientEmployees.add(employeeName);
-    });
-    openSegments.forEach(collectGroup);
-    return {
-      changed_groups: Array.from(groups),
-      changed_employees: Array.from(recipientEmployees),
-      removed_employees: Array.from(removedEmployees),
-      counts: {
-        removed_assignments: removed.length,
-        reassigned_assignments: reassigned.length,
-        open_segments: openSegments.length,
-        warnings: warnings.length,
-      },
-    };
-  }
-
   function summarizeWeekWindow(windowRows = []) {
     const rows = Array.isArray(windowRows) ? windowRows : [];
     const readyRows = rows.filter((row) => row && row.ready);
@@ -1824,7 +1151,7 @@ export function createScheduleRouter({
     };
   }
 
-  function buildWeekSummaryText({ serviceDate, days, windowRows, autoGeneration }) {
+  function buildWeekSummaryText({ serviceDate, days, windowRows }) {
     const summary = summarizeWeekWindow(windowRows);
     const parts = [];
     parts.push(`${summary.ready_days} of ${days} visible days are ready starting ${serviceDate}.`);
@@ -1837,19 +1164,6 @@ export function createScheduleRouter({
     if (summary.fullest_day?.service_date) {
       parts.push(`Heaviest visible day is ${summary.fullest_day.service_date} with ${summary.fullest_day.assignment_count} assignments.`);
     }
-    if (autoGeneration?.running) parts.push("Automatic week fill is running now.");
-    else if (autoGeneration?.last_completed_at) parts.push(`Automatic week fill last checked ${autoGeneration.last_window_start || serviceDate} and generated ${Number(autoGeneration.generated_days || 0)} day(s).`);
-    return parts.join(" ");
-  }
-
-  function buildAbsenceSummaryText(data = {}, meta = {}, serviceDate = "") {
-    const diff = summarizeAssignmentDiff(data || {}, { absentEmployeeIds: data?.effective_absent_employee_ids || [] });
-    const parts = [];
-    if (meta?.generated_before_preview) parts.push(`Base schedule for ${serviceDate} was auto-generated before previewing absences.`);
-    parts.push(`${diff.counts.removed_assignments} assignments would be removed, ${diff.counts.reassigned_assignments} would likely be reassigned, and ${diff.counts.open_segments} segments would remain open.`);
-    if (diff.changed_groups.length) parts.push(`Most affected groups: ${diff.changed_groups.slice(0, 6).join(", ")}.`);
-    if (diff.changed_employees.length) parts.push(`Likely reassigned employees: ${diff.changed_employees.slice(0, 6).join(", ")}.`);
-    if (Array.isArray(data?.overload_warnings) && data.overload_warnings.length) parts.push(`Warnings: ${data.overload_warnings.slice(0, 4).join(" | ")}.`);
     return parts.join(" ");
   }
 
@@ -1866,31 +1180,6 @@ export function createScheduleRouter({
       order by lg.group_name
     `);
     return Array.isArray(rows) ? rows : [];
-  }
-
-  function matchLocationGroup(locationGroups = [], query = "") {
-    const needle = normalizeLoose(query);
-    if (!needle) return null;
-    let best = null;
-    for (const group of locationGroups || []) {
-      const names = [group.group_name, group.group_code].concat(group.included_locations || []).filter(Boolean);
-      for (const name of names) {
-        const normalized = normalizeLoose(name);
-        if (!normalized) continue;
-        let score = -1;
-        if (needle === normalized) score = 1000 + normalized.length;
-        else if (needle.includes(normalized)) score = 700 + normalized.length;
-        else if (normalized.includes(needle)) score = 500 + needle.length;
-        else {
-          const needleParts = needle.split(/\s+/).filter(Boolean);
-          const nameParts = normalized.split(/\s+/).filter(Boolean);
-          const overlap = needleParts.filter((part) => nameParts.includes(part)).length;
-          if (overlap) score = (overlap * 80) + normalized.length;
-        }
-        if (score >= 0 && (!best || score > best.score)) best = { group, score };
-      }
-    }
-    return best?.group || null;
   }
 
   async function listDayGroups(serviceDate) {
@@ -2019,7 +1308,6 @@ export function createScheduleRouter({
       watchouts,
     };
   }
-
 
   function minutesFromTime(value = "") {
     const match = String(value || "").match(/^(\d{1,2}):(\d{2})/);
@@ -3348,20 +2636,7 @@ export function createScheduleRouter({
     }
   });
 
-  router.post("/coverall/slots", requireSchedulePin, async (req, res) => {
-    try {
-      const serviceDate = requireDate(req.body?.service_date || req.body?.date || (await getServiceDate()));
-      const slots = Array.isArray(req.body?.slots) ? req.body.slots : [];
-      const data = await publishCoverAllSlotsForDate(serviceDate, slots);
-      res.status(200).json({
-        ok: true,
-        data,
-        meta: { version: appVersion, release_id: releaseId, contract_version: contractVersion },
-      });
-    } catch (error) {
-      fail(res, error, "CoverAll slot publish failed");
-    }
-  });
+  router.post("/coverall/slots", requireSchedulePin, retiredScheduleGeneration);
 
   router.post("/coverall/links", requireSchedulePin, async (req, res) => {
     try {
@@ -3637,11 +2912,6 @@ export function createScheduleRouter({
     }
   });
 
-  router.use((_req, _res, next) => {
-    // Schedule reads are intentionally read-only. Use explicit generate endpoints to create or rebuild schedules.
-    next();
-  });
-
   router.get("/current-owner", requireManagerRead, async (req, res) => {
     try {
       const locationCode = String(req.query.location_code || req.query.code || "").trim();
@@ -3696,68 +2966,18 @@ export function createScheduleRouter({
     }
   });
 
-  router.post("/generate-daily", requireSchedulePin, async (req, res) => {
-    try {
-      const serviceDate = requireDate(req.body?.service_date || req.body?.date || (await getServiceDate()));
-      await assertScheduleReadyForMutation(serviceDate);
-      const force = req.body?.force !== false;
-      const data = await runRpc("sch_generate_daily_schedule", { p_service_date: serviceDate, p_force: force });
-      const static_restore_result = await restoreStaticOwnersForDate(serviceDate);
-      const coverall_balance_result = await rebalanceCoverAllAssignments(serviceDate);
-      const lunch_coverage_result = await applyLunchCoverage(serviceDate);
-      const schedule_audit = await auditScheduleForDate(serviceDate, { includeAi: true, userPrompt: "Final check after daily schedule generation and CoverAll balancing: balanced, logical, and physically possible." });
-      res.status(200).json({ ok: true, data: { generate_result: data, static_restore_result, coverall_balance_result, lunch_coverage_result, schedule_audit }, meta: { version: appVersion, release_id: releaseId, contract_version: contractVersion } });
-    } catch (error) {
-      fail(res, error, "Generate daily schedule failed");
-    }
-  });
+  function retiredScheduleGeneration(_req, res) {
+    return res.status(410).json({
+      ok: false,
+      code: "schedule_generation_retired",
+      error: "Use Weekly Schedule for publication, absences and confirmed CoverAll hours. No change was made.",
+    });
+  }
 
-  router.post("/sch2/preview", requireSchedulePin, async (req, res) => {
-    try {
-      const serviceDate = requireDate(req.body?.service_date || req.body?.date || (await getServiceDate()));
-      const force = optionalBoolean(req.body?.force, false);
-      const preview = await runRpc("sch2_generate_preview", { p_service_date: serviceDate, p_force: force });
-      const runId = preview?.run_id || preview?.data?.run_id;
-      const audit = runId
-        ? await runRpc("sch2_audit_solution", { p_run_id: runId })
-        : (preview?.audit || null);
-      const diffRows = runId
-        ? await runReadOnlySql(`select public.sch2_compare_current_vs_preview('${esc(runId)}'::uuid) as data`)
-        : [];
-      const diff = Array.isArray(diffRows) && diffRows.length ? diffRows[0].data : (preview?.diff || null);
-      const violationRows = runId
-        ? await runReadOnlySql(`
-            select violation_type, severity, detail, location_group_id, assigned_employee_id
-            from public.v_sch2_constraint_violations
-            where run_id = '${esc(runId)}'::uuid
-            order by severity desc, violation_type asc, detail asc
-            limit 200
-          `)
-        : [];
-      res.status(200).json({
-        ok: true,
-        data: { service_date: serviceDate, force, preview, run_id: runId || null, audit, diff, violations: violationRows || [] },
-        meta: { version: appVersion, release_id: releaseId, contract_version: contractVersion },
-      });
-    } catch (error) {
-      fail(res, error, "SCH2 preview generation failed");
-    }
-  });
+  router.post("/generate-daily", requireSchedulePin, retiredScheduleGeneration);
 
-  router.post("/sch2/publish", requireSchedulePin, async (req, res) => {
-    try {
-      const runId = requireUuid(req.body?.run_id || req.body?.id, "run_id");
-      const confirm = optionalBoolean(req.body?.confirm, false);
-      const data = await runSch2PublishWithFallback(runId, confirm);
-      res.status(200).json({
-        ok: true,
-        data: { run_id: runId, confirm, publish_result: data },
-        meta: { version: appVersion, release_id: releaseId, contract_version: contractVersion },
-      });
-    } catch (error) {
-      fail(res, error, "SCH2 publish failed");
-    }
-  });
+  router.post("/sch2/preview", requireSchedulePin, retiredScheduleGeneration);
+  router.post("/sch2/publish", requireSchedulePin, retiredScheduleGeneration);
 
   router.post("/sch2/rollback", requireSchedulePin, async (req, res) => {
     try {
@@ -3812,257 +3032,27 @@ export function createScheduleRouter({
       const window = await readPublishedScheduleWindow(serviceDate, days);
       const ready_days = window.filter((row) => row.ready).length;
       const autoGeneration = {
-        running: autoGenerateState.running,
-        last_started_at: autoGenerateState.lastStartedAt || null,
-        last_completed_at: autoGenerateState.lastCompletedAt || null,
-        last_window_start: autoGenerateState.lastWindowStart || null,
-        generated_days: Array.isArray(autoGenerateState.lastResult) ? autoGenerateState.lastResult.filter((row) => row.generated).length : 0,
+        running: false,
+        last_started_at: null,
+        last_completed_at: null,
+        last_window_start: null,
+        generated_days: 0,
         trigger_auto_requested: triggerAutoRequested,
         trigger_auto_ignored: triggerAutoRequested,
-        generation_endpoint: "/schedule-api/generate-range",
+        generation_endpoint: null,
       };
-      res.status(200).json({ ok: true, data: { service_date: serviceDate, days, ready_days, missing_days: Math.max(0, days - ready_days), window, auto_generation: autoGeneration, ai_summary: buildWeekSummaryText({ serviceDate, days, windowRows: window, autoGeneration }) }, meta: { version: appVersion, release_id: releaseId, contract_version: contractVersion } });
+      res.status(200).json({ ok: true, data: { service_date: serviceDate, days, ready_days, missing_days: Math.max(0, days - ready_days), window, auto_generation: autoGeneration, ai_summary: buildWeekSummaryText({ serviceDate, days, windowRows: window }) }, meta: { version: appVersion, release_id: releaseId, contract_version: contractVersion } });
     } catch (error) {
       fail(res, error, "Schedule window status failed");
     }
   });
 
-  router.post("/generate-range", requireSchedulePin, async (req, res) => {
-    try {
-      const serviceDate = requireDate(req.body?.service_date || req.body?.date || (await getServiceDate()));
-      const days = Math.max(1, Math.min(14, Number.parseInt(String(req.body?.days || 7), 10) || 7));
-      for (let offset = 0; offset < days; offset += 1) {
-        await assertScheduleReadyForMutation(addDaysToIsoDate(serviceDate, offset));
-      }
-      const force = req.body?.force !== false;
-      const generated_days = await ensureScheduleRange(serviceDate, days, { force });
-      const schedule_audits = [];
-      for (const row of generated_days || []) {
-        schedule_audits.push(await auditScheduleForDate(row.service_date, { includeAi: false, userPrompt: "Range generation deterministic schedule sanity check." }));
-      }
-      res.status(200).json({ ok: true, data: { service_date: serviceDate, days, generated_days, schedule_audits }, meta: { version: appVersion, release_id: releaseId, contract_version: contractVersion } });
-    } catch (error) {
-      fail(res, error, "Generate schedule range failed");
-    }
-  });
+  router.post("/generate-range", requireSchedulePin, retiredScheduleGeneration);
 
-  router.post("/manual-absences/publish", requireSchedulePin, async (req, res) => {
-    try {
-      const serviceDate = requireDate(req.body?.service_date || req.body?.date || (await getServiceDate()));
-      await assertScheduleReadyForMutation(serviceDate);
-      const explicit = normalizeUuidList(req.body?.absent_employee_ids || []);
-      const requestedCoverAllSlots = Array.isArray(req.body?.coverall_slots) ? req.body.coverall_slots : [];
-      let coverallPlan = await buildCoverAllPlan(serviceDate, explicit);
-
-      await runCommand("manual_absence_publish", { service_date: serviceDate, employee_ids: explicit });
-
-      const generateResult = await runRpc("sch_generate_daily_schedule", { p_service_date: serviceDate, p_force: true });
-      const staticRestoreResult = await restoreStaticOwnersForDate(serviceDate);
-      let coverallManual = null;
-      if (requestedCoverAllSlots.length) {
-        coverallManual = await publishCoverAllSlotsForDate(serviceDate, requestedCoverAllSlots, { regenerate: false, restoreStatic: false, rebalance: false });
-      }
-      coverallPlan = await applyCoverAllPlan(serviceDate, coverallPlan);
-      const coverallBalanceResult = requestedCoverAllSlots.length || coverallPlan?.triggered
-        ? await rebalanceCoverAllAssignments(serviceDate)
-        : null;
-      const lunchCoverageResult = await applyLunchCoverage(serviceDate);
-      const activeRows = await listPtoRows({ startDate: serviceDate, endDate: serviceDate });
-      const manualRows = activeRows.filter((row) => String(row.pto_type || "").toLowerCase() === "manual_override");
-      const scheduleAudit = await auditScheduleForDate(serviceDate, { includeAi: true, userPrompt: "Final check after manual absence publish and CoverAll rebalance: balanced, logical, and physically possible." });
-
-      res.status(200).json({
-        ok: true,
-        data: {
-          service_date: serviceDate,
-          selected_absent_count: explicit.length,
-          manual_absence_count: manualRows.length,
-          active_absence_count: activeRows.length,
-          active_absences: activeRows,
-          generate_result: generateResult,
-          static_restore_result: staticRestoreResult,
-          schedule_audit: scheduleAudit,
-          coverall: coverallPlan,
-          coverall_manual: coverallManual,
-          coverall_balance_result: coverallBalanceResult,
-          lunch_coverage_result: lunchCoverageResult,
-          manager_notification: coverallPlan?.manager_notification || null,
-        },
-        meta: { version: appVersion, release_id: releaseId, contract_version: contractVersion },
-      });
-    } catch (error) {
-      fail(res, error, "Manual absence publish failed");
-    }
-  });
-
-  router.post("/manual-absences/return", requireSchedulePin, async (req, res) => {
-    try {
-      const serviceDate = requireDate(req.body?.service_date || req.body?.date || (await getServiceDate()));
-      await assertScheduleReadyForMutation(serviceDate);
-      const employeeRef = String(
-        req.body?.employee_id ||
-        req.body?.employee ||
-        req.body?.employee_ref ||
-        req.body?.employee_name ||
-        req.body?.employee_code ||
-        ""
-      ).trim();
-
-      if (!employeeRef) throw new Error("employee_id, employee_name, employee_code, or employee_ref is required.");
-
-      let employeeId = "";
-      let employeeName = "";
-
-      if (/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(employeeRef)) {
-        employeeId = employeeRef;
-      } else {
-        const resolvedRows = await runReadOnlySql(`
-          select public.sch_resolve_employee_ref('${esc(employeeRef)}') as data
-        `);
-        const resolved = Array.isArray(resolvedRows) && resolvedRows.length ? resolvedRows[0].data : null;
-        if (resolved?.ok && resolved.employee_id) employeeId = String(resolved.employee_id);
-      }
-
-      if (!employeeId) {
-        const fallbackRows = await runReadOnlySql(`
-          select id as employee_id, display_name as employee_name
-          from public.employees
-          where active = true
-            and (display_name ilike '${esc(employeeRef)}' or employee_code ilike '${esc(employeeRef)}')
-          order by display_name
-          limit 1
-        `);
-        if (Array.isArray(fallbackRows) && fallbackRows.length) {
-          employeeId = String(fallbackRows[0].employee_id || "");
-          employeeName = String(fallbackRows[0].employee_name || "");
-        }
-      }
-
-      if (!employeeId) throw new Error("Could not resolve employee to return to schedule.");
-
-      if (!employeeName) {
-        const employeeRows = await runReadOnlySql(`
-          select display_name as employee_name
-          from public.employees
-          where id = '${esc(employeeId)}'::uuid
-          limit 1
-        `);
-        employeeName = Array.isArray(employeeRows) && employeeRows.length ? String(employeeRows[0].employee_name || "") : "";
-      }
-
-      await runCommand("manual_absence_return", { service_date: serviceDate, employee_id: employeeId });
-
-      const generateResult = await runRpc("sch_generate_daily_schedule", { p_service_date: serviceDate, p_force: true });
-      const staticRestoreResult = await restoreStaticOwnersForDate(serviceDate);
-      const coverallBalanceResult = await rebalanceCoverAllAssignments(serviceDate);
-      const lunchCoverageResult = await applyLunchCoverage(serviceDate);
-      const activeRows = await listPtoRows({ startDate: serviceDate, endDate: serviceDate });
-      const stillAbsentRows = activeRows.filter((row) => String(row.employee_id || "") === employeeId);
-      const scheduleAudit = await auditScheduleForDate(serviceDate, { includeAi: true, userPrompt: "Final check after returning employee to schedule: balanced, logical, and physically possible." });
-
-      res.status(200).json({
-        ok: true,
-        data: {
-          service_date: serviceDate,
-          returned_employee_id: employeeId,
-          returned_employee_name: employeeName || null,
-          still_absent: stillAbsentRows.length > 0,
-          still_absent_reasons: stillAbsentRows,
-          active_absence_count: activeRows.length,
-          active_absences: activeRows,
-          generate_result: generateResult,
-          static_restore_result: staticRestoreResult,
-          coverall_balance_result: coverallBalanceResult,
-          lunch_coverage_result: lunchCoverageResult,
-          schedule_audit: scheduleAudit,
-        },
-        meta: { version: appVersion, release_id: releaseId, contract_version: contractVersion },
-      });
-    } catch (error) {
-      fail(res, error, "Return employee to schedule failed");
-    }
-  });
-
-  router.post("/absence-preview", requireSchedulePin, async (req, res) => {
-    try {
-      const serviceDate = requireDate(req.body?.service_date || req.body?.date || (await getServiceDate()));
-      await assertScheduleReadyForMutation(serviceDate);
-      const absenceSet = await mergeExplicitAndPtoAbsences(serviceDate, req.body?.absent_employee_ids || []);
-      const absentIdsSql = uuidArrayLiteral(absenceSet.merged);
-      const initialState = await getDailyGenerationState(serviceDate);
-      let generatedBeforePreview = false;
-
-      if (initialState.assignment_count === 0) {
-        await runRpc("sch_generate_daily_schedule", { p_service_date: serviceDate, p_force: true });
-        generatedBeforePreview = true;
-      }
-
-      const finalState = generatedBeforePreview ? await getDailyGenerationState(serviceDate) : initialState;
-      const rows = await runReadOnlySql(`select public.sch_absence_preview('${esc(serviceDate)}'::date, ${absentIdsSql}) as data`);
-      const data = Array.isArray(rows) && rows.length ? rows[0].data : null;
-      const diff = summarizeAssignmentDiff(data || {}, { absentEmployeeIds: absenceSet.merged });
-      if (data && typeof data === "object") Object.assign(data, diff, { explicit_absent_employee_ids: absenceSet.explicit, pto_absent_employee_ids: absenceSet.pto_ids, effective_absent_employee_ids: absenceSet.merged });
-      const aiSummary = buildAbsenceSummaryText(data || {}, {
-        generated_before_preview: generatedBeforePreview,
-      }, serviceDate);
-      res.status(200).json({
-        ok: true,
-        data: data && typeof data === "object" ? { ...data, ai_summary: aiSummary } : data,
-        meta: {
-          version: appVersion,
-          release_id: releaseId,
-          contract_version: contractVersion,
-          generated_before_preview: generatedBeforePreview,
-          generation_mode: generatedBeforePreview ? "auto_generated" : "existing",
-          generated_roster_rows: finalState.roster_count,
-          generated_assignment_rows: finalState.assignment_count,
-        },
-      });
-    } catch (error) {
-      fail(res, error, "Absence preview failed");
-    }
-  });
-
-  router.post("/absence-publish", requireSchedulePin, async (req, res) => {
-    try {
-      const serviceDate = requireDate(req.body?.service_date || req.body?.date || (await getServiceDate()));
-      await assertScheduleReadyForMutation(serviceDate);
-      const explicitIds = normalizeUuidList(req.body?.absent_employee_ids || []);
-      let coverallPlan = await buildCoverAllPlan(serviceDate, explicitIds);
-      const absenceSet = await mergeExplicitAndPtoAbsences(serviceDate, explicitIds);
-      const data = await runRpc("sch_absence_publish", {
-        p_service_date: serviceDate,
-        p_absent_employee_ids: absenceSet.merged,
-      });
-      const staticRestoreResult = await restoreStaticOwnersForDate(serviceDate);
-      coverallPlan = await applyCoverAllPlan(serviceDate, coverallPlan);
-      const coverallBalanceResult = coverallPlan?.triggered
-        ? await rebalanceCoverAllAssignments(serviceDate)
-        : null;
-      const lunchCoverageResult = await applyLunchCoverage(serviceDate);
-      if (data && typeof data === "object") {
-        const diff = summarizeAssignmentDiff({
-          removed_assignments: data.removed_assignments || data.generate_result?.removed_assignments,
-          reassigned_assignments: data.reassigned_assignments || data.generate_result?.reassigned_assignments,
-          open_segments: data.open_segments || data.generate_result?.open_segments,
-          overload_warnings: data.overload_warnings || data.generate_result?.overload_warnings,
-        }, { absentEmployeeIds: absenceSet.merged });
-        data.generate_result = { ...(data.generate_result || {}), ...diff };
-        data.explicit_absent_employee_ids = absenceSet.explicit;
-        data.pto_absent_employee_ids = absenceSet.pto_ids;
-        data.effective_absent_employee_ids = absenceSet.merged;
-        data.coverall = coverallPlan;
-        data.coverall_balance_result = coverallBalanceResult;
-        data.lunch_coverage_result = lunchCoverageResult;
-        data.manager_notification = coverallPlan?.manager_notification || null;
-      }
-      const scheduleAudit = await auditScheduleForDate(serviceDate, { includeAi: true, userPrompt: "Final check after absence publish: balanced, logical, and physically possible." });
-      if (data && typeof data === "object") data.schedule_audit = scheduleAudit;
-      res.status(200).json({ ok: true, data, meta: { version: appVersion, release_id: releaseId, contract_version: contractVersion } });
-    } catch (error) {
-      fail(res, error, "Absence publish failed");
-    }
-  });
+  router.post("/manual-absences/publish", requireSchedulePin, retiredScheduleGeneration);
+  router.post("/manual-absences/return", requireSchedulePin, retiredScheduleGeneration);
+  router.post("/absence-preview", requireSchedulePin, retiredScheduleGeneration);
+  router.post("/absence-publish", requireSchedulePin, retiredScheduleGeneration);
 
   return router;
 }

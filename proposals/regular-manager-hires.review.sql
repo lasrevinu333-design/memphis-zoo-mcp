@@ -10,6 +10,12 @@ SET LOCAL statement_timeout='30s';
 CREATE TABLE custodial_coverall.regular_hires(
  hire_id uuid PRIMARY KEY, employee_id uuid NOT NULL UNIQUE, slot_id uuid NOT NULL REFERENCES public.weekly_roster_slots(slot_id),
  actor_id uuid NOT NULL REFERENCES public.ops_manager_managers(manager_id), idempotency_key text NOT NULL,
+ -- Match the existing leadership staffing binding. The cohort's manager UUID
+ -- is shared. The verified registration and account identify the original actor.
+ registration_id uuid REFERENCES custodial_leadership_private.registrations(registration_id),
+ claimed_account_id uuid REFERENCES public.ops_manager_managers(manager_id),
+ original_request_id uuid,
+ CHECK(num_nonnulls(registration_id,claimed_account_id,original_request_id) IN (0,3)),
  eligible_from date NOT NULL,display_name text NOT NULL,original_outcome jsonb NOT NULL,
  accepted_at timestamptz NOT NULL DEFAULT statement_timestamp(),UNIQUE(actor_id,idempotency_key)
 );
@@ -29,21 +35,23 @@ CREATE TRIGGER regular_placement_immutable BEFORE UPDATE OR DELETE ON custodial_
 
 CREATE FUNCTION public.static_weekly_read_regular_hire_outcome(p_manager uuid,p_key text)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public AS $fn$
-DECLARE receipt jsonb;
+DECLARE receipt jsonb; actor jsonb;
 BEGIN
  PERFORM public.static_weekly_v3_assert_control_plane();
- PERFORM public.static_weekly_v3_manager_actor(p_manager);
+ actor:=public.static_weekly_v3_manager_actor(p_manager);
  SELECT original_outcome INTO receipt FROM custodial_coverall.regular_hires
-  WHERE actor_id=p_manager AND idempotency_key=p_key;
+  WHERE actor_id=p_manager AND idempotency_key=p_key
+  AND registration_id IS NOT DISTINCT FROM (actor->>'credential_id')::uuid
+  AND claimed_account_id IS NOT DISTINCT FROM (actor->>'claimed_account_id')::uuid;
  RETURN receipt;
 END $fn$;
 
 CREATE FUNCTION public.static_weekly_read_regular_hires(p_manager uuid,p_effective date)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public AS $fn$
-DECLARE pub record; rev bigint; people jsonb;
+DECLARE pub record; rev bigint; people jsonb; actor jsonb;
 BEGIN
  PERFORM public.static_weekly_v3_assert_control_plane();
- PERFORM public.static_weekly_v3_manager_actor(p_manager);
+ actor:=public.static_weekly_v3_manager_actor(p_manager);
  PERFORM pg_advisory_xact_lock(hashtextextended('memphis-static-weekly-authority',0));
  IF p_effective IS NULL OR NOT isfinite(p_effective) THEN RAISE EXCEPTION 'An effective date is required'; END IF;
  SELECT current_revision INTO STRICT rev FROM public.static_weekly_schedule_control WHERE singleton;
@@ -53,7 +61,10 @@ BEGIN
  SELECT coalesce(jsonb_agg(jsonb_build_object('hireId',h.hire_id,'employeeId',h.employee_id,
   'displayName',h.display_name,'slotId',h.slot_id,'effectiveStart',h.eligible_from) ORDER BY h.slot_id),'[]'::jsonb)
  INTO people FROM custodial_coverall.regular_hires h
- WHERE h.actor_id=p_manager AND h.eligible_from<=p_effective AND NOT EXISTS(
+ WHERE h.actor_id=p_manager AND h.eligible_from<=p_effective
+  AND h.registration_id IS NOT DISTINCT FROM (actor->>'credential_id')::uuid
+  AND h.claimed_account_id IS NOT DISTINCT FROM (actor->>'claimed_account_id')::uuid
+  AND NOT EXISTS(
   SELECT 1 FROM custodial_coverall.regular_hire_placements z WHERE z.hire_id=h.hire_id);
  RETURN jsonb_build_object('schema','custodial.regular-hires.v1','managerId',p_manager,
   'serviceDate',public.sch_service_date(statement_timestamp()),'effectiveStart',p_effective,
@@ -96,10 +107,10 @@ DECLARE slot uuid:=(p_request->>'slot_id')::uuid; source uuid:=(p_request->>'sou
  at_date date:=(p_request->>'effective_start')::date; expected bigint:=(p_request->>'expected_revision')::bigint;
  employee_name text:=p_request->>'new_employee_name'; reason text:=p_request->>'reason';
  employee uuid:=gen_random_uuid(); hire uuid:=gen_random_uuid(); result jsonb; data jsonb;
- request_hash text; pub record;
+ request_hash text; pub record; actor jsonb;
 BEGIN
  PERFORM public.static_weekly_v3_assert_control_plane();
- PERFORM public.static_weekly_v3_manager_actor(p_manager);
+ actor:=public.static_weekly_v3_manager_actor(p_manager);
  PERFORM public.custodial_begin_application_mutation();
  PERFORM pg_advisory_xact_lock(hashtextextended('memphis-static-weekly-authority',0));
  IF p_manager IS NULL OR p_key IS NULL OR p_key !~ '^staffing-hire-[a-f0-9]{8}-[a-f0-9]{4}-[1-5][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$'
@@ -142,8 +153,10 @@ BEGIN
   'original_request',p_request,'original_request_digest',request_hash,'retry_safe',false,'phone_released',false,
   'receipt',jsonb_build_object('operation','admit_regular_hire','revision',expected,'request_digest',request_hash,
    'content_digest',public.static_weekly_digest_jsonb(data),'output_digest',public.static_weekly_digest_jsonb(data),'data',data));
- INSERT INTO custodial_coverall.regular_hires(hire_id,employee_id,slot_id,actor_id,idempotency_key,eligible_from,display_name,original_outcome)
- VALUES(hire,employee,slot,p_manager,p_key,at_date,employee_name,result);
+ INSERT INTO custodial_coverall.regular_hires(hire_id,employee_id,slot_id,actor_id,idempotency_key,eligible_from,display_name,original_outcome,
+  registration_id,claimed_account_id,original_request_id)
+ VALUES(hire,employee,slot,p_manager,p_key,at_date,employee_name,result,
+  (actor->>'credential_id')::uuid,(actor->>'claimed_account_id')::uuid,(actor->>'request_id')::uuid);
  RETURN result;
 END $fn$;
 
@@ -161,7 +174,9 @@ BEGIN
  PERFORM public.custodial_begin_application_mutation();
  PERFORM pg_advisory_xact_lock(hashtextextended('memphis-static-weekly-authority',0));
  SELECT * INTO STRICT h FROM custodial_coverall.regular_hires
-  WHERE hire_id=p_hire AND actor_id=p_manager AND slot_id=p_slot AND employee_id=p_employee AND eligible_from<=p_effective FOR UPDATE;
+  WHERE hire_id=p_hire AND actor_id=p_manager AND slot_id=p_slot AND employee_id=p_employee AND eligible_from<=p_effective
+  AND registration_id IS NOT DISTINCT FROM (actor->>'credential_id')::uuid
+  AND claimed_account_id IS NOT DISTINCT FROM (actor->>'claimed_account_id')::uuid FOR UPDATE;
  PERFORM custodial_coverall.require_regular_opening(p_slot,p_effective);
  IF EXISTS(SELECT 1 FROM custodial_coverall.regular_hire_placements WHERE hire_id=p_hire)
  OR NOT EXISTS(SELECT 1 FROM public.weekly_schedule_publications p JOIN public.weekly_schedule_versions v USING(version_id)

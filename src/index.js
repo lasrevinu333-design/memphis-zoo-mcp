@@ -29,7 +29,6 @@ import { APP_VERSION, RELEASE_ID } from "./app-version.js";
 import { assertConfiguredReleaseIdentity, buildReleaseManifest } from "./release-manifest.js";
 import { observeProductionSchemaIdentity } from "./production-schema-identity.js";
 import { assertOpsManagerSessionSecret, authenticateOpsAccessRequest, authenticatePresentedOpsAccessRequest, createSupabaseTrustedDeviceStore, installSharedAuthRoutes, makeOpsAccessMiddleware, configureCustodialLeadershipVerifier } from "./auth/shared-access-auth.js";
-import { assertServerAssignedActor, authenticatedManagerActor } from "./manager-authority.js";
 import { installOwnerAccessRoutes } from "./owner-access-api.js";
 import { authoritativeFeedbackPayload, makeFeedbackSubmitAuthority } from "./feedback-authority.js";
 import { attachFeedbackDelivery, employeeFeedbackReceipt } from "./feedback-delivery-status.js";
@@ -71,7 +70,7 @@ import { createGeminiControlledRepairWorker } from "./gemini-controlled-worker.j
 import { createMcpServer as createCanonicalMcpServer } from "./mcp/create-mcp-server.js";
 import { getToolManifest } from "./mcp/tool-manifest.js";
 import { validateRuntimeEnv } from "./config/env.js";
-import { authorityHttpFailure, deferJsonParserErrors, malformedScanAuthorityOutcome, rpcFailure, scanRpcHttpOutcome, sqlStateHttpStatus } from "./offline-authority-http.js";
+import { authorityHttpFailure, deferJsonParserErrors, malformedScanAuthorityOutcome, rpcFailure, scanRpcHttpOutcome } from "./offline-authority-http.js";
 import { installLeadershipHttpRoutes } from "./leadership-bootstrap.js";
 import {installCustodialRecordRoutes} from './custodial-record-operations.mjs';
 import {createCustodialLeadershipRecordBridge} from './auth/custodial-leadership-record-operation.mjs';
@@ -92,7 +91,6 @@ import {
   guestFeatureState,
   normalizeFeedbackInput,
   normalizeGuestReportInput,
-  signExpiringFeedbackToken,
   verifyExpiringFeedbackToken,
 } from "./public-submission-controls.js";
 
@@ -118,7 +116,6 @@ app.use(createGeneralUrlencodedMiddleware());
 const selfContainedMcpOAuth = createSelfContainedMcpOAuthService();
 const mcpReadOnlyNoAuthEnabled = isMcpReadOnlyNoAuthEnabled(process.env);
 app.use(selfContainedMcpOAuth.router);
-
 
 const supabaseAdmin =
   process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY
@@ -198,8 +195,6 @@ const ATTENDANCE_CF_CLEARANCE = String(process.env.ND_MEMZOO_CF_CLEARANCE || "")
 const FEEDBACK_IMAGE_MAX_BYTES = 5 * 1024 * 1024;
 const FEEDBACK_IMAGE_BUCKET = String(process.env.FEEDBACK_IMAGE_BUCKET || "system-feedback-private").trim();
 const FEEDBACK_REMINDER_SWEEP_MS = toSafeNonNegativeInt(process.env.FEEDBACK_REMINDER_SWEEP_MS, 60000);
-const FEEDBACK_REMINDER_MAX_COUNT = toSafeInt(process.env.FEEDBACK_REMINDER_MAX_COUNT, 3);
-const FEEDBACK_LINK_TTL_MS = toSafeInt(process.env.FEEDBACK_LINK_TTL_MS, 7 * 24 * 60 * 60 * 1000);
 const GUEST_FEATURE = guestFeatureState(process.env);
 const OPERATIONAL_NOTIFICATION_WORKER_ID = `render-${process.pid}-${randomUUID()}`;
 const OPERATIONAL_NOTIFICATION_SWEEP_MS = toSafeNonNegativeInt(process.env.OPERATIONAL_NOTIFICATION_SWEEP_MS, 15_000);
@@ -777,10 +772,6 @@ function scanRpcRateLimit(req, res, next) {
   next();
 }
 
-function isHealthPath(req) {
-  return String(req.path || "") === "/health";
-}
-
 function buildHealthPayload(area, extra = {}) {
   const contracts = {
     scan: SCAN_CONTRACT_VERSION,
@@ -913,7 +904,6 @@ function setGeminiApiCors(res, req) {
   res.setHeader("Access-Control-Allow-Headers", TRUSTED_DEVICE_CORS_HEADERS);
 }
 
-
 function getFeedbackReminderSecret() {
   return String(process.env.FEEDBACK_REMINDER_SECRET || "").trim();
 }
@@ -974,15 +964,6 @@ function getFeedbackLinkSecret() {
   return _feedbackLinkSecretGenerated;
 }
 
-function signFeedbackLinkToken(feedbackId, purpose = "ack") {
-  return signExpiringFeedbackToken({
-    secret: getFeedbackLinkSecret(),
-    feedbackId,
-    purpose,
-    ttlMs: FEEDBACK_LINK_TTL_MS,
-  });
-}
-
 function verifyFeedbackLinkToken(token, feedbackId, purpose = "ack") {
   return verifyExpiringFeedbackToken({ secret: getFeedbackLinkSecret(), token, feedbackId, purpose });
 }
@@ -1016,15 +997,7 @@ function requireFeedbackReminderSecret(req, res) {
 }
 
 async function runRpc(functionName, args = {}) {
-  if (functionName === "sch_generate_daily_schedule") {
-    const client = getSupabaseConfig();
-    const { data, error } = await client.rpc("sch_generate_daily_schedule_privileged", {
-      p_service_date: args?.p_service_date,
-      p_force: args?.p_force === true,
-    });
-    if (error) throw rpcFailure(error, "sch_generate_daily_schedule_privileged");
-    return data;
-  }
+
   const client = getSupabaseConfig();
   const { data, error } = await client.rpc(functionName, args);
   if (error) throw rpcFailure(error, functionName);
@@ -1828,33 +1801,10 @@ async function ensureSystemFeedbackSchema() {
   }
 }
 
-function normalizeFeedbackCategory(value) {
-  const category = String(value || "other").trim().toLowerCase().replace(/[^a-z0-9_ -]/g, "").replace(/\s+/g, "_");
-  return category || "other";
-}
-
 function normalizeFeedbackPriority(value) {
   const priority = String(value || "normal").trim().toLowerCase();
   if (["low", "normal", "high", "urgent"].includes(priority)) return priority;
   return "normal";
-}
-
-function getFeedbackPublicOrigin() {
-  return String(process.env.FEEDBACK_PUBLIC_BASE_URL || process.env.PUBLIC_BASE_URL || process.env.SCHEDULE_PUBLIC_BASE_URL || "https://memphis-zoo-mcp.onrender.com").replace(/\/+$/, "");
-}
-
-function buildSystemFeedbackAckUrl(feedbackId) {
-  const id = String(feedbackId || "");
-  const token = signFeedbackLinkToken(id, "ack");
-  const suffix = token ? `?token=${encodeURIComponent(token)}` : "";
-  return `${getFeedbackPublicOrigin()}/feedback-api/acknowledge/${encodeURIComponent(id)}${suffix}`;
-}
-
-function buildSystemFeedbackImageUrl(feedbackId) {
-  const id = String(feedbackId || "");
-  const token = signFeedbackLinkToken(id, "image");
-  const suffix = token ? `?token=${encodeURIComponent(token)}` : "";
-  return `${getFeedbackPublicOrigin()}/feedback-api/image/${encodeURIComponent(id)}${suffix}`;
 }
 
 function escapeHtml(value) {
@@ -2081,57 +2031,6 @@ async function createSystemFeedbackItem(payload = {}) {
   }
 }
 
-function buildSystemFeedbackNotificationBody(item, { reminder = false } = {}) {
-  const category = String(item.category || "feedback").replace(/_/g, " ");
-  const who = item.submitted_by ? ` Submitted by: ${item.submitted_by}.` : "";
-  const device = item.device_id ? ` Device: ${item.device_id}.` : "";
-  const image = getSystemFeedbackMetadata(item).image_attachment ? ` Image: ${buildSystemFeedbackImageUrl(item.id)}.` : "";
-  const ack = item.id ? ` Acknowledge: ${buildSystemFeedbackAckUrl(item.id)}.` : "";
-  const prefix = reminder ? "Reminder: unacknowledged program feedback is still open." : "Program feedback submitted.";
-  return `${prefix} Priority: ${String(item.priority || "normal").toUpperCase()}. Category: ${category}. Hub: ${item.hub_context || "unknown"}.${who}${device}${image}${ack} Message: ${item.message}`.trim();
-}
-
-async function notifySystemFeedbackRecipients({ item, opsRecipients, memphisUserId, reminder = false }) {
-  const notified = { ops_count: 0, errors: [] };
-  const body = buildSystemFeedbackNotificationBody(item, { reminder });
-  const eligibleRecipients = (opsRecipients || []).filter((ops) => isUuid(ops.user_id));
-  const sendResults = await Promise.allSettled(eligibleRecipients.map(async (ops) => {
-    const thread = await runRpc("msg_get_or_create_direct_thread", { p_user_a: memphisUserId, p_user_b: ops.user_id });
-    await runRpc("msg_send_message", {
-      p_thread_id: thread.id,
-      p_sender_user_id: memphisUserId,
-      p_body: body,
-      p_message_type: "bot_response",
-      p_metadata_json: {
-        channel: "memphis",
-        source: "system_feedback",
-        feedback_id: item.id,
-        priority: item.priority,
-        category: item.category,
-        reminder,
-      },
-    });
-    return ops;
-  }));
-  for (let i = 0; i < eligibleRecipients.length; i++) {
-    const result = sendResults[i];
-    if (result.status === "fulfilled") {
-      notified.ops_count += 1;
-    } else {
-      notified.errors.push({ user_id: eligibleRecipients[i].user_id, error: result.reason?.message || "notification_failed" });
-    }
-  }
-
-  await runOperationalCommand("feedback_notification", {
-    id: item.id,
-    notification_status: eligibleRecipients.length === 0 ? "failed" : (notified.errors.length === 0 ? "sent" : (notified.ops_count ? "partial" : "failed")),
-    notified_ops_count: Number(notified.ops_count || 0), reminder_increment: reminder ? 1 : 0,
-    notification_errors: notified.errors,
-  });
-
-  return notified;
-}
-
 async function listSystemFeedbackItems({ status, priority, hubContext, limit = 100 } = {}) {
   const filters = [];
   if (status) filters.push(`status = ${sqlLiteral(String(status).trim().toLowerCase())}`);
@@ -2173,27 +2072,6 @@ async function acknowledgeSystemFeedbackItem(feedbackId, acknowledgedBy = "ops_m
     id: feedbackId, status: "acknowledged", actor, metadata_patch: { acknowledged_via: "feedback-api" },
   });
   return getSystemFeedbackItemById(feedbackId);
-}
-
-async function listSystemFeedbackReminderDueItems({ limit = 25 } = {}) {
-  const rows = await runReadOnlySql(`
-    select id, category, priority, message, submitted_by, hub_context, device_id, page_url,
-           status, summary, notification_status, notified_ops_count, last_feedback_reminder_at,
-           feedback_reminder_count, acknowledged_at, acknowledged_by, metadata_json, created_at, updated_at
-    from public.system_feedback_items
-    where status not in ('acknowledged', 'resolved', 'closed', 'reminder_exhausted')
-      and feedback_reminder_count < ${Number(FEEDBACK_REMINDER_MAX_COUNT)}
-      and (last_feedback_reminder_at is null or last_feedback_reminder_at <= now() - interval '10 minutes')
-    order by coalesce(last_feedback_reminder_at, created_at) asc
-    limit ${Math.max(1, Math.min(100, Number(limit) || 25))}
-  `);
-  return Array.isArray(rows) ? rows : [];
-}
-
-async function markSystemFeedbackReminderExhausted(item, reason = "max_reminders_reached") {
-  if (!item?.id) return null;
-  await runOperationalCommand("feedback_reminder_exhausted", { id: item.id, reason });
-  return { ...item, status: "reminder_exhausted" };
 }
 
 async function runSystemFeedbackReminderSweep() {
@@ -2507,7 +2385,6 @@ app.get("/status/deep", requireOpsManagerAuth, (_req, res) => {
     generated_at: new Date().toISOString(),
   });
 });
-
 
 app.use("/admin-api", (req, res, next) => { setAdminApiCors(res, req); if (req.method === "OPTIONS") { res.sendStatus(200); return; } next(); });
 app.use("/admin-api/manual-events", createManualEventsRouter({requireOpsManagerAuth}));
@@ -3172,20 +3049,6 @@ function offlineAuthorityManagerId(req) {
     throw error;
   }
   return managerId;
-}
-
-function optionalCorrectionUuid(value, label) {
-  const normalized = String(value || "").trim();
-  if (!normalized) return null;
-  if (!isUuid(normalized)) throw Object.assign(new Error(`${label} must be a UUID.`), { status: 422, code: "22023" });
-  return normalized;
-}
-
-function optionalCorrectionTimestamp(value, label) {
-  const normalized = String(value || "").trim();
-  if (!normalized) return null;
-  if (Number.isNaN(Date.parse(normalized))) throw Object.assign(new Error(`${label} must be an ISO timestamp.`), { status: 422, code: "22023" });
-  return normalized;
 }
 
 const completionEvidenceRecordBridge = createCustodialLeadershipRecordBridge({env:process.env});

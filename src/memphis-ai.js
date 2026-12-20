@@ -6,10 +6,7 @@ import {employeeVisibleEvents} from './shared-events-feed.js';
 import { fetchCurrentMemphisScheduleDay,fetchCurrentMemphisScheduleSegments } from "./ai/memphis-ai-daily.js";
 import { getGeminiApiKey } from "./utils/gemini-config.js";
 import {
-  addMinutesToTime,
-  answerEmployeeWeeklyScheduleQuestion,
   answerInternalContactQuestion,
-  answerOpsManagerScheduleQuestion,
   computeWeekdayDate,
   esc,
   extractExplicitDate,
@@ -31,21 +28,15 @@ import {
   fetchWeatherForMemphisTn as sharedFetchWeatherForMemphisTn,
   inferWeatherLocation as sharedInferWeatherLocation,
   isWeatherQuestion as sharedIsWeatherQuestion,
-  mentionsMemphisPlace as sharedMentionsMemphisPlace,
   summarizeEmployeeWorkStatus as sharedSummarizeEmployeeWorkStatus,
   summarizeWeatherPayload as sharedSummarizeWeatherPayload,
   weekdayNameForIsoDate as sharedWeekdayNameForIsoDate,
-  employeeTokenMatchScore as sharedEmployeeTokenMatchScore,
   fetchRecentThreadMessages as sharedFetchRecentThreadMessages,
   fetchThreadContext as sharedFetchThreadContext,
-  formatRecentThreadMessages as sharedFormatRecentThreadMessages,
   guessEmployeeName as sharedGuessEmployeeName,
-  levenshteinDistance as sharedLevenshteinDistance,
   mergeContextJson as sharedMergeContextJson,
-  normalizeEmployeeMatchText as sharedNormalizeEmployeeMatchText,
   resolveEmployeeByLooseName as sharedResolveEmployeeByLooseName,
   saveThreadContext as sharedSaveThreadContext,
-  scoreEmployeeNameMatch as sharedScoreEmployeeNameMatch,
 } from "./ai/index.js";
 
 const GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/models";
@@ -92,7 +83,7 @@ function getLocationClassification() {
 }
 
 /**
- * H37: Check if a group code is classified as reminder-only (schedule_reminder_only or response_only_no_clean).
+ * H37: Check if a group code is classified as reminder-only.
  * Reminder-only locations must not be reported as overdue or missing.
  */
 function isReminderOnlyGroup(groupCode = "") {
@@ -100,7 +91,7 @@ function isReminderOnlyGroup(groupCode = "") {
   const groups = classification?.groups || {};
   const entry = groups[String(groupCode || "").trim().toUpperCase()];
   if (!entry) return false;
-  return entry.classification === "schedule_reminder_only" || entry.classification === "response_only_no_clean";
+  return entry.classification === "schedule_reminder_only";
 }
 
 const MEMPHIS_INTENT_KEYWORDS = {
@@ -206,9 +197,6 @@ function annotateMemphisReply(reply = {}, route = {}, sources = [], warnings = [
   };
 }
 
-
-
-
 async function fetchWithTimeout(url, options = {}, timeoutMs = GEMINI_TIMEOUT_MS) {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), Math.max(1000, Number(timeoutMs) || 12000));
@@ -278,18 +266,6 @@ function isNamedOpsPersonPrompt(text = "") {
   return /\b(eric|operle|brandy|gull|haley|lejman|jennifer|sheffield)\b/.test(lower);
 }
 
-function hasExplicitDayOrRelativeDate(text = "") {
-  const lower = normalizeLoose(text);
-  return /\b(today|tomorrow|yesterday|sunday|monday|tuesday|wednesday|thursday|friday|saturday|next week|this week)\b/.test(lower) || Boolean(extractExplicitDate(text));
-}
-
-function isNamedRegularOpsSchedulePrompt(text = "") {
-  const lower = normalizeLoose(text);
-  if (!isNamedOpsPersonPrompt(text)) return false;
-  if (hasExplicitDayOrRelativeDate(text)) return false;
-  return /\b(when does|what days|which days|regular|normal|weekly|standing|schedule|work again|works again)\b/.test(lower);
-}
-
 function isOpsManagerSchedulePrompt(text = "") {
   const lower = normalizeLoose(text);
   if (!lower) return false;
@@ -318,10 +294,6 @@ function isEmployeeScheduleLookupPrompt(text = "") {
   if (/\b(i|me|my)\b/.test(lower)) return false;
   return /\b(where is|where s|where are|what does|who does|is [a-z][a-z]+|does [a-z][a-z]+)\b/.test(lower)
     && /\b(assigned|assignment|have|has|cover|covers|working|work|works|schedule|shift|area|areas)\b/.test(lower);
-}
-
-function mentionsMemphisPlace(text = "") {
-  return sharedMentionsMemphisPlace(text);
 }
 
 function hasDateReference(text = "") {
@@ -362,22 +334,6 @@ function shouldUseEmployeeContext(text = "") {
   if (!lower) return false;
   if (hasLocationKeyword(text)) return false;
   return /\b(she|he|they|them|that person|same person|where was|where is|assigned today|assigned tomorrow)\b/.test(lower);
-}
-
-function normalizeEmployeeMatchText(value = "") {
-  return sharedNormalizeEmployeeMatchText(value);
-}
-
-function levenshteinDistance(a = "", b = "") {
-  return sharedLevenshteinDistance(a, b);
-}
-
-function employeeTokenMatchScore(queryToken = "", nameToken = "") {
-  return sharedEmployeeTokenMatchScore(queryToken, nameToken);
-}
-
-function scoreEmployeeNameMatch(userText = "", displayName = "") {
-  return sharedScoreEmployeeNameMatch(userText, displayName);
 }
 
 // LOW #1: Removed redundant date parsing — delegate directly to shared function.
@@ -673,21 +629,12 @@ function summarizeOpenSegments(rows = [], serviceDate = "") {
   return rows.slice(0, 12).map((row) => `${row.group_name || row.group_code} ${row.coverage_start || "—"}-${row.coverage_end || "—"} (${row.reason_open || "open"})`).join("; ") + ".";
 }
 
-function summarizeCoverageCandidates(rows = [], groupName = "") {
-  if (!rows.length) return `I don't see any eligible coverage candidates for ${groupName || "that segment"}.`;
-  return rows.slice(0, 6).map((row, index) => `#${index + 1} ${row.employee_name} scored ${Number(row.recommendation_score || 0).toFixed(1)}. ${row.explanation || ""}`.trim()).join(" ");
-}
-
 async function fetchThreadContext(runReadOnlySql, threadId) {
   return await sharedFetchThreadContext(runReadOnlySql, threadId);
 }
 
 async function fetchRecentThreadMessages(runReadOnlySql, threadId, limit = 10) {
   return await sharedFetchRecentThreadMessages(runReadOnlySql, threadId, limit);
-}
-
-function formatRecentThreadMessages(messages = []) {
-  return sharedFormatRecentThreadMessages(messages);
 }
 
 async function saveThreadContext(runRpc, threadId, context = {}) {
@@ -1066,21 +1013,6 @@ async function tryGeminiConversation({ apiKey, userMessage, webEnabled, threadCo
 }
 
 export function createMemphisResponder({ runReadOnlySql, runRpc }) {
-  async function isReminderOnlyLocation(locationId, serviceDate) {
-    if (!locationId) return false;
-    try {
-      const rows = await runReadOnlySql(`
-        select 1 from public.schedule_operational_notes
-        where location_id = '${esc(locationId)}'::uuid
-          and (end_date is null or end_date >= '${esc(serviceDate)}'::date)
-          and lower(note_type) in ('reminder_only', 'reminder-only', 'no_scan_required')
-        limit 1
-      `);
-      return Array.isArray(rows) && rows.length > 0;
-    } catch {
-      return false;
-    }
-  }
 
   async function executeTool(name, args = {}) {
     assertMemphisReadOnlyOperationalTool(name);
@@ -1631,18 +1563,27 @@ export function createMemphisResponder({ runReadOnlySql, runRpc }) {
     // H3: Use word-boundary regex for scan/state queries.
     // H9: Reminder-aware location checking — reminder-only locations should not report scan state.
     if (/\b(scan state|scan status|nfc scan|checked in|scan|session status)\b/i.test(text)) {
-      const code = findLocationCode(text) || threadContext?.last_location_code || "";
+      const prompt = ' ' + normalizeLoose(text) + ' ';
+      const exhibits = Object.values(getLocationClassification().groups || {}).filter(rule =>
+        rule.nfc_scan_required && rule.scan_code && rule.location_name &&
+        [rule.scan_code,rule.location_name].some(name => prompt.includes(' ' + normalizeLoose(name) + ' ')));
+      if (exhibits.length > 1) return {text:'Choose one exhibit to check its scan status.',meta:{mode:'clarify_scan'}};
+      const code = exhibits[0]?.scan_code || findLocationCode(text) || threadContext?.last_location_code || "";
       if (code) {
-        // H9: Check if this location's group is reminder-only.
-        const areaRow = await resolveAreaRow(runReadOnlySql, relativeServiceDate, text, threadContext);
+        const areaRow = exhibits.length ? null : await resolveAreaRow(runReadOnlySql, relativeServiceDate, text, threadContext);
         if (areaRow?.group_code && isReminderOnlyGroup(areaRow.group_code)) {
           await saveThreadContext(runRpc, threadId, { last_intent: "scan_state_reminder_only", last_location_code: code, last_service_date: relativeServiceDate, last_subject_type: "location" });
           return { text: `${areaRow.group_name || code} is a reminder-only assignment — no NFC scan tracking or dashboard status required.`, meta: { fallback: true, mode: "local_scan_reminder_only", sources: ["location-classification"] } };
         }
         const stateValue = await executeTool("get_scan_state", { location_code: code });
+        const observation = stateValue?.suggested_action || stateValue?.status;
+        if (typeof observation !== "string" || !observation.trim() || stateValue.location_active === false ||
+            !stateValue.location_code || String(stateValue.location_code).toUpperCase() !== code.toUpperCase()) {
+          return {text:'I cannot verify the current scan state for '+code+'.',meta:{mode:'scan_state_unknown'}};
+        }
         await saveThreadContext(runRpc, threadId, { last_intent: "scan_state", last_location_code: code, last_service_date: relativeServiceDate, last_subject_type: "location" });
         return { text: joinBullets([
-          formatLead("Scan state", stateValue.suggested_action || stateValue.status || "available"),
+          formatLead("Scan state", observation),
           stateValue.location_name || stateValue.location_code ? `Location: ${stateValue.location_name || stateValue.location_code}.` : "",
           stateValue.open_session_status ? `Session: ${stateValue.open_session_status}.` : "",
         ]), meta: { fallback: true, mode: "local_scan", sources: ["tool_get_location_scan_state"] } };

@@ -20,7 +20,7 @@ function section(start, end) {
 const binding = source.match(/const requireOpsManagerWrite\s*=\s*makeOpsAccessMiddleware\([\s\S]*?\);/);
 assert.ok(binding, 'The actual manager-write middleware binding is required.');
 const gate = section('function requireFeedbackSignedLinkOrOps(', '\nfunction requireFeedbackReminderSecret(');
-const helper = section('async function acknowledgeSystemFeedbackItem(', '\nasync function listSystemFeedbackReminderDueItems(');
+const helper = section('async function acknowledgeSystemFeedbackItem(', '\nasync function runSystemFeedbackReminderSweep(');
 const route = section('app.post("/feedback-api/acknowledge/:feedbackId",', '\napp.post("/feedback-api/reminders/run",');
 const env = { NODE_ENV: 'production', OPS_MANAGER_AUTH_REQUIRED: 'true', OPS_MANAGER_SESSION_SECRET: 'ack-authority-fixture-only-not-production-20261005' };
 const managerId = '91000000-0000-4000-8000-000000000001';

@@ -93,7 +93,7 @@ export async function prepareNativeOriginalFeedbackJourney({admin,target,backend
    sqlLiteral:v=>v==null?'null':"'"+String(v).replaceAll("'","''")+"'",isUuid:v=>/^[a-f0-9]{8}-[a-f0-9]{4}-[1-5][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(String(v)),stableRequestFingerprint:v=>sha(JSON.stringify(v)),requestOperationId:req=>req.body.operation_id||req.get('idempotency-key'),
    validateSystemFeedbackImageAttachment:noImage,storeSystemFeedbackImageAttachment:async(_id,_op,image)=>noImage(image),persistedSystemFeedbackImageMetadata:noImage,removeUnreferencedSystemFeedbackImage:async image=>noImage(image)});
   vm.runInContext(section(index,'function publicSubmissionRateLimit(', '\n// Purge stale rate limit buckets'),scope,{timeout:1000});
-  vm.runInContext(section(index,'function summarizeSystemFeedback(', '\nfunction buildSystemFeedbackNotificationBody('),scope,{timeout:1000});
+  vm.runInContext(section(index,'function summarizeSystemFeedback(', '\nasync function listSystemFeedbackItems('),scope,{timeout:1000});
   vm.runInContext(section(index,'function feedbackSubmissionActor(req)', '\napp.get("/guest-api/status"'),scope,{timeout:1000});
   vm.runInContext(section(index,'async function getSystemFeedbackItemById(', '\nasync function acknowledgeSystemFeedbackItem('),scope,{timeout:1000});
   vm.runInContext(section(index,'app.get("/dashboard-api/system-feedback/:feedbackId"', '\napp.get("/dashboard-api/system-feedback",'),scope,{timeout:1000});

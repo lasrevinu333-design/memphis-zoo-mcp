@@ -1,79 +1,41 @@
-# Static schedule publishing pipeline
+# Weekly Schedule
 
-Last updated: 2026-06-20
+Managers use Weekly Schedule for a service date in Memphis time. The current
+ordinary pattern has seven employees. Monday through Sunday staffing is 6, 6,
+5, 4, 5, 5 and 4. Its 35 shifts include 35 one-hour lunches. The week covers
+23 workload groups worth 136 points and has 323 area assignments before
+dated changes. The source is in `config/schedules/accepted-seven-20261115/`.
 
-## Purpose
+## Read the correct date
 
-This document describes how static schedule data (employee shift templates, ops manager weekly schedules, and location group assignments) is published into the Memphis Zoo MCP system.
+Use the active publication, revision, roster history and current projection
+for the selected date. If the publication is missing, stale or incomplete,
+show the affected date as unavailable. Never infer a person, shift or count
+from a missing result. Employee, manager, print and reminder reads must use
+the same dated assignment and lunch records.
 
-## Pipeline overview
+## Change a day
 
-The static schedule publishing pipeline is **not a single connected automated pipeline**. Instead, it consists of several independent components that work together:
+Use the authenticated Weekly Schedule controls for absences, relief, returns
+and CoverAll. Enter actual contractor hours and breaks. A vacancy, an offer
+of help or a reserved position cannot cover work. Keep valid assignments and
+show each UNCOVERED area with its date, start and end time before and after
+confirmation. The manager can publish the best valid result with gaps.
+Verify the saved revision by reopening the affected dates. If the response
+is interrupted, look up the original request before attempting another edit.
 
-### 1. Static data sources
+## Prepare a repeating change
 
-Static schedule data lives in the following database tables:
+In the local candidate, use Staffing to review positions for an effective date.
+The new admission procedure needs its database release before that option
+can be used online. In Weekly Schedule choose the effective date and **Edit
+regular week**. Change shifts, relief, area owners and handoffs. **Review week**
+shows differences and coverage. Save the private JSON file to reopen the
+draft against the same date and roster. **Verify with Scheduler** rechecks
+the locked source and the current registrations. The editor only reviews
+changes. Only a release-qualified recurring revision can replace issued
+work. Until then the last accepted publication remains in effect.
 
-- `employee_shift_templates` — per-employee weekly shift templates (day-of-week, shift_start, shift_end, notes)
-- `ops_manager_weekly_schedules` — ops manager weekly shift assignments
-- `location_groups` + `location_group_memberships` + `location_group_aliases` — area/group definitions
-- `employee_primary_group_assignments` + `employee_location_group_assignments` — employee-to-area mappings
-- `employee_planned_time_off` / `employee_pto` — planned absences
-
-### 2. Daily schedule generation
-
-Daily schedules are generated on-demand by the `sch_generate_daily_schedule` RPC function. This function:
-
-1. Reads the static templates for the target service date's day-of-week
-2. Creates `daily_schedule_assignments` rows for each employee/area/segment
-3. Creates `daily_work_roster` rows for each scheduled employee
-4. Applies absence overrides (PTO, callouts, manual overrides)
-
-The AI system calls this function via `ensureDailySchedule()` when:
-- A user asks about a schedule for a date that has no generated assignments yet
-- The weekly schedule generator iterates through 7 days and finds missing data
-
-**Note:** As of 2026-06-20, `ensureDailySchedule` uses `force: false` in user-triggered paths to avoid unnecessary regeneration on every question.
-
-### 3. Static schedule restoration
-
-The `restore_static_schedule_owners` SQL function (called from `schedule-api.js`) can restore schedule owner assignments from a previous date. This is used as a fallback when the current date's schedule is missing or corrupted.
-
-### 4. Schedule audit
-
-After generation or restoration, `schedule_audit` validates the generated schedule for completeness and correctness.
-
-## No automated CI/CD pipeline
-
-There is **no automated CI/CD pipeline** that publishes static schedules on a schedule. The static data in the database tables is maintained manually by operations staff. Daily schedule generation happens on-demand when users query the system.
-
-If an automated publishing pipeline is needed in the future, it should:
-
-1. Run `sch_generate_daily_schedule` for the next 7 days on a nightly cron
-2. Validate the output with `schedule_audit`
-3. Alert operations staff if generation fails or audit finds issues
-4. Store the generated schedules for the AI to read without on-demand generation
-
-## Static-weekly authority control plane
-
-The separate static-weekly scheduler authority is not part of the legacy
-on-demand generation path above. It reads one release-registered recurring
-source and materializes an aligned seven-day horizon through the dedicated
-control plane. Stable roster slots remain part of that source, while the
-effective incumbent for each service date is read from the append-only
-closure-aware roster ledger. A trusted, write-enabled named manager session is
-required for every scheduler mutation; startup and writes fail closed if the
-trusted-device revocation or manager-association store is unavailable.
-
-## AI integration
-
-The AI system (`memphis-ai.js`) interacts with the static schedule pipeline through:
-
-- `ensureDailySchedule()` — triggers on-demand generation
-- `ensureScheduleRange()` — generates schedules for a date range (now limited to today only for user-triggered paths)
-- `fetchAreaScheduleRows()` / `fetchDailyRosterRows()` — reads generated schedules
-- `fetchStaticEmployeeShift()` — reads static shift templates directly as a fallback
-
-## Reminder-aware policy
-
-Reminder-only locations (gift shops, Primate Canyon, Cat Country, etc.) are classified in `config/location-classification.json` and must not trigger schedule generation or dashboard overdue status. See `docs/reminder-aware-location-policy.md` for details.
+See [operating rules](approved-manual-schedule-operations.md) for the
+absence calculation and [location rules](reminder-aware-location-policy.md)
+for NFC requirements.

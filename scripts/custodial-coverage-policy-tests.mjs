@@ -11,14 +11,12 @@ for(let n=0;n<=9;n++){
   orderedAbsentEmployeeIds:ids,internallyRedistributedEmployeeIds:ids,coverAllEmployeeIds:[]});
 }
 const api=readFileSync(new URL('../src/schedule-api.js',import.meta.url),'utf8');
-const region=api.slice(api.indexOf('  async function buildCoverAllPlan('),api.indexOf('  async function importPtoRows('));
-assert.match(region,/partitionCustodialAbsences/);
-assert.match(region,/coverall_manual_addition_required/);
-assert.doesNotMatch(region,/app_apply_coverall_assignment_policy_v2|await runRpc|await runCommand/);
-const manual=api.slice(api.indexOf('router.post("/coverall/slots"'),api.indexOf('router.post("/coverall/links"'));
-assert.match(manual,/requireSchedulePin/);
-assert.match(manual,/publishCoverAllSlotsForDate/);
-assert.match(api,/if \(requestedCoverAllSlots\.length\) \{\s*coverallManual = await publishCoverAllSlotsForDate/);
+assert.doesNotMatch(api,/app_apply_coverall_assignment_policy_v2|publishCoverAllSlotsForDate|rebalanceCoverAllAssignments|sch_generate_daily_schedule|coverall_slots_publish/);
+assert.ok(api.includes('router.post("/coverall/slots", requireSchedulePin, retiredScheduleGeneration);'));
+const router=readFileSync(new URL('../src/static-weekly-control-plane-runtime.js',import.meta.url),'utf8');
+for(const path of ['coverall-options','coverall-prepare']){
+ assert.ok(router.includes('/static-weekly/staffing-commands/:operationId/'+path+'", requireManagerCoverAll, namedSchedulerManager'));
+}
 const migration=readFileSync(new URL('../supabase/migrations/20260924161004_owner_oc24_cleaning_and_inspection_boundaries.sql',import.meta.url),'utf8');
 assert.match(migration,/CoverAll must be added manually through an accepted dated schedule/);
 assert.match(migration,/revoke all on function public\.app_apply_coverall_assignment_policy_v2\(jsonb\) from public,anon,authenticated,service_role/);

@@ -90,7 +90,6 @@ const runRpc = async (name, args = {}) => {
     });
     return { ok: true };
   }
-  if (name === "sch_generate_daily_schedule") return { ok: true };
   if (name === "tool_list_active_employees") return [{ display_name: "Tammy" }];
   return { ok: true };
 };

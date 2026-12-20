@@ -27,12 +27,62 @@ async function checkWindow(result) {
   assert.deepEqual(writes, []);
   return { response, sql: queries[0] };
 }
+// Old clients may still try to force daily generation. Require admin auth first,
+// then refuse both routes before resolving dates, reading or writing a schedule.
+const manager = (_req, _res, next) => next();
+const admin = (req, res, next) => req.admin ? next() : res.status(403).json({ok:false});
+const calls = [];
+const unexpected = (...args) => { calls.push(args); throw Error('Unexpected schedule call'); };
+const retired = createScheduleRouter({
+  runReadOnlySql: unexpected, runCommand: unexpected, runRpc: unexpected,
+  requireAdminApiAuth: admin, requireOpsManagerAuth: manager,
+});
+function capture(complete = () => {}) {
+  return {status(value) { this.statusCode = value; return this; }, json(value) { this.body = value; complete(this); }};
+}
+for (const path of ['/generate-daily', '/generate-range']) {
+  const route = retired.stack.find(layer => layer.route?.path === path && layer.route.methods.post).route;
+  assert.equal(route.stack[0].handle, admin);
+  for (const allowed of [false, true]) {
+    const req = { method:'POST', admin:allowed, body:{ service_date:dates[0], days:7, force:true } };
+    const res = await new Promise((resolve, reject) => route.dispatch(req, capture(resolve), reject));
+    assert.equal(res.statusCode, allowed ? 410 : 403);
+    if (allowed) {
+      assert.equal(res.body.code, 'schedule_generation_retired');
+      assert.match(res.body.error, /Weekly Schedule/);
+    }
+    assert.deepEqual(calls, []);
+  }
+}
+const missing = createScheduleRouter({
+  requireAdminApiAuth: admin, requireOpsManagerAuth: manager,
+  runCommand: unexpected, runRpc: unexpected,
+  runReadOnlySql: async query => query.includes('static_weekly_v6_schedule_authority_state')
+    ? [{ governed:false, authority_source:sources[1], projection_status:'legacy_ungoverned' }]
+    : [{ current_service_date:dates[1], roster_count:0, assignment_count:0 }],
+});
+const day = missing.stack.find(layer => layer.route?.path === '/day').route;
+assert.equal(day.stack[0].handle, manager);
+for (const date of dates.slice(0, 2)) {
+  const res = capture();
+  await day.stack.at(-1).handle({query:{service_date:date}}, res);
+  const historical = date === dates[0];
+  assert.equal(res.statusCode, historical ? 404 : 503);
+  assert.equal(res.body.code, historical ? 'schedule_not_found' : 'schedule_not_ready');
+  if (!historical) assert.match(res.body.error, /Weekly Schedule/);
+  assert.doesNotMatch(res.body.error, /generat/i);
+  assert.deepEqual(calls, []);
+}
 const { response, sql } = await checkWindow(rows);
 assert.equal(response.statusCode, 200);
 assert.deepEqual(response.body.data.window.map(row => row.ready), [true, false, true, true]);
 assert.equal(response.body.data.ready_days, 3);
 assert.equal(response.body.data.missing_days, 1);
 assert.equal(response.body.data.auto_generation.trigger_auto_ignored, true);
+assert.deepEqual(response.body.data.auto_generation, {
+  running:false, last_started_at:null, last_completed_at:null, last_window_start:null,
+  generated_days:0, trigger_auto_requested:true, trigger_auto_ignored:true, generation_endpoint:null,
+});
 assert.match(response.body.data.ai_summary, /2026-11-01/);
 for (const invalid of [rows.slice(1), [rows[0],rows[0],...rows.slice(2)], rows.map(row => ({...row,governed:null})),
   rows.map(row => ({...row,source:null})), rows.map(row => ({...row,projection_status:null}))]) {

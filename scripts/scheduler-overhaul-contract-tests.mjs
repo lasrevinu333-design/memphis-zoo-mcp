@@ -112,11 +112,15 @@ assert.match(baselineDoc, /read-only DB gate/i, "baseline doc must document the 
 
 const packageJson = JSON.parse(fs.readFileSync(packageJsonPath, "utf8"));
 const scheduleApiContractSource = readRequired("src/schedule-api.js");
+assert.doesNotMatch(scheduleApiContractSource,/manual_absence_publish|sch_absence_publish|sch_absence_preview|sch_generate_daily_schedule/);
+const staffingTransport = readRequired("src/approved-manual-staffing-transport.js");
+assert.match(staffingTransport,/week\.referenceBindings\.people\.find\(p=>p\.slotId===e\.payload\.slotId\)/);
+assert.match(staffingTransport,/if\(!person\)fail\('approved_manual_absence_person_not_in_approved_source'\)/);
+assert.match(staffingTransport,/approved_manual_pending_employee_changed/);
+assert.match(staffingTransport,/if\(scheduled\)state\.absent\.add\(person\.employeeId\)/);
+assert.match(staffingTransport,/if\(!slot\|\|slot\.kind!=='CONTRACTOR_CAPACITY'\)fail/);
 assert.match(scheduleApiContractSource, /absence_eligible/i, "schedule employees route must expose absence_eligible so contractor slots can stay visible elsewhere but out of absentee pickers");
-assert.match(scheduleApiContractSource, /filterAbsenceEligibleEmployeeIds/i, "absence preview/publish paths must filter absentee IDs through an eligibility guard");
 assert.match(scheduleApiContractSource, /coalesce\(employee_code, ''\) not in \(\$\{coverAllEmployeeCodeSqlList\(\)\}\)/, "CoverAll contractor employee codes must be ineligible for absences");
-assert.match(scheduleApiContractSource, /const explicit = await filterAbsenceEligibleEmployeeIds\(explicitIds\);/, "explicit manual absence IDs must drop CoverAll contractor slots before preview/publish");
-assert.match(scheduleApiContractSource, /const eligibleNonManualActiveIds = await filterAbsenceEligibleEmployeeIds\(nonManualActiveIds\);/, "CoverAll escalation planning must ignore contractor slots when counting absent staff");
 
 assert.equal(
   packageJson.scripts?.["test:scheduler-overhaul"],
@@ -299,10 +303,9 @@ assert.match(
 assert.match(scheduleApiSource, /router\.post\(\s*["']\/sch2\/preview["']\s*,\s*requireSchedulePin/s, "SCH2 preview route must be protected");
 assert.match(scheduleApiSource, /router\.post\(\s*["']\/sch2\/publish["']\s*,\s*requireSchedulePin/s, "SCH2 publish route must be protected");
 assert.match(scheduleApiSource, /router\.post\(\s*["']\/sch2\/rollback["']\s*,\s*requireSchedulePin/s, "SCH2 rollback route must be protected");
-assert.match(scheduleApiSource, /sch2_generate_preview/i, "SCH2 preview route must call sch2_generate_preview");
-assert.match(scheduleApiSource, /sch2_audit_solution/i, "SCH2 preview route must return sch2_audit_solution output");
-assert.match(scheduleApiSource, /sch2_compare_current_vs_preview/i, "SCH2 preview route must return current-vs-preview diff");
-assert.match(scheduleApiSource, /sch2_publish_solution/i, "SCH2 publish route must call sch2_publish_solution");
+assert.doesNotMatch(scheduleApiSource,
+  /sch2_generate_preview|sch2_audit_solution|sch2_compare_current_vs_preview|sch2_publish_solution|sch2_guarded_publish|runSch2PublishWithFallback/i,
+  "Retired SCH2 generation and publish paths must not reach RPC, SQL or command fallbacks");
 assert.match(scheduleApiSource, /sch2_rollback_publish/i, "SCH2 rollback route must call sch2_rollback_publish");
 
 console.log("scheduler overhaul contract artifacts passed static safety checks");
