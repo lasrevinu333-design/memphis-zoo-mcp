@@ -1,3 +1,4 @@
+import {withCurrentMigrationSourceFixture} from './fixtures/current-migration-source-fixtures.mjs';
 import {fileURLToPath} from 'node:url';
 import assert from 'node:assert/strict';
 import {readMigrationReplayPlan} from './migration-replay-order.mjs';
@@ -60,10 +61,51 @@ for(const item of manifest.observed_live_forward_sources){
  assert.equal(createHash('sha256').update(read(item.path)).digest('hex'),item.sha256,'live forward SQL bytes must stay immutable');
  assert.ok(!canonicalMigrations.includes(item.path.split('/').at(-1)),'old-predecessor repairs must stay outside canonical discovery');
 }
-const replay=readMigrationReplayPlan(fileURLToPath(url('.')));
-assert.equal(replay.files.length,289);assert.equal(replay.files.at(-1),manifest.canonical_fresh_source.migration.split('/').at(-1));
-const priorPlan=JSON.parse(read('supabase/canonical/migration-replay-order.json'));
-assert.equal(priorPlan.production_execution_authorized,false);priorPlan.phases.at(-1).files.pop();
+// The Database checkout contains 311 historical migrations and 17 separately
+// retained SQL sources. Only the historical test directory matches that plan.
+const root=fileURLToPath(url('.'));
+assert.equal(canonicalMigrations.filter(n=>n.endsWith('.sql')).length,328);
+assert.throws(()=>readMigrationReplayPlan(root),{
+ code:'migration_replay_order_invalid',message:'The replay manifest omits or adds a migration.'
+});
+const replay=await withCurrentMigrationSourceFixture(root,311,async fixture=>readMigrationReplayPlan(fixture));
+// The fixture verifies all source names and digests before selecting the historical plan.
+const retained=canonicalMigrations.filter(name=>name.endsWith('.sql')&&!replay.files.includes(name));
+assert.equal(retained.length,17);
+// Retain the original Dashboard checkpoint inside the longer historical plan.
+const replayText=read('supabase/canonical/migration-replay-order.json');
+assert.equal(createHash('sha256').update(replayText).digest('hex'),'84ac9ee339abf929a2d50c411b0c69b4cb05699f71fa13ee9ddb17606cd5dabe');
+const priorPlan=JSON.parse(replayText);
+assert.equal(priorPlan.production_execution_authorized,false);
+assert.equal(replay.files.length,311);
+assert.deepEqual(replay.files,priorPlan.phases.flatMap(p=>p.files.map(f=>f.name)));
+assert.equal(replay.files[288],manifest.canonical_fresh_source.migration.split('/').at(-1));
+assert.equal(replay.files.at(-1),'20261103004520_authoritative_events_cancellation.sql');
+// The 288-file ancestor is 4282d9f71a91177641b7bd091e971ae40e801769 truncated to the original reader predecessor.
+// Pin both sides of each later SQL revision and reconstruct the predecessor in memory only.
+const reviewed={
+  "20261002110000_event_impact_preview_and_custodial_notes.sql": [
+    "385c296e8353e493a4fa483f7cfaaff1a8106a834c25e684264dae61ff78a078",
+    "a85957778f111e3a64c4ba43be58db8b30e1c5293cd5adad5884d331b4d937ee"
+  ],
+  "20261002140000_event_supersession_and_chicago_instants.sql": [
+    "e0eccd95d775c0a1e2c829ea50010cb0ca5bdf4b2eb8b3535f43508732fffdb5",
+    "2e8ca5217c668daefe81ead57a28ad2c2cfb6671cc976b0f39d8894240cdc14a"
+  ],
+  "20261003220000_current_release_authority_completion.sql": [
+    "8d8d60f1b10427f5c184488a9faa5e4f4bbb9ac2f11526ff921bb8c2eac70898",
+    "ad0bcc43d23d7b72935ed464490ec3cc44c73ed64436c15ac3f2520c02c1dc58"
+  ]
+};
+for(const field of ['solo_audit_repair_append','current_qualification_append','current_column_order_qualification_append']) {
+ assert.ok(Object.hasOwn(priorPlan,field)); delete priorPlan[field];
+}
+priorPlan.phases.at(-1).files.splice(288-priorPlan.phases.slice(0,-1).reduce((n,p)=>n+p.files.length,0));
+for(const [name,[original,current]] of Object.entries(reviewed)){
+ const row=priorPlan.phases.flatMap(p=>p.files).find(r=>r.name===name);
+ assert.equal(row.sha256,current);
+ row.sha256=original;
+}
 assert.equal(createHash('sha256').update(JSON.stringify(priorPlan,null,2)+'\n').digest('hex'),
  'ee5f7f3723028610d296e6cdceec5751644bfe8a2c3e8286d81046a5d1983fe6','entire prior288 manifest/order must remain unchanged');
 const currentIndex = read('src/index.js');
@@ -114,4 +156,4 @@ for (const mutate of [c => { c.release_id = 'old'; }, c => { c.version = 'old'; 
 assert.throws(() => check(canary, { read_authority_ready: false }));
 assert.throws(() => check(canary, {}));
 assert.throws(() => check(canary, { ...health, backend_commit_sha: 'b'.repeat(40) }));
-console.log(JSON.stringify({ status: 'PASS', source_slice_exact: true, full_predecessor_view_columns: 38, direct_columns_complete: true, release_rejection_cases: 14, canonical289_declared_and_prior288_preserved: true, live_database_executed: false }));
+console.log(JSON.stringify({ status: 'PASS', historical_replay_files: 311, separately_retained_files: retained.length, combined_source_replay_refused: true, installation_authorized: false, source_slice_exact: true, full_predecessor_view_columns: 38, direct_columns_complete: true, release_rejection_cases: 14, canonical289_declared_and_prior288_preserved: true, live_database_executed: false }));
