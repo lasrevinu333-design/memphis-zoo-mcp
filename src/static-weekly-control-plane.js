@@ -831,9 +831,20 @@ export function createStaticWeeklyControlPlane({
     await lockStaticWeeklyAuthority(client);
     const snapshot=await snapshotFor(client,week);
     const source=await sourceFor(client,requirePublicationId(snapshot?.current_publication?.publication_id),date);
-    const frame=isApprovedManualPublication(source)?approvedManualMaterializationFrame(source,date):mondayForDate(date,'service date');
+    const input=source.compiler_input,regular=input?.version?.regularWeekRevision!==undefined;
+    // The same verified period must drive Manager, print and scoped link reads.
+    const frame=(regular||isApprovedManualPublication(source))?managerFrame(source,date):mondayForDate(date,'service date');
     if(week!==frame||snapshot.week_start!==frame||snapshot.week_end!==new Date(Date.parse(frame+'T12:00Z')+6*86400000).toISOString().slice(0,10))
       throw fail('coverall_print_accepted_period_required','The handout must name the accepted publication period for its service date.');
+    if(regular){
+      const publication=snapshot.current_publication,projection=snapshot.latest_projection;
+      if(input.serviceDate!==date||source.authority_revision!==revision||!source.source_id||source.source_id!==publication.authority_source_id
+        ||input.version.id!==publication.version_id||input.version.publicationId!==publication.publication_id
+        ||input.version.effectiveStart!==publication.effective_start||(input.version.effectiveEnd!=null&&date>=input.version.effectiveEnd)
+        ||projection?.compiler_version!=='regular-week-v1'||projection.week_start!==week||projection.week_end!==snapshot.week_end
+        ||!matchesPublishedAssignments(projection,{frameStart:frame,projectionId,publicationId:publication.publication_id,versionId:publication.version_id}))
+        throw fail('coverall_print_accepted_revision_required');
+    }
     const lunch=await call(client,'static_weekly_v8_read_lunch_document',[date]);
     return createCoverAllPrintDocument({snapshot,source,lunch,serviceDate:date,expectedRevision:revision,projectionId:text(projectionId),issuingManager});
   }

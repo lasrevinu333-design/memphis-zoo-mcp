@@ -15,6 +15,44 @@ const coverageKeys=segment=>segment.serviceMode
  ?[`routing:${segment.serviceMode}:${segment.areaId}`]
  :segment.locations.map(location=>`physical:${location.id}`);
 
+// A regular-week occurrence already names its actual owner. Check every
+// issued relief interval against the persisted companion in both directions.
+// Applying the original seven's overlay again would move work a second time.
+function checkIssuedRelief(rows,lunch,serviceDate){
+ const reject=()=>fail('coverall_print_invalid_lunch_anchor');
+ const unverified=new Map(),planned=new Map();
+ for(const row of rows){
+  if(row.work_snapshot?.coveragePurpose!=='lunch_coverage')continue;
+  if(row.status!=='assigned'||!text(row.plan_work_id)||unverified.has(row.plan_work_id))reject();
+  unverified.set(row.plan_work_id,row);
+ }
+ for(const loan of list(lunch.loans)){
+  if(loan.service_date!==serviceDate||loan.status!=='PLANNED')continue;
+  if(!text(loan.loan_id)||planned.has(loan.loan_id))reject();
+  planned.set(loan.loan_id,loan);
+ }
+ for(const r of list(lunch.responsibilities)){
+  if(r.service_date!==serviceDate)continue;
+  const loan=planned.get(r.loan_id);
+  if(!loan||r.coverage_purpose!=='lunch_coverage'||!list(r.segments).length||
+    r.normal_owner_slot_id!==loan.normal_owner_slot_id||r.normal_owner_person_id!==loan.normal_owner_person_id||
+    r.coverage_start!==loan.coverage_start||r.coverage_end!==loan.coverage_end||
+    list(loan.helper_slot_ids).length!==1||loan.helper_slot_ids[0]!==r.coverer_slot_id)reject();
+  planned.delete(r.loan_id);
+  for(const s of r.segments){
+   const row=unverified.get(s.planWorkId),work=row?.work_snapshot;
+   if(!work||s.workId!==work.workId||s.serviceMode!==work.serviceMode||
+     row.owner_slot_id!==r.coverer_slot_id||row.owner_person_id!==r.coverer_person_id||
+     row.baseline_owner_slot_id!==r.normal_owner_slot_id||row.baseline_owner_person_id!==r.normal_owner_person_id||
+     work.window.start<loan.coverage_start||work.window.end>loan.coverage_end||
+     canonicalJson(s.window)!==canonicalJson(work.window)||
+     canonicalJson(s.includedLocations)!==canonicalJson(work.includedLocations))reject();
+   unverified.delete(s.planWorkId);
+  }
+ }
+ if(unverified.size||planned.size)reject();
+}
+
 // The caller supplies the database-verified original actor, never a browser
 // display name. A shared credential authenticates the cohort, not its claim.
 export function coverAllIssuingManagerFromActor(actor){
@@ -68,6 +106,11 @@ export function createCoverAllPrintDocument({snapshot,source,lunch,serviceDate,e
  if(new Set(contractors.map(c=>c.slotId)).size!==contractors.length)fail('coverall_print_duplicate_capacity');
  const rows=list(projection.assignments).filter(r=>r.service_date===serviceDate);
  if(rows.length>2000)fail('coverall_print_assignment_limit');
+ const issued=!!source.compiler_input?.version?.regularWeekRevision;
+ if(issued){
+  if(lunch.projection_status!=null&&lunch.projection_status!=='current')fail('coverall_print_accepted_revision_required');
+  checkIssuedRelief(rows,lunch,serviceDate);
+ }
  const segments=[];
  for(const r of rows){
   if(r.status!=='assigned')continue;
@@ -78,7 +121,7 @@ export function createCoverAllPrintDocument({snapshot,source,lunch,serviceDate,e
   if(!text(r.plan_work_id)||!text(r.owner_slot_id)
    ||(nonphysical?(locations.length!==0||!text(w.locationId).trim()||!text(w.locationNameSnapshot||w.locationCodeSnapshot).trim())
     :(w.serviceMode!=='scan_tracked'||!locations.length)))fail('coverall_print_incomplete_assignment');
-  const overrides=list(lunch.responsibilities).filter(x=>x.service_date===serviceDate&&x.normal_owner_slot_id===r.owner_slot_id)
+  const overrides=issued?[]:list(lunch.responsibilities).filter(x=>x.service_date===serviceDate&&x.normal_owner_slot_id===r.owner_slot_id)
    .flatMap(x=>list(x.segments).filter(s=>s.planWorkId===r.plan_work_id).map(s=>({span:window(s.window),owner:x.coverer_slot_id,loan:x.loan_id})));
   const boundaries=[...new Set([span.startMinute,span.endMinute,...overrides.flatMap(o=>[o.span.startMinute,o.span.endMinute])])].sort((a,b)=>a-b);
   for(let i=0;i<boundaries.length-1;i++){
@@ -90,7 +133,7 @@ export function createCoverAllPrintDocument({snapshot,source,lunch,serviceDate,e
    segments.push({owner,start:a,end:b,areaId:text(w.locationId),area:text(w.locationNameSnapshot)||text(w.locationCodeSnapshot),
     locations:locations.map(l=>({id:text(l.locationId),name:text(l.locationNameSnapshot)})),
     ...(nonphysical?{serviceMode:w.serviceMode}:{}),
-    purpose:loans.length?'lunch_coverage':w.serviceMode==='reminder_only'?'reminder_only':'area_owner'});
+    purpose:(loans.length||(issued&&w.coveragePurpose==='lunch_coverage'))?'lunch_coverage':w.serviceMode==='reminder_only'?'reminder_only':'area_owner'});
   }
  }
  const roster=list(snapshot.roster);
