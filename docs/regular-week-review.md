@@ -12,6 +12,17 @@ It never opens a connection or prints SQL. Run
 `node --test scripts/regular-week-review-inventory-tests.mjs` to check
 source drift and membership refusals.
 
+The proposal directory reserves names beginning with regular- or
+recurring-current-roster, including capitalization and underscore variants.
+Keep drafts and backup copies outside the directory.
+
+Use `node scripts/regular-week-review-inventory.mjs --boundaries` to check
+the 13 ordered proposals separately from the two rollback checks. The
+report counts 139 statements and 33 local settings. A future transaction
+must restore each setting to its entry value before the next unit. Otherwise
+the lunch reader's search path carries into the native writer. The report
+contains no SQL and grants no execution authority.
+
 ## Review dependencies
 
 | Input in proposals | Purpose |

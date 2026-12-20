@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {closeSync,constants,fstatSync,lstatSync,openSync,readdirSync,readFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
+import {splitSchemaStatements} from './isolated-event-owner-schema.mjs';
 import {compileSchedulerPackage} from './scheduler-post438-package.mjs';
 import {prepareSchedulerPlan} from './scheduler-post438-plan.mjs';
 
@@ -52,9 +53,13 @@ function read(file){
   return bytes;
  }finally{closeSync(fd);}
 }
-export function reviewWeekInputs(names=readdirSync(root),load=read){
+// The inventory is already bound by the recovery review. Keep its serialized
+// form stable and derive transaction boundaries from the very same source read.
+function review(names,load,steps){
  assert.ok(lstatSync(root).isDirectory());
- const members=names.filter(n=>/^(regular-|recurring-current-roster).*\.sql$/.test(n));
+ // Reserve the proposal families, including differently cased files, incomplete
+ // copies and stale suffixes. Filtering on a lowercase .sql ending hid drift.
+ const members=names.filter(n=>/^(?:regular[-_]|recurring[-_]current[-_]roster)/i.test(n));
  assert.deepEqual(members.sort(),units.map(([name])=>name+'.review.sql').sort(),'Regular week proposal membership changed');
  const seen=new Set(),additionalTables=[];
  const inventory=units.map(([name,requires,rollbackOnly,expected])=>{
@@ -62,8 +67,13 @@ export function reviewWeekInputs(names=readdirSync(root),load=read){
   assert.ok(Buffer.isBuffer(bytes)&&sha(bytes)===expected,'Review source changed in '+file);
   assert.ok(requires.every(key=>seen.has(key))&&!seen.has(name),'Missing or out-of-order review input');
   const sql=bytes.toString('utf8');
-  assert.deepEqual(sql.match(/^(?:BEGIN|ROLLBACK|COMMIT);(?=$| SET LOCAL )/gmi)?.map(s=>s.toUpperCase()),
-   ['BEGIN;',rollbackOnly?'ROLLBACK;':'COMMIT;']);
+  assert.ok(Buffer.from(sql).equals(bytes),'SQL encoding changed');
+  const {statements,psqlGuards}=splitSchemaStatements(sql);
+  assert.equal(psqlGuards,0);
+  assert.ok(statements.length>2);
+  const ends=[statements[0],statements.at(-1)];
+  assert.deepEqual(ends.map(s=>s.tokens.map(t=>t.value)),[['begin',';'],[rollbackOnly?'rollback':'commit',';']]);
+  if(steps&&!rollbackOnly)steps.push(boundary(sql,statements,steps.length+1));
   for(const match of sql.matchAll(/^CREATE TABLE (custodial_coverall\.\w+)\(/gmi))additionalTables.push(match[1]);
   seen.add(name);
   return {file,requires:requires.map(key=>key+'.review.sql'),rollbackOnly,sha256:expected,bytes:bytes.length,version:null,selected:false};
@@ -79,7 +89,62 @@ export function reviewWeekInputs(names=readdirSync(root),load=read){
   predecessor:{sha256:predecessorHash,prospectiveEntries:plan.pending.length,expectedLedgerCount:plan.expected_target_ledger_count},
   additionalTables,units:inventory};
 }
+export function reviewWeekInputs(names=readdirSync(root),load=read){
+ return review(names,load);
+}
+
+// Inspect only the exact hash-pinned proposals above. SQL inside a function,
+// comment or string is never a top-level command. No SQL leaves this check.
+function boundary(sql,statements,step){
+ const settings={};
+ const body=sql.slice(statements[0].end,statements.at(-1).tokens[0].start);
+ const parts=splitSchemaStatements(body);
+ assert.equal(parts.psqlGuards,0);
+ assert.equal(parts.statements.length,statements.length-2);
+ for(const [i,s] of parts.statements.entries()){
+  const original=statements[i+1],t=s.tokens,verb=t[0].value;
+  assert.ok(body.slice(t[0].start,s.end)===sql.slice(original.tokens[0].start,original.end),'SQL boundary changed');
+  assert.ok(['set','create','alter','do','revoke','grant'].includes(verb),'Unexpected top-level command');
+  if(verb!=='set')continue;
+  const name=t[2].value;
+  assert.ok(i===Object.keys(settings).length&&!Object.hasOwn(settings,name),'Unexpected setting order');
+  assert.ok(['lock_timeout','statement_timeout','search_path'].includes(name));
+  assert.equal(t[1].value,'local');
+  assert.equal(t[3].value,'=');
+  settings[name]=t.slice(4,-1).map(k=>k.value).join('');
+ }
+ const expected={lock_timeout:'5s',statement_timeout:step===5?'40s':'30s'};
+ if(step===6||step>=8)expected.search_path='pg_catalog,public';
+ assert.deepEqual(settings,expected);
+ return {step,bodySha256:sha(body),statementCount:parts.statements.length,settings,restore:Object.keys(settings).reverse()};
+}
+
+export function reviewWeekBoundaries(){
+ assert.equal(arguments.length,0,'This check takes no arguments');
+ const steps=[];
+ const inventory=review(readdirSync(root),read,steps);
+ const {units,...facts}=inventory;
+ const included=units.filter(u=>!u.rollbackOnly),excluded=units.filter(u=>u.rollbackOnly);
+ assert.equal(steps.length,13);
+ assert.equal(included.length,steps.length);
+ assert.equal(excluded.length,2);
+ const seen=new Set(),prior=new Map(),inheritedIfFlattened=[];
+ for(const [i,s] of steps.entries()){
+  const u=included[i];
+  assert.ok(u.requires.every(f=>seen.has(f))&&!seen.has(u.file),'Missing or excluded prerequisite');
+  seen.add(u.file);
+  for(const [setting,fromStep] of prior)if(!Object.hasOwn(s.settings,setting)){
+   inheritedIfFlattened.push({step:s.step,setting,fromStep});
+  }
+  for(const name of Object.keys(s.settings))prior.set(name,s.step);
+  steps[i]={...u,...s};
+ }
+ return {...facts,schema:'custodial.regular-week-boundaries.v1',steps,excluded,
+  statements:steps.reduce((n,s)=>n+s.statementCount,0),
+  restorations:steps.reduce((n,s)=>n+s.restore.length,0),inheritedIfFlattened};
+}
 if(process.argv[1]===fileURLToPath(import.meta.url)){
- assert.equal(process.argv.length,2,'This check takes no arguments');
- console.log(JSON.stringify(reviewWeekInputs(),null,2));
+ const args=process.argv.slice(2);
+ assert.ok(!args.length||(args.length===1&&args[0]==='--boundaries'),'Expected no arguments or --boundaries');
+ console.log(JSON.stringify(args.length?reviewWeekBoundaries():reviewWeekInputs(),null,2));
 }
