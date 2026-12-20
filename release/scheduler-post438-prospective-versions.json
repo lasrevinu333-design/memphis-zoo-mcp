@@ -1,0 +1,200 @@
+{
+  "schema": "custodial.scheduler.post438.prospective-versions.v1",
+  "scope": "separate_ordered_candidate_only",
+  "executionAuthorized": false,
+  "sourcePackageSha256": "9f5e3b6728186f20ff20706bd4e111513f07309f9a4aeb8d14dae00c852e954c",
+  "entries": [
+    {
+      "step": 1,
+      "createdUtc": "2026-12-20T01:32:01.967Z",
+      "version": "20261220013201",
+      "source": "proposals/accepted-seven-on-call-lunch.review.sql",
+      "sourceVersion": null,
+      "rawSha256": "270fa04431655b69005513774d04063a02df28e16fd402eea08b57447fd35a9b"
+    },
+    {
+      "step": 2,
+      "createdUtc": "2026-12-20T01:32:02.028Z",
+      "version": "20261220013202",
+      "source": "supabase/migrations/20261215193500_manual_manager_reminder_read.sql",
+      "sourceVersion": "20261215193500",
+      "rawSha256": "4d929dd3a696fd3262aaa9e734f1e83b0dbda8d7b1a7a68206ae975721dfbb1c"
+    },
+    {
+      "step": 3,
+      "createdUtc": "2026-12-20T01:32:03.033Z",
+      "version": "20261220013203",
+      "source": "supabase/migrations/20261216043848_approved_manual_dated_staffing.sql",
+      "sourceVersion": "20261216043848",
+      "rawSha256": "eb9cb7da66050a7dd5299f3464d4967c8ebd9853f84bc63c38566b093feaaef8"
+    },
+    {
+      "step": 4,
+      "createdUtc": "2026-12-20T01:32:04.039Z",
+      "version": "20261220013204",
+      "source": "supabase/migrations/20261216052624_compose_pending_dated_staffing.sql",
+      "sourceVersion": "20261216052624",
+      "rawSha256": "cfe90d221d3304fc3d9f93a2ef247be3a018aad007b968e89d58ffec09c185a4"
+    },
+    {
+      "step": 5,
+      "createdUtc": "2026-12-20T01:32:05.005Z",
+      "version": "20261220013205",
+      "source": "proposals/prepared-preview-reader.review.sql",
+      "sourceVersion": null,
+      "rawSha256": "b1124d4bbb5865e1e28e99819b6bab1ded43cd7f5a618636309af98afc978596"
+    },
+    {
+      "step": 6,
+      "createdUtc": "2026-12-20T01:32:06.019Z",
+      "version": "20261220013206",
+      "source": "proposals/employee-absence-reader.review.sql",
+      "sourceVersion": null,
+      "rawSha256": "ba796db44754cb7bc74aa5cbaa3c9a533fe61ee4be14d80be1c3e2f25d1a51c7"
+    },
+    {
+      "step": 7,
+      "createdUtc": "2026-12-20T01:32:07.034Z",
+      "version": "20261220013207",
+      "source": "proposals/native-dated-lunch.review.sql",
+      "sourceVersion": null,
+      "rawSha256": "af1fca430e639578252032f63a8e04c6a19e8598b9f450a5a4d9a01f0ef8f1df"
+    },
+    {
+      "step": 8,
+      "createdUtc": "2026-12-20T01:32:08.043Z",
+      "version": "20261220013208",
+      "source": "proposals/manual-original-outcome.review.sql",
+      "sourceVersion": null,
+      "rawSha256": "5723581864c687d3135e4814de306eccc5424755a378e8ef3e589075d6516850"
+    },
+    {
+      "step": 9,
+      "createdUtc": "2026-12-20T01:32:09.003Z",
+      "version": "20261220013209",
+      "source": "proposals/retained-herpetarium-lunch.review.sql",
+      "sourceVersion": null,
+      "rawSha256": "d23ffd777c09f13af961327fd9b3631e8b7985348c1efc7c62082de4364de4b6"
+    },
+    {
+      "step": 10,
+      "createdUtc": "2026-12-20T01:32:10.021Z",
+      "version": "20261220013210",
+      "source": "proposals/dated-lunch-notification-single-read.review.sql",
+      "sourceVersion": null,
+      "rawSha256": "a42537b7c19a668b3c6d08c5797a57646fd573a27e918a1e64a91a2c8872b5b9"
+    },
+    {
+      "step": 11,
+      "createdUtc": "2026-12-20T01:32:11.036Z",
+      "version": "20261220013211",
+      "source": "proposals/dated-lunch-proof-continuity.review.sql",
+      "sourceVersion": null,
+      "rawSha256": "244be633cf3f913fd72f7042fc32a5530882627261a09e34a29ebc282cac0ae7"
+    },
+    {
+      "step": 12,
+      "createdUtc": "2026-12-20T01:32:12.049Z",
+      "version": "20261220013212",
+      "source": "proposals/retained-lunch-origin-comparisons.review.sql",
+      "sourceVersion": null,
+      "rawSha256": "b0c82e0cf7ec1f81da4214d5ff0492888af2e11456808437d4a7b87737a711f1"
+    },
+    {
+      "step": 13,
+      "createdUtc": "2026-12-20T01:32:13.035Z",
+      "version": "20261220013213",
+      "source": "proposals/dated-lunch-validation-plan.review.sql",
+      "sourceVersion": null,
+      "rawSha256": "24c7d9013475970bdd86092d585048ea0849033817bb9bcdd8aec7fa1cc140eb"
+    },
+    {
+      "step": 14,
+      "createdUtc": "2026-12-20T01:32:14.042Z",
+      "version": "20261220013214",
+      "source": "proposals/dated-lunch-midpoint.review.sql",
+      "sourceVersion": null,
+      "rawSha256": "98dbcaf9a097565bdfd231b47317306a7533c11a4f98e29d9373159c92ff873c"
+    },
+    {
+      "step": 15,
+      "createdUtc": "2026-12-20T01:32:15.004Z",
+      "version": "20261220013215",
+      "source": "proposals/dated-herpetarium-relief.review.sql",
+      "sourceVersion": null,
+      "rawSha256": "457aed0c2536a56b76c0859852ea3976b5f327c3efa9a18cf2dac22feb0064da"
+    },
+    {
+      "step": 16,
+      "createdUtc": "2026-12-20T01:32:16.023Z",
+      "version": "20261220013216",
+      "source": "supabase/migrations/20261216173500_manual_reminders_dated_teton_handoff.sql",
+      "sourceVersion": "20261216173500",
+      "rawSha256": "37c221173b26304f91489b5278fa357caf0f026f59e52dd8456208b5743f52cf"
+    },
+    {
+      "step": 17,
+      "createdUtc": "2026-12-20T01:32:17.043Z",
+      "version": "20261220013217",
+      "source": "supabase/migrations/20261216175500_manual_reminder_service_date.sql",
+      "sourceVersion": "20261216175500",
+      "rawSha256": "e2a67393246c5ed2d2f828281683e892772fbfc41c24466f80bceb03d4fda13d"
+    },
+    {
+      "step": 18,
+      "createdUtc": "2026-12-20T01:32:18.008Z",
+      "version": "20261220013218",
+      "source": "proposals/guard-third-absence-coverall.sql",
+      "sourceVersion": null,
+      "rawSha256": "e24080f85aeb8e1455b5ba965336129fa1c92b45d03133aa739a3cad51e38733"
+    },
+    {
+      "step": 19,
+      "createdUtc": "2026-12-20T01:32:19.016Z",
+      "version": "20261220013219",
+      "source": "proposals/accepted-absence-alerts.sql",
+      "sourceVersion": null,
+      "rawSha256": "ae16a4473ee05159f7bb4b7bafffd6780d0df2aad3882173ba7176ffc6eebd98"
+    },
+    {
+      "step": 20,
+      "createdUtc": "2026-12-20T01:32:20.028Z",
+      "version": "20261220013220",
+      "source": "proposals/retire-schedule-0945.sql",
+      "sourceVersion": null,
+      "rawSha256": "80df263734a8de9250654e5b6c0e6f08220ee45c2d796b1fd0a46beecb324760"
+    },
+    {
+      "step": 21,
+      "createdUtc": "2026-12-20T01:32:21.048Z",
+      "version": "20261220013221",
+      "source": "proposals/dated-lunch-retain-approved-hour.review.sql",
+      "sourceVersion": null,
+      "rawSha256": "c25d57217d173d654a0c37e49e976f410de7584f21f9a156430947ddb792d9f9"
+    },
+    {
+      "step": 22,
+      "createdUtc": "2026-12-20T01:32:22.009Z",
+      "version": "20261220013222",
+      "source": "proposals/absence-alert-standing-baseline.review.sql",
+      "sourceVersion": null,
+      "rawSha256": "ee3dbc83b48fb62081a456f2f23fb90e78e954996a8a9666253385da4d902b83"
+    },
+    {
+      "step": 23,
+      "createdUtc": "2026-12-20T01:32:23.021Z",
+      "version": "20261220013223",
+      "source": "proposals/prior-accepted-route.review.sql",
+      "sourceVersion": null,
+      "rawSha256": "7d89a2663047196251376c806f9c0aa0e6d6739a399e2a399c8444b39b551bbb"
+    },
+    {
+      "step": 24,
+      "createdUtc": "2026-12-20T01:32:24.009Z",
+      "version": "20261220013224",
+      "source": "proposals/native-manual-current-roster.review.sql",
+      "sourceVersion": null,
+      "rawSha256": "b4b8e98532776787c2a7b06db077584ea26c0e32c1f21e63db95d52928d1191e"
+    }
+  ]
+}

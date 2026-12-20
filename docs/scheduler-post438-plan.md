@@ -1,0 +1,30 @@
+# Scheduler follow-on candidate
+
+This separate offline proposal covers the 24 reviewed units after Teton. The existing Teton operation still ends at version `20261214131300`. The active backup declaration still covers 437 records. Neither a database operation nor a release approval occurs here.
+
+## Why the candidate has 24 new version numbers
+
+The first required unit precedes the first of five numbered sources. Eleven more units must precede the fourth numbered source. Assigning only 19 new timestamps today would put those units in the wrong order during a version-sorted replay. This proposal assigns each of the 24 units a distinct prospective version in reviewed order. Each timestamp records the UTC second in which its candidate entry was created. No version was backdated.
+
+The five former source IDs remain in the manifest for comparison. The plan excludes them from its projected ledger as separate entries. Do not run a generic migration-directory apply or combine those IDs with this plan. A database containing any former ID does not match the required predecessor. If an old source is already pending, retained or installed, reconcile its actual state and stop this selection.
+
+## Local preparation
+
+Run these commands from the Database checkout with a private directory already available as `$PRIVATE`. New outputs refuse to overwrite existing files. The source and plan contain private SQL. Keep them out of source control.
+
+```sh
+node scripts/scheduler-post438-package.mjs --prepare "$PRIVATE/source.json"
+node scripts/scheduler-post438-plan.mjs --prepare "$PRIVATE/source.json" "$PRIVATE/plan.json"
+node scripts/scheduler-post438-plan.mjs --verify "$PRIVATE/plan.json"
+node --test scripts/scheduler-post438-source-tests.mjs scripts/scheduler-post438-package-tests.mjs scripts/scheduler-post438-plan-tests.mjs
+```
+
+The unchanged source report describes the original five numbered files and 19 unnumbered proposals. The new plan records a prospective replacement selection. Its 24 rows extend the expected 438 metadata rows to a projected 462. The release plan hash uses the existing ordered filename, version and raw SQL hash tuples. The projected recovery binding uses one complete original SQL statement per source. It assumes retention under the candidate filename. No installed-source copy is created.
+
+## Operator boundary
+
+`readSchedulerPlan(bytes)` rechecks the entire package against the pinned manifest and current sources before returning candidate data. Each entry contains the original `sql` for identity and ledger comparison and a distinct `body` for the reviewed single-transaction model. Preserve the transaction information and per-step capture and restoration instructions. The old one-file operator cannot consume these entries. The full plan digest binds the additional instructions.
+
+`compareSchedulerLedger(bytes, rows)` compares ordered version, name and statement-hash metadata with the projected predecessor or target. It rejects every partial prefix. A metadata match establishes only those fields. A mismatch or lost acknowledgement requires reconciliation before any retry.
+
+Before any authorized installation, bind the actual predecessor ledger, protected catalog, inventory, owner, grants, release revision, signed backup and recovery evidence. Review the replacement mapping and its effect on every install path. Use a dedicated selector with the established authority lock order, one transaction, the accepted settings, ledger and failure checks, and post-commit readback. A matching future backup contract and preservation proof remain required. No existing release hold changes.
