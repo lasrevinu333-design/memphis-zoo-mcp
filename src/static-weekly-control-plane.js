@@ -1,4 +1,4 @@
-import {readRegularFrame,matchesRegularFrame} from './regular-week-projection.js';
+import {readRegularFrame,matchesRegularFrame,matchesRegularLunchRows} from './regular-week-projection.js';
 import {continueRegularWeek,continuationOutcome} from './regular-week-continuation.js';
 import {managerFrame,regularWeekScope} from './regular-week-scope.js';
 import {regularHireOperations} from './regular-hire.js';
@@ -878,14 +878,14 @@ export function createStaticWeeklyControlPlane({
     ].includes(rows[0].reader);
   }
 
-  async function managerLunchWeekFor(client, frameStart, projectionId, expectedIdentity = null) {
+  async function managerLunchWeekFor(client, frameStart, projectionId, expectedDocument = null) {
     // One transaction, one statement snapshot, seven calls to the authorized
     // dated reader. Never borrow a connection or read lunch tables directly.
     const {rows}=await client.query(`select public.static_weekly_v8_read_lunch_document($1::date + d.day_index) as result,
       d.day_index from pg_catalog.generate_series(0, 6) as d(day_index) order by d.day_index`,[frameStart]);
     if (!Array.isArray(rows) || rows.length !== 7)
       throw fail('static_manual_current_projection_view_changed');
-    const frame = {projectionId,lunchDocumentIdentity:expectedIdentity};
+    const frame = {projectionId,lunchDocumentIdentity:expectedDocument?.document_identity};
     const week = {persistence_status:'PERSISTED', projection_id:projectionId, loans:[], responsibilities:[]};
     const start = Date.parse(frameStart + 'T00:00:00Z');
     let missing = false;
@@ -902,6 +902,7 @@ export function createStaticWeeklyControlPlane({
       if (lunch?.persistence_status !== 'PERSISTED') { missing = true; continue; }
       frame.lunchDocumentIdentity ??= lunch.document_identity;
       if (!frame.lunchDocumentIdentity || !matchesPublishedLunch(lunch,frame,date) ||
+          (expectedDocument && !matchesRegularLunchRows(lunch,expectedDocument,date)) ||
           !Array.isArray(lunch.loans) || !lunch.loans.every(row => row?.service_date === date) ||
           !Array.isArray(lunch.responsibilities) || !lunch.responsibilities.every(row => row?.service_date === date)) {
         throw fail('static_manual_current_projection_view_changed');
@@ -2037,7 +2038,7 @@ export function createStaticWeeklyControlPlane({
             throw fail('static_manual_current_projection_view_changed');
           const expected=await readRegularFrame(client,call,actor.managerId,registered,frame);
           if(!matchesRegularFrame(projection,expected))throw fail('static_manual_current_projection_view_changed');
-          const lunchDocument=await managerLunchWeekFor(client,frame,projection.projection_id,expected.lunchDocument.document_identity);
+          const lunchDocument=await managerLunchWeekFor(client,frame,projection.projection_id,expected.lunchDocument);
           return {...snapshot,approved_manual_schedule:approvedManualManagerView({
             snapshot,source:input,lunchDocument,projectionAvailability:expected.envelope.authority.projectionAvailability})};
         }

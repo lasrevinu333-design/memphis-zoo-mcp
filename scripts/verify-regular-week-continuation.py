@@ -131,6 +131,16 @@ BEGIN
   ) (SELECT * FROM expected EXCEPT ALL SELECT * FROM actual)
     UNION ALL (SELECT * FROM actual EXCEPT ALL SELECT * FROM expected));
 END $test$;
+
+SELECT 'MGR:'::text||jsonb_build_object('source',s.canonical_source,'body',a.body,'projection',jsonb_build_object(
+ 'projection_id',q.projection_id,'compiler_version',q.compiler_version,'publication_id',q.publication_id,
+ 'version_id',q.version_id,'week_start',q.week_start,'week_end',q.week_end,'replay_digest',q.replay_digest,
+ 'assignments',q.projection_envelope->'assignments'),
+ 'lunch',(SELECT jsonb_agg(public.static_weekly_v8_read_lunch_document(q.week_start+i) ORDER BY i)
+   FROM generate_series(0,6) g(i)))::text
+FROM public.weekly_schedule_compiled_projections q JOIN custodial_coverall.regular_week_native_admissions a ON a.publication_id=q.publication_id
+JOIN public.static_weekly_authority_source_documents s ON s.source_id=a.source_id
+ORDER BY q.week_start;
 SELECT 'PASS continuation',count(*),count(*) FILTER(WHERE state='open'),
  (SELECT count(*) FROM custodial_coverall.manual_application_intents t JOIN custodial_coverall.regular_week_continuations c USING(projection_id))
  FROM public.weekly_schedule_occurrences o JOIN custodial_coverall.regular_week_continuations c USING(projection_id);
@@ -153,6 +163,14 @@ if result.returncode:
  print(next((line[:165] for line in result.stderr.splitlines() if 'ERROR:' in line),'Synthetic PG test failed'),file=sys.stderr)
  raise SystemExit(1)
 if 'PASS continuation' not in result.stdout: raise SystemExit('Missing final native publication proof')
-print(result.stdout.strip())
+# Feed actual stored rows into the same Manager view without printing
+# synthetic employee records. Only aggregate counters leave the check.
+display=subprocess.run(['unshare','-Urn','--','node','scripts/regular-week-manager-roundtrip.mjs'],
+ input=result.stdout,capture_output=True,text=True,timeout=40)
+if display.returncode or 'PASS Manager readback' not in display.stdout:
+ raise SystemExit('Manager readback did not match the stored assignments, lunches and gaps')
+for line in result.stdout.splitlines():
+ if line.startswith('PASS '): print(line)
+print(display.stdout.strip())
 for line in result.stderr.splitlines():
  if 'Continuation elapsed' in line: print(line)

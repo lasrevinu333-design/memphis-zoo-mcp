@@ -66,7 +66,10 @@ python3 scripts/verify-regular-week-continuation.py "$CASES"/{case,prior,continu
 The generated cases cover seven, eight and nine regular employees, a fully
 open Thursday, a last day without shifts and lunch after a handoff.
 The continuation check uses a different authorized manager, reopens
-all seven dates and checks recovery and rollback. It requires the locally
+all seven dates and checks recovery and rollback. Its Manager check reads
+the stored projections and lunch rows for all three weeks. It compares every
+period with the assigned employee, relief or uncovered interval and prints
+only totals. It requires Node 22, Linux user and network namespaces and the locally
 cached PostgreSQL 17.6 image and pinned Git history. Test databases are
 temporary and networkless. They reconstruct selected predecessor procedures
 and use synthetic actors, employment, dates and dependency responses.

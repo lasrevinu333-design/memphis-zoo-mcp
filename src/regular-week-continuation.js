@@ -2,7 +2,7 @@ import {createHash} from 'node:crypto';
 import {isDeepStrictEqual as equal} from 'node:util';
 import {postgresJsonbContentDigest as digest} from './static-weekly-schedule-program.js';
 import {matchesPublishedFrame,matchesPublishedLunchWeek} from './accepted-seven-publication-coverage.js';
-import {prepareRegularContinuation,readRegularFrame,matchesRegularFrame} from './regular-week-projection.js';
+import {prepareRegularContinuation,readRegularFrame,matchesRegularFrame,matchesRegularLunchRows} from './regular-week-projection.js';
 import {regularWeekScope} from './regular-week-scope.js';
 
 const hash=v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
@@ -77,9 +77,10 @@ export async function continueRegularWeek({client,call,manager,managerId,source,
  }
  const receipt=saved.receipt;
  check(bound({...receipt,authorityRevision:saved.request.expectedRevision}));
- const readLunch=date=>{
+ const readLunch=async date=>{
   active();
-  return call(client,'static_weekly_v8_read_lunch_document',[date]);
+  const day=await call(client,'static_weekly_v8_read_lunch_document',[date]);
+  return matchesRegularLunchRows(day,frame.lunchDocument,date)?day:null;
  };
  const current=await snapshotFor(client,weekStart);
  let verified=false;

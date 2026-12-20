@@ -47,7 +47,7 @@ const original={schema:'custodial.manual-live-roster-readback.v1',serviceDate:or
  parentPublication:parent,rosterSlots:rows,employees:week.referenceBindings.people.map(p=>({employeeId:p.employeeId,displayName:p.approvedName,active:true,hasMessenger:true}))};
 const plus=(d,n)=>new Date(Date.parse(d+'T12:00Z')+n*86400000).toISOString().slice(0,10);
 const saved=new Map();
-let continued=null,after=null,repeats=0,badLunch=false;
+let changeLunch=null,continued=null,after=null,repeats=0,badLunch=false;
 const repeatResults=new Map();
 let changeAppointments=null,writes=0,ready=true,edited=null,lastProjection,corruptRead=false;
 let eligible=[],roster,auth,publication;const calls=[];
@@ -82,9 +82,12 @@ const database={async connect(){return {async query(sql,args){
   const {lunchDocument:doc}=continued??lastProjection.frames[0];
   return {rows:Array.from({length:sql.includes('day_index')?7:1},(_,day_index)=>{
    const service_date=plus(args[0],day_index);
-   return {day_index,result:{service_date,projection_id:after?.projectionId??id(911),persistence_status:'PERSISTED',projection_status:'current',
+   const result={service_date,projection_id:after?.projectionId??id(911),persistence_status:'PERSISTED',projection_status:'current',
      document_identity:badLunch&&service_date===continued.frameEnd?'0'.repeat(64):doc.document_identity,loans:doc.loans.filter(l=>l.service_date===service_date),
-     responsibilities:doc.responsibilities.filter(l=>l.service_date===service_date)}};
+     responsibilities:doc.responsibilities.filter(l=>l.service_date===service_date)};
+   const read=structuredClone(result);
+   changeLunch?.(read);
+   return {day_index,result:read};
   })};
  }
  else if(sql.includes('static_weekly_initial_fill_slots'))result=[];
@@ -438,7 +441,11 @@ try{
   owned.work_snapshot.window.start='00:01';
   await assert.rejects(cp.getManagerSnapshot({manager:operator,weekStart:selected}));
   owned.work_snapshot.window.start=startTime;
+  changeLunch=doc=>{if(doc.loans.length)doc.loans[0].coverage_end='23:59';};
+  await assert.rejects(cp.getManagerSnapshot({manager:operator,weekStart:selected}));
+  changeLunch=doc=>{doc.loans.reverse();doc.responsibilities.reverse();};
   assert.equal((await cp.getManagerSnapshot({manager:operator,weekStart:selected})).approved_manual_schedule.days.length,7);
+  changeLunch=null;
  }
  eligible=[];
  const recheck=()=>get('?effective_start='+plus(date,14));
@@ -485,6 +492,21 @@ try{
  const incomplete=await cp.materializeProjection(extend);
  assert.equal(incomplete.data.current_readback_repeated,false);assert.ok(!incomplete.data.current_projection);
  badLunch=false;
+ for(const edit of [
+  doc=>{if(doc.loans.length)doc.loans[0].coverage_end='23:59';},
+  doc=>{if(doc.responsibilities.length)doc.responsibilities[0].coverer_person_id=id(991);},
+  doc=>{if(doc.loans.length>1)doc.loans[1]=doc.loans[0];},
+  doc=>{if(doc.responsibilities.length)doc.responsibilities.pop();}
+ ]){
+  changeLunch=doc=>{if(doc.service_date===continued.frameEnd)edit(doc);};
+  const partial=await cp.materializeProjection(extend);
+  assert.equal(partial.data.current_readback_repeated,false);
+  assert.ok(!partial.data.current_projection);
+  assert.deepEqual(partial.data.original_receipt,issuedReceipt);
+ }
+ changeLunch=null;
+ assert.equal((await cp.materializeProjection(extend)).data.current_readback_repeated,true);
+ console.log('PASS seven dated loan and relief row sets, reordered results, unchanged document ID with incorrect work, and recovery');
  const changed=repeatResults.get(after.key);
  changed.receipt.managerId=id(1201);
  await assert.rejects(find(extend.idempotencyKey));

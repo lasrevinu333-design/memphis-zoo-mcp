@@ -282,6 +282,22 @@ export function matchesRegularFrame(projection,frame){
    projection.replay_digest===frame.envelope.replay_digest&&equal(projection.assignments,frame.envelope.assignments);
 }
 
+// The document identity belongs to the whole week. The dated reader can
+// still return incomplete rows. Compare each exact set independent of order.
+export function matchesRegularLunchRows(day,expected,date){
+ if(day?.service_date!==date||day.document_identity!==expected.document_identity)return false;
+ return [['loans','loan_id'],['responsibilities','responsibility_id']].every(([field,key])=>{
+  const actual=day[field],planned=expected[field].filter(row=>row.service_date===date);
+  if(!Array.isArray(actual)||actual.length!==planned.length)return false;
+  const remaining=new Map(planned.map(row=>[row[key],row]));
+  for(const row of actual){
+   if(!row||!equal(remaining.get(row[key]),row))return false;
+   remaining.delete(row[key]);
+  }
+  return remaining.size===0;
+ });
+}
+
 // The dated read hydrates current slot occupants. The registered input retains
 // the publication's original service date and is the basis for its identities.
 export async function readRegularFrame(client,call,managerId,registered,frameStart){
