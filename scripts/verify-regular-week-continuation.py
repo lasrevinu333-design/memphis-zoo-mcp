@@ -188,8 +188,8 @@ if len(sys.argv)==5:
   proposal=out.read()
  # Reuse both PostgreSQL results from the same command. Send them
  # through the Manager transaction, the isolated compiler and the actual
- # staging payload builder. The staging transport is simulated. Compare
- # both unpacked weeks in PostgreSQL before accepting this test.
+ # staging payload builder. The private pipe returns the actual database
+ # receipt. Compare both unpacked weeks in a second isolated database.
  first,=[line[6:] for line in result.stdout.splitlines() if line.startswith('FIRST:')]
  if len(pairs)!=2 or pairs[1]!=json.loads(proposal):raise SystemExit('Manager and isolated worker payloads differ')
  fixture=runpy.run_path('scripts/regular_week_absence_fixture.py')

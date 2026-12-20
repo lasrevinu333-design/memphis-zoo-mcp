@@ -1,6 +1,9 @@
 // Run through verify-regular-week-continuation.py with the synthetic PG17
-// fixture. The service and worker are real. Only the SQL transport is in
-// memory here. No calls to the acceptance, application or dispatch path.
+// fixture. An inherited local pipe carries only the enumerated fixture calls.
+// Standalone tests can still supply captured rows for in-memory comparisons.
+// No connections to a host service or devices.
+import {Socket} from 'node:net';
+import {createInterface} from 'node:readline';
 import assert from 'node:assert/strict';
 import {readFileSync,writeFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
@@ -11,6 +14,14 @@ import {approvedManualUncoveredWindows} from '../src/approved-manual-coverage-di
 installStaticWeeklySha256HexAccelerator(x=>createHash('sha256').update(x).digest('hex'));
 const payload=JSON.parse(readFileSync(0));
 const {weeks,targets,stored,receipt}=Array.isArray(payload)?{weeks:payload}:payload;
+const pipe=process.argv[4]?new Socket({fd:Number(process.argv[4]),readable:true,writable:true}):null;
+const replies=pipe?createInterface({input:pipe,crlfDelay:Infinity})[Symbol.asyncIterator]():null;
+async function databaseCall(name,args){
+ pipe.write(JSON.stringify([name,args])+'\n');
+ const {value,done}=await replies.next();
+ assert.equal(done,false);
+ return JSON.parse(value);
+}
 const [first,last]=weeks;
 assert.equal(weeks.length,2);
 const {originalCommand:c,managerId,authorityRevision,publicationId,versionId,sourceId}=first;
@@ -31,13 +42,21 @@ const snapshot=w=>({authority_revision:authorityRevision,week_start:w.frameStart
   publication_id:publicationId,version_id:versionId}});
 const priorOnly='10000000-0000-4000-8000-000000000090';
 async function attempt(mode){
- let staged=null,seen=null,reads=0,witness=0;
+ let staged=null,seen=null,reads=0,witness=0,catalog,requested;
+ const integrated=pipe&&mode==='valid';
  const manager={manager_id:managerId,manager_display_name:'Synthetic Manager A',auth_mode:'trusted_device',
   trusted_device:true,read_only:false,access_level:'full_access'};
  const byDate=date=>weeks.find(w=>w.frameStart===date);
  const client={async query(sql,args=[]){
   let result;
-  if(sql.includes('static_weekly_v10_read_staffing_command'))result=seen||command;
+  if(sql.includes('static_weekly_v10_read_staffing_command')){
+   assert.deepEqual(args,[c.operationId,managerId]);
+   result=integrated?await databaseCall('read',args):seen||command;
+   if(integrated&&result.state==='PREPARED')seen=result;
+  }else if(integrated&&sql.includes('static_weekly_v10_cancel_staffing_preparation')){
+   assert.deepEqual(args,[c.operationId,managerId]);
+   result=await databaseCall('cancel',args);
+  }
   else if(sql.includes('static_weekly_read_coverall_choice_summary'))result=null;
   else if(sql.includes('static_weekly_staffing_period_frames'))result={schema:'custodial.staffing-source-period-frames.v1',originalCommand:c,frames};
   else if(sql.includes('static_weekly_v11_read_current_refresh_targets'))result=targets??[{serviceDate:first.frameStart,employeeId:priorOnly}];
@@ -56,19 +75,26 @@ async function attempt(mode){
    if(mode==='command')result.originalCommand.operationId=managerId;
    if(mode==='race'&&reads===2)result.days[0].shifts.pop();
   }else if(sql.includes('static_weekly_sch022_preview_staffing_witness')){
-   witness++;result={digest:'f'.repeat(64),target_week_count:0};
+   witness++;requested=args[0];assert.equal(args[1],managerId);
+   catalog=integrated?await databaseCall('witness',args):{digest:'f'.repeat(64),target_week_count:0};
+   assert.equal(catalog.target_week_count,0);assert.match(catalog.digest,/^[a-f0-9]{64}$/);
+   result=catalog;
   }else if(sql.includes('static_weekly_sch022_stage_staffing_command')){
    assert.equal(args[0],c.operationId);assert.equal(args[5],managerId);
-   assert.equal(args[6],'f'.repeat(64));assert.equal(staged,null);
+   assert.equal(args[6],catalog.digest);assert.equal(args[1],requested);assert.equal(staged,null);
    assert.deepEqual(args[4],{expectedRevision:authorityRevision,weeks:weeks.map(w=>({
     weekStart:w.frameStart,publicationId,versionId,authorityRevision}))});
    staged=JSON.parse(args[1]);
-   if(process.argv[3]){
+   if(integrated){
+    result=await databaseCall('stage',args);assert.equal(result.replayed,false);
+   }else if(process.argv[3]){
     const fd=Number(process.argv[3]);assert.ok(Number.isSafeInteger(fd)&&fd>=3);
     writeFileSync(fd,JSON.stringify({operation:args[0],candidates:staged,preview:args[2],input:args[3],vector:args[4],manager:args[5]}));
    }
-   seen=stored??preview(staged);
-   result=receipt??{operation_id:c.operationId,state:'PREPARED',replayed:false};
+   if(!integrated){
+    seen=stored??preview(staged);
+    result=receipt??{operation_id:c.operationId,state:'PREPARED',replayed:false};
+   }
   }else if(sql.includes('pg_backend_pid()'))return {rows:[{pid:100,xid:'1'}]};
   else if(/select public\./i.test(sql)&&!sql.includes('custodial_begin_application_mutation'))throw Error('Unexpected SQL path');
   return {rows:result?[{result:structuredClone(result)}]:[]};
@@ -97,7 +123,7 @@ async function attempt(mode){
    const at=kind=>staged.filter(r=>r.candidateKind===kind&&r.serviceDate===w.frameStart);
    assert.equal(at('projection').length,1);assert.equal(at('lunch').length,1);
    const p=at('projection')[0].payload,lunchDocument=at('lunch')[0].payload,env=p.envelope;
-   if(stored){
+   if(stored||integrated){
     const actual=out.preview.weeks[i];
     assert.equal(actual.week_end,w.frameEnd);
     assert.equal(actual.database_projection_identity,env.database_projection_identity);
@@ -117,6 +143,18 @@ async function attempt(mode){
    }
    pairs.push({...p,lunchDocument});
   }
+  if(integrated){
+   assert.equal(seen.candidate_set_digest,ack.candidate_set_digest);
+   const cancel=()=>plane.cancelStaffingPreparation({manager,operationId:c.operationId});
+   for(const replayed of [false,true]){
+    const response=await cancel();
+    assert.equal(response.operation_id,c.operationId);assert.equal(response.state,'CANCELLED');
+    assert.equal(response.cancelled,true);assert.equal(response.replayed,replayed);
+   }
+   const after=await plane.getStaffingCommand({manager,operationId:c.operationId});
+   assert.equal(after.state,'CANCELLED');assert.ok(!after.preview?.weeks?.length);
+   console.log('PASS PostgreSQL seasonal preview, staging, two Manager reads, discard, retry and reopen');
+  }
   if(process.argv[2]){
    const fd=Number(process.argv[2]);assert.ok(Number.isSafeInteger(fd)&&fd>=3);writeFileSync(fd,JSON.stringify(pairs));
   }
@@ -128,4 +166,4 @@ try{
  else for(const mode of ['valid','prior','employee','source','revision','actor','command','race'])await attempt(mode);
  if(!stored)console.log('PASS refused seven original, identity and stale read cases before staging');
 }catch(e){console.error(e.code||e.name,e.stack?.split('\n').filter(l=>l.startsWith('    at ')).slice(0,4).join('\n'));process.exitCode=1;}
-finally{await terminateStaticWeeklyCompilerForTest();}
+finally{pipe?.destroy();await terminateStaticWeeklyCompilerForTest();}

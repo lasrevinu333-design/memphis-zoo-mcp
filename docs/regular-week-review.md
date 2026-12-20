@@ -122,13 +122,23 @@ To exercise the isolated staging test, run the continuation check with the
 three case 8 fixtures followed by the matching Scheduler checkout. The
 fixtures must cover two original weeks and a third issued by continuation.
 The check uses the local PostgreSQL 17.6 test image without network or host
-mounts. It passes the two original records, current recipients and dates to
-the Manager service, compares the staged projection and lunches against the
-independent database inputs and reopens the stored preview. Five attempted
-changes must leave the command in PREPARING with no saved candidates or
-prepared receipt. The normal preview must reach PREPARED and roll back.
+mounts. The service gets synthetic inputs from two issued weeks. An inherited
+local pipe connects the Manager's command reads, season check, preparation
+and discard to the database in the same transaction. The service still
+receives the original weeks, sources, manager and recipients as fixture data.
 
-The test calls the inner v10 writer in the isolated fixture. The outer
-seasonal check, confirmation, delivery, dated cancellation and actual
-third-absence booking still require integrated evidence. The existing
-writers, recovery inputs and deployment controls remain in force.
+Check all of the following before trusting the result.
+
+- A valid preview reaches PREPARED and reopens with both weeks intact.
+- Discard and retry leave one discard receipt and no change to the published
+  revision. This discards a private preview. Returning a published absence
+  uses a different command.
+- Five changed inputs, an unbound Splash Pad duty and a changed seasonal
+  witness must fail. No failed preparation can leave a staged candidate,
+  witness or PREPARED receipt.
+- Each test branch rolls back. The synthetic ledger tests run separately
+  from the guarded Manager path. No active seasonal duty is issued here.
+
+Confirmation, delivery, dated cancellation and actual third-absence booking
+still require integrated evidence. The existing writers, recovery inputs
+and deployment controls remain in force.
