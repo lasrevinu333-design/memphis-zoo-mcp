@@ -43,15 +43,17 @@ export function approvedManualManagerView({snapshot,source,lunchDocument,project
  const view={schema:'custodial.approved-manual-manager-view.v1',manifestSha256:ratings.manifestSha256,
   publicationId:snapshot.current_publication?.publication_id??null,projectionId:snapshot.latest_projection?.projection_id??null,
   unit:'group rating points',groups,days:[],changesOwnership:false,effortBudgetsReplaced:false};
- if(snapshot.projection_status!=='current'||!view.projectionId||lunchDocument?.persistence_status!=='PERSISTED')return view;
- assert.equal(lunchDocument.projection_id,view.projectionId);
- const projected=snapshot.latest_projection.assignments,
-  availabilityRows=projectionAvailability===null?(snapshot.availability||[]):projectionAvailability.map(a=>({
-   slot_id:a.slotId,service_date:a.serviceDate,day_of_week:a.dayOfWeek,availability_state:a.status,
-   shift_start:a.shift?.start??null,shift_end:a.shift?.end??null}));
+ if(snapshot.projection_status!=='current'||!view.projectionId)return view;
+ const projected=snapshot.latest_projection.assignments;
  assert.ok(Array.isArray(projected)&&projected.length>0);
+ // Gaps in required work are visible even when lunch relief cannot be verified.
  const uncoveredWindows=approvedManualUncoveredWindows({version,assignments:projected,frameStart:snapshot.week_start??source.serviceDate??projected[0].service_date});
  if(uncoveredWindows.length)view.uncoveredWindows=uncoveredWindows;
+ if(lunchDocument?.persistence_status!=='PERSISTED')return view;
+ assert.equal(lunchDocument.projection_id,view.projectionId);
+ const availabilityRows=projectionAvailability===null?(snapshot.availability||[]):projectionAvailability.map(a=>({
+   slot_id:a.slotId,service_date:a.serviceDate,day_of_week:a.dayOfWeek,availability_state:a.status,
+   shift_start:a.shift?.start??null,shift_end:a.shift?.end??null}));
  const codesByWorkId=new Map([...version.assignments,...projected.map(r=>r.work_snapshot)].map(r=>[r.workId,r.locationCodeSnapshot]));
  const fullHour=version.lunchCoveragePolicy?.schema===FULL_HOUR_LUNCH_POLICY_SCHEMA;
  const dates=[...new Set(projected.map(r=>r.service_date))].sort();

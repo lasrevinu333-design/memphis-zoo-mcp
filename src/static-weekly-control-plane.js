@@ -1,4 +1,4 @@
-import {matchesPublishedFrame, matchesPublishedLunch, matchesPublishedLunchWeek,
+import {matchesPublishedAssignments, matchesPublishedFrame, matchesPublishedLunch, matchesPublishedLunchWeek,
   preserveIssuedSchedule, validatePublicationWindow} from './accepted-seven-publication-coverage.js';
 import {coverAllAccessTokenHash,coverAllCanonicalBinding,scopeCanonicalCoverAllDocument} from './static-weekly-coverall-access.js';
 import { AsyncLocalStorage } from "node:async_hooks";
@@ -364,6 +364,12 @@ function compilerInputFromPublishedSource(source, serviceDate) {
 
 function replacementDraftInput(source, effectiveStart, { versionId = randomUUID() } = {}) {
   const raw = source?.compiler_input;
+  // Only the approved manual update path may reissue a manual source.
+  // A generic draft would reset its date bounds and omit its exceptions.
+  if (raw?.version?.manualGroupRatingAuthority
+      || raw?.version?.assignments?.some(row => row?.workId?.startsWith("manual:"))) {
+    throw fail("static_manual_period_source_changed");
+  }
   const input = compilerInputFromPublishedSource({ compiler_input: raw, exceptions: [] }, effectiveStart);
   const resolvedVersionId = text(versionId);
   if (!resolvedVersionId) throw fail("static_weekly_control_plane_draft_version_required");
@@ -853,6 +859,33 @@ export function createStaticWeeklyControlPlane({
       '846c6ac58469e0f802ae6f74ecd5151f8aef2c60fef7a707fdfe11b714c2be5d',
       'bb8360feaacb48c01b17ce031d6fa1ffb0873edd9f487d5eab5ac4a3ac9d97c0',
     ].includes(rows[0].reader);
+  }
+
+  async function managerLunchWeekFor(client, frameStart, projectionId) {
+    // The reader returns only the requested service date's rows. The manager
+    // view needs all seven dates from the same persisted projection document.
+    const frame = {projectionId};
+    const week = {persistence_status:'PERSISTED', projection_id:projectionId, loans:[], responsibilities:[]};
+    const start = Date.parse(frameStart + 'T00:00:00Z');
+    for (let offset = 0; offset < 7; offset++) {
+      const date = new Date(start + offset * 86400000).toISOString().slice(0,10);
+      const lunch = await call(client,'static_weekly_v8_read_lunch_document',[date]);
+      // A changed authority invalidates the snapshot. A missing companion for
+      // this projection only withholds the unverified lunch phases.
+      if ((lunch?.projection_status && lunch.projection_status !== 'current') ||
+          (lunch?.projection_id && lunch.projection_id !== projectionId))
+        throw fail('static_manual_current_projection_view_changed');
+      if (lunch?.persistence_status !== 'PERSISTED') return null;
+      if (offset === 0) frame.lunchDocumentIdentity = lunch.document_identity;
+      if (!frame.lunchDocumentIdentity || !matchesPublishedLunch(lunch,frame,date) ||
+          !Array.isArray(lunch.loans) || !lunch.loans.every(row => row?.service_date === date) ||
+          !Array.isArray(lunch.responsibilities) || !lunch.responsibilities.every(row => row?.service_date === date)) {
+        throw fail('static_manual_current_projection_view_changed');
+      }
+      week.loans.push(...lunch.loans);
+      week.responsibilities.push(...lunch.responsibilities);
+    }
+    return week;
   }
 
   async function snapshotFor(client, weekStart) {
@@ -1605,10 +1638,14 @@ export function createStaticWeeklyControlPlane({
       const recurringCall=async (connection,operation,args)=>{
         const result=await call(connection,operation,args);
         if(operation==='static_weekly_begin_manual_recurring'&&result?.state==='NORMAL_REFERENCE_REQUIRED'){
-          const input=source.compiler_input;
-          if(input.version.publicationId!==publicationId||input.version.id!==result.repeatBasis?.versionId)
+          const input=source.compiler_input,basis=result.repeatBasis;
+          if(!basis||input.serviceDate!==frame||source.publication_id!==publicationId
+            ||source.authority_revision!==expectedRevision||source.version_id!==basis.versionId
+            ||source.source_id!==basis.sourceId||input.version.publicationId!==publicationId
+            ||input.version.id!==basis.versionId||input.version.effectiveStart!==basis.origin
+            ||(source.effective_start!=null&&source.effective_start!==basis.origin))
             throw fail('static_manual_period_source_changed');
-          readApprovedManualWeekForSource({...input,serviceDate:frame});
+          readApprovedManualWeekForSource(input);
         }
         return result;
       };
@@ -1908,28 +1945,63 @@ export function createStaticWeeklyControlPlane({
       return transaction(async client=>{
         const week=requireDate(weekStart,'week start');let snapshot=await snapshotFor(client,week);
         if(!snapshot.current_publication?.publication_id)return snapshot;
-        const frame=requireDate(snapshot.week_start,'current publication window');
-        const registered=await call(client,'static_weekly_v3_read_publication_source',[snapshot.current_publication.publication_id,frame]);
+        let frame=requireDate(snapshot.week_start,'current publication window');
+        const publicationId=snapshot.current_publication.publication_id,versionId=snapshot.current_publication.version_id,
+          revision=snapshot.authority_revision;
+        let registered=await sourceFor(client,publicationId,frame);
         if(!isApprovedManualPublication(registered))return snapshot;
-        const origin=requireDate(registered.effective_start??registered.compiler_input.version.effectiveStart,'approved activation origin'),
-          expectedFrame=approvedManualMaterializationFrame(registered,frame),frameEnd=new Date(Date.parse(frame+'T12:00Z')+6*86400000).toISOString().slice(0,10);
-        if(expectedFrame!==frame||snapshot.week_end!==frameEnd||registered.authority_revision!==snapshot.authority_revision||registered.publication_id!==snapshot.current_publication.publication_id
-          ||registered.version_id!==snapshot.current_publication.version_id)throw fail('static_manual_period_source_changed');
+        const periodEnd=start=>new Date(Date.parse(start+'T12:00Z')+6*86400000).toISOString().slice(0,10),
+          origin=requireDate(registered.effective_start??registered.compiler_input.version.effectiveStart,'approved activation origin'),
+          publicationEnd=registered.compiler_input.version.effectiveEnd,
+          matchesSource=(source,date)=>isApprovedManualPublication(source)&&source.compiler_input.serviceDate===date
+            &&source.publication_id===publicationId&&source.version_id===versionId&&source.authority_revision===revision;
+        let frameEnd=periodEnd(frame);
+        if(!matchesSource(registered,frame)||approvedManualMaterializationFrame(registered,frame)!==frame||snapshot.week_end!==frameEnd
+          ||week<origin||(publicationEnd!=null&&week>=requireDate(publicationEnd,'approved publication end')))
+          throw fail('static_manual_period_source_changed');
+        if(week<frame){
+          // The legacy snapshot RPC may substitute today's date for a
+          // calendar request. Prove the requested day in this publication
+          // before reading its own frame, which can no longer include today.
+          const today=snapshot.current_service_date;
+          if(!(frame<=today&&today<=frameEnd&&today<=periodEnd(week)))throw fail('static_manual_period_source_changed');
+          const dated=await sourceFor(client,publicationId,week);
+          if(!matchesSource(dated,week)||dated.source_id!==registered.source_id)
+            throw fail('static_manual_period_source_changed');
+          frame=approvedManualMaterializationFrame(registered,week);
+          frameEnd=periodEnd(frame);
+          const exact=await snapshotFor(client,frame);
+          if(exact?.week_start!==frame||exact.week_end!==frameEnd||exact.current_service_date!==today
+            ||exact.authority_revision!==revision||exact.current_publication?.publication_id!==publicationId
+            ||exact.current_publication?.version_id!==versionId)throw fail('static_manual_period_source_changed');
+          const exactSource=await sourceFor(client,publicationId,frame);
+          if(!matchesSource(exactSource,frame)||exactSource.source_id!==registered.source_id
+            ||approvedManualMaterializationFrame(exactSource,week)!==frame)throw fail('static_manual_period_source_changed');
+          snapshot=exact;
+          registered=exactSource;
+        }
+        if(week<frame||week>frameEnd)throw fail('static_manual_period_source_changed');
         // Source identity is available even when its projection is absent/stale.
         // This metadata never represents current assignments or a new publication.
         snapshot={...snapshot,approved_manual_period:{schema:'custodial.approved-manual-period-window.v1',
           manifestSha256:registered.compiler_input.version.manualGroupRatingAuthority.manifestSha256,
           publicationId:registered.publication_id,versionId:registered.version_id,origin,frameStart:frame,frameEnd,normalSourceLocked:true,
           rosterSlotIds:registered.compiler_input.slots.map(slot=>slot.id)}};
-        const compiler=snapshot.latest_projection?.compiler_version;
+        const projection=snapshot.latest_projection,compiler=projection?.compiler_version;
         const dated=compiler==='approved-manual-period-v1',reminderWeek=frameEnd>='2026-12-28';
         if(snapshot.projection_status!=='current'||!(dated||compiler==='approved-static-fixed-v1'
-          ||(reminderWeek&&compiler==='approved-manual-repeat-v1')))return snapshot;
-        // The older basis can only read dated changes. Do not send it an
-        // initial or normal repeat. Keep the registered week and assignments
-        // available so Pages can explicitly mark reminders as unverified.
-        if(reminderWeek&&!dated&&!await hasManualReminderReader(client))return snapshot;
-        const lunch=await call(client,'static_weekly_v8_read_lunch_document',[frame]);
+          ||compiler==='approved-manual-repeat-v1'))return snapshot;
+        // A missing reminder reader only limits enrichment. Validate the
+        // published work even when returning the basic repeat snapshot.
+        const sourceId=snapshot.current_publication.authority_source_id;
+        if((sourceId!=null&&sourceId!==registered.source_id)||!projection.projection_id
+          ||!matchesPublishedAssignments(projection,{frameStart:frame,projectionId:projection.projection_id,publicationId,versionId})
+          ||Object.entries({publication_id:publicationId,version_id:versionId,week_start:frame,week_end:frameEnd})
+            .some(([key,value])=>Object.hasOwn(projection,key)&&projection[key]!==value))
+          throw fail('static_manual_current_projection_view_changed');
+        if((!reminderWeek&&compiler==='approved-manual-repeat-v1')||
+          (reminderWeek&&!dated&&!await hasManualReminderReader(client)))return snapshot;
+        const lunch=await managerLunchWeekFor(client,frame,projection.projection_id);
         let projectionAvailability=null,reminderItems=[],verifiedReminderDates=null;
         if(dated||reminderWeek){
           const view=await call(client,'static_weekly_manual_projection_view_basis',[actor.managerId,snapshot.latest_projection.projection_id]);

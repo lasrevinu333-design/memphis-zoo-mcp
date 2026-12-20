@@ -75,6 +75,8 @@ export function readApprovedManualWeekForSource(source){
  assert.ok(isDeepStrictEqual([...v.vacancyCapableSlotIds].sort(),[...expected.version.vacancyCapableSlotIds].sort()));
  assert.ok(isDeepStrictEqual(source.slots.filter(s=>!s.contractorCapacity).map(s=>s.id).sort(),[...expected.version.vacancyCapableSlotIds].sort()));
  const normalSlots=new Set(week.referenceBindings.people.map(p=>p.slotId));
+ const vacant=v.vacancyCapableSlotIds.filter(id=>!normalSlots.has(id));
+ assert.deepEqual([...v.vacantSlotIds].sort(),vacant.sort(),'Unexpected normal vacancies');
  for(const slot of source.slots){
   if(slot.contractorCapacity||normalSlots.has(slot.id))continue;
   assert.ok(slot.incumbencies.every(r=>r.effectiveStart>frameEnd||(r.effectiveEnd!==null&&r.effectiveEnd<=source.serviceDate)),

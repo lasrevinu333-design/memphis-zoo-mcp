@@ -329,11 +329,30 @@ export function createScheduleRouter({
     }
     return { service_date: serviceDate, roster, groups: groupScheduleRows(segments) };
   }
+  // Published shifts use either a 24-hour clock or a civil display time.
+  // A day off requires explicit evidence and no assigned work.
+  function validEmployeeShift(shift, rows) {
+    if (!Array.isArray(rows)) return false;
+    if (shift === null || shift?.active === false) return rows.length === 0;
+    const seconds = value => {
+      const match = /^(\d{1,2}):([0-5]\d)(?::([0-5]\d))?\s*(AM|PM)?$/i.exec(String(value ?? '').trim());
+      if (!match) return null;
+      const hour = Number(match[1]), meridian = match[4]?.toUpperCase();
+      if (meridian ? hour < 1 || hour > 12 : hour > 23) return null;
+      const h = meridian ? hour % 12 + (meridian === 'PM' ? 12 : 0) : hour;
+      return h * 3600 + Number(match[2]) * 60 + Number(match[3] || 0);
+    };
+    const start = seconds(shift?.shift_start ?? shift?.start), end = seconds(shift?.shift_end ?? shift?.end);
+    return start !== null && end !== null && start < end;
+  }
+
   // A current envelope does not make another date's work current. Keep
   // sparse legacy rows and bind relief to the coverer, not the person on break.
   function requireMatchingEmployeeRows(day, serviceDate, employeeId, rows) {
     if (day.service_date !== serviceDate || (day.employee_id ?? day.employee?.id) !== employeeId
         || Array.isArray(rows) && rows.some(item => !item
+          || item.projection_status != null && item.projection_status !== 'current'
+          || item.status != null && String(item.status).toUpperCase() !== 'ASSIGNED'
           || item.service_date != null && item.service_date !== serviceDate
           || item.projection_id != null && item.projection_id !== day.projection_id
           || item.publication_id != null && item.publication_id !== day.publication_id
@@ -437,7 +456,7 @@ export function createScheduleRouter({
   function combineFullDaySchedule(page, fullDayItems) {
   // An explicit null shift or empty item list may describe an off day.
   // Missing required read data cannot establish an off day.
-  if (!page || !Object.hasOwn(page, 'shift') || !Array.isArray(fullDayItems)) {
+  if (!page || !Object.hasOwn(page, 'shift') || !validEmployeeShift(page.shift, fullDayItems)) {
     const error = new Error('The full employee schedule is unavailable. Refresh the current schedule.');
     error.status = 503;
     error.code = 'weekly_schedule_read_invalid';
@@ -2765,7 +2784,8 @@ export function createScheduleRouter({
         if (!target || target.targetType !== "SCHEDULE" || !view || view.service_date !== serviceDate
           || view.employee_id !== resolvedEmployeeId || view.publication_id !== target.publicationId
           || view.projection_id !== target.projectionId || view.projection_status !== "current"
-          || view.full_day !== true || !Array.isArray(view.raw_items)) {
+          || target.serviceDate !== serviceDate || target.employeeId !== resolvedEmployeeId
+          || view.full_day !== true || !validEmployeeShift(view.shift, view.raw_items)) {
           const error = new Error("The exact recurring schedule target is still pending reconciliation."); error.status = 503; throw error;
         }
         requireMatchingEmployeeRows(view, serviceDate, resolvedEmployeeId, view.raw_items);

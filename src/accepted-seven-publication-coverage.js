@@ -37,6 +37,16 @@ export function matchesPublishedFrame(snapshot, frame, origin, revision) {
       projection.week_start !== frame.frameStart || projection.week_end !== frame.frameEnd ||
       !Array.isArray(projection.assignments)) return false;
 
+  return matchesPublishedAssignments(projection, frame);
+}
+
+// Sparse historical rows rely on their parent. Explicit row bindings must agree.
+export function matchesPublishedAssignments(projection, frame) {
+  if (!Array.isArray(projection.assignments) || projection.assignments.some(row => !row ||
+      (row.projection_id != null && row.projection_id !== frame.projectionId) ||
+      (row.publication_id != null && row.publication_id !== frame.publicationId) ||
+      (row.version_id != null && row.version_id !== frame.versionId) ||
+      (row.projection_status != null && row.projection_status !== 'current'))) return false;
   const first = civil(frame.frameStart);
   const dates = Array.from({length:7}, (_, offset) => dayAt(first + offset * day));
   const assignmentDates = new Set(projection.assignments.map(row => row?.service_date));
@@ -45,6 +55,7 @@ export function matchesPublishedFrame(snapshot, frame, origin, revision) {
 
 export function matchesPublishedLunch(document, frame, date) {
   return document?.persistence_status === 'PERSISTED' && document.service_date === date &&
+    (document.projection_status == null || document.projection_status === 'current') &&
     document.projection_id === frame.projectionId && document.document_identity === frame.lunchDocumentIdentity;
 }
 
