@@ -1,13 +1,8 @@
 import * as regularFrames from '../src/regular-week-projection.js';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
 import {installStaticWeeklySha256HexAccelerator} from '../src/static-weekly-schedule-model.js';
-import {postgresJsonbContentDigest as jsonDigest,postgresJsonbCanonicalText,canonicalAuthorityInput} from '../src/static-weekly-schedule-program.js';
-import {readApprovedManualWeek} from '../src/approved-manual-week.js';
-import {readAcceptedSevenManualWeek} from '../src/accepted-seven-manual-week.js';
-import {currentManualVersion} from '../src/accepted-manual-week-selection.js';
-import {prepareApprovedManualSourceDraft} from '../src/approved-manual-source-draft.js';
-import {withApprovedManualFixtureCapacities} from './fixtures/approved-manual-capacity-source.mjs';
+import {postgresJsonbContentDigest as jsonDigest,postgresJsonbCanonicalText} from '../src/static-weekly-schedule-program.js';
+import {currentSevenPeriod} from './fixtures/current-seven-period.mjs';
 import {createHash} from 'node:crypto';
 import {IncomingMessage,ServerResponse} from 'node:http';
 import {createOpsManagerSession} from '../src/auth/shared-access-auth.js';
@@ -29,18 +24,12 @@ const store={async find(){return {credential_id:credentialId,device_id:deviceId,
   revoked_at:revoked?new Date().toISOString():null,manager_id:manager.manager_id,manager};}};
 
 installStaticWeeklySha256HexAccelerator(x=>createHash('sha256').update(x).digest('hex'));
-const week=readAcceptedSevenManualWeek(readApprovedManualWeek()), origin='2026-12-23', date='2027-01-05';
-const draft=prepareApprovedManualSourceDraft({week,referenceBytes:readFileSync(new URL('../'+week.referenceBindings.reference.path,import.meta.url))});
-const fixture=withApprovedManualFixtureCapacities(draft.sourceDraft);
-const people=new Map(week.referenceBindings.people.map(person=>[person.slotId,person]));
-const ordinary=fixture.slots.filter(s=>!s.contractorCapacity&&!people.has(s.id)).map(s=>s.id).sort();
+const origin='2026-12-23',date='2027-01-05';
+const {week,source:base,people}=currentSevenPeriod(origin);
+const ordinary=base.slots.filter(s=>!s.contractorCapacity&&!people.has(s.id)).map(s=>s.id).sort();
 assert.equal(ordinary.length,2);
-for(const slot of fixture.slots){
- const person=people.get(slot.id);
- slot.incumbencies=person?[{personId:person.employeeId,displayName:person.approvedName,effectiveStart:origin,effectiveEnd:null}]:[];
-}
-fixture.version.vacantSlotIds=ordinary;
-const base=canonicalAuthorityInput(currentManualVersion(week,fixture.version),fixture.slots,[],fixture.proximity,origin);
+assert.deepEqual([...base.version.vacantSlotIds].sort(),ordinary);
+for(const [i,slot] of base.slots.entries())if(!slot.contractorCapacity)slot.label='Fixture position '+i;
 Object.assign(base.version,{id:id(2),publicationId:id(3),status:'published',effectiveStart:origin});
 const parent={sourceId:id(1),versionId:id(2),publicationId:id(3),effectiveStart:origin};
 const rows=base.slots.map((s,i)=>({slotId:s.id,label:s.label,slotCode:'FIX'+i,incumbencies:s.incumbencies.map(r=>({...r,incumbencyId:id(300+i)}))}));

@@ -1,27 +1,15 @@
 import assert from 'node:assert/strict';
-import {readFileSync,cpSync,mkdtempSync,rmSync,writeFileSync} from 'node:fs';
+import {cpSync,mkdtempSync,rmSync,writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {pathToFileURL} from 'node:url';
-import {readApprovedManualWeek} from '../src/approved-manual-week.js';
-import {readAcceptedSevenManualWeek} from '../src/accepted-seven-manual-week.js';
-import {prepareApprovedManualSourceDraft} from '../src/approved-manual-source-draft.js';
-import {currentManualVersion} from '../src/accepted-manual-week-selection.js';
-import {withApprovedManualFixtureCapacities} from './fixtures/approved-manual-capacity-source.mjs';
-import {canonicalAuthorityInput} from '../src/static-weekly-schedule-program.js';
-const old=readApprovedManualWeek(),current=readAcceptedSevenManualWeek(old);
-const referenceBytes=readFileSync(new URL('../'+current.referenceBindings.reference.path,import.meta.url));
-const draft=prepareApprovedManualSourceDraft({week:current,referenceBytes});
+import {currentSevenPeriod} from './fixtures/current-seven-period.mjs';
+
+const {week:current,source:input,draft,people}=currentSevenPeriod('2027-01-04');
 assert.deepEqual(draft.restrictionConflicts,[]);
-const source=withApprovedManualFixtureCapacities(draft.sourceDraft);
-const slots=new Set(current.referenceBindings.people.map(p=>p.slotId));
-for(const slot of source.slots)if(!slots.has(slot.id)&&!slot.contractorCapacity){
- slot.incumbencies=[];
- if(!source.version.vacantSlotIds.includes(slot.id))source.version.vacantSlotIds.push(slot.id);
-}
-source.version=currentManualVersion(current,source.version);
-Object.assign(source.version,{id:'77000000-0000-4000-b000-000000000001',publicationId:'77000000-0000-4000-b000-000000000002',status:'published',effectiveStart:'2026-12-28'});
-const input=canonicalAuthorityInput(source.version,source.slots,[],source.proximity,'2027-01-04');
+assert.equal(people.size,7);
+assert.equal(input.slots.filter(s=>s.contractorCapacity).length,8);
+assert.equal(input.version.vacantSlotIds.length,2);
 const temp=mkdtempSync(join(tmpdir(),'weekly-source-'));
 try{
  // Only approved current schedule inputs. No prior packet, registration or prior templates.
