@@ -3,6 +3,19 @@ import {readFileSync} from 'node:fs';
 import {createStaticWeeklyControlPlane} from '../src/static-weekly-control-plane.js';
 import {createDatedTransitionManagerRouter} from '../src/static-weekly-dated-transition-manager-router.js';
 const read=name=>readFileSync(new URL('../src/'+name+'.js',import.meta.url),'utf8');
+// A historical launch packet must never be constructed by a live schedule module.
+const roster=await import('../src/approved-manual-roster-transition.js');
+const coverAll=await import('../src/approved-manual-coverall-workflow.js');
+assert.deepEqual([Object.hasOwn(roster,'prepareApprovedManualActivationPackage'),
+ Object.hasOwn(coverAll,'prepareApprovedManualCoverAllActivation')],[false,false],
+ 'Historical launch packet builders belong only in test fixtures');
+for(const runtime of ['approved-manual-roster-transition','approved-manual-coverall-workflow']){
+ assert.doesNotMatch(read(runtime),/manual-approved-20261030|staffingCount\s*:\s*8\b|scripts\/fixtures/);
+}
+for(const action of ['projectApprovedManualRosterSnapshot','prepareApprovedManualRosterTransition','prepareApprovedManualCapacityTransition'])
+ assert.equal(typeof roster[action],'function',action);
+for(const action of ['prepareApprovedManualCoverAllChoice','approvedManualCoverAllWorkerInput','prepareApprovedManualCoverAllInitialOnCurrentTransaction'])
+ assert.equal(typeof coverAll[action],'function',action);
 // A stale bootstrap option must never restore an alternate schedule.
 const stale=createStaticWeeklyControlPlane({
  database:{connect(){assert.fail('Unexpected schedule lookup');}},

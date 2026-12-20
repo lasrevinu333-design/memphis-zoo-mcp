@@ -1,7 +1,7 @@
+import {prepareApprovedManualActivationPackage as current} from './fixtures/historical-manual-activation.mjs';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
-import {prepareApprovedManualActivationPackage as current} from '../src/approved-manual-roster-transition.js';
 import {prepareApprovedManualActivationPackage as prior} from '../release/worker1-canonical-manual-roster-snapshot-source01-20261031/BEFORE_ROSTER_IMPORT_COUNTERPART.mjs';
 import {readApprovedManualWeek} from '../src/approved-manual-week.js';
 import {prepareApprovedManualSourceDraft} from '../src/approved-manual-source-draft.js';

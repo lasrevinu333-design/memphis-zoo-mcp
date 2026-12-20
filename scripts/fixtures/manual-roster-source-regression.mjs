@@ -41,7 +41,9 @@ if(seven){
   const selection=draft.sourceDraft.slots.filter(s=>s.contractorCapacity).map((s,i)=>({
     legacy_slot_id:s.id,new_capacity_id:id(100+i),capacity_code:'CoverAll'+String(i+1).padStart(2,'0')
   }));
-  const {prepareApprovedManualCoverAllActivation}=await load('approved-manual-coverall-workflow.js');
+  const {prepareApprovedManualCoverAllActivation}=edition==='original'
+    ?await load('approved-manual-coverall-workflow.js')
+    :await import('./historical-manual-activation.mjs');
   const packet=prepareApprovedManualCoverAllActivation({week,draft,snapshot,selection,
     sourceId:id(6),versionId:id(7),templatePublicationId:id(8),templateId:'COVERALL_PURE_CURRENT_FRIDAY',packetId:id(9),managerId:id(1)});
   assert.equal(packet.source.version.assignments.length,edition==='current'?327:346);

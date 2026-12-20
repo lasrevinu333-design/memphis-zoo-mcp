@@ -1,3 +1,4 @@
+import {prepareApprovedManualCoverAllActivation} from './fixtures/historical-manual-activation.mjs';
 import {deriveOriginal314RecordedPredecessor} from './fixtures/derive-recorded-predecessor.mjs';
 import {validateFullNineV6FixtureBytes} from '../scripts/fixtures/full-nine-v6-source.mjs';
 // MAIN-ONLY SOURCE: not executed by Worker1. Fresh owned SQL integration only.
@@ -14,7 +15,6 @@ import {createCiFreshOnlyFixture} from '../scripts/ci-fresh-only-replay.mjs';
 import {seedCompiledEventAuthority,eventAuthorityWeekStart} from '../scripts/fixtures/event-static-authority-fixture.mjs';
 import {readApprovedManualWeek,previewApprovedManualDay} from '../src/approved-manual-week.js';
 import {prepareApprovedManualSourceDraft} from '../src/approved-manual-source-draft.js';
-import {prepareApprovedManualCoverAllActivation} from '../src/approved-manual-coverall-workflow.js';
 import {prepareApprovedManualEmploymentAdmission,readOwnerConfirmedEmploymentAdmissionData} from '../src/approved-manual-employment-admission.js';
 import {createStaticWeeklyControlPlane} from '../src/static-weekly-control-plane.js';
 import {projectManagerSession} from '../src/auth/manager-permissions.js';

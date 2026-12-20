@@ -1,3 +1,4 @@
+import {prepareApprovedManualCoverAllActivation} from './fixtures/historical-manual-activation.mjs';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
@@ -5,7 +6,7 @@ import {readApprovedManualWeek} from '../src/approved-manual-week.js';
 import {prepareApprovedManualSourceDraft} from '../src/approved-manual-source-draft.js';
 import {installStaticWeeklySha256HexAccelerator,snapshotContractorCapacity} from '../src/static-weekly-schedule-model.js';
 import {postgresJsonbContentDigest as digest,canonicalAuthorityInput} from '../src/static-weekly-schedule-program.js';
-import {prepareApprovedManualCoverAllActivation,prepareApprovedManualCoverAllChoice,approvedManualCoverAllWorkerInput,prepareApprovedManualCoverAllInitialOnCurrentTransaction,approvedManualCoverAllInitialWorkerInput,approvedManualCoverAllInitialNativeTransport} from '../src/approved-manual-coverall-workflow.js';
+import {prepareApprovedManualCoverAllChoice,approvedManualCoverAllWorkerInput,prepareApprovedManualCoverAllInitialOnCurrentTransaction,approvedManualCoverAllInitialWorkerInput,approvedManualCoverAllInitialNativeTransport} from '../src/approved-manual-coverall-workflow.js';
 import {readOwnerConfirmedEmploymentAdmissionData,prepareApprovedManualEmploymentAdmission} from '../src/approved-manual-employment-admission.js';
 import {approvedManualEmploymentPeriod} from '../src/approved-manual-employment-integration.js';
 installStaticWeeklySha256HexAccelerator(x=>createHash('sha256').update(x).digest('hex'));

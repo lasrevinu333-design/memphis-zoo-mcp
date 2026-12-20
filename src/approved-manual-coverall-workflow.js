@@ -1,10 +1,8 @@
 import {regularCoverAllOverlay} from './regular-week-coverall.js';
 // Current-date activation and original-operation CoverAll DATA only.
 import assert from 'node:assert/strict';
-import {contentDigest,snapshotContractorCapacity} from './static-weekly-schedule-model.js';
-import {canonicalAuthorityInput,postgresJsonbContentDigest as digest} from './static-weekly-schedule-program.js';
-import {prepareApprovedManualCapacityTransition,prepareApprovedManualRosterTransition,projectApprovedManualRosterSnapshot} from './approved-manual-roster-transition.js';
-import {prepareApprovedStaticTemplateProjection} from './static-weekly-recurring-staffing-adaptation.js';
+import {snapshotContractorCapacity} from './static-weekly-schedule-model.js';
+import {postgresJsonbContentDigest as digest} from './static-weekly-schedule-program.js';
 import {applyApprovedManualCoverAllSubstitute,readApprovedManualAbsenceObjective} from './approved-manual-absence.js';
 import {approvedManualStaffingWorkerInput,approvedManualPeriodStaffingFacts} from './approved-manual-staffing-transport.js';
 import {captureApprovedManualPeriodWorkerInput,captureApprovedManualPeriodWorkerResult} from './approved-manual-period-worker.js';
@@ -23,40 +21,6 @@ function original(c){
  assert.ok(c.semanticBody.startDate>=c.currentServiceDate&&c.semanticBody.endDate>=c.semanticBody.startDate);
  assert.ok(['absence','cancel_absence'].includes(c.semanticBody.commandKind));assert.ok(['pto','daily_absence','unavailable'].includes(c.semanticBody.absenceKind));
  return c;
-}
-// Reuse the shared mapper and fixed-pattern adapter exactly once. No future-
-// Monday bridge, optimizer, employee creation or history replacement occurs.
-export function prepareApprovedManualCoverAllActivation({week,draft,snapshot,selection,
- sourceId,versionId,templatePublicationId,templateId,packetId,managerId}){
- snapshot=projectApprovedManualRosterSnapshot(snapshot);
- for(const id of [sourceId,versionId,templatePublicationId,packetId,managerId])uuid(id);
- assert.ok(typeof templateId==='string'&&templateId.length>0&&templateId.length<=128);
- assert.equal(snapshot.rosterSlots.length,22,'Fresh existing22-position snapshot required');
- const transition=prepareApprovedManualRosterTransition({week,draft,snapshot,effectiveStart:snapshot.serviceDate}),
-  capacityTransition=prepareApprovedManualCapacityTransition({week,draft,snapshot,selection}),
-  raw=clone(capacityTransition.projectedSourceDraft),config=clone(draft.ownerConfig),at=date(snapshot.serviceDate),
-  end=new Date(Date.parse(at+'T12:00Z')+6*86400000).toISOString().slice(0,10);
- delete raw.publicationAuthority;Object.assign(raw.version,{id:versionId,publicationId:templatePublicationId,status:'published',effectiveStart:at});config.effectiveDate=at;
- for(const s of raw.slots)if(s.kind!=='CONTRACTOR_CAPACITY')s.incumbencies=s.incumbencies.filter(i=>i.effectiveStart<=end&&(i.effectiveEnd===null||i.effectiveEnd>at));
- raw.version.vacantSlotIds=raw.slots.filter(s=>s.kind!=='CONTRACTOR_CAPACITY'&&!s.incumbencies.length).map(s=>s.id).sort();
- assert.ok(raw.version.vacantSlotIds.every(id=>raw.version.vacancyCapableSlotIds.includes(id)));
- const source=canonicalAuthorityInput(raw.version,raw.slots,[],raw.proximity,at),roleSlotIds=week.referenceBindings.people.map(p=>p.slotId).sort(),
-  template={templateId,staffingCount:8,source,roleSlotIds},binding={schema:'custodial.approved-static-template-binding.v1',templateId,staffingCount:8,
-   sourceDigest:contentDigest(source),roleSlotIdsDigest:contentDigest(roleSlotIds),patternAuthority:'OWNER_APPROVED_OPERATIONAL_PATTERN',
-   artifactSha256:week.zipSha256,ownerConfigDigest:contentDigest(config),patternPublicationStatus:'UNPUBLISHED_LOCAL_CANDIDATE'},
-  feasibility=prepareApprovedStaticTemplateProjection({templates:[template],admittedBindings:[binding],currentSource:source,currentOwnerConfig:config,
-   selection:{schema:'custodial.static-template-selection.v1',kind:'INITIAL_BASELINE',templateId,serviceDate:at,availablePersonIds:week.referenceBindings.people.map(p=>p.employeeId)}});
- assert.equal(feasibility.solverInvoked,false);assert.equal(feasibility.projectionAssignments.length,draft.sourceDraft.version.assignments.length,'Exact validated manual geometry retained');assert.equal(feasibility.lunch.lunches.length,40);
- const typed=source.slots.filter(s=>s.kind==='CONTRACTOR_CAPACITY');assert.equal(typed.length,8);
- for(const s of typed){assert.deepEqual(s.incumbencies,[]);assert.equal(snapshotContractorCapacity(s,at).personId,null);}
- const body={schema:'custodial.approved-manual-coverall-activation-data.v1',packetId,sourceId,managerId,templateId,serviceDate:at,windowEnd:end,
-  transition,capacityTransition,source,sourceDigest:digest(source),ownerConfig:config,template,binding,feasibility,
-  approvalEvidence:{classification:'OWNER_APPROVED_OPERATIONAL_PATTERN',artifactSha256:week.zipSha256,
-   sourceReference:'config/schedules/manual-approved-20261030/packet#'+week.manifestSha256,
-   ownerDecisionReference:'codex-chat:01a15718-2d88-7de1-8cec-6cdc241f0151; seven locked normal days; source-bound nonemployee capacity'},
-  currentPositions:22,additionalCapacityPositions:8,prospectivePositions:30,newEmployees:0,weeklyBaselineChanged:false,
-  registered:false,published:false,productionWritten:false};
- return {...body,activationDataDigest:digest(body)};
 }
 // Basis/retained projection must be freshly supplied by Main's owner RPC. An
 // actual-hours checkbox in caller DATA is not accepted until its SQL companion.

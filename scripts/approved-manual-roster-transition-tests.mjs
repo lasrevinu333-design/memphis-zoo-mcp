@@ -1,9 +1,10 @@
+import {prepareApprovedManualActivationPackage} from './fixtures/historical-manual-activation.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {createHash,randomUUID} from 'node:crypto';
 import {readApprovedManualWeek} from '../src/approved-manual-week.js';
 import {prepareApprovedManualSourceDraft} from '../src/approved-manual-source-draft.js';
-import {prepareApprovedManualRosterTransition,prepareApprovedManualActivationPackage} from '../src/approved-manual-roster-transition.js';
+import {prepareApprovedManualRosterTransition} from '../src/approved-manual-roster-transition.js';
 import {postgresJsonbContentDigest as digest} from '../src/static-weekly-schedule-program.js';
 import {installStaticWeeklySha256HexAccelerator} from '../src/static-weekly-schedule-model.js';
 installStaticWeeklySha256HexAccelerator(x=>createHash('sha256').update(x).digest('hex'));

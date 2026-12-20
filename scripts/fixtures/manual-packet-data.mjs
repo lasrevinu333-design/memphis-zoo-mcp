@@ -1,7 +1,7 @@
 // Historical, synthetic test data only. No connection, CLI or release operator.
+import {prepareApprovedManualCoverAllActivation} from './historical-manual-activation.mjs';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
-import {prepareApprovedManualCoverAllActivation} from '../../src/approved-manual-coverall-workflow.js';
 const UUID=/^[a-f0-9]{8}-[a-f0-9]{4}-[1-5][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
 export function createPacketPreparationIds(draft){
  const legacy=draft.sourceDraft.slots.filter(s=>s.contractorCapacity===true);assert.equal(legacy.length,8);assert.ok(legacy.every(s=>s.kind!=='CONTRACTOR_CAPACITY'));

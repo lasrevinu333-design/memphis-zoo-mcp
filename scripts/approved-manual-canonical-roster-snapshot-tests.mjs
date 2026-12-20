@@ -1,10 +1,8 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
-import {projectApprovedManualRosterSnapshot,prepareApprovedManualRosterTransition,prepareApprovedManualCapacityTransition,prepareApprovedManualActivationPackage} from '../src/approved-manual-roster-transition.js';
-import {prepareApprovedManualCoverAllActivation} from '../src/approved-manual-coverall-workflow.js';
+import {projectApprovedManualRosterSnapshot,prepareApprovedManualRosterTransition,prepareApprovedManualCapacityTransition} from '../src/approved-manual-roster-transition.js';
 import * as oldRoster from '../release/worker1-canonical-manual-roster-snapshot-source01-20261031/BEFORE_ROSTER_IMPORT_COUNTERPART.mjs';
-import {prepareApprovedManualCoverAllActivation as oldCoverAll} from '../release/worker1-canonical-manual-roster-snapshot-source01-20261031/BEFORE_COVERALL_IMPORT_COUNTERPART.mjs';
 import {readApprovedManualWeek} from '../src/approved-manual-week.js';
 import {prepareApprovedManualSourceDraft} from '../src/approved-manual-source-draft.js';
 import {postgresJsonbContentDigest as digest} from '../src/static-weekly-schedule-program.js';
