@@ -1175,8 +1175,16 @@ if(process.argv.includes('--approved-original-confirmation-sql-source-only')){
  for(const column of ['source_publication_id','publication_id','projection_id'])assert.match(sql,new RegExp('FOREIGN KEY\\('+column+'\\)'));
  for(const key of ['publicationId','serviceDate','kind','templateId','expectedRevision','previewDigest','idempotencyKey'])assert.ok(guard.includes("'"+key+"'"));
  assert.match(guard,/TG_RELID<>'public\.static_weekly_approved_template_confirmations'::regclass/);
- assert.match(guard,/NEW\.request_json->'publicationId' IS DISTINCT FROM 'null'::jsonb/);
- assert.match(guard,/NEW\.request_json->'kind' IS DISTINCT FROM '"RECURRING_STAFFING"'::jsonb/);
+ // The same private receipt ledger now has two mutually exclusive publication profiles.
+ assert.match(guard,/jsonb_typeof\(NEW\.request_json->'kind'\) IS DISTINCT FROM 'string'/);
+ assert.match(guard,/NEW\.request_json->>'kind' NOT IN\('RECURRING_STAFFING','DATED_ABSENCE'\)/);
+ assert.match(guard,/v_kind='RECURRING_STAFFING' AND \(NEW\.request_json->'publicationId' IS DISTINCT FROM 'null'::jsonb\s+OR NEW\.publication_id=NEW\.source_publication_id/);
+ assert.match(guard,/v_kind='DATED_ABSENCE' AND \(NEW\.request_json->'publicationId' IS DISTINCT FROM to_jsonb\(NEW\.source_publication_id::text\)\s+OR NEW\.publication_id IS DISTINCT FROM NEW\.source_publication_id/);
+ assert.match(guard,/v_kind='RECURRING_STAFFING' AND extract\(isodow FROM v_service_date\)<>1/);
+ assert.match(guard,/v_accepted_revision IS DISTINCT FROM v_expected_revision\+1/);
+ assert.match(guard,/v_projection\.compiled_by_manager_id IS DISTINCT FROM NEW\.manager_id/);
+ assert.match(guard,/v_lunch\.accepted_by_manager_id IS DISTINCT FROM NEW\.manager_id/);
+ assert.match(guard,/v_lunch\.document_identity IS DISTINCT FROM NEW\.receipt_json->>'lunch_document_identity'/);
  assert.match(guard,/NEW\.request_json->'idempotencyKey' IS DISTINCT FROM to_jsonb\(NEW\.idempotency_key\)/);
  assert.match(guard,/extract\(isodow FROM v_service_date\)<>1/);
  assert.match(guard,/v_accepted_revision<=v_expected_revision OR v_accepted_revision>9007199254740991/);
@@ -1194,8 +1202,24 @@ if(process.argv.includes('--approved-original-confirmation-sql-source-only')){
  assert.match(sql,/FORCE ROW LEVEL SECURITY/);assert.match(sql,/REVOKE ALL ON TABLE public\.static_weekly_approved_template_confirmations/);
  assert.match(sql,/has_table_privilege\(role_name/);assert.match(sql,/has_any_column_privilege\(role_name/);
  assert.match(sql,/a\.grantee<>p\.proowner/);assert.match(sql,/NOT a\.is_grantable/);
- assert.deepEqual(sql.match(/^GRANT [^\n]+/gm),['GRANT EXECUTE ON FUNCTION public.static_weekly_read_approved_template_confirmation(uuid,text) TO static_weekly_control_plane;']);
- assert.doesNotMatch(sql,/INSERT\s+INTO\s+public\.static_weekly_approved_template_confirmations|CREATE\s+(?:OR\s+REPLACE\s+)?FUNCTION\s+public\.static_weekly_materialize|ALTER\s+DEFAULT\s+PRIVILEGES|CREATE\s+ROLE/i);
+ // The reader is still read-only. Only the separately guarded dispatcher
+ // can insert original confirmations, once on each kind-specific path.
+ assert.deepEqual(sql.match(/^GRANT [^\n]+/gm),[
+  'GRANT EXECUTE ON FUNCTION public.static_weekly_read_approved_template_confirmation(uuid,text) TO static_weekly_control_plane;',
+  'GRANT EXECUTE ON FUNCTION public.static_weekly_materialize_approved_template(uuid,uuid,date,text,bigint,bigint,text,text,jsonb) TO static_weekly_control_plane;']);
+ const dispatcher=body('static_weekly_materialize_approved_template(');
+ const insert=/INSERT\s+INTO\s+public\.static_weekly_approved_template_confirmations/ig;
+ assert.doesNotMatch(sql.replace(dispatcher,''),/INSERT\s+INTO\s+public\.static_weekly_approved_template_confirmations|CREATE\s+(?:OR\s+REPLACE\s+)?FUNCTION\s+public\.static_weekly_materialize/i);
+ assert.doesNotMatch(sql,/ALTER\s+DEFAULT\s+PRIVILEGES|CREATE\s+ROLE/i);
+ const dated=dispatcher.indexOf("IF p_kind='DATED_ABSENCE' THEN"),recurring=dispatcher.indexOf("IF p_kind IS DISTINCT FROM 'RECURRING_STAFFING'");
+ assert.ok(dated>0&&recurring>dated);
+ assert.equal(dispatcher.match(insert).length,2);
+ for(const part of [dispatcher.slice(dated,recurring),dispatcher.slice(recurring)]){
+  assert.equal(part.match(insert).length,1);
+  assert.ok(part.search(insert)<part.lastIndexOf('RETURN receipt;'));
+ }
+ assert.equal(createHash('sha256').update(sql).digest('hex'),'2a093cd4ef89d4e77f911b7a12c68db717a2dba298da35e565c84fee387156e8',
+  'Exact shared recurring and dated original confirmation migration');
  for(const kind of ['relation','column','column_set','relation_state','constraint','index','trigger','function','grant'])assert.ok(sql.includes("'"+kind+"'"));
  assert.match(sql,/CASE WHEN tgenabled='A' THEN ' enable always trigger '/);
  assert.match(sql,/current_grant_definition\(r\.name\)/);assert.match(sql,/current_grant_definition\(oid::regprocedure::text\)/);
