@@ -21,6 +21,8 @@ CREATE TRIGGER custodial_disaster_restore_mutation_fence BEFORE INSERT OR DELETE
  FOR EACH STATEMENT EXECUTE FUNCTION custodial_dr.guard_application_mutation();
 CREATE TRIGGER regular_week_immutable BEFORE UPDATE OR DELETE ON custodial_coverall.regular_week_confirmations
  FOR EACH ROW EXECUTE FUNCTION public.static_weekly_reject_update_delete();
+ALTER TABLE custodial_coverall.regular_week_confirmations ENABLE ALWAYS TRIGGER custodial_disaster_restore_mutation_fence;
+ALTER TABLE custodial_coverall.regular_week_confirmations ENABLE ALWAYS TRIGGER regular_week_immutable;
 
 CREATE FUNCTION custodial_coverall.regular_week_writer_ready()
 RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public AS $fn$

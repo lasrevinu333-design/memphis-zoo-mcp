@@ -39,6 +39,7 @@ CREATE TRIGGER regular_week_continuation_immutable BEFORE UPDATE OR DELETE ON cu
 ALTER TABLE custodial_coverall.regular_week_continuations ENABLE ALWAYS TRIGGER regular_week_continuation_immutable;
 CREATE TRIGGER custodial_disaster_restore_mutation_fence BEFORE INSERT OR DELETE OR UPDATE OR TRUNCATE ON custodial_coverall.regular_week_continuations
  FOR EACH STATEMENT EXECUTE FUNCTION custodial_dr.guard_application_mutation();
+ALTER TABLE custodial_coverall.regular_week_continuations ENABLE ALWAYS TRIGGER custodial_disaster_restore_mutation_fence;
 
 ALTER TABLE custodial_coverall.regular_week_native_frames
  ADD COLUMN continuation_manager_id uuid,

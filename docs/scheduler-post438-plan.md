@@ -28,3 +28,25 @@ The unchanged source report describes the original five numbered files and 19 un
 `compareSchedulerLedger(bytes, rows)` compares ordered version, name and statement-hash metadata with the projected predecessor or target. It rejects every partial prefix. A metadata match establishes only those fields. A mismatch or lost acknowledgement requires reconciliation before any retry.
 
 Before any authorized installation, bind the actual predecessor ledger, protected catalog, inventory, owner, grants, release revision, signed backup and recovery evidence. Review the replacement mapping and its effect on every install path. Use a dedicated selector with the established authority lock order, one transaction, the accepted settings, ledger and failure checks, and post-commit readback. A matching future backup contract and preservation proof remain required. No existing release hold changes.
+
+## Transaction checks
+
+The separate `scripts/scheduler-post438-transaction.mjs` module consumes the
+pinned private plan. Run its `-tests.mjs` file with `node --test`. The tests use
+in-memory responses, including interruptions at all 24 steps. They perform
+no restore, rehearsal or actual database migration.
+
+The component has no dispatch, promotion or commit path. It is for an
+independently verified disposable target. Its owner must first verify
+physical isolation, the exact source and backup, catalog, inventory and
+role permissions. The PostgreSQL adapter requires a dedicated local
+PostgreSQL 17 socket client and closes it after use. Physical isolation
+cannot be inferred from a socket.
+
+It takes the four session locks before the serializable transaction, checks
+the original role and transaction, reads all predecessor metadata, checks
+each reviewed statement count and restores local settings. It records each
+original source as one ledger statement inside that transaction. It compares
+the 462 metadata rows before rolling back even on success. It discards the
+session on uncertain cleanup. No result from this module qualifies a release.
+The production operator still selects only the foundation.

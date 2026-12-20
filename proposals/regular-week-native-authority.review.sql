@@ -29,6 +29,7 @@ BEGIN
   EXECUTE format('CREATE TRIGGER regular_week_native_immutable BEFORE UPDATE OR DELETE ON custodial_coverall.%I FOR EACH ROW EXECUTE FUNCTION public.static_weekly_reject_update_delete()',t);
   EXECUTE format('CREATE TRIGGER custodial_disaster_restore_mutation_fence BEFORE INSERT OR DELETE OR UPDATE OR TRUNCATE ON custodial_coverall.%I FOR EACH STATEMENT EXECUTE FUNCTION custodial_dr.guard_application_mutation()',t);
   EXECUTE format('ALTER TABLE custodial_coverall.%I ENABLE ALWAYS TRIGGER regular_week_native_immutable',t);
+  EXECUTE format('ALTER TABLE custodial_coverall.%I ENABLE ALWAYS TRIGGER custodial_disaster_restore_mutation_fence',t);
  END LOOP;
 END $private$;
 

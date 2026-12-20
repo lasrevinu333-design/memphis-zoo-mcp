@@ -1,0 +1,148 @@
+// Qualification component only. No database client, dispatch, promotion or commit.
+// The isolated owner must first verify its physical target, recovery admission,
+// source revision, protected inventory and catalog. Its session is never pooled.
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {readSchedulerPlan} from './scheduler-post438-plan.mjs';
+import {ledgerMetadataDigest} from './backup-ledger-binding-v2.mjs';
+
+const locks=['memphis-zoo-release-migration-plan','memphis-zoo-application-mutation-admission',
+ 'memphis-zoo-application-mutation-fence','memphis-static-weekly-authority'];
+const keys=['lock_timeout','search_path','statement_timeout'];
+function checkLedger(rows,count,digest){
+ assert.ok(Array.isArray(rows)&&rows.length===count,'Unexpected migration count');
+ assert.ok(ledgerMetadataDigest(rows)===digest,'Unexpected migration metadata');
+}
+function checkIdentity(context){
+ assert.ok(context.currentRole===context.sessionRole&&['postgres','supabase_admin'].includes(context.currentRole),
+  'Original database role required');
+ assert.ok(context.isolation==='serializable'&&Number.isSafeInteger(context.backend)&&context.backend>0&&
+   typeof context.transaction==='string'&&/^[1-9][0-9]*$/.test(context.transaction),'Bound transaction required');
+ return {...context};
+}
+function checkSettings(row){
+ assert.deepEqual(Object.keys(row).sort(),keys);
+ assert.ok(keys.every(k=>typeof row[k]==='string'),'Missing session setting');
+ return {...row};
+}
+
+export function bindSchedulerTransaction(bytes){
+ const plan=readSchedulerPlan(bytes);
+ assert.equal(plan.transaction.authorityBeforeBegin,locks.at(-1));
+ assert.ok(plan.transaction.ledgerWithinTransaction&&plan.transaction.isolation==='serializable');
+ const planHash=createHash('sha256').update(bytes).digest('hex');
+ const capture=plan.transaction.captureSettings;
+ async function visit(owner){
+  const context=checkIdentity(await owner.context());
+  const sameSession=async()=>assert.deepEqual(checkIdentity(await owner.context()),context,'Transaction changed');
+  checkLedger(await owner.ledger(),plan.source_ledger_count,plan.source_ledger_sha256);
+  const baseline=checkSettings(await owner.settings(capture));
+  let restored=0;
+  for(const u of plan.pending){
+   await sameSession();
+   const entry=checkSettings(await owner.settings(capture));
+   assert.deepEqual(entry,baseline,'Unexpected settings on entry');
+   // One reviewed inner unit at a time. Per-file COMMIT would drop the
+   // temporary inventory and release transaction-scoped locks too early.
+   assert.equal(await owner.body(u.body),u.statementCount,'Incomplete Scheduler unit '+u.step);
+   for(const {key,sql} of u.restore){
+    assert.equal(await owner.restore(sql,entry[key]),entry[key],'Setting restoration failed');
+    restored++;
+   }
+   assert.deepEqual(checkSettings(await owner.settings(capture)),entry,'Settings changed at unit '+u.step);
+   await sameSession();
+   // Retain the entire original file as one statement, including its wrapper.
+   assert.equal(await owner.append({version:u.version,name:u.file.slice(15,-4),statements:[u.sql]}),1,
+    'Expected one ledger addition');
+  }
+  checkLedger(await owner.ledger(),plan.expected_target_ledger_count,plan.expected_target_ledger_sha256);
+  await sameSession();
+  assert.deepEqual(checkSettings(await owner.settings(capture)),baseline);
+  return {units:plan.pending.length,restored,planHash,targetMetadata:plan.expected_target_ledger_sha256};
+ }
+ async function checkIsolated(owner){
+  let discard=true;
+  try{
+   for(const name of locks)assert.equal(await owner.acquireSessionLock(name),true,'Lock required before snapshot');
+   await owner.beginSerializable();
+   let facts;
+   try{facts=await visit(owner);}
+   finally{
+    await owner.rollback();
+    for(const name of locks.toReversed())assert.equal(await owner.releaseSessionLock(name),true,'Lock release uncertain');
+    discard=false;
+   }
+   return {...facts,result:'ROLLED_BACK',executionAuthorized:false};
+  }finally{
+   // Never return an uncertain session for reuse. A disconnect before
+   // acknowledgement is not evidence of a completed rollback.
+   if(discard)await owner.discard();
+  }
+ }
+ async function checkLocalClient(client){
+  // The connection belongs solely to this check, including uncertain exits.
+  const owner=isolatedOwner(client);
+  let ended=false;
+  const end=async()=>{if(!ended){ended=true;await client.end();}};
+  try{return await checkIsolated({...owner,discard:end});}
+  finally{await end();}
+ }
+ return Object.freeze({checkIsolated,checkLocalClient});
+}
+
+// Use a dedicated, prequalified local PostgreSQL client. No connection string,
+// pool, credentials or production dispatch are accepted here. A local socket
+// check is a guard rail, never proof that the owner verified isolation.
+function isolatedOwner(client){
+ const query=(...args)=>client.query(...args);
+ async function one(sql,args){
+  const result=await query(sql,args);
+  assert.ok(result.command==='SELECT'&&result.rowCount===1&&result.rows.length===1,'Expected one result');
+  return result.rows[0];
+ }
+ return {
+  async acquireSessionLock(name){
+   if(name===locks[0]){
+    const target=await one("select inet_server_addr() is null as local_socket, current_setting('server_version_num')::int / 10000 as major");
+    assert.ok(target.local_socket===true&&target.major===17,'Isolated PostgreSQL 17 socket required');
+    // Session settings are discarded with this one-use connection.
+    await query("set lock_timeout='5s'");
+    await query("set statement_timeout='180s'");
+   }
+   await one('select pg_catalog.pg_advisory_lock(pg_catalog.hashtextextended($1,0))',[name]);
+   return true;
+  },
+  async beginSerializable(){
+   assert.equal((await query('begin isolation level serializable')).command,'BEGIN');
+  },
+  async context(){
+   return one(`select current_user as "currentRole",session_user as "sessionRole",
+    pg_catalog.current_setting('transaction_isolation') as isolation,pg_catalog.pg_backend_pid() as backend,
+    pg_catalog.pg_current_xact_id()::text as "transaction"`);
+  },
+  async ledger(){
+   const {rows}=await query(`select version::text,name::text,statements
+     from supabase_migrations.schema_migrations order by version`);
+   return rows.map(({version,name,statements})=>({version,name,
+    statement_sha256:statements.map(v=>createHash('sha256').update(v).digest('hex'))}));
+  },
+  settings:one,
+  async body(sql){
+   const result=await query(sql);
+   const parts=Array.isArray(result)?result:[result];
+   assert.ok(parts.every(r=>r.command&& !['BEGIN','COMMIT','ROLLBACK'].includes(r.command)),'Unexpected transaction boundary');
+   return parts.length;
+  },
+  async restore(sql,value){return (await one(sql,[value])).set_config;},
+  async append({version,name,statements}){
+   const r=await query(`insert into supabase_migrations.schema_migrations(version,statements,name,created_by,idempotency_key,rollback)
+    values($1,$2::text[],$3,'isolated-forward-target-capture',null,null)`,[version,statements,name]);
+   assert.equal(r.command,'INSERT');return r.rowCount;
+  },
+  async rollback(){assert.equal((await query('rollback')).command,'ROLLBACK');},
+  async releaseSessionLock(name){
+   return (await one('select pg_catalog.pg_advisory_unlock(pg_catalog.hashtextextended($1,0)) as released',[name])).released;
+  },
+  async discard(){await client.end();}
+ };
+}

@@ -72,3 +72,36 @@ temporary and networkless. They reconstruct selected predecessor procedures
 and use synthetic actors, employment, dates and dependency responses.
 They cannot establish hosted readiness, complete database compatibility,
 live notification delivery or handset acceptance.
+
+## Private DATA review
+
+Run `node scripts/regular-week-preservation.mjs` for the expected typed
+metadata, then `node --test scripts/regular-week-fence-tests.mjs scripts/regular-week-preservation-tests.mjs`.
+Both isolated Python checks now use the candidate hire SQL and inspect the
+actual fixture triggers, RLS and application role access. The native check
+covers five new tables. The continuation check covers all six.
+
+For a future qualified backup, compare the original same-snapshot namespace
+and private relation census with the complete signed DATA catalog using
+`compareRegularWeekBackupMetadata({namespaces,privateRelations,summary,catalog,checksumPaths})`.
+This offline comparison requires the 59 columns in the six new tables and
+all 23 in manual_application_bindings, including historical fields and its
+appended publication ID. It also requires the composite frame key, both xid8
+fields, date arrays, the typed text encoding and exact file membership even
+for empty relations. It cannot authenticate an archive, verify rows or prove
+recovery. Keep the signed source, owner, privileges, deployed identity,
+runtime and full row comparisons as separate requirements.
+
+A populated continuation and its native frame reference one another. The
+existing immutable importer accepts only two fixed public cycles. A future
+recovery candidate must handle this exact additional pair while preserving
+the immediate frame reference and the deferred four-column receipt reference.
+Exercise an initial publication without a continuation and multiple subsequent
+weeks with exact row and original-outcome readback before qualification.
+
+The isolated checks install the appointments reader. The nine-person
+fixture retains the first hire admission and placement, checks recovery of
+the first placement when the second publication fails, and reopens both
+placements on the effective and last published dates. The replacement must
+reject appointment reads against the superseded publication. Run both
+Python checks with the nine-person inputs to cover failure and continuation.

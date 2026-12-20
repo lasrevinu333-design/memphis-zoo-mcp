@@ -7,7 +7,7 @@ from pathlib import Path
 import json,sys,runpy,subprocess
 if len(sys.argv)!=4 or not __debug__: raise SystemExit('Use python3 plus case, prior and continuation fixture paths')
 lib=runpy.run_path('scripts/verify-regular-week-native.py')
-capture,git,pin,block,candidate=(lib[k] for k in ('capture','git','pin','block','candidate'))
+capture,block,candidate=(lib[k] for k in ('capture','block','candidate'))
 frame=json.loads(Path(sys.argv[3]).read_text())
 if '$' in json.dumps(frame) or chr(92) in json.dumps(frame,ensure_ascii=False): raise ValueError('Generated JS fixtures only')
 initial=capture(lib['test'])
@@ -135,10 +135,10 @@ SELECT 'PASS continuation',count(*),count(*) FILTER(WHERE state='open'),
  (SELECT count(*) FROM custodial_coverall.manual_application_intents t JOIN custodial_coverall.regular_week_continuations c USING(projection_id))
  FROM public.weekly_schedule_occurrences o JOIN custodial_coverall.regular_week_continuations c USING(projection_id);
 ROLLBACK;"""
-sql='\n'.join([capture(lib['predecessor']),git('show',pin+':proposals/regular-manager-hires.review.sql'),
- candidate('regular-week-publication'),candidate('regular-week-native-authority'),capture(lib['installed_fragments']),
+sql='\n'.join([capture(lib['predecessor']),candidate('regular-manager-hires'),
+ candidate('regular-week-publication'),candidate('regular-week-appointments'),candidate('regular-week-native-authority'),capture(lib['installed_fragments']),
  candidate('regular-week-lunch'),candidate('regular-week-lunch-readers'),candidate('regular-week-native-writer'),
- extra,candidate('regular-week-continuation'),initial,test])
+ extra,candidate('regular-week-continuation'),lib['guard_checks'](True),initial,test])
 result=subprocess.run(['docker','run','--rm','--pull','never','--network','none','--user','postgres','--read-only',
  '--tmpfs','/tmp:rw,nosuid,nodev,mode=1777,size=384m','--cap-drop','ALL','--security-opt','no-new-privileges',
  '--cpus=1','-i','--entrypoint','/bin/bash',

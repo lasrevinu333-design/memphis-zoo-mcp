@@ -29,6 +29,31 @@ def capture(fn):
 def candidate(name):
  return (Path('proposals')/(name+'.review.sql')).read_text()
 
+def guard_checks(continuation=False):
+ # Use the actual candidate relations. The native-only test installs the first five.
+ names=['regular_hires','regular_hire_placements','regular_week_confirmations',
+        'regular_week_native_admissions','regular_week_native_frames']
+ if continuation:names.append('regular_week_continuations')
+ return """DO $guards$
+ DECLARE rel regclass; n text;
+ BEGIN
+  FOREACH n IN ARRAY ARRAY['"""+"','".join(names)+"""'] LOOP
+   rel:=('custodial_coverall.'||n)::regclass;
+   IF NOT (SELECT relrowsecurity FROM pg_class WHERE oid=rel)
+    OR (SELECT count(*) FROM pg_trigger WHERE tgrelid=rel AND NOT tgisinternal)<>2
+    OR NOT EXISTS(SELECT FROM pg_trigger WHERE tgrelid=rel AND NOT tgisinternal AND tgenabled='A'
+     AND tgname='custodial_disaster_restore_mutation_fence' AND tgtype=62 AND tgqual IS NULL
+     AND tgnargs=0 AND tgattr::text='' AND tgfoid='custodial_dr.guard_application_mutation()'::regprocedure)
+    OR NOT EXISTS(SELECT FROM pg_trigger WHERE tgrelid=rel AND NOT tgisinternal AND tgenabled='A'
+     AND tgtype=27 AND tgqual IS NULL AND tgnargs=0 AND tgattr::text=''
+     AND tgfoid='public.static_weekly_reject_update_delete()'::regprocedure)
+    OR EXISTS(SELECT FROM pg_roles WHERE rolname IN ('anon','authenticated','service_role',
+      'static_weekly_control_plane','static_weekly_release_operator','custodial_application_reader')
+      AND has_table_privilege(oid,rel,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE'))
+   THEN RAISE EXCEPTION 'Private table safeguards differ for %',n;END IF;
+  END LOOP;
+ END $guards$;"""
+
 migrations=git('ls-tree','-r','--name-only',pin,'--','supabase/migrations/').splitlines()
 @cache
 def source(prefix):
@@ -237,6 +262,17 @@ def test():
  seed=seed.replace('41',str(rev)).replace('{expected_revision}',str(rev-1)).replace("jsonb_array_elements(test_case()->'people') p;","jsonb_array_elements(test_case()->'people') p WHERE NOT p?'hireId';")
  print(seed.replace("fixture_id(100)", "(test_case()#>>'{people,0,id}')::uuid"))
  if 'previous' in x:
+  # Recreate the first confirmed placement, not just its employee row.
+  print('''WITH data AS (SELECT $json$'''+json.dumps(x['previous'],separators=(',',':'))+'''$json$::jsonb b),
+   prior_hire AS (
+    INSERT INTO custodial_coverall.regular_hires(hire_id,employee_id,slot_id,actor_id,idempotency_key,eligible_from,display_name,original_outcome)
+    SELECT (p->>'hireId')::uuid,(p->>'id')::uuid,(p->>'position')::uuid,fixture_id(1),'staffing-hire-'||(p->>'hireId'),
+     (b#>>'{request,effectiveStart}')::date,p->>'name','{"original_request":{"reason":"Synthetic prior hire position"}}'::jsonb
+    FROM data CROSS JOIN LATERAL jsonb_array_elements(b->'people') p WHERE p?'hireId'
+    RETURNING hire_id,employee_id,slot_id)
+   INSERT INTO custodial_coverall.regular_hire_placements(hire_id,incumbency_id)
+    SELECT hire_id,i.incumbency_id FROM prior_hire h JOIN weekly_roster_slot_incumbencies i
+     ON i.slot_id=h.slot_id AND i.person_id=h.employee_id;''')
   print('''WITH data AS (SELECT $json$'''+json.dumps(x['previous'],separators=(',',':'))+'''$json$::jsonb b,
     jsonb_build_object('sourceId',fixture_id(5),'publicationId',fixture_id(3),'versionId',fixture_id(4),'effectiveStart',fixture_source()#>'{version,effectiveStart}') r)
    INSERT INTO custodial_coverall.regular_week_confirmations(publication_id,manager_id,idempotency_key,credential_id,device_id,request_json,request_digest,receipt_json,receipt_digest)
@@ -266,7 +302,7 @@ def test():
  print("""SET client_min_messages=NOTICE;
  SET ROLE static_weekly_control_plane;
  DO $test$
- DECLARE started timestamptz;x jsonb:=$json$"""+json.dumps(x,separators=(',',':'))+"""$json$;p jsonb:=x->'projection';b jsonb:=x->'body';m uuid:=fixture_id(1);k text:='regular-week-'||fixture_id(799);receipt jsonb;f jsonb;
+ DECLARE started timestamptz;x jsonb:=$json$"""+json.dumps(x,separators=(',',':'))+"""$json$;p jsonb:=x->'projection';b jsonb:=x->'body';m uuid:=fixture_id(1);k text:='regular-week-'||fixture_id(799);receipt jsonb;f jsonb;due date;
  BEGIN
   PERFORM set_config('test.late',(SELECT max(a->>'serviceDate') FROM jsonb_array_elements(p->'frames') f0
     CROSS JOIN LATERAL jsonb_array_elements(f0#>'{envelope,authority,projectionAvailability}') a),true);
@@ -279,8 +315,14 @@ def test():
   ASSERT NOT EXISTS(SELECT FROM custodial_coverall.regular_week_native_admissions);
   ASSERT NOT EXISTS(SELECT FROM public.weekly_schedule_occurrences);
   ASSERT NOT EXISTS(SELECT FROM public.weekly_schedule_lunch_documents);
-  ASSERT NOT EXISTS(SELECT FROM custodial_coverall.regular_hire_placements);
-  ASSERT NOT EXISTS(SELECT FROM public.employees JOIN custodial_coverall.regular_hires ON id=employee_id);
+  ASSERT (SELECT count(*) FROM custodial_coverall.regular_hire_placements)=coalesce(jsonb_array_length(x#>'{previous,qualifiedHireIds}'),0);
+  ASSERT NOT EXISTS(SELECT FROM public.employees JOIN custodial_coverall.regular_hires ON id=employee_id
+    WHERE b->'qualifiedHireIds' ? hire_id::text);
+  IF x?'previous' THEN
+   SET ROLE static_weekly_control_plane;
+   ASSERT jsonb_array_length(public.static_weekly_read_regular_week_appointments(m,fixture_id(3),(b#>>'{request,effectiveStart}')::date))=1;
+   RESET ROLE;
+  END IF;
   ASSERT NOT EXISTS(SELECT FROM custodial_coverall.manual_application_intents WHERE publication_id=(p->>'publicationId')::uuid);
   SET ROLE static_weekly_control_plane;
   PERFORM set_config('test.late','',true);
@@ -291,6 +333,19 @@ def test():
   ASSERT public.static_weekly_read_regular_week_basis(m,(receipt->>'effectiveStart')::date)->>'previousPublishedThrough'=receipt->>'publishedThrough';
   ASSERT receipt=public.static_weekly_publish_regular_week(m,k,b,fixture_id(200),'fixture-200','full_access',p);
   ASSERT public.static_weekly_read_published_regular_week(m,(p->>'publicationId')::uuid)->'request'=b;
+  -- Reopen from the manager's actual effective appointment reader. A worker
+  -- record by itself does not establish a confirmed hire placement.
+  FOR due IN SELECT (receipt->>'effectiveStart')::date UNION SELECT (receipt->>'publishedThrough')::date LOOP
+   ASSERT public.static_weekly_read_regular_week_appointments(m,(p->>'publicationId')::uuid,due)
+    =(SELECT coalesce(jsonb_agg(jsonb_build_object('slotId',person->'position','employeeId',person->'id',
+      'displayName',person->'name','active',true) ORDER BY person->>'position'),'[]'::jsonb)
+      FROM jsonb_array_elements(b->'people') WITH ORDINALITY AS staff(person,idx) WHERE idx>7),
+     'Reopened appointments must contain every prior and newly placed employee';
+  END LOOP;
+  BEGIN
+   PERFORM public.static_weekly_read_regular_week_appointments(m,fixture_id(3),(receipt->>'effectiveStart')::date);
+   RAISE EXCEPTION 'Replaced publication must not supply current appointments';
+  EXCEPTION WHEN SQLSTATE '40001' THEN NULL; END;
   ASSERT public.static_weekly_read_regular_week_outcome(m,k,fixture_id(200),'fixture-200','full_access')->'receipt'=receipt;
   RESET ROLE;
   FOR f IN SELECT value FROM jsonb_array_elements(p->'frames') LOOP
@@ -312,7 +367,7 @@ def test():
       WHERE publication_id=(p->>'publicationId')::uuid AND state='created'
     ) (SELECT * FROM expected EXCEPT ALL SELECT * FROM actual)
      UNION ALL (SELECT * FROM actual EXCEPT ALL SELECT * FROM expected));
-  ASSERT (SELECT count(*) FROM custodial_coverall.regular_hire_placements)=jsonb_array_length(b->'qualifiedHireIds');
+  ASSERT (SELECT count(*) FROM custodial_coverall.regular_hire_placements)=jsonb_array_length(b->'people')-7;
  END $test$;
  RESET ROLE;
  SET CONSTRAINTS ALL IMMEDIATE;
@@ -324,10 +379,10 @@ def test():
 if __name__=='__main__':
  if len(sys.argv)!=3 or not __debug__: raise SystemExit('Use python3 with the generated JS case-8.json and prior-8.json paths')
  pr=capture(predecessor)
- sql='\n'.join([pr,git('show',pin+':proposals/regular-manager-hires.review.sql'),
-  candidate('regular-week-publication'),candidate('regular-week-native-authority'),
+ sql='\n'.join([pr,candidate('regular-manager-hires'),
+  candidate('regular-week-publication'),candidate('regular-week-appointments'),candidate('regular-week-native-authority'),
   capture(installed_fragments),candidate('regular-week-lunch'),
-  candidate('regular-week-lunch-readers'),candidate('regular-week-native-writer'),capture(test)])
+  candidate('regular-week-lunch-readers'),candidate('regular-week-native-writer'),guard_checks(),capture(test)])
  result=run(['docker','run','--rm','--pull','never','--network','none','--user','postgres','--read-only',
   '--tmpfs','/tmp:rw,nosuid,nodev,mode=1777,size=384m','--cap-drop','ALL','--security-opt','no-new-privileges',
   '--cpus=1','-i','--entrypoint','/bin/bash',

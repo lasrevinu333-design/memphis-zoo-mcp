@@ -25,13 +25,22 @@ CREATE TABLE custodial_coverall.regular_hire_placements(
  placed_at timestamptz NOT NULL DEFAULT statement_timestamp()
 );
 REVOKE ALL ON custodial_coverall.regular_hires,custodial_coverall.regular_hire_placements
- FROM public,anon,authenticated,service_role,static_weekly_control_plane;
+ FROM public,anon,authenticated,service_role,static_weekly_control_plane,
+ static_weekly_release_operator,custodial_application_reader;
 ALTER TABLE custodial_coverall.regular_hires ENABLE ROW LEVEL SECURITY;
 ALTER TABLE custodial_coverall.regular_hire_placements ENABLE ROW LEVEL SECURITY;
 CREATE TRIGGER regular_hire_immutable BEFORE UPDATE OR DELETE ON custodial_coverall.regular_hires
  FOR EACH ROW EXECUTE FUNCTION public.static_weekly_reject_update_delete();
 CREATE TRIGGER regular_placement_immutable BEFORE UPDATE OR DELETE ON custodial_coverall.regular_hire_placements
  FOR EACH ROW EXECUTE FUNCTION public.static_weekly_reject_update_delete();
+CREATE TRIGGER custodial_disaster_restore_mutation_fence BEFORE INSERT OR DELETE OR UPDATE OR TRUNCATE ON custodial_coverall.regular_hires
+ FOR EACH STATEMENT EXECUTE FUNCTION custodial_dr.guard_application_mutation();
+ALTER TABLE custodial_coverall.regular_hires ENABLE ALWAYS TRIGGER custodial_disaster_restore_mutation_fence;
+ALTER TABLE custodial_coverall.regular_hires ENABLE ALWAYS TRIGGER regular_hire_immutable;
+CREATE TRIGGER custodial_disaster_restore_mutation_fence BEFORE INSERT OR DELETE OR UPDATE OR TRUNCATE ON custodial_coverall.regular_hire_placements
+ FOR EACH STATEMENT EXECUTE FUNCTION custodial_dr.guard_application_mutation();
+ALTER TABLE custodial_coverall.regular_hire_placements ENABLE ALWAYS TRIGGER custodial_disaster_restore_mutation_fence;
+ALTER TABLE custodial_coverall.regular_hire_placements ENABLE ALWAYS TRIGGER regular_placement_immutable;
 
 CREATE FUNCTION public.static_weekly_read_regular_hire_outcome(p_manager uuid,p_key text)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public AS $fn$
