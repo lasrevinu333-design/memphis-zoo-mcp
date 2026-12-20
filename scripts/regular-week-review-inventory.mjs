@@ -41,7 +41,7 @@ const units=[
  ['regular-week-manager-publication',['regular-week-coverall'],false,
   'a474bc6d97b01c50c4c6225dac7c150cb7ce13f0c81eae2bbefde65da9a12ada'],
  ['regular-week-manager-repeat',['regular-week-manager-publication'],false,
-  'a798d1773bb6d0301712fcc7fb0d01282f5be896e296fb3b8f484258f081bbef'],
+  'c29b8f09e3580606b8249b56856d6d458df3bf3ee6160d8339edfd97072992ba'],
  ['recurring-current-roster',[],true,
   'baab7c33c9978bc7843e289e3f6c2a4b45659d01be105ec9051733a7e9a8dbbe'],
  ['regular-week-lunch-interval',['recurring-current-roster', 'regular-week-lunch'],true,

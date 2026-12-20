@@ -1,5 +1,20 @@
 """Networkless PG17 contract for the original regular pattern. Synthetic receipts only."""
-import re
+import json,re
+
+def repeat_writer(block):
+ # Apply all lifetime/receipt repairs to the original function, exactly once.
+ # Validate the resulting complete PG definition against the sealed repair.
+ sql=block('20261031125902',4245,4312)
+ patches=json.loads(block('20261031225210',2174,2247).split('$changes$')[1])
+ [item]=[p for p in patches if p['name']=='static_weekly_materialize_manual_repeat']
+ assert item['beforeSha256']=='27adb55afccf85093df87036e44097efa69e3d9d6c5aa953a89b688f7ba5f4cd'
+ assert item['afterSha256']=='eaa30f710b32b9daf94b5f1150d7ce418a36d2b64d785c11221b1047eff00bb0'
+ assert len(item['replacements'])==3
+ for edit in item['replacements']:
+  old,new=edit['old'],edit['new']
+  assert sql.count(old)==1 and new not in sql
+  sql=sql.replace(old,new)
+ return sql
 
 def definitions(block):
  original='20261031125902'
@@ -13,10 +28,12 @@ def definitions(block):
   start=start.replace(old,new)
  return '\n'.join([
   block('202608102000',330,339),block(original,4050,4056),
-  block(original,4377,4399),block(original,4245,4312),block('202608102200',73,81),
+  block(original,4377,4399),repeat_writer(block),block('202608102200',73,81),
   block('202608102200',104,117),block(dated,32,173),start,
   """DO $verify$
   BEGIN
+   ASSERT public.static_weekly_digest_text(pg_get_functiondef('public.static_weekly_materialize_manual_repeat(jsonb,text,uuid,text,text)'::regprocedure))
+    ='eaa30f710b32b9daf94b5f1150d7ce418a36d2b64d785c11221b1047eff00bb0';
    ASSERT public.static_weekly_digest_text(pg_get_functiondef('public.static_weekly_begin_manual_recurring(jsonb,uuid,text,text)'::regprocedure))
     ='f0bcd643d41b159890cbe6209a879c1e4925d374d7c5e38bf88002c53da1a493';
    ASSERT public.static_weekly_digest_text(pg_get_functiondef('custodial_coverall.dated_staffing_permission(jsonb)'::regprocedure))

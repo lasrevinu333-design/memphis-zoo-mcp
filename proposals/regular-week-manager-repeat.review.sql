@@ -16,17 +16,18 @@ BEGIN
    '0165330aafdfd715b1870779b5e824bb9627dda3feded1a8879d7bbdf05f5b4b',
    '2ac3bea65b19f127dd975648541600cd0322a0d38f1a1e41d53d2622fc0eb565'),
   ('public.static_weekly_materialize_manual_repeat(jsonb,text,uuid,text,text)',true,
-   '4476d7d7c788092b8a21e47b05a075a67189963f0330755468b7a1492969d1d1',
-   'b6dd4024f7e4adb8fd3706509a6f5576a5151c9e2ebde4c410132b1036f46a2b'),
+   '75706a385e10910e91b309fd7b273b516f0d2d4f91c72d335e0cc49ef134ee84',
+   'b38354cd109adb8c1d79838fc642305a35e65f9ea6fe665e74021bd4a91b4afa'),
   ('custodial_coverall.dated_staffing_permission(jsonb)',false,
    'e61345986c9b7274fddb6f2c73b37c665588513ec288d3abec31f2ae46a99025',
    '93dd4d53b6bec38f786a9f840d89d847b757d79915f921c2cf43605faf2ad95e')
  ) v(sig,is_writer,prior_hash,new_hash) LOOP
   fn:=item.sig::regprocedure;
-  SELECT pg_get_functiondef(p.oid),to_jsonb(p)-'prosrc' INTO STRICT orig,meta FROM pg_proc p
+  SELECT pg_get_functiondef(p.oid),to_jsonb(p)-'prosrc' INTO orig,meta FROM pg_proc p
    WHERE p.oid=fn AND p.proowner=current_user::regrole AND p.prosecdef=item.is_writer
     AND p.prorettype=CASE WHEN item.is_writer THEN 'jsonb'::regtype ELSE 'text'::regtype END
     AND public.static_weekly_digest_text(p.prosrc)=item.prior_hash;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Expected approved repeat predecessor for %',fn;END IF;
   IF item.is_writer THEN
    needle:=$old$public.custodial_action_actor_v1(manager,p_credential,p_device,p_access,'write')$old$;
    replacement:=$new$public.custodial_action_actor_v1(manager,p_credential,p_device,p_access,'regenerate_routes')$new$;
