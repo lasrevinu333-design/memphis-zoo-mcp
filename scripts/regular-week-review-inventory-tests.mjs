@@ -13,7 +13,9 @@ test('keep the separate proposal outside the 24-unit plan and deployments',()=>{
  assert.equal(result.predecessor.expectedLedgerCount,462);
  assert.equal(result.executionAuthorized,false);
  assert.equal(result.installedState,'UNVERIFIED');
- assert.equal(result.units.length,19);
+ assert.equal(result.units.length,20);
+ assert.deepEqual(result.units.find(u=>u.file==='regular-week-initial-calendar.review.sql').requires,
+  ['regular-week-issuance.review.sql']);
  assert.deepEqual(result.units.find(u=>u.file==='regular-week-issuance.review.sql').requires,
   ['regular-week-calendar.review.sql']);
  assert.deepEqual(result.units.find(u=>u.file==='regular-week-calendar.review.sql').requires,
@@ -66,9 +68,9 @@ test('report the ordered statements and local settings without selecting either 
  assert.deepEqual(result.predecessor,inventory.predecessor);
  assert.deepEqual(result.excluded,inventory.units.filter(u=>u.rollbackOnly));
  assert.deepEqual(result.steps.map(s=>s.file),inventory.units.filter(u=>!u.rollbackOnly).map(u=>u.file));
- assert.deepEqual(result.steps.map(s=>s.statementCount),[23,20,5,6,8,4,13,20,9,5,6,14,7,4,4,6,8]);
- assert.equal(result.restorations,45);
- assert.equal(result.statements,162);
+ assert.deepEqual(result.steps.map(s=>s.statementCount),[23,20,5,6,8,4,13,20,9,5,6,14,7,4,4,6,8,10]);
+ assert.equal(result.restorations,48);
+ assert.equal(result.statements,172);
  assert.deepEqual(result.inheritedIfFlattened,[{step:7,setting:'search_path',fromStep:6}]);
  for(const [i,s] of result.steps.entries()){
   const input=inventory.units[i];

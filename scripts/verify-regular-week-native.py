@@ -225,9 +225,11 @@ def installed_fragments():
   print(src.replace('public.static_weekly_v2_','public.static_weekly_approved_initial_').replace('static_weekly_assert_document_attested','static_weekly_assert_approved_initial_document').replace('static_weekly_assert_projection_envelope_attested','static_weekly_assert_approved_initial_projection'))
 
 def test():
- x=json.loads(Path(sys.argv[1]).read_text())
+ synthetic_publication(json.loads(Path(sys.argv[1]).read_text()),json.loads(Path(sys.argv[2]).read_text()))
+
+def synthetic_publication(case,prior):
+ x={**case,'prior':prior}
  binding=x['body']['request']['binding']
- x['prior']=json.loads(Path(sys.argv[2]).read_text())
  start=date.fromisoformat(x['prior']['version']['effectiveStart'])
  prior_end=date.fromisoformat(binding['previousPublishedThrough'])
  today=start+timedelta(days=2)

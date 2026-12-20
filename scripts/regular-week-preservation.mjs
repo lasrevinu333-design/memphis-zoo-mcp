@@ -45,14 +45,15 @@ export function regularWeekPreservationInventory(){
  const {predecessor,additionalTables,units}=reviewWeekInputs();
  assert.equal(predecessor.expectedLedgerCount,462);
  const reviewed=units.filter(u=>!u.rollbackOnly);
- assert.equal(reviewed.length,17);
- assert.deepEqual(reviewed.slice(-9,-5).map(u=>u.file),
+ assert.equal(reviewed.length,18);
+ assert.deepEqual(reviewed.slice(-10,-6).map(u=>u.file),
   ['basis','pair','stage','accept'].map(s=>'regular-week-absence-'+s+'.review.sql'));
- assert.equal(reviewed.at(-5).file,'regular-week-coverall.review.sql');
- assert.equal(reviewed.at(-4).file,'regular-week-manager-publication.review.sql');
- assert.equal(reviewed.at(-3).file,'regular-week-manager-repeat.review.sql');
- assert.equal(reviewed.at(-2).file,'regular-week-calendar.review.sql');
- assert.equal(reviewed.at(-1).file,'regular-week-issuance.review.sql');
+ assert.equal(reviewed.at(-6).file,'regular-week-coverall.review.sql');
+ assert.equal(reviewed.at(-5).file,'regular-week-manager-publication.review.sql');
+ assert.equal(reviewed.at(-4).file,'regular-week-manager-repeat.review.sql');
+ assert.equal(reviewed.at(-3).file,'regular-week-calendar.review.sql');
+ assert.equal(reviewed.at(-2).file,'regular-week-issuance.review.sql');
+ assert.equal(reviewed.at(-1).file,'regular-week-initial-calendar.review.sql');
  assert.deepEqual(additionalTables,definitions.slice(0,-1).map(([name])=>schema+'.'+name));
  const tables=definitions.map(([table_name,key,fields])=>({
   schema_name:schema,table_name,primary_key:key.split(','),

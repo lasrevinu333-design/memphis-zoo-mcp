@@ -46,6 +46,8 @@ const units=[
   '116f60046f293fbdf07e2ce1e199388b5440526bf924d5697e9e70dc0551f6f2'],
  ['regular-week-issuance',['regular-week-calendar'],false,
   '8a80406e8c470ff6d8751011efa0af29d56874c46674274aac31a6379e1d8574'],
+ ['regular-week-initial-calendar',['regular-week-issuance'],false,
+  '186b09349fae4000e1753cefb650e879ac098e192c064dd93eb2c0c7e1d6ca41'],
  ['recurring-current-roster',[],true,
   'baab7c33c9978bc7843e289e3f6c2a4b45659d01be105ec9051733a7e9a8dbbe'],
  ['regular-week-lunch-interval',['recurring-current-roster', 'regular-week-lunch'],true,
@@ -133,7 +135,7 @@ export function reviewWeekBoundaries(){
  const inventory=review(readdirSync(root),read,steps);
  const {units,...facts}=inventory;
  const included=units.filter(u=>!u.rollbackOnly),excluded=units.filter(u=>u.rollbackOnly);
- assert.equal(steps.length,17);
+ assert.equal(steps.length,18);
  assert.equal(included.length,steps.length);
  assert.equal(excluded.length,2);
  const seen=new Set(),prior=new Map(),inheritedIfFlattened=[];
