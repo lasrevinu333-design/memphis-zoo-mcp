@@ -33,11 +33,7 @@ import { createStaffingCandidateSet } from "./static-weekly-staffing-candidates.
 import { createStaffingPreparationMeter, enumerateStaffingServiceWindow } from "./static-weekly-staffing-preparation.js";
 import { createStaffingWeekPreviewInput } from "./static-weekly-staffing-preview.js";
 import { createVacancyManagerPreview } from "./static-weekly-vacancy-preview.js";
-import { assertRecurringWeekCommitment } from "./static-weekly-recurring-week-commitment.js";
-import {createRecurringCorrectionBinding,recurringCorrectionWitness,
-  requireMatchingRecurringCorrectionWitness} from './static-weekly-recurring-correction-binding.js';
-import {OPENING_COVERAGE_ERROR,sanitizeOpeningCoverageDiagnostic,assertOpeningCoverageReport} from './static-weekly-opening-coverage-report.js';
-import { recurringPatternAuthority, assertRecurringRepairCandidate } from "./static-weekly-recurring-repair-basis.js";
+import {assertOpeningCoverageReport} from './static-weekly-opening-coverage-report.js';
 import { withRecurringDependencyStatus } from "./static-weekly-recurring-dependency-result.js";
 import { placePublicationInput, placePublicationSummary } from "./place-operational-adapter.js";
 import {capacitySourceBasisSummary,capacitySourcePublicationInput,capacitySourcePreviewSummary} from "./static-weekly-contractor-source-bridge.js";
@@ -70,15 +66,6 @@ export const STATIC_WEEKLY_DATABASE_OPERATION_STATEMENT_TIMEOUT_MS = 60_000;
 export const STATIC_WEEKLY_MANAGER_OPERATION_DEADLINE_MS = MANAGER_OPERATION_MILLISECONDS;
 export const STATIC_WEEKLY_MANAGER_CLEANUP_RESERVE_MS = CLEANUP_RESERVE_MILLISECONDS;
 const STATIC_WEEKLY_AUTHORITY_LOCK_IDENTITY = "memphis-static-weekly-authority";
-// Hashes retained solely for validation of earlier, externally supplied
-// decision evidence. There is no generator or writer for these decisions.
-const APPROVED_FULL_NINE_IDENTITY=Object.freeze({
-  baseSourceId:'a00cdf2a-0623-5e2d-bc65-338c1dd67202',
-  basePacketSha256:'2aab217b29482894b883ce36a3d7a44516d8fc4aa2b329471551b2f4c9a86981',
-  fullConfigSha256:'38704b761ff474ac6448610ba09fe7b840999352ab78e8ec15c21610dc31461a'
-});
-const APPROVED_FULL_NINE_SOURCE_ID = APPROVED_FULL_NINE_IDENTITY.baseSourceId;
-
 const text = (value) => typeof value === "string" ? value.trim() : "";
 const clone = (value) => JSON.parse(JSON.stringify(value));
 const fail = (code, message = code) => Object.assign(new Error(message), { code });
@@ -467,7 +454,6 @@ export function createStaticWeeklyControlPlane({
   database,
   compiler = compileStaticWeeklyScheduleIsolated,
   compilerPreparer = compiler === compileStaticWeeklyScheduleIsolated ? compileAndPrepareStaticWeeklyScheduleIsolated : null,
-  recurringCandidatePreparer = null,
   initializeSolver = initializeStaticWeeklyCompiler,
   getSolverReadiness = getStaticWeeklyCompilerReadiness,
   shutdownCompiler = compiler === compileStaticWeeklyScheduleIsolated ? shutdownStaticWeeklyCompiler : async () => {},
@@ -477,11 +463,9 @@ export function createStaticWeeklyControlPlane({
   transactionAdmissionMilliseconds = STATIC_WEEKLY_COMPILER_RUNTIME_LIMITS.requestMilliseconds,
   operationStatementMilliseconds = STATIC_WEEKLY_DATABASE_OPERATION_STATEMENT_TIMEOUT_MS,
   healthTransactionMilliseconds = 5_000,
-  recurringCorrectionSourceBinding = null,
   leadershipRequestActorVerifier = null,
 } = {}) {
   if (!database?.connect) throw fail("static_weekly_control_plane_database_required");
-  const correctionBinding = createRecurringCorrectionBinding(recurringCorrectionSourceBinding);
   if (!Number.isSafeInteger(transactionKeepaliveMs) || transactionKeepaliveMs < 1 || transactionKeepaliveMs > 10_000) {
     throw fail("static_weekly_control_plane_keepalive_invalid");
   }
@@ -1472,147 +1456,11 @@ export function createStaticWeeklyControlPlane({
     }finally{clearTimeout(timeout);signal?.removeEventListener?.('abort',relay);}
   }
 
-  async function recurringGenerationFor(client) {
-    const raw = await call(client, "static_weekly_v15_read_recurring_generation", []);
-    if (!(typeof raw === "number" || (typeof raw === "string" && /^(0|[1-9][0-9]*)$/.test(raw)))
-      || !Number.isSafeInteger(Number(raw)) || Number(raw) < 0) {
-      throw fail("static_weekly_recurring_generation_invalid", "The recurring roster generation is unavailable.");
-    }
-    return Number(raw);
-  }
-
   async function registeredSourceFor(client, sourceId, effectiveStart) {
     return call(client, "static_weekly_v3_read_authority_source", [
       requireSourceId(sourceId),
       requireMonday(effectiveStart, "effective start"),
     ]);
-  }
-
-  function approvedRecurringFullSource(sourceId) {
-    const value = text(sourceId);
-    if (value && value !== APPROVED_FULL_NINE_SOURCE_ID) {
-      throw fail("static_weekly_recurring_full_source_not_approved",
-        "The nine-position template must be the exact approved registered source.");
-    }
-    return value || null;
-  }
-
-  async function recurringBasisFor(client, { actor, date, revision, fullNineSourceId }) {
-    await lockStaticWeeklyAuthority(client);
-    const recurringGeneration = await recurringGenerationFor(client);
-    const snapshot = await snapshotFor(client, date);
-    if (requireRevision(snapshot?.authority_revision) !== revision) {
-      throw fail("static_weekly_recurring_preview_revision_changed", "The manager roster changed before preview.");
-    }
-    const publicationId = requirePublicationId(snapshot?.current_publication?.publication_id);
-    const source = await call(client, "static_weekly_v20_read_recurring_preview_basis", [actor.managerId, date]);
-    const patternAuthority = recurringPatternAuthority({ publishedSource: source, managerSnapshot: snapshot,
-      effectiveDate: date, expectedRevision: revision });
-    if (patternAuthority.publicationId !== publicationId) {
-      throw fail("static_weekly_recurring_preview_revision_changed", "The recurring repair winner changed.");
-    }
-    // The historical split publication needs its exact registered base even
-    // when the manager is reducing current positions and did not supply an
-    // internal source ID. Fetch only the pinned source, under this authority
-    // lock. Keep the request's explicit ID separate for replay/preview binding.
-    const sourceRows = source?.compiler_input?.version?.assignments;
-    const registeredFullNineSourceId = fullNineSourceId
-      || (Array.isArray(sourceRows) && sourceRows.length === 313 ? APPROVED_FULL_NINE_SOURCE_ID : null);
-    const fullNineSource = registeredFullNineSourceId
-      ? await registeredSourceFor(client, registeredFullNineSourceId, date) : null;
-    if (registeredFullNineSourceId && fullNineSource?.source_id !== registeredFullNineSourceId) {
-      throw fail("static_weekly_recurring_full_source_not_approved",
-        "The exact registered nine-position source is unavailable or changed.");
-    }
-    // The correction is a different registered CURRENT source only for a
-    // reduction. The exact historical nine-position static template remains
-    // usable without depending on that separately registered correction.
-    let needsCorrection=false;
-    if(correctionBinding&&Array.isArray(sourceRows)&&sourceRows.length===313){
-      const ordinary=source.compiler_input.slots?.filter(s=>s.contractorCapacity!==true&&!s.kind);
-      if(!Array.isArray(ordinary)||ordinary.length!==9)throw fail('static_weekly_recurring_correction_roster_invalid');
-      let staffed=0;
-      for(const slot of ordinary){
-        const matches=snapshot.roster?.filter(r=>r.slot_id===slot.id);
-        if(matches?.length!==1||matches[0].contractor_capacity===true)
-          throw fail('static_weekly_recurring_correction_roster_invalid');
-        const active=(matches[0].incumbencies||[]).filter(p=>p.effective_start<=date&&(!p.effective_end||date<p.effective_end));
-        if(active.length>1)throw fail('static_weekly_recurring_correction_roster_invalid');
-        staffed+=active.length;
-      }
-      needsCorrection=staffed<9;
-    }
-    const correctionSource = needsCorrection
-      ? await registeredSourceFor(client, correctionBinding.sourceId, date) : null;
-    if(correctionSource&&correctionSource.source_id===fullNineSource?.source_id)
-      throw fail('static_weekly_recurring_correction_source_not_distinct');
-    const correctionWitness = correctionSource ? recurringCorrectionWitness({binding:correctionBinding,
-      snapshot,patternSource:source,correctionSource,effectiveWeek:date,expectedRevision:revision,
-      recurringGeneration,effectivePublicationId:publicationId}) : null;
-    return { snapshot, source, fullNineSource, correctionSource, correctionWitness,
-      requestedFullNineSourceId: fullNineSourceId || null,
-      recurringGeneration, patternAuthority };
-  }
-
-  function recurringPreparationInput(basis, date, revision) {
-    return { publishedSource: basis.source, managerSnapshot: basis.snapshot,
-      fullNineSource: basis.fullNineSource, correctionSource:basis.correctionSource,
-      correctionWitness:basis.correctionWitness,effectiveDate: date, expectedRevision: revision };
-  }
-
-  function validateRecurringCandidate(candidate, basis, revision, assertRecurringManagerDecision) {
-    if (candidate?.status !== "CANDIDATE_ONLY" || candidate?.compilerStatus !== "FEASIBLE"
-      || candidate?.publicationAuthority !== "ACCEPTABLE" || candidate?.verifierOk !== true
-      || candidate?.reviewWorkCount !== 0 || candidate?.sourceId !== basis.source.source_id
-      || candidate?.publicationId !== basis.patternAuthority.publicationId || candidate?.authorityRevision !== revision) {
-      throw fail("static_weekly_recurring_preview_rejected", "The isolated recurring preview was not bound to the exact source and revision.");
-    }
-    const digest64 = value => /^[a-f0-9]{64}$/.test(text(value));
-    if (candidate.publishedSourceDigest !== postgresJsonbContentDigest(basis.source.compiler_input)
-      || candidate.managerSnapshotDigest !== postgresJsonbContentDigest(basis.snapshot)
-      || candidate.fullNineSourceDigest !== (basis.fullNineSource ? postgresJsonbContentDigest(basis.fullNineSource.compiler_input) : null)
-      || (basis.correctionSource
-        ?candidate.correctionSourceDigest !== postgresJsonbContentDigest(basis.correctionSource.compiler_input)
-        :candidate.correctionSourceDigest!=null)
-      || (basis.correctionWitness
-        ?candidate.correctionWitnessDigest!==basis.correctionWitness.digest
-        :candidate.correctionWitnessDigest!=null)
-      || ![candidate.candidateSourceDigest, candidate.readbackPatternDigest, candidate.modelBasisDigest,
-        candidate.assignmentWitnessDigest, candidate.finalWitnessDigest, candidate.weeklyAssignmentsDigest,
-        candidate.metricsDigest, candidate.lunchFactsDigest, candidate.openWorkDigest, candidate.shiftEndDerivationDigest].every(digest64)
-      || !Number.isSafeInteger(candidate.lunchLoanCount) || candidate.lunchLoanCount < 0
-      || !Number.isSafeInteger(candidate.openWorkCount) || candidate.openWorkCount < 0) {
-      throw fail("static_weekly_recurring_preview_rejected",
-        "The isolated recurring preview was not bound to the exact authority inputs and verified decision.");
-    }
-    try {
-      assertRecurringManagerDecision(candidate);
-      assertRecurringRepairCandidate(candidate, basis.patternAuthority);
-      if (candidate.weekOptimizationScope === "HISTORICAL_FULL_NINE_STATIC_TEMPLATE_ONLY"
-        && (basis.requestedFullNineSourceId !== APPROVED_FULL_NINE_SOURCE_ID
-          || basis.fullNineSource?.source_id !== APPROVED_FULL_NINE_SOURCE_ID)) {
-        throw new Error("Exact approved registered full-nine source required.");
-      }
-      if (candidate.weekOptimizationScope === "HISTORICAL_FULL_NINE_STATIC_TEMPLATE_ONLY"
-        && (candidate.staticTemplateCommitment?.approvedBasePacketDigest !== APPROVED_FULL_NINE_IDENTITY.basePacketSha256
-          || candidate.staticTemplateCommitment?.approvedFullConfigDigest !== APPROVED_FULL_NINE_IDENTITY.fullConfigSha256)) {
-        throw new Error("Exact approved historical template identities required.");
-      }
-      assertRecurringWeekCommitment(candidate, basis, revision);
-    } catch (error) {
-      if(error?.code===OPENING_COVERAGE_ERROR&&sanitizeOpeningCoverageDiagnostic(error.openingCoverageDiagnostic))throw error;
-      throw fail("static_weekly_recurring_preview_rejected",
-        `The complete manager decision does not match its verified compiler result: ${error.message}`);
-    }
-  }
-
-  function recurringPreviewDigest(actor, basis, candidate) {
-    return createHash("sha256").update(canonicalJson({
-      managerId: actor.managerId, recurringGeneration: basis.recurringGeneration,
-      requestedFullNineSourceId: basis.requestedFullNineSourceId,
-      ...(basis.correctionWitness?{correctionWitnessDigest:basis.correctionWitness.digest}:{}),
-      splashSeasonWitness: requireSeasonWitness(basis.splashSeasonWitness), candidate,
-    })).digest("hex");
   }
 
   async function compileOrFail(input, options = {}) {
@@ -2307,70 +2155,6 @@ export function createStaticWeeklyControlPlane({
     async confirmApprovedStaticPattern(input) { return approvedStaticOperation(input,true); },
     async previewApprovedInitialBaseline(input) { return approvedInitialOperation(input,false); },
     async publishApprovedInitialBaseline(input) { return approvedInitialOperation(input,true); },
-    ...(typeof recurringCandidatePreparer==='function'?{
-    async previewRecurringStaffing({ manager, effectiveStart, expectedRevision, fullNineSourceId = null,
-      signal = null, deadlineAt = null }) {
-      const enteredAt = performance.now();
-      const expiresAt = deadlineAt == null ? enteredAt + STATIC_WEEKLY_MANAGER_OPERATION_DEADLINE_MS
-        : Math.min(Number(deadlineAt), enteredAt + STATIC_WEEKLY_MANAGER_OPERATION_DEADLINE_MS);
-      if (!Number.isFinite(expiresAt)) throw fail("static_weekly_recurring_operation_deadline_invalid");
-      const controller = new AbortController();
-      const relayAbort = () => controller.abort(signal?.reason);
-      signal?.addEventListener?.("abort", relayAbort, { once: true });
-      if (signal?.aborted) relayAbort();
-      const timeout = setTimeout(() => controller.abort(fail("static_weekly_recurring_operation_deadline_exceeded",
-        "The recurring operation exceeded its one-minute deadline; preview the current plan again.")),
-      Math.max(1, expiresAt - performance.now() - STATIC_WEEKLY_MANAGER_CLEANUP_RESERVE_MS));
-      timeout.unref?.();
-      try {
-      operationRemaining(expiresAt, controller.signal);
-      const actor = requireManager(manager);
-      const date = requireMonday(effectiveStart, "recurring effective start");
-      const revision = requireRevision(expectedRevision);
-      const sourceId = approvedRecurringFullSource(fullNineSourceId);
-      const basis = await transaction(client => recurringBasisFor(client, { actor, date, revision, fullNineSourceId: sourceId }),
-        { signal: controller.signal, deadlineAt: expiresAt });
-      // Public preview does not hold an idle transaction during its solve.
-      const candidate = await recurringCandidatePreparer(recurringPreparationInput(basis, date, revision), {
-        signal: controller.signal, deadlineMilliseconds: operationRemaining(expiresAt, controller.signal),
-      });
-      operationRemaining(expiresAt, controller.signal);
-      const {assertRecurringManagerDecision}=await import("./static-weekly-recurring-preview.js");
-      validateRecurringCandidate(candidate, basis, revision, assertRecurringManagerDecision);
-      // Recheck after it completes; a later confirmation must do the same
-      // under a serial authority lock and compare this exact digest.
-      const current = await transaction(async (client) => {
-        await lockStaticWeeklyAuthority(client);
-        const snapshot=await snapshotFor(client,date),recurringGeneration=await recurringGenerationFor(client);
-        const correctionSource=basis.correctionWitness?await registeredSourceFor(client,basis.correctionWitness.sourceId,date):null;
-        const correctionWitness=correctionSource?recurringCorrectionWitness({binding:correctionBinding,snapshot,
-          patternSource:basis.source,correctionSource,effectiveWeek:date,expectedRevision:revision,
-          recurringGeneration,effectivePublicationId:basis.patternAuthority.publicationId}):null;
-        return { snapshot,recurringGeneration,correctionWitness,
-          splashSeasonWitness: await call(client, "static_weekly_sch022_preview_witness", [date,
-            JSON.stringify(seasonWorkFromAssignments(candidate.decision.assignments)),actor.managerId]) };
-      }, { signal: controller.signal, deadlineAt: expiresAt });
-      if (requireRevision(current.snapshot?.authority_revision) !== revision
-        || text(current.snapshot?.current_publication?.publication_id) !== candidate.publicationId
-        || current.recurringGeneration !== basis.recurringGeneration) {
-        throw fail("static_weekly_recurring_preview_revision_changed", "The manager roster changed during preview.");
-      }
-      if(basis.correctionWitness)requireMatchingRecurringCorrectionWitness(basis.correctionWitness,current.correctionWitness);
-      basis.splashSeasonWitness = requireSeasonWitness(current.splashSeasonWitness);
-      // Hash every byte of the manager-visible candidate result, not only its
-      // final area map. This binds source/roster inputs, compiler authority and
-      // replay, metrics and the exact preview changes to the named manager.
-      const previewDigest = recurringPreviewDigest(actor, basis, candidate);
-      operationRemaining(expiresAt, controller.signal);
-      return { ...candidate, recurringGeneration: basis.recurringGeneration,
-        previewDigest, source: "AUTHENTICATED_MANAGER_READBACK",
-        admitted: false, published: false, affectedPhonesUpdated: false };
-      } finally {
-        clearTimeout(timeout);
-        signal?.removeEventListener?.("abort", relayAbort);
-      }
-    },
-    }:{}),
     async getApprovedInitialConfirmationStatus(input) { return approvedConfirmationStatus('initial',input); },
     async getApprovedStaticConfirmationStatus(input) { return approvedConfirmationStatus('recurring',input); },
     async getRecurringConfirmationStatus({ manager, confirmationKey }) {

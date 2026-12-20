@@ -3,6 +3,21 @@ import {readFileSync} from 'node:fs';
 import {createStaticWeeklyControlPlane} from '../src/static-weekly-control-plane.js';
 import {createDatedTransitionManagerRouter} from '../src/static-weekly-dated-transition-manager-router.js';
 const read=name=>readFileSync(new URL('../src/'+name+'.js',import.meta.url),'utf8');
+// A stale bootstrap option must never restore an alternate schedule.
+const stale=createStaticWeeklyControlPlane({
+ database:{connect(){assert.fail('Unexpected schedule lookup');}},
+ recurringCandidatePreparer(){assert.fail('Unexpected alternate candidate');},
+});
+try{
+ for(const key of ['previewRecurringStaffing','confirmRecurringStaffing']){
+  assert.equal(key in stale,false,'Retired action restored by an obsolete option: '+key);
+ }
+ for(const key of ['getRecurringConfirmationStatus','getCurrentRecurringDelivery']){
+  assert.equal(typeof stale[key],'function');
+ }
+ const service=read('static-weekly-control-plane');
+ assert.doesNotMatch(service,/recurringCandidatePreparer|recurringCorrectionSourceBinding|fullNineSourceId|APPROVED_FULL_NINE|static_weekly_v20_read_recurring_preview_basis|static-weekly-recurring-preview/);
+}finally{await stale.close();}
 const cp=createStaticWeeklyControlPlane({database:{connect(){throw Error('No SQL should be required');}}});
 try{
  const noop=()=>{};

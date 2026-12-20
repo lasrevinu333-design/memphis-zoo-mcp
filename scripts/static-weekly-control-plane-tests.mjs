@@ -13,10 +13,7 @@ import { createStaticWeeklyProjectionWithLunchRpcInput } from '../src/static-wee
 import { createVacancyManagerPreview } from '../src/static-weekly-vacancy-preview.js';
 import { createStaticWeeklyDraftRpcInput } from "../src/static-weekly-schedule-database-adapter.js";
 import { compileStaticWeeklySchedule, postgresJsonbContentDigest } from "../src/static-weekly-schedule-compiler.js";
-import {createOpeningCoverageReport} from '../src/static-weekly-opening-coverage-report.js';
-import {loadOpeningCoverageFixture} from './static-weekly-opening-coverage-report-tests.mjs';
-import {installStaticWeeklySha256HexAccelerator,contentDigest} from '../src/static-weekly-schedule-model.js';
-import {RECURRING_WEEK_COMMITMENT_SCHEMA,RECURRING_PHASE_SCOPE,RECURRING_MORNING_SCOPE} from '../src/static-weekly-recurring-week-commitment.js';
+import {installStaticWeeklySha256HexAccelerator} from '../src/static-weekly-schedule-model.js';
 import {COMPONENT_WEIGHT_LEDGER_DIGEST} from '../src/schedule-component-weight-authority.js';
 installStaticWeeklySha256HexAccelerator(x=>createHash('sha256').update(x).digest('hex'));
 
@@ -219,7 +216,6 @@ export async function runReviewedVacancyPreparationControlPlaneTests({first,seco
 }
 
 if (!new URL(import.meta.url).searchParams.has('reviewedVacancyMember')) {
-const openingActual=loadOpeningCoverageFixture().baseline;
 
 const root = resolve(new URL("..", import.meta.url).pathname);
 const controlPlaneSource = readFileSync(resolve(root, "src/static-weekly-control-plane.js"), "utf8");
@@ -282,7 +278,7 @@ const acceptedProjection = await compileStaticWeeklySchedule(compilerInput());
 assert.equal(acceptedProjection.status, "FEASIBLE", "the control-plane transaction test needs one independently accepted projection");
 assert.equal(acceptedProjection.verifier.ok, true);
 
-function createAuthorityDatabase({ revision: initialRevision = 0, failReconciliation = false, failMutationAt = null, failHeartbeatAt = null, heartbeatDelayMs = 0, failLunch = false, lunchReadOverride = null, completedVacancy = null, priorVacancy = null, priorRoster = null, completedRoster = null, published = true, generationValues = [0], previewSourceTransform = value => value } = {}) {
+function createAuthorityDatabase({ revision: initialRevision = 0, failReconciliation = false, failMutationAt = null, failHeartbeatAt = null, heartbeatDelayMs = 0, failLunch = false, lunchReadOverride = null, completedVacancy = null, priorVacancy = null, priorRoster = null, completedRoster = null, published = true } = {}) {
   const queries = [];
   const materializations = new Map();
   const projectionSnapshots = new Map();
@@ -294,7 +290,6 @@ function createAuthorityDatabase({ revision: initialRevision = 0, failReconcilia
   let commits = 0;
   let mutationAttempts = 0;
   let heartbeatAttempts = 0;
-  let generationReads = 0;
   const source = {
     source_id: authoritySourceId,
     compiler_input: {
@@ -345,10 +340,14 @@ function createAuthorityDatabase({ revision: initialRevision = 0, failReconcilia
         if (!materialized || children.some((item) => item == null)) throw Object.assign(new Error("idempotency key is bound to a different complete day-change batch"), { code: "23505" });
         return { rows: [{ result: { replayed: true, response: { ...materialized, operation: "apply_day_changes", data: { ...materialized.data, current_projection: projectionSnapshots.get(projectionKey(parent)), mutations: children.map((item) => item.data) } } } }] };
       }
+      if (statement.includes("static_weekly_v13_read_recurring_confirmation")) {
+        return {rows:[{result:{confirmationKey:values[1],manager:values[0],status:"ACCEPTED",revision:3}}]};
+      }
+      if (statement.includes("static_weekly_v25_read_current_recurring_delivery")) {
+        return {rows:[{result:{date:values[0],manager:values[1],revision}}]};
+      }
       if (statement.includes("static_weekly_v3_read_authority_source")) return { rows: [{ result: source }] };
-      if (statement.includes("static_weekly_v15_read_recurring_generation")) return { rows: [{ result: generationValues[Math.min(generationReads++, generationValues.length - 1)] }] };
       if (statement.includes("static_weekly_sch022_preview_witness")) return { rows: [{ result: "9".repeat(64) }] };
-      if (statement.includes("static_weekly_v20_read_recurring_preview_basis")) return { rows: [{ result: previewSourceTransform({...source,authority_revision:revision}) }] };
       if (statement.includes("static_weekly_v3_read_publication_source")) return { rows: [{ result: source }] };
       if (statement.includes("static_weekly_v3_read_manager_snapshot")) return { rows: [{ result: { schema: "memphis-zoo.static-weekly-manager-snapshot.v1", week_start: values[0], authority_revision: revision, current_publication: published ? { publication_id: publicationId, version_id: versionId } : null, projection_status: projection ? "current" : "missing", latest_projection: projection } }] };
       if (statement.includes("static_weekly_v3_publish_draft")) { revision = values[2] + 1; return { rows: [{ result: { revision, data: { publication_id: publicationId, version_id: versionId, effective_start: "2026-10-05" } } }] }; }
@@ -867,247 +866,38 @@ assert.equal(nonMondayProjectionAuthority.commits(), 0);
 assert.equal(nonMondayProjectionAuthority.mutationAttempts(), 0);
 assert.equal(nonMondayProjectionAuthority.queries.some(entry => entry.statement.includes("static_weekly_v3_materialize_projection")), false);
 
-const previewAuthority = createAuthorityDatabase({ revision: 7 });
-let previewBasis = null;
-const { RECURRING_DECISION_SCHEMA, RECURRING_IMPLEMENTATION_DIGEST } = await import('../src/static-weekly-recurring-preview.js');
-// The injected candidate is a transaction-boundary mock, not a solver proof.
-// Mirror only the sibling shape that CP must bind; the separate owning test
-// exercises construction from fresh seven-day terminal evidence.
-const syntheticSiblingFor=candidate=>{
- const body={schema:RECURRING_WEEK_COMMITMENT_SCHEMA,status:'PROVEN_CANDIDATE_ONLY',
-  scope:'EXACT_SELECTED_POST0945_NORMAL_WEEK_MORNING_FROM_BOUND_INPUT_FIXED',
-  sourceId:candidate.sourceId,publicationId:candidate.publicationId,
-  authorityRevision:candidate.authorityRevision,effectiveWeek:candidate.effectiveDate,
-  publishedSourceDigest:candidate.publishedSourceDigest,
-  managerSnapshotDigest:candidate.managerSnapshotDigest,
-  readbackPatternDigest:candidate.readbackPatternDigest,
-  fullNineSourceDigest:candidate.fullNineSourceDigest,
-  sourceDigest:'1'.repeat(64),sourceBasisDigest:candidate.phaseSourceBasisDigest,
-  sourceSqlDigest:'2'.repeat(64),configDigest:'3'.repeat(64),
-  finalPatternDigest:candidate.patternFingerprint,
-  fullOwnersDigest:'4'.repeat(64),componentLedgerDigest:COMPONENT_WEIGHT_LEDGER_DIGEST,
-  implementationDigest:RECURRING_IMPLEMENTATION_DIGEST,
-  finalSourceDigest:'5'.repeat(64),finalSourceSqlDigest:candidate.candidateSourceDigest,
-  days:Array.from({length:7},(_,dayOfWeek)=>({dayOfWeek,
-   descriptorDigest:'6'.repeat(64),originalLowerBoundDescriptorDigest:'7'.repeat(64),
-   originalSolverSourceDigest:'9'.repeat(64),freshCanonicalSourceBasisDigest:'a'.repeat(64),
-   unchangedRelaxationDayFactsDigest:'b'.repeat(64),unchangedRelaxationDescriptorDigest:'c'.repeat(64),
-   minimumDoubledSpread:1,preferenceCost:4,stableIdentity:[0],selectedOwnership:[{workId:'synthetic',slotId:'synthetic'}],
-   terminalOptima:['raw_spread','inherited_preference','inherited_identity_0'].map((name,index)=>({name,
-    modelDigest:'d'.repeat(64),lpDigest:'e'.repeat(64),objectiveValue:index===0?1:index===1?4:0})),
-   finalCanonicalWitnessDigest:'8'.repeat(64)})),
-  canonicalHard:{modelBasisDigest:'d'.repeat(64),hardConstraintDigest:'e'.repeat(64),
-   hardConstraintCount:1,witnessDigest:'8'.repeat(64)},
-  completeCompiler:{compilerVersion:candidate.compilerVersion,canonicalInputDigest:'f'.repeat(64),modelBasisDigest:candidate.modelBasisDigest,
-   finalWitnessDigest:candidate.finalWitnessDigest,assignmentDigest:candidate.assignmentWitnessDigest,
-   weeklyAssignmentsDigest:candidate.weeklyAssignmentsDigest},
-  normalMorningOptimumClaim:false,datedPriorityChange:false,physicalMinuteFeasibilityClaim:false,
-  admitted:false,published:false};
- return {...body,digest:contentDigest(body)};
-};
-const syntheticMorningSiblingFor=candidate=>{
- const late=candidate.weekCommitment;
- const facts={sourceBasisDigest:'a'.repeat(64),originalSourceDigest:candidate.publishedSourceDigest,
-  candidateSourceDigest:late.sourceDigest,targetEffectiveDate:candidate.effectiveDate,
-  targetCalendarReceiptDigest:'b'.repeat(64),
-  days:Array.from({length:7},(_,dayOfWeek)=>({dayOfWeek,contractDigest:'c'.repeat(64),metrics:{coverage:[0]},
-   selection:[{workId:`synthetic-morning-${dayOfWeek}`,slotId:'synthetic'}],
-   terminalOptima:Array.from({length:6},(_,index)=>({name:`synthetic-${index}`,
-    modelDigest:'d'.repeat(64),lpDigest:'e'.repeat(64),primitiveObjective:0,originalObjective:0}))}))};
- const body={schema:'custodial.recurring-morning-combined-commitment.v1',scope:RECURRING_MORNING_SCOPE,
-  status:'PROVEN_CANDIDATE_ONLY',sourceId:candidate.sourceId,publicationId:candidate.publicationId,
-  authorityRevision:candidate.authorityRevision,effectiveWeek:candidate.effectiveDate,
-  publishedSourceDigest:candidate.publishedSourceDigest,managerSnapshotDigest:candidate.managerSnapshotDigest,
-  readbackPatternDigest:candidate.readbackPatternDigest,originalMorningSourceDigest:facts.originalSourceDigest,
-  morningSourceBasisDigest:facts.sourceBasisDigest,originalMorningSourceSqlDigest:candidate.publishedSourceDigest,
-  targetCalendarReceiptDigest:facts.targetCalendarReceiptDigest,targetEffectiveDate:candidate.effectiveDate,
-  originalCalendarHeaderDigest:'f'.repeat(64),targetCalendarHeaderDigest:'f'.repeat(64),originalDatedOverlayCount:0,
-  datedOverlaysRetainedInOriginalOnly:true,recurringRowsAnchorsAvailabilityAndHistoryPreserved:true,
-  morningFacts:facts,morningFactsDigest:contentDigest(facts),morningCandidateSourceDigest:late.sourceDigest,
-  phaseSourceBasisDigest:late.sourceBasisDigest,lateCommitmentDigest:late.digest,
-  finalSourceDigest:late.finalSourceDigest,finalSourceSqlDigest:candidate.candidateSourceDigest,
-  finalCanonicalWitnessDigest:late.canonicalHard.witnessDigest,sharedMorningAdmissionBudgetMs:30000,
-  originalAnchorsPreserved:true,originalLateReferencePreserved:true,sourceRequiredPlannedMorningOptimum:true,
-  openingReadinessProven:false,physicalMinuteFeasibilityClaim:false,acceptedStaticChanged:false,
-  datedPriorityChange:false,admitted:false,published:false};
- return {...body,digest:contentDigest(body)};
-};
-const recurringMockCandidate = (basis) => {
-  const decision = { schema: RECURRING_DECISION_SCHEMA, implementationDigest: RECURRING_IMPLEMENTATION_DIGEST,
-    effectiveDate: basis.effectiveDate, compilerVersion: 'synthetic-recurring-compiler',
-    candidateSourceDigest: postgresJsonbContentDigest(openingActual.source),
-    recurringAvailabilityDigest: postgresJsonbContentDigest(openingActual.source.version.slotAvailability),
-    geographyDigest: postgresJsonbContentDigest(openingActual.source.proximity),
-    assignments: structuredClone(openingActual.result.assignments),
-    gaps: { open: structuredClone(openingActual.result.assignments.filter(r=>openingActual.result.open.includes(r.planWorkId))), review: [] },
-    fixedLunch: { loans: structuredClone(openingActual.result.lunch.loans), responsibilities: structuredClone(openingActual.result.lunch.responsibilities),
-      notificationIntents: structuredClone(openingActual.result.lunch.notification_intents) },
-    shiftEnd: null, metrics: structuredClone(openingActual.result.metrics), changes: [] };
-  const candidate={ status: "CANDIDATE_ONLY", compilerStatus: "FEASIBLE",
-  weekOptimizationScope:RECURRING_PHASE_SCOPE,staffedPositions:7,sourcePatternKind:'UNSPLIT',
-  publicationAuthority: "ACCEPTABLE", verifierOk: true, reviewWorkCount: 0,
-  sourceId: basis.publishedSource.source_id, publicationId: basis.publishedSource.publication_id,
-  authorityRevision: basis.expectedRevision,
-  publishedSourceDigest: postgresJsonbContentDigest(basis.publishedSource.compiler_input),
-  managerSnapshotDigest: postgresJsonbContentDigest(basis.managerSnapshot),
-  fullNineSourceDigest: basis.fullNineSource
-    ? postgresJsonbContentDigest(basis.fullNineSource.compiler_input) : null,
-  candidateSourceDigest: decision.candidateSourceDigest, readbackPatternDigest: "c".repeat(64),
-  phaseSourceBasisDigest: "4".repeat(64),
-  modelBasisDigest: "d".repeat(64), assignmentWitnessDigest: "e".repeat(64),
-  finalWitnessDigest: "f".repeat(64), weeklyAssignmentsDigest: postgresJsonbContentDigest(decision.assignments),
-  metricsDigest: postgresJsonbContentDigest(decision.metrics), lunchFactsDigest: postgresJsonbContentDigest(decision.fixedLunch),
-  openWorkDigest: postgresJsonbContentDigest(decision.gaps.open), shiftEndDerivationDigest: postgresJsonbContentDigest(decision.shiftEnd),
-  effectiveDate: basis.effectiveDate, compilerVersion: decision.compilerVersion,
-  decision, decisionDigest: postgresJsonbContentDigest(decision),
-  lunchLoanCount: decision.fixedLunch.loans.length, openWorkCount: decision.gaps.open.length, patternFingerprint: "b".repeat(64),
-  changes: [], registrationRequired: true, managerConfirmationRequired: true };
-  candidate.weekCommitment=syntheticSiblingFor(candidate);
-  candidate.morningOptimizationScope=RECURRING_MORNING_SCOPE;
-  candidate.morningSourceBasisDigest='a'.repeat(64);
-  candidate.morningCommitment=syntheticMorningSiblingFor(candidate);
-  candidate.openingCoverageReport=createOpeningCoverageReport({source:openingActual.source,assignments:decision.assignments,
-    lunch:openingActual.result.lunch,context:{publicationId:candidate.publicationId,authorityRevision:candidate.authorityRevision},
-    decisionDigest:candidate.decisionDigest});return candidate;
-};
-const previewControlPlane = controlPlaneFor(previewAuthority, async () => acceptedProjection, {
-  recurringCandidatePreparer: async (basis) => {
-    previewBasis = basis;
-    return recurringMockCandidate(basis);
-  },
-});
-const recurringPreview = await previewControlPlane.previewRecurringStaffing({ manager,
-  effectiveStart: "2026-10-05", expectedRevision: 7 });
-assert.equal(recurringPreview.status, "CANDIDATE_ONLY");
-assert.equal(recurringPreview.source, "AUTHENTICATED_MANAGER_READBACK");
-assert.equal(recurringPreview.published, false);
-assert.equal(recurringPreview.recurringGeneration, 0);
-assert.equal(recurringPreview.morningOptimizationScope,RECURRING_MORNING_SCOPE,
-  'synthetic preview includes the current mandatory morning-chain scope');
-assert.equal(recurringPreview.morningCommitment.lateCommitmentDigest,recurringPreview.weekCommitment.digest,
-  'the synthetic morning-chain sibling binds the complete late sibling');
-assert.match(recurringPreview.previewDigest, /^[a-f0-9]{64}$/);
-assert.equal(previewBasis.publishedSource.publication_id, publicationId);
-assert.equal(previewBasis.managerSnapshot.authority_revision, 7);
-assert.equal(previewAuthority.queries.filter((entry) => entry.statement.includes("static_weekly_v3_read_manager_snapshot")).length, 2,
-  "preview rechecks the authority revision after the isolated solve");
-assert.equal(previewAuthority.commits(), 2, "preview performs only two completed read transactions");
-assert.equal(previewAuthority.mutationAttempts(), 0);
-for(const mutate of [candidate=>delete candidate.weekCommitment,
- candidate=>delete candidate.morningCommitment,
- candidate=>{candidate.morningCommitment.finalSourceSqlDigest='0'.repeat(64);
-  const {digest,...body}=candidate.morningCommitment;candidate.morningCommitment.digest=contentDigest(body);},
- candidate=>{candidate.weekCommitment.days[0].descriptorDigest='0'.repeat(64);},
- candidate=>{candidate.weekCommitment.sourceId='70000000-0000-4000-8000-000000000999';
-  const {digest,...body}=candidate.weekCommitment;candidate.weekCommitment.digest=contentDigest(body);}]){
- const denied=controlPlaneFor(createAuthorityDatabase({revision:7}),async()=>acceptedProjection,
-  {recurringCandidatePreparer:async basis=>{const candidate=recurringMockCandidate(basis);mutate(candidate);return candidate;}});
- await assert.rejects(()=>denied.previewRecurringStaffing({manager,effectiveStart:'2026-10-05',expectedRevision:7}),
-  /complete manager decision/,'missing or forged semantic sibling cannot preview');
- await denied.close();
+// A historical receipt and current delivery are independent reads. No
+// retained preview option, stale generation or changed manager can turn
+// either read into a new candidate, appointment, or schedule publication.
+for (const prior of [undefined, null, false, '', -1, 1.5, '9007199254740992', 0, 7]) {
+  const history = createAuthorityDatabase({ revision: 7 });
+  const noCompile = async () => assert.fail('A historical read attempted to compile a schedule');
+  const plane = controlPlaneFor(history, noCompile, {
+    recurringCandidatePreparer: noCompile,
+    recurringCorrectionSourceBinding: { generation: prior },
+  });
+  try {
+    for (const action of ['previewRecurringStaffing', 'confirmRecurringStaffing']) {
+      assert.equal(action in plane, false, 'An obsolete selection option reactivated ' + action);
+    }
+    const confirmationKey = '80000000-0000-4000-8000-000000000882';
+    const serviceDate = '2026-12-20';
+    await assert.rejects(plane.getRecurringConfirmationStatus({ manager, confirmationKey: 'invalid' }));
+    await assert.rejects(plane.getRecurringConfirmationStatus({ manager: {}, confirmationKey }));
+    await assert.rejects(plane.getCurrentRecurringDelivery({ manager: {}, serviceDate }));
+    assert.equal(history.queries.length, 0);
+    assert.deepEqual(await plane.getRecurringConfirmationStatus({ manager, confirmationKey }),
+      { confirmationKey, manager: manager.manager_id, status: 'ACCEPTED', revision: 3 });
+    assert.deepEqual(await plane.getCurrentRecurringDelivery({ manager, serviceDate }),
+      { date: serviceDate, manager: manager.manager_id, revision: 7 });
+    assert.equal(history.commits(), 2);
+    assert.equal(history.mutationAttempts(), 0);
+    assert.equal(history.queries.some(({statement}) => /preview_basis|read_authority_source|read_recurring_generation|materialize_projection/.test(statement)), false);
+  } finally {
+    await plane.close();
+  }
 }
-const repairPatternId='70000000-0000-4000-8000-000000000882';
-const repairContext={schema:'static-weekly.recurring-repair-basis.v1',state:'REPLACING_INVALID_FUTURE',
- effectivePublicationId:publicationId,patternPublicationId:repairPatternId,patternSourceId:authoritySourceId,
- patternSourceDigest:'d'.repeat(64),effectiveStart:'2026-10-05',authorityRevision:7,
- invalidations:[{invalidationId:'80000000-0000-4000-8000-000000000882',authorityRevision:7,
- effectiveStart:'2026-10-05',effectiveEnd:null,reasonCode:'ROSTER_DEPENDENCY_CHANGED'}],
- managerConfirmationRequired:true,published:false};
-const repairTransform=value=>({...value,publication_id:repairPatternId,repair_context:repairContext,
- repair_context_digest:postgresJsonbContentDigest(repairContext)});
-const repairCandidate=basis=>{const c={...recurringMockCandidate(basis),publicationId,patternPublicationId:repairPatternId,
- repairContext:structuredClone(basis.publishedSource.repair_context),repairContextDigest:basis.publishedSource.repair_context_digest};
- c.weekCommitment=syntheticSiblingFor(c);
- c.morningCommitment=syntheticMorningSiblingFor(c);
- c.openingCoverageReport=createOpeningCoverageReport({source:openingActual.source,assignments:c.decision.assignments,
-  lunch:openingActual.result.lunch,context:{publicationId,authorityRevision:c.authorityRevision},decisionDigest:c.decisionDigest});return c;};
-const repairDatabase=createAuthorityDatabase({revision:7,previewSourceTransform:repairTransform});
-const repairPlane=controlPlaneFor(repairDatabase,async()=>acceptedProjection,{recurringCandidatePreparer:async basis=>repairCandidate(basis)});
-const repairedPreview=await repairPlane.previewRecurringStaffing({manager,effectiveStart:'2026-10-05',expectedRevision:7});
-assert.equal(repairedPreview.publicationId,publicationId,'repair CAS binds invalidated effective winner');
-assert.equal(repairedPreview.patternPublicationId,repairPatternId,'repair keeps old pattern provenance distinct');
-assert.deepEqual(repairedPreview.repairContext,repairContext);
-assert.equal(repairedPreview.published,false);assert.equal(repairedPreview.affectedPhonesUpdated,false);
-assert.equal(repairDatabase.mutationAttempts(),0);
-assert.ok(!repairDatabase.queries.some(row=>row.statement.includes('static_weekly_v3_read_publication_source')),
- 'repair uses explicit authenticated basis, never an ordinary fallback to old publication');
-await repairPlane.close();
-for(const mutate of [candidate=>delete candidate.repairContext,
- candidate=>{candidate.repairContext.patternSourceDigest='e'.repeat(64);candidate.repairContextDigest=postgresJsonbContentDigest(candidate.repairContext);},
- candidate=>candidate.publicationId=repairPatternId]){
- const hostile=controlPlaneFor(createAuthorityDatabase({revision:7,previewSourceTransform:repairTransform}),
-  async()=>acceptedProjection,{recurringCandidatePreparer:async basis=>{const c=repairCandidate(basis);mutate(c);return c;}});
- await assert.rejects(()=>hostile.previewRecurringStaffing({manager,effectiveStart:'2026-10-05',expectedRevision:7}),
-  /complete manager decision|exact source and revision/);
- await hostile.close();
-}
-const forgedPreviewAuthority = createAuthorityDatabase({ revision: 7 });
-const forgedPreviewControlPlane = controlPlaneFor(forgedPreviewAuthority,
-  async () => acceptedProjection, { recurringCandidatePreparer: async (basis) => ({
-    ...recurringMockCandidate(basis), publishedSourceDigest: "0".repeat(64),
-  }) });
-await assert.rejects(() => forgedPreviewControlPlane.previewRecurringStaffing({ manager,
-  effectiveStart: "2026-10-05", expectedRevision: 7 }),
-  /exact authority inputs and verified decision/,
-  "matching source IDs cannot substitute for the exact immutable source bytes");
-const missingLunchControlPlane = controlPlaneFor(createAuthorityDatabase({ revision: 7 }),
-  async () => acceptedProjection, { recurringCandidatePreparer: async (basis) => ({
-    ...recurringMockCandidate(basis), lunchFactsDigest: null,
-  }) });
-await assert.rejects(() => missingLunchControlPlane.previewRecurringStaffing({ manager,
-  effectiveStart: "2026-10-05", expectedRevision: 7 }),
-  /exact authority inputs and verified decision/,
-  "a preview without verified lunch coverage cannot reach manager confirmation");
-const missingDecisionControlPlane = controlPlaneFor(createAuthorityDatabase({ revision: 7 }),
-  async () => acceptedProjection, { recurringCandidatePreparer: async (basis) => ({
-    ...recurringMockCandidate(basis), decision: null,
-  }) });
-await assert.rejects(() => missingDecisionControlPlane.previewRecurringStaffing({ manager,
-  effectiveStart: "2026-10-05", expectedRevision: 7 }), /complete manager decision/,
-  "opaque hashes without the complete display payload are not a confirmable preview");
-const alteredDecisionControlPlane = controlPlaneFor(createAuthorityDatabase({ revision: 7 }),
-  async () => acceptedProjection, { recurringCandidatePreparer: async (basis) => {
-    const candidate = recurringMockCandidate(basis);
-    candidate.decision.fixedLunch.loans[0].id = 'different-lunch';
-    candidate.decisionDigest = postgresJsonbContentDigest(candidate.decision);
-    return candidate;
-  } });
-await assert.rejects(() => alteredDecisionControlPlane.previewRecurringStaffing({ manager,
-  effectiveStart: "2026-10-05", expectedRevision: 7 }), /complete manager decision/,
-  "a recomputed display digest cannot substitute a different verified lunch result");
-await assert.rejects(() => previewControlPlane.previewRecurringStaffing({ manager,
-  effectiveStart: "2026-10-05", expectedRevision: 6 }), /roster changed before preview/);
-await assert.rejects(() => previewControlPlane.previewRecurringStaffing({ manager,
-  effectiveStart: "2026-10-05", expectedRevision: 7,
-  fullNineSourceId: "33333333-3333-4333-8333-333333333333" }),
-  /exact approved registered source/, "a browser cannot select an unrelated nine-position source");
-const previewRaceAuthority = createAuthorityDatabase({ revision: 9 });
-let previewRaceControlPlane;
-previewRaceControlPlane = controlPlaneFor(previewRaceAuthority, async () => acceptedProjection, {
-  recurringCandidatePreparer: async (basis) => {
-    await previewRaceControlPlane.createVacantRosterSlot({ manager,
-      slotId: "20000000-0000-4000-8000-000000000098", slotLabel: "Synthetic concurrent vacancy",
-      expectedRevision: 9, idempotencyKey: "concurrent-preview-vacancy" });
-    return recurringMockCandidate(basis);
-  },
-});
-await assert.rejects(() => previewRaceControlPlane.previewRecurringStaffing({ manager,
-  effectiveStart: "2026-10-05", expectedRevision: 9 }), /roster changed during preview/,
-"a concurrent accepted roster change invalidates the completed isolated preview");
-
-const generationRaceControlPlane = controlPlaneFor(createAuthorityDatabase({ revision: 7, generationValues: [4, 5] }),
-  async () => acceptedProjection, { recurringCandidatePreparer: async (basis) => recurringMockCandidate(basis) });
-await assert.rejects(() => generationRaceControlPlane.previewRecurringStaffing({ manager,
-  effectiveStart: "2026-10-05", expectedRevision: 7 }), /roster changed during preview/,
-  "semantic employee change invalidates preview even without a global revision change");
-for (const value of [null, undefined, false, '', -1, 1.5, '9007199254740992']) {
-  const unavailable = controlPlaneFor(createAuthorityDatabase({ revision: 7, generationValues: [value] }),
-    async () => acceptedProjection, { recurringCandidatePreparer: async () => assert.fail('missing generation must fail before compilation') });
-  await assert.rejects(() => unavailable.previewRecurringStaffing({ manager,
-    effectiveStart: "2026-10-05", expectedRevision: 7 }), /generation is unavailable/);
-  await unavailable.close();
-}
-await generationRaceControlPlane.close();
+console.log('PASS retired selection stays absent, exact prior receipt and current delivery remain independent');
 
 const restoreAuthority = createAuthorityDatabase();
 const restoreControlPlane = controlPlaneFor(restoreAuthority);
