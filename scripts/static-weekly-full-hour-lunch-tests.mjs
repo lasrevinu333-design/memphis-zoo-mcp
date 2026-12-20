@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {fullHourLunchFixture} from './fixtures/full-hour-lunch-source.mjs';
-import {compileStaticWeeklySchedule} from '../src/static-weekly-schedule-compiler.js';
+import {createStaticWeeklyCompilerRuntime} from '../src/static-weekly-schedule-compiler-runtime.js';
 import {generateStaticWeeklySchedulingProgram,postgresJsonbContentDigest as digest} from '../src/static-weekly-schedule-program.js';
 import {deriveLunchCoverageFromPreparedProblem,createStaticWeeklyLunchCoverageCandidate} from '../src/static-weekly-lunch-coverage.js';
 import {createStaticWeeklyLunchAuthorityDocument,verifyStaticWeeklyLunchAuthorityDocument} from '../src/static-weekly-lunch-authority-adapter.js';
@@ -47,6 +47,17 @@ function verifyRegularLunches(){
  console.log(JSON.stringify({regularWeek:true,people:7,assignments:work.length,lunches:shifts.length,published:false}));
 }
 verifyRegularLunches();
+
+// Each real compilation has an owned process. A failed assertion or a
+// short command must never leave a solver behind the test runner.
+async function compileStaticWeeklySchedule(input){
+ const runtime=createStaticWeeklyCompilerRuntime();
+ try{return await runtime.compile(input);}
+ finally{
+  await runtime.shutdown();
+  assert.equal(runtime.getReadiness().state,'closed');
+ }
+}
 
 async function assertOverlappingAreaRefused(){
   const {input,people}=fullHourLunchFixture(),version=input.versions[0];
