@@ -22,11 +22,19 @@ function prepareDuties(packet,reference,person){
  const duties=[],issued=[];
  for(const [index,day] of packet.request.plan.days.entries()){
   const weekday=day.weekday;
-  for(const [area,parts] of Object.entries(day.areas)){
+  // JSONB object keys can change order on read. The reviewed coverage
+  // array fixes the area order for both the first issue and later weeks.
+  const areas=[...new Set(packet.coverage.filter(c=>c.weekday===weekday).map(c=>c.area))];
+  check(areas.length===Object.keys(day.areas).length);
+  for(const area of areas){
+   const parts=day.areas[area];
+   check(Array.isArray(parts)&&parts.length);
    const original=reference.assignments.filter(a=>a.dayOfWeek===weekday&&a.locationCodeSnapshot===area);
    const base=original.find(a=>a.coveragePurpose==='NORMAL_AREA_OWNERSHIP')??original[0];
    check(base&&original.every(a=>a.locationId===base.locationId&&a.serviceMode===base.serviceMode));
-   const budget=original.reduce((sum,row)=>sum+row.serviceEffortMinutes,0);
+   const units=original.reduce((sum,row)=>sum+Math.round(row.serviceEffortMinutes*10000),0);
+   check(units%10000===0);
+   const budget=units/10000;
    const rows=[...packet.openings,...packet.coverage].filter(c=>c.weekday===weekday&&c.area===area);
    const blocks=parts.map((p,i)=>({...p,end:parts[i+1]?.start??packet.windows[index].end,kind:i?'handoff':'regular'}));
    if(rows[0].start<blocks[0].start)blocks.unshift({start:rows[0].start,end:blocks[0].start,owner:null,kind:'uncovered'});
@@ -191,31 +199,48 @@ function draftDocument(source,frame){
  return document;
 }
 
+function issuedFrame(packet,source,issued,frameStart,person,sourceDigest){
+ const receipt={schema:'custodial.regular-week-review-receipt.v1',reviewedDigest:packet.reviewedDigest,sourceDigest};
+ const frameEnd=plus(frameStart,6);
+ const assignments=issued.map(part=>projectionRow(part,frameStart,person));
+ const projectionAvailability=source.version.slotAvailability.map(a=>{
+  const p=packet.people.find(x=>x.position===a.slotId);
+  return {...a,serviceDate:dateForWeekday(frameStart,a.dayOfWeek),incumbentPersonId:p.id,incumbentName:p.name};
+ });
+ const authority={schema:'custodial.regular-week-authority.v1',effectiveDate:frameStart,compilerInput:source,
+  inputDigest:sourceDigest,baselineInputDigest:sourceDigest,projectionAvailability};
+ const candidate={weekStart:frameStart,status:'PLANNED',publicationAuthority:'NOT_PUBLISHED',sourceInputDigest:sourceDigest,
+  lunches:packet.lunches.map(l=>lunchFor(l,frameStart,assignments,person))};
+ const authorityDigest=digest(authority),replayDigest=digest({assignments,candidate});
+ const lunchDocument=serializePreparedStaticWeeklyLunchAuthorityDocument({candidate,authorityDigest,replayDigest});
+ const envelope={adapter,authority,receipt,week_start:frameStart,week_end:frameEnd,service_date:frameStart,
+  compiler_version:adapter.version,objective,metrics:{uncovered:assignments.filter(a=>a.status==='open').length},
+  applied_exceptions:[],assignments,authority_digest:authorityDigest,replay_digest:replayDigest,
+  semantic_snapshot:{schema:'custodial.regular-week-projection-snapshot.v1',sourceDigest}};
+ envelope.database_projection_identity=digest(envelope);
+ return {frameStart,frameEnd,envelope,lunchDocument};
+}
+
+// Reissue only the immutable body and canonical source of this publication.
+// A later frame never changes the week, its protected identities or budget.
+export function prepareRegularContinuation(packet,source,frameStart){
+ const marker=source.version.regularWeekRevision;
+ check(marker?.schema==='custodial.regular-week-revision.v1'&&marker.reviewedDigest===packet.reviewedDigest&&
+  packet.reviewedDigest===digest({request:packet.request,coverage:packet.coverage,lunches:packet.lunches})&&
+  source.serviceDate===packet.request.effectiveStart&&frameStart>packet.request.binding.publishedThrough&&
+  (Date.parse(frameStart)-Date.parse(source.serviceDate))%604800000===0);
+ const person=id=>packet.people.find(p=>p.id===id);
+ const {issued}=prepareDuties(packet,source.version,person);
+ return issuedFrame(packet,source,issued,frameStart,person,digest(source));
+}
+
 export function prepareRegularProjection(packet,parent){
  const ids={publicationId:randomUUID(),versionId:randomUUID(),sourceId:randomUUID()};
  const person=id=>packet.people.find(p=>p.id===id);
  const {source,issued}=scheduleSource(packet,parent,ids,person);
  const sourceDigest=digest(source),frames=[];
- const receipt={schema:'custodial.regular-week-review-receipt.v1',reviewedDigest:packet.reviewedDigest,sourceDigest};
  for(let frameStart=source.serviceDate;frameStart<=packet.request.binding.publishedThrough;frameStart=plus(frameStart,7)){
-  const frameEnd=plus(frameStart,6);
-  const assignments=issued.map(part=>projectionRow(part,frameStart,person));
-  const projectionAvailability=source.version.slotAvailability.map(a=>{
-   const p=packet.people.find(x=>x.position===a.slotId);
-   return {...a,serviceDate:dateForWeekday(frameStart,a.dayOfWeek),incumbentPersonId:p.id,incumbentName:p.name};
-  });
-  const authority={schema:'custodial.regular-week-authority.v1',effectiveDate:frameStart,compilerInput:source,
-   inputDigest:sourceDigest,baselineInputDigest:sourceDigest,projectionAvailability};
-  const candidate={weekStart:frameStart,status:'PLANNED',publicationAuthority:'NOT_PUBLISHED',sourceInputDigest:sourceDigest,
-   lunches:packet.lunches.map(l=>lunchFor(l,frameStart,assignments,person))};
-  const authorityDigest=digest(authority),replayDigest=digest({assignments,candidate});
-  const lunchDocument=serializePreparedStaticWeeklyLunchAuthorityDocument({candidate,authorityDigest,replayDigest});
-  const envelope={adapter,authority,receipt,week_start:frameStart,week_end:frameEnd,service_date:frameStart,
-   compiler_version:adapter.version,objective,metrics:{uncovered:assignments.filter(a=>a.status==='open').length},
-   applied_exceptions:[],assignments,authority_digest:authorityDigest,replay_digest:replayDigest,
-   semantic_snapshot:{schema:'custodial.regular-week-projection-snapshot.v1',sourceDigest}};
-  envelope.database_projection_identity=digest(envelope);
-  frames.push({frameStart,frameEnd,envelope,lunchDocument});
+  frames.push(issuedFrame(packet,source,issued,frameStart,person,sourceDigest));
  }
  check(frames.at(-1)?.frameEnd===packet.request.binding.publishedThrough);
  return {schema:'custodial.regular-week-projection.v1',...ids,source,document:draftDocument(source,frames[0]),frames};

@@ -1,3 +1,4 @@
+import {continueRegularWeek,continuationOutcome} from './regular-week-continuation.js';
 import {managerFrame,regularWeekScope} from './regular-week-scope.js';
 import {regularHireOperations} from './regular-hire.js';
 import {matchesPublishedAssignments, matchesPublishedFrame, matchesPublishedLunch, matchesPublishedLunchWeek,
@@ -1636,6 +1637,12 @@ export function createStaticWeeklyControlPlane({
   async function materializeCurrentProjection(client, { actor, publicationId, weekStart, expectedRevision, idempotencyKey,
     signal = null, deadlineAt = null, preparedProjection = null, manager = null, verifyEachDate = true }) {
     const source = await sourceFor(client, requirePublicationId(publicationId), weekStart);
+    if(regularWeekScope(source)){
+      if(!manager||preparedProjection)throw fail('static_manual_period_source_changed');
+      return continueRegularWeek({client,call,manager,managerId:actor.managerId,source,publicationId,weekStart,
+        expectedRevision:requireRevision(expectedRevision),storedKey:requireIdempotencyKey(idempotencyKey),
+        snapshotFor,active:()=>assertOperationActive(signal)});
+    }
     if(isApprovedManualPublication(source)) {
       if(preparedProjection)throw fail('approved_manual_legacy_prepared_projection_forbidden');
       const currentManager=manager||managerRequest.getStore()?.manager;
@@ -2423,7 +2430,7 @@ export function createStaticWeeklyControlPlane({
             requirePrincipal(command);meter.checkpoint();
             const manual=source.compiler_input?.version?.manualGroupRatingAuthority?.manifestSha256===
               'fe02bbdebc736d95360b55cc7dfe5b73c5a9eaa76f364f1c0f4420a0afb9950f';
-            if(!manual&&(source.compiler_input?.version?.manualGroupRatingAuthority
+            if(!manual&&(regularWeekScope(source)||source.compiler_input?.version?.manualGroupRatingAuthority
               ||source.compiler_input?.version?.assignments?.some(row=>row.workId?.startsWith('manual:'))))throw fail('static_manual_period_source_changed');
             let overlay,manualBasis=null,manualWorkerInput=null,retainedCancellationDays=[];
             const originalSource=canonicalJson(source),originalSnapshot=canonicalJson(snapshot),bases=[];
@@ -3170,6 +3177,7 @@ export function createStaticWeeklyControlPlane({
         const read=async storedKey=>{
           const original=await call(client,'static_weekly_read_manual_recurring_outcome',
             [actor.managerId,storedKey,credential,manager.device_id,manager.access_level]);
+          if(original===null)return continuationOutcome(client,call,manager,actor.managerId,storedKey);
           if(original!==null && (original?.request?.idempotencyKey!==storedKey || original.request.managerId!==actor.managerId
             || !original.receipt || original.receipt.operationId!==original.request.operationId || !original.request.operationId
             || original.currentReadbackRepeated!==false))throw fail('static_weekly_control_plane_busy','The original projection receipt could not be verified.');
@@ -3187,8 +3195,8 @@ export function createStaticWeeklyControlPlane({
       return transaction(async (client) => {
         await lockStaticWeeklyAuthority(client);
         await client.query("select pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended($1,0))", ["memphis-static-weekly-authority"]);
-        const publishedSource=await sourceFor(client,effectivePublicationId,requestedDate),manual=isApprovedManualPublication(publishedSource),
-          weekStart=manual?approvedManualMaterializationFrame(publishedSource,requestedDate):requireMonday(requestedDate,'projection start');
+        const publishedSource=await sourceFor(client,effectivePublicationId,requestedDate),manual=isApprovedManualPublication(publishedSource)||!!regularWeekScope(publishedSource),
+          weekStart=manual?managerFrame(publishedSource,requestedDate):requireMonday(requestedDate,'projection start');
         if(manual){
           await authorizeManualRecurringMaterialization(client,manager);
           const result=await materializeCurrentProjection(client,{actor,manager,publicationId:effectivePublicationId,weekStart,expectedRevision:revision,idempotencyKey:key,signal,deadlineAt});
@@ -3230,8 +3238,8 @@ export function createStaticWeeklyControlPlane({
         const requestedSnapshot = await snapshotFor(client, requestedDate),
           requestedPublication=requirePublicationId(requestedSnapshot?.current_publication?.publication_id),
           publishedSource=await sourceFor(client,requestedPublication,requestedDate),
-          manual=isApprovedManualPublication(publishedSource),
-          projectionWeekStart=manual?approvedManualMaterializationFrame(publishedSource,requestedDate):requireMonday(requestedDate,'projection week start'),
+          manual=isApprovedManualPublication(publishedSource)||!!regularWeekScope(publishedSource),
+          projectionWeekStart=manual?managerFrame(publishedSource,requestedDate):requireMonday(requestedDate,'projection week start'),
           snapshot=projectionWeekStart===requestedDate?requestedSnapshot:await snapshotFor(client,projectionWeekStart),
           effectivePublicationId=requirePublicationId(snapshot?.current_publication?.publication_id);
         if(manual)await authorizeManualRecurringMaterialization(client,manager);

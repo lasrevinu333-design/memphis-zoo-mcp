@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {installStaticWeeklySha256HexAccelerator} from '../src/static-weekly-schedule-model.js';
-import {canonicalAuthorityInput} from '../src/static-weekly-schedule-program.js';
+import {postgresJsonbContentDigest as jsonDigest,postgresJsonbCanonicalText,canonicalAuthorityInput} from '../src/static-weekly-schedule-program.js';
 import {readApprovedManualWeek} from '../src/approved-manual-week.js';
 import {readAcceptedSevenManualWeek} from '../src/accepted-seven-manual-week.js';
 import {currentManualVersion} from '../src/accepted-manual-week-selection.js';
@@ -46,6 +46,8 @@ const original={schema:'custodial.manual-live-roster-readback.v1',serviceDate:or
  parentPublication:parent,rosterSlots:rows,employees:week.referenceBindings.people.map(p=>({employeeId:p.employeeId,displayName:p.approvedName,active:true,hasMessenger:true}))};
 const plus=(d,n)=>new Date(Date.parse(d+'T12:00Z')+n*86400000).toISOString().slice(0,10);
 const saved=new Map();
+let continued=null,after=null,repeats=0,badLunch=false;
+const repeatResults=new Map();
 let changeAppointments=null,writes=0,ready=true,edited=null,lastProjection,corruptRead=false;
 let eligible=[],roster,auth,publication;const calls=[];
 function reset(){
@@ -59,25 +61,28 @@ const database={async connect(){return {async query(sql,args){
  calls.push(sql);
  let result;
  if(sql.includes('custodial_action_actor_v1')){
-  assert.deepEqual(args,[manager.manager_id,credentialId,deviceId,'full_access','write']);
+  assert.deepEqual(args.slice(0,4),[manager.manager_id,credentialId,deviceId,'full_access']);
+  assert.ok(['write','regenerate_routes'].includes(args[4]));
   result={manager_id:manager.manager_id,credential_id:credentialId,device_id:deviceId,owner:true};
  }else if(sql.includes('static_weekly_read_manual_activation_roster'))result=roster;
  else if(sql.includes('static_weekly_list_coverall_activation_choices'))result=choices;
  else if(sql.includes('static_weekly_v3_read_manager_snapshot')){
-  const f=lastProjection.frames[0];
+  const f=continued??lastProjection.frames[0];
   const {versionId,publicationId,sourceId}=roster.parentPublication;
   result={schema:'memphis-zoo.static-weekly-manager-snapshot.v1',week_start:f.frameStart,week_end:f.frameEnd,
     roster:roster.rosterSlots.map(s=>({slot_id:s.slotId})),current_service_date:roster.serviceDate,authority_revision:roster.authorityRevision,
-    current_publication:{version_id:versionId,publication_id:publicationId,authority_source_id:sourceId},
+    current_publication:{version_id:versionId,publication_id:publicationId,authority_source_id:sourceId,effective_start:roster.parentPublication.effectiveStart},
+    projection_authority_revision:after?.authorityRevision??roster.authorityRevision,
     projection_status:'current',latest_projection:{compiler_version:f.envelope.compiler_version,
-      projection_id:id(911),assignments:f.envelope.assignments}};
+      projection_id:after?.projectionId??id(911),assignments:f.envelope.assignments,
+      publication_id:publicationId,version_id:versionId,week_start:f.frameStart,week_end:f.frameEnd}};
  }
  else if(sql.includes('static_weekly_v8_read_lunch_document')){
-  const {lunchDocument:doc}=lastProjection.frames[0];
-  return {rows:Array.from({length:7},(_,day_index)=>{
+  const {lunchDocument:doc}=continued??lastProjection.frames[0];
+  return {rows:Array.from({length:sql.includes('day_index')?7:1},(_,day_index)=>{
    const service_date=plus(args[0],day_index);
-   return {day_index,result:{service_date,projection_id:id(911),persistence_status:'PERSISTED',projection_status:'current',
-     document_identity:doc.document_identity,loans:doc.loans.filter(l=>l.service_date===service_date),
+   return {day_index,result:{service_date,projection_id:after?.projectionId??id(911),persistence_status:'PERSISTED',projection_status:'current',
+     document_identity:badLunch&&service_date===continued.frameEnd?'0'.repeat(64):doc.document_identity,loans:doc.loans.filter(l=>l.service_date===service_date),
      responsibilities:doc.responsibilities.filter(l=>l.service_date===service_date)}};
   })};
  }
@@ -86,6 +91,38 @@ const database={async connect(){return {async query(sql,args){
   assert.equal(args[1],roster.parentPublication.publicationId);
   result=edited.people.slice(7).map(p=>({employeeId:p.id,displayName:p.name,active:true,slotId:p.position}));
   changeAppointments?.(result);
+ }
+ else if(sql.includes('static_weekly_v21_reconcile_dependency_changes')){
+  result={authorityRevision:roster.authorityRevision,processedChangeCount:0,affectedPhonesUpdated:false,invalidations:[],blockedPublications:[]};
+ }
+ else if(sql.includes('static_weekly_read_manual_recurring_outcome'))result=null;
+ else if(sql.includes('static_weekly_read_regular_week_continuation_outcome')){
+  assert.deepEqual(args,[manager.manager_id,args[1],credentialId,deviceId,'full_access']);
+  result=structuredClone(repeatResults.get(args[1])??null);
+ }
+ else if(sql.includes('static_weekly_read_regular_week_continuation')){
+  const {publicationId,versionId,sourceId}=roster.parentPublication;
+  assert.deepEqual(args,[manager.manager_id,publicationId,credentialId,deviceId,'full_access']);
+  const previousPublishedThrough=after?.publishedThrough??edited.request.binding.publishedThrough;
+  const reference={schema:'custodial.regular-week-continuation.v1',managerId:args[0],publicationId,versionId,sourceId,
+   reviewedDigest:edited.reviewedDigest,sourceDigest:jsonDigest(lastProjection.source),authorityRevision:roster.authorityRevision,
+   previousPublishedThrough,frameStart:plus(previousPublishedThrough,1),frameEnd:plus(previousPublishedThrough,7),availabilityDigest:'c'.repeat(64)};
+  // PostgreSQL returns JSONB object keys in storage order. Arrays retain their original order.
+  result=JSON.parse(postgresJsonbCanonicalText({reference,source:lastProjection.source,body:edited}));
+ }
+ else if(sql.includes('static_weekly_continue_regular_week')){
+  const [managerId,key,reference,credential,device,access,frame]=args;
+  assert.match(key,/^regular-week-next-[a-f0-9]{64}$/);
+  assert.deepEqual([managerId,credential,device,access],[manager.manager_id,credentialId,deviceId,'full_access']);
+  assert.ok(!repeatResults.has(key));
+  const {publicationId,sourceId,versionId,reviewedDigest,frameStart,frameEnd}=reference;
+  assert.equal(frame.frameStart,frameStart);assert.equal(frame.frameEnd,frameEnd);
+  continued=frame;repeats++;
+  result=after={schema:'custodial.regular-week-continuation-receipt.v1',managerId,key,publicationId,sourceId,versionId,
+   reviewedDigest,frameStart,frameEnd,status:'PERSISTED_CURRENT',operationId:id(1100+repeats),projectionId:id(1200+repeats),
+   authorityRevision:++roster.authorityRevision,publishedThrough:frameEnd,lunchDocumentIdentity:frame.lunchDocument.document_identity};
+  publication.authority_revision=roster.authorityRevision;
+  repeatResults.set(key,structuredClone({reference,receipt:result}));
  }
  else if(sql.includes('static_weekly_read_regular_week_basis')){
   result={schema:'custodial.regular-week-basis.v1',managerId:args[0],serviceDate:roster.serviceDate,
@@ -388,6 +425,46 @@ try{
  for(changeAppointments of [a=>a.pop(),a=>a[0].active=false,a=>a[0].employeeId=id(123),a=>a[0].slotId=a[1].slotId,
    a=>a[1].displayName='Replaced',a=>a.push({...a[0]})])assert.notEqual((await recheck()).status,200);
  changeAppointments=null;
+ const writer={...operator,auth_mode:'trusted_device',read_only:false,permissions:{schema:'custodial.manager-permissions.v1',owner:true,read:true,regenerate_routes:true}};
+ const first=plus(edited.request.binding.publishedThrough,1),baseRevision=roster.authorityRevision;
+ const extend={manager:writer,publicationId:publication.publication_id,serviceDate:plus(first,3),expectedRevision:baseRevision,idempotencyKey:'next-regular'};
+ const find=(key,operation='materialize')=>cp.getApprovedManualRecurringMaterializationStatus({manager:writer,idempotencyKey:key,operation});
+ await assert.rejects(cp.materializeProjection({...extend,manager:operator}));
+ await assert.rejects(cp.materializeProjection({...extend,serviceDate:plus(first,7)}));
+ await assert.rejects(cp.materializeProjection({...extend,expectedRevision:baseRevision-1}));
+ assert.equal(repeats,0);
+ const issued=await cp.materializeProjection(extend);
+ assert.equal(issued.replayed,false);assert.equal(issued.revision,baseRevision+1);
+ const issuedReceipt=issued.data.recurring_materialization;
+ assert.equal(issuedReceipt.origin,'REGULAR_WEEK_CONTINUATION');
+ assert.deepEqual(issuedReceipt.nativeReceipt,after);
+ assert.equal(issuedReceipt.frameStart,first);
+ const compare=rows=>rows.map(a=>[a.day_of_week,a.work_id,a.owner_person_id,a.status,a.work_snapshot.window]);
+ assert.deepEqual(compare(continued.envelope.assignments),compare(lastProjection.frames[0].envelope.assignments));
+ for(const n of [0,1])assert.ok(continued.envelope.assignments.some(a=>a.owner_person_id===id(810+n)));
+ const priorReceipt=await find(extend.idempotencyKey);
+ assert.equal(priorReceipt.currentReadbackRepeated,false);
+ assert.deepEqual(priorReceipt.receipt,issuedReceipt);
+ assert.equal(await find('unknown'),null);
+ const replay=await cp.materializeProjection(extend);
+ assert.equal(replay.replayed,true);assert.equal(replay.data.current_readback_repeated,true);
+ assert.equal(repeats,1);
+ await assert.rejects(cp.materializeProjection({...extend,serviceDate:plus(first,7)}));
+ badLunch=true;
+ const incomplete=await cp.materializeProjection(extend);
+ assert.equal(incomplete.data.current_readback_repeated,false);assert.ok(!incomplete.data.current_projection);
+ badLunch=false;
+ const changed=repeatResults.get(after.key);
+ changed.receipt.managerId=id(1201);
+ await assert.rejects(find(extend.idempotencyKey));
+ changed.receipt.managerId=writer.manager_id;
+ const rebuilt=await cp.rebuildCurrentProjection({manager:writer,weekStart:plus(first,8),expectedRevision:issued.revision,idempotencyKey:'second-week'});
+ assert.equal(rebuilt.revision,baseRevision+2);
+ assert.equal((await find('second-week','rebuild')).receipt.frameStart,plus(first,7));
+ assert.equal(await find('second-week'),null);
+ assert.deepEqual(await find(extend.idempotencyKey),priorReceipt);
+ assert.equal(repeats,2);
+ console.log('PASS two additional weeks, both appointments, exact work and open intervals, full lunch reread, replay, wrong actor, stale revision and skipped week');
  const previous=structuredClone(edited);
  edited.request.plan.days[0].shifts.pop();assert.notEqual((await recheck()).status,200);edited=previous;
  publication.compiler_input.version.regularWeekRevision.people.pop();
