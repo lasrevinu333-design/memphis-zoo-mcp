@@ -1,3 +1,5 @@
+import {ACCEPTED_SEVEN_DATA_DIGEST} from './accepted-seven-manual-week.js';
+import {openings} from './regular-week-projection.js';
 import {managerFrame,regularWeekScope} from './regular-week-scope.js';
 import assert from 'node:assert/strict';
 import {postgresJsonbContentDigest} from './static-weekly-schedule-program.js';
@@ -21,6 +23,18 @@ export function approvedManualUncoveredWindows({version, assignments, frameStart
   if (!required.has(key)) required.set(key, {weekday:parent.dayOfWeek, code:parent.locationCodeSnapshot,
    area:parent.locationNameSnapshot, windows:[]});
   required.get(key).windows.push(parent.window);
+ }
+ // The fixed assignments begin at the first owner's arrival. The two
+ // earlier Monday requirements have no owner row. Use the editor's opening
+ // rule before subtracting actual coverage, including partial relief.
+ // Edited weeks already carry their opening requirements as explicit rows.
+ if(version.manualGroupRatingAuthority?.acceptedManualDataDigest===ACCEPTED_SEVEN_DATA_DIGEST){
+  const monday=version.assignments.filter(a=>a.required&&a.dayOfWeek===1)
+   .map(a=>({weekday:a.dayOfWeek,area:a.locationCodeSnapshot,start:a.window.start}))
+   .sort((a,b)=>a.start.localeCompare(b.start));
+  for(const {area,start,end} of openings(monday)){
+   required.get('1:'+area).windows.push({start,end});
+  }
  }
  const gaps = [];
  for (let i=0; i<7; i++) {

@@ -141,6 +141,28 @@ check('Exact existing native canonical date-bound key formulas, not a private ha
  const n=repeated.notification_intents[0];assert.equal(n.notification_key,nativeHash({loanId:n.loan_id,slot:n.coverer_slot_id,event:n.event}));
 });
 import {approvedManualManagerView} from '../src/approved-manual-manager-view.js';
+import {approvedManualUncoveredWindows} from '../src/approved-manual-coverage-display.js';
+check('Original seven-person readback includes both Monday openings and subtracts only confirmed minutes',()=>{
+ const {version}=fixture.overlayCompilerInput,frameStart=repeated.frameStart;
+ const monday=frameStart,areas=['China and restrooms','Event Center and restrooms'];
+ const gap=(area,start='07:00',end='08:00')=>({serviceDate:monday,area,start,end});
+ const gaps=assignments=>approvedManualUncoveredWindows({version,assignments,frameStart});
+ const baseline=[gap(areas[0]),gap(areas[1])];
+ const assignments=repeated.assignments;
+ assert.deepEqual(gaps(assignments),baseline);
+ const china=assignments.find(a=>a.service_date===monday&&a.work_snapshot.locationCodeSnapshot==='CHINA');
+ const partial=copy(china);
+ partial.work_snapshot.window={start:'07:15',end:'07:45'};
+ assert.deepEqual(gaps([...assignments,partial]),[gap(areas[0],'07:00','07:15'),gap(areas[1]),gap(areas[0],'07:45','08:00')]);
+ partial.status='open';
+ assert.deepEqual(gaps([...assignments,partial]),baseline);
+ partial.status='assigned';
+ partial.work_snapshot.window={start:'07:00',end:'08:00'};
+ assert.deepEqual(gaps([...assignments,partial]),[gap(areas[1])]);
+ const absent=assignments.filter(r=>r!==china);
+ assert.deepEqual(gaps(absent),[gap(areas[0],'07:00',china.work_snapshot.window.end),gap(areas[1])]);
+ assert.deepEqual(gaps(assignments),baseline);
+});
 check('Manager rejects a changed normal week even when a whole lunch and all its relief disappear together',()=>{
  const frame=repeated.frameStart,projectionId='00000000-0000-4000-8000-000000009103';
  const source={...fixture.overlayCompilerInput,serviceDate:frame};
@@ -229,8 +251,14 @@ check('Manager rejects a changed normal week even when a whole lunch and all its
  try{
   const original=await open();
   assert.equal(original.days.length,7);
+  const openings=['China and restrooms','Event Center and restrooms'].map(area=>
+   ({serviceDate:frameStart,area,start:'07:00',end:'08:00'}));
+  assert.deepEqual(original.uncoveredWindows,openings);
   for(mode of ['pair','changed'])await assert.rejects(open(),{code:'static_manual_current_projection_view_changed'});
-  mode='missing';assert.equal((await open()).days.length,0);
+  mode='missing';
+  const missing=await open();
+  assert.equal(missing.days.length,0);
+  assert.deepEqual(missing.uncoveredWindows,openings);
   mode='ok';assert.deepEqual(await open(),original);
   assert.equal(batches,5);
   checks.push('Manager reopened all daily lunch replies, refused incomplete or altered Sunday and recovered');
