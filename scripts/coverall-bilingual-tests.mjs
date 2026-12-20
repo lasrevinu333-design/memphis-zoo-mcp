@@ -57,7 +57,7 @@ app.use("/schedule-api", createScheduleRouter({
   runReadOnlySql: async (sql) => {
     if (/static_weekly_v6_schedule_authority_state/.test(sql)){
       if(authorityMode==='unavailable')throw Error('UNIT authority unavailable');
-      return [{governed:authorityMode!=='legacy',authority_source:authorityMode==='legacy'?'legacy_daily_schedule':'static_weekly_projection',projection_status:authorityMode==='legacy'?'legacy_ungoverned':authorityMode}];
+      return [{service_date:'2026-07-30',current_service_date:'2026-07-31',governed:authorityMode!=='legacy',authority_source:authorityMode==='legacy'?'legacy_daily_schedule':'static_weekly_projection',projection_status:authorityMode==='legacy'?'legacy_ungoverned':authorityMode}];
     }
     if(/daily_work_roster|daily_schedule_assignments/.test(sql))legacyDataReads++;
     if (/from public\.coverall_assignment_links/i.test(sql)) return [{ id: "00000000-0000-4000-8000-000000000001" }];

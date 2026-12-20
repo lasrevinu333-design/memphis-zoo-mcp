@@ -3,13 +3,13 @@ import { createScheduleRouter } from '../src/schedule-api.js';
 
 const sources = ['static_weekly_projection', 'legacy_daily_schedule'];
 const dates = ['2026-10-31', '2026-11-01', '2026-11-02', '2026-11-03'];
-const current = { governed: true, projection_status: 'current', source: sources[0], publication_id: 'p', projection_id: 'a' };
+const current = { governed: true, version_id: 'v', projection_status: 'current', source: sources[0], publication_id: 'p', projection_id: 'a' };
 const rows = [
   { ...current, roster_count: 2, assignment_count: 3 },
   { ...current, projection_status: 'stale_staffing_change', roster_count: null, assignment_count: null },
   { ...current, roster_count: 0, assignment_count: 0 },
   { governed: false, projection_status: 'legacy_ungoverned', source: sources[1], roster_count: 1, assignment_count: 1 },
-].map((row, index) => ({ ...row, service_date: dates[index] }));
+].map((row, index) => ({ ...row, service_date: dates[index], current_service_date:'2026-11-04' }));
 
 async function checkWindow(result) {
   const queries = [], writes = [];
@@ -58,7 +58,7 @@ const missing = createScheduleRouter({
   requireAdminApiAuth: admin, requireOpsManagerAuth: manager,
   runCommand: unexpected, runRpc: unexpected,
   runReadOnlySql: async query => query.includes('static_weekly_v6_schedule_authority_state')
-    ? [{ service_date: query.match(/'(\d{4}-\d{2}-\d{2})'::date/)[1], governed:false, authority_source:sources[1], projection_status:'legacy_ungoverned' }]
+    ? [{ service_date: query.match(/'(\d{4}-\d{2}-\d{2})'::date/)[1], governed:false, current_service_date:dates[1], authority_source:sources[1], projection_status:'legacy_ungoverned' }]
     : [{ current_service_date:dates[1], roster_count:0, assignment_count:0 }],
 });
 const day = missing.stack.find(layer => layer.route?.path === '/day').route;
@@ -89,7 +89,7 @@ for (const invalid of [rows.slice(1), [rows[0],rows[0],...rows.slice(2)], rows.m
   assert.equal((await checkWindow(invalid)).response.statusCode,503);
 }
 for(const altered of [
- {...rows[0],source:sources[1]}, {...rows[0],projection_id:null}, {...rows[0],publication_id:null},
+ {...rows[0],version_id:null}, {...rows[0],source:sources[1]}, {...rows[0],projection_id:null}, {...rows[0],publication_id:null},
  {...rows[0],assignment_count:null}, {...rows[0],roster_count:-1}, {...rows[0],assignment_count:'2'},
  {...rows[0],governed:false}, {...rows[3],service_date:dates[0],projection_id:'stale'},
  {...rows[3],service_date:dates[0],roster_count:null},
@@ -98,4 +98,4 @@ for(const altered of [
 }
 
 if (process.argv.includes('--print-query')) process.stdout.write(sql);
-else console.log('Published schedule window passed current, stale, published-empty and legacy dates, a DST boundary, fourteen incomplete-authority refusals and zero writes.');
+else console.log('Published schedule window passed current, stale, published-empty and legacy dates, a DST boundary, incomplete-authority refusals and zero writes.');

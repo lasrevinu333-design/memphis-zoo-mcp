@@ -264,7 +264,7 @@ for(const scenario of ['changed','missingReader','badBoolean','wrongSource','wro
   if(sql.includes('static_weekly_v6_schedule_authority_state')){
    const current={governed:true,authority_source:'static_weekly_projection',projection_status:'current',
     service_date:serviceDate,publication_id:'publication',projection_id:'projection'};
-   const historic={service_date:serviceDate,governed:false,authority_source:'legacy_daily_schedule',projection_status:'legacy_ungoverned'};
+   const historic={service_date:serviceDate,current_service_date:'2027-02-17',governed:false,authority_source:'legacy_daily_schedule',projection_status:'legacy_ungoverned'};
    if(scenario==='missingDate')return [{...historic,service_date:undefined}];
    if(scenario==='missingPublication')return [{...current,publication_id:null}];
    if(scenario==='missingProjection')return [{...current,projection_id:'  '}];
@@ -276,9 +276,9 @@ for(const scenario of ['changed','missingReader','badBoolean','wrongSource','wro
    return [historic];
   }
   if(sql.includes('as roster_count')){
-   const counts={current_service_date:serviceDate,roster_count:1,assignment_count:2};
+   const counts={current_service_date:'2027-02-17',roster_count:1,assignment_count:2};
    if(scenario==='missingCountDate')return [{...counts,current_service_date:null}];
-   if(scenario==='missingCounts')return [{current_service_date:serviceDate}];
+   if(scenario==='missingCounts')return [{current_service_date:'2027-02-17'}];
    if(scenario==='duplicateCounts')return [counts,counts];
    if(scenario==='negativeCount')return [{...counts,assignment_count:-1}];
    return [counts];
@@ -313,8 +313,8 @@ const fallbackCalls = [];
 await withServer(buildApp(async (sql) => {
   fallbackCalls.push(sql);
   if (sql.includes("static_weekly_v5_read_employee_day")) return [{ data: { service_date: serviceDate, governed: false, source: "legacy_daily_schedule" } }];
-  if (sql.includes("static_weekly_v6_schedule_authority_state")) return [{ service_date: serviceDate, governed: false, authority_source: "legacy_daily_schedule", projection_status: "legacy_ungoverned" }];
-  if (sql.includes("as roster_count") && sql.includes("as assignment_count")) return [{ current_service_date: serviceDate, roster_count: 1, assignment_count: 1 }];
+  if (sql.includes("static_weekly_v6_schedule_authority_state")) return [{ service_date: serviceDate, current_service_date: '2027-02-17', governed: false, authority_source: "legacy_daily_schedule", projection_status: "legacy_ungoverned" }];
+  if (sql.includes("as roster_count") && sql.includes("as assignment_count")) return [{ current_service_date: '2027-02-17', roster_count: 1, assignment_count: 1 }];
   if (sql.includes("sch_employee_my_schedule_page")) return [{ data: { ok: true, employee_name: "Legacy Employee", employee: { display_name: "Legacy Employee" }, shift: { start: "07:00 AM", end: "04:00 PM", active: true }, current_items: [] } }];
   if (sql.includes("sch_get_daily_schedule_with_purpose")) return [{ group_code: "LEGACY", group_name: "Legacy Area", included_locations: ["Legacy Area"], coverage_start: "08:00 AM", coverage_end: "09:00 AM", status: "ASSIGNED" }];
   throw new Error(`unexpected fallback query: ${sql}`);
@@ -325,7 +325,7 @@ await withServer(buildApp(async (sql) => {
   assert.equal(payload.data.employee_name, "Legacy Employee");
   assert.equal(payload.data.items[0].name, "Legacy Area");
 });
-assert.ok(fallbackCalls.some((sql) => sql.includes("sch_employee_my_schedule_page")), "non-governed dates retain bounded compatibility");
+assert.ok(fallbackCalls.some((sql) => sql.includes("sch_employee_my_schedule_page")), "confirmed historical dates retain bounded compatibility");
 
 const missingFunctionCalls = [];
 await withServer(buildApp(async (sql) => {
@@ -348,8 +348,8 @@ const loanRows = [
 ];
 await withServer(buildApp(async (sql) => {
   if (sql.includes('static_weekly_v5_read_employee_day')) return [{ data: { service_date: serviceDate, governed: false, source: 'legacy_daily_schedule' } }];
-  if (sql.includes('static_weekly_v6_schedule_authority_state')) return [{ service_date: serviceDate, governed: false, authority_source: 'legacy_daily_schedule', projection_status: 'legacy_ungoverned' }];
-  if (sql.includes('as roster_count') && sql.includes('as assignment_count')) return [{ current_service_date: serviceDate, roster_count: 1, assignment_count: 2 }];
+  if (sql.includes('static_weekly_v6_schedule_authority_state')) return [{ service_date: serviceDate, current_service_date: '2027-02-17', governed: false, authority_source: 'legacy_daily_schedule', projection_status: 'legacy_ungoverned' }];
+  if (sql.includes('as roster_count') && sql.includes('as assignment_count')) return [{ current_service_date: '2027-02-17', roster_count: 1, assignment_count: 2 }];
   if (sql.includes('sch_employee_my_schedule_page')) return [{ data: { ok: true, employee_name: 'Fixture Custodian', shift: { start: '07:00 AM', end: '04:00 PM', active: true }, current_items: [loanRows[1]] } }];
   if (sql.includes('sch_get_daily_schedule_with_purpose')) return structuredClone(loanRows);
   throw new Error('Unexpected lunch compatibility query');
@@ -374,7 +374,7 @@ console.log("STATIC_WEEKLY_EMPLOYEE_DAY_ROUTE_PASS");
   const weekly = { service_date: serviceDate, governed: true, authority_source: 'static_weekly_projection',
     projection_status: 'current', version_id: homeTimes().roster.version_id,
     publication_id: employeeDay().publication_id, projection_id: employeeDay().projection_id };
-  const daily = { ...weekly, governed: false, authority_source: 'legacy_daily_schedule',
+  const daily = { ...weekly, current_service_date:'2027-02-17', governed: false, authority_source: 'legacy_daily_schedule',
     projection_status: 'legacy_ungoverned', version_id: null, publication_id: null, projection_id: null };
   const segment = { ...employeeDay().all_items[0], ...weekly, assigned_employee_id: employeeId, segment_number: 1 };
   const device = { canonical_device_id: 'TEST_DEVICE', device_active: true,
@@ -445,7 +445,7 @@ console.log("STATIC_WEEKLY_EMPLOYEE_DAY_ROUTE_PASS");
       assert.match(sql, /custodial_operational_location_assignments/);
       return [{...state, owner:value}];
     }), async origin => {
-      const response = await fetch(origin + '/schedule-api/current-owner?location_code=catx');
+      const response = await fetch(origin + '/schedule-api/current-owner?location_code=catx' + (scenario==='history'?'&at=2027-02-15T09:00:00-06:00':''));
       const payload = await response.json();
       assert.equal(response.status, status, scenario);
       if (status === 200) assert.deepEqual(payload.data, value);
