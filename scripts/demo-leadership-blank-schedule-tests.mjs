@@ -9,16 +9,19 @@ function buildApp(readCalls = []) {
     runReadOnlySql: async (sql) => {
       const query = String(sql || "");
       readCalls.push(query);
+      if (query.includes("as roster_count") && query.includes("as assignment_count")) {
+        return [{ current_service_date: "2026-06-10", roster_count: 1, assignment_count: 1 }];
+      }
       if (query.includes("sch_service_date(now())")) return [{ service_date: "2026-06-10" }];
       if (query.includes("static_weekly_v6_schedule_authority_state")) {
         return [{
-          governed: false,
+          service_date: "2026-06-10", governed: false,
           authority_source: "legacy_daily_schedule",
-          projection_status: "not_governed",
+          projection_status: "legacy_ungoverned",
         }];
       }
       if (query.includes("static_weekly_v5_read_employee_day")) {
-        return [{ data: { governed: false, source: "legacy_daily_schedule" } }];
+        return [{ data: { service_date: "2026-06-10", governed: false, source: "legacy_daily_schedule" } }];
       }
       if (/from\s+public\.employees/i.test(query) && /Clayton Jones/i.test(query)) {
         return [{ employee_id: "85170562-5f48-4e3d-9df6-760d0e3ff5f0" }];

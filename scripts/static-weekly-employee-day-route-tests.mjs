@@ -242,11 +242,78 @@ await withServer(buildApp(async (sql) => {
 });
 assert.equal(invalidCalls.length, 1);
 
+// The publication can change between the employee and authority reads.
+// Neither an inconsistent result nor missing evidence may reach daily rows.
+for(const scenario of ['changed','missingReader','badBoolean','wrongSource','wrongDay','missingCounts','duplicateCounts','negativeCount','unissued',
+ 'wrongEmployeeDate','wrongEmployeeSource','wrongEmployeeStamp','duplicateEmployee','missingDate',
+ 'missingPublication','missingProjection','missingCountDate','wrongWeeklySource','wrongWeeklyId']){
+ const calls=[];
+ const app=buildApp(async sql=>{
+  calls.push(sql);
+  if(sql.includes('static_weekly_v5_read_employee_day')){
+   if(scenario==='missingReader')throw Error('function public.static_weekly_v5_read_employee_day(date, uuid, timestamp with time zone) does not exist');
+   const data={governed:false,source:'legacy_daily_schedule',service_date:serviceDate};
+   if(scenario==='wrongEmployeeDate')return [{data:{...data,service_date:'2025-01-01'}}];
+   if(scenario==='wrongEmployeeSource')return [{data:{...data,source:'static_weekly_projection'}}];
+   if(scenario==='wrongEmployeeStamp')return [{data:{...data,publication_id:'pending'}}];
+   if(scenario==='duplicateEmployee')return [{data},{data}];
+   if(scenario==='wrongWeeklySource')return [{data:{...employeeDay('current'),source:'legacy_daily_schedule'}}];
+   if(scenario==='wrongWeeklyId')return [{data:{...employeeDay('current'),projection_id:' '}}];
+   return [{data}];
+  }
+  if(sql.includes('static_weekly_v6_schedule_authority_state')){
+   const current={governed:true,authority_source:'static_weekly_projection',projection_status:'current',
+    service_date:serviceDate,publication_id:'publication',projection_id:'projection'};
+   const historic={service_date:serviceDate,governed:false,authority_source:'legacy_daily_schedule',projection_status:'legacy_ungoverned'};
+   if(scenario==='missingDate')return [{...historic,service_date:undefined}];
+   if(scenario==='missingPublication')return [{...current,publication_id:null}];
+   if(scenario==='missingProjection')return [{...current,projection_id:'  '}];
+   if(scenario==='unissued')return [{...current,projection_id:null,projection_status:'missing_projection'}];
+   if(scenario==='changed')return [current];
+   if(scenario==='wrongSource')return [{...historic,authority_source:current.authority_source}];
+   if(scenario==='wrongDay')return [{...historic,service_date:'2025-01-01'}];
+   if(scenario==='badBoolean')return [{...historic,governed:null}];
+   return [historic];
+  }
+  if(sql.includes('as roster_count')){
+   const counts={current_service_date:serviceDate,roster_count:1,assignment_count:2};
+   if(scenario==='missingCountDate')return [{...counts,current_service_date:null}];
+   if(scenario==='missingCounts')return [{current_service_date:serviceDate}];
+   if(scenario==='duplicateCounts')return [counts,counts];
+   if(scenario==='negativeCount')return [{...counts,assignment_count:-1}];
+   return [counts];
+  }
+  throw Error('Unexpected daily schedule query');
+ });
+ await withServer(app,async origin=>{
+  for(const route of ['my-day-summary','work-status','my-schedule']){
+   const response=await fetch(origin+'/schedule-api/'+route+'?employee_id='+employeeId+'&service_date='+serviceDate);
+   assert.equal(response.status,503,scenario+' '+route);
+   if(route==='my-schedule'){
+    const html=await response.text();
+    assert.match(html,/schedule/i);
+    assert.doesNotMatch(html,/No assignments are currently listed|Not scheduled to work/i);
+    continue;
+   }
+   const payload=await response.json();
+   const code=scenario==='missingReader'?'schedule_authority_unavailable':
+    scenario==='unissued'?'weekly_schedule_rebuild_required':
+    ['duplicateEmployee','wrongWeeklySource','wrongWeeklyId'].includes(scenario)?'weekly_schedule_read_invalid':'schedule_authority_invalid';
+   assert.equal(payload.code,code,scenario);
+  }
+ });
+ assert.ok(!calls.some(q=>/sch_get_employee_work_status|sch_employee_my_schedule_page|sch_get_daily_schedule_with_purpose/.test(q)),scenario);
+ if(!['duplicateCounts','missingCounts','negativeCount','missingCountDate'].includes(scenario)){
+  assert.ok(!calls.some(q=>q.includes('as roster_count')),scenario);
+ }
+}
+console.log('PASS 19 incomplete or conflicting results across three views without reading older work');
+
 const fallbackCalls = [];
 await withServer(buildApp(async (sql) => {
   fallbackCalls.push(sql);
-  if (sql.includes("static_weekly_v5_read_employee_day")) return [{ data: { governed: false, source: "legacy_daily_schedule" } }];
-  if (sql.includes("static_weekly_v6_schedule_authority_state")) return [{ governed: false, authority_source: "legacy_daily_schedule", projection_status: "legacy_ungoverned" }];
+  if (sql.includes("static_weekly_v5_read_employee_day")) return [{ data: { service_date: serviceDate, governed: false, source: "legacy_daily_schedule" } }];
+  if (sql.includes("static_weekly_v6_schedule_authority_state")) return [{ service_date: serviceDate, governed: false, authority_source: "legacy_daily_schedule", projection_status: "legacy_ungoverned" }];
   if (sql.includes("as roster_count") && sql.includes("as assignment_count")) return [{ current_service_date: serviceDate, roster_count: 1, assignment_count: 1 }];
   if (sql.includes("sch_employee_my_schedule_page")) return [{ data: { ok: true, employee_name: "Legacy Employee", employee: { display_name: "Legacy Employee" }, shift: { start: "07:00 AM", end: "04:00 PM", active: true }, current_items: [] } }];
   if (sql.includes("sch_get_daily_schedule_with_purpose")) return [{ group_code: "LEGACY", group_name: "Legacy Area", included_locations: ["Legacy Area"], coverage_start: "08:00 AM", coverage_end: "09:00 AM", status: "ASSIGNED" }];
@@ -280,8 +347,8 @@ const loanRows = [
   { segment_id: 'loan-b', group_code: 'LOAN', group_name: 'Loan Restrooms', coverage_purpose: 'lunch_coverage', coverage_start: '11:30 AM', coverage_end: '12:30 PM', included_locations: ['Men', 'Women'], status: 'ASSIGNED' },
 ];
 await withServer(buildApp(async (sql) => {
-  if (sql.includes('static_weekly_v5_read_employee_day')) return [{ data: { governed: false, source: 'legacy_daily_schedule' } }];
-  if (sql.includes('static_weekly_v6_schedule_authority_state')) return [{ governed: false, authority_source: 'legacy_daily_schedule', projection_status: 'legacy_ungoverned' }];
+  if (sql.includes('static_weekly_v5_read_employee_day')) return [{ data: { service_date: serviceDate, governed: false, source: 'legacy_daily_schedule' } }];
+  if (sql.includes('static_weekly_v6_schedule_authority_state')) return [{ service_date: serviceDate, governed: false, authority_source: 'legacy_daily_schedule', projection_status: 'legacy_ungoverned' }];
   if (sql.includes('as roster_count') && sql.includes('as assignment_count')) return [{ current_service_date: serviceDate, roster_count: 1, assignment_count: 2 }];
   if (sql.includes('sch_employee_my_schedule_page')) return [{ data: { ok: true, employee_name: 'Fixture Custodian', shift: { start: '07:00 AM', end: '04:00 PM', active: true }, current_items: [loanRows[1]] } }];
   if (sql.includes('sch_get_daily_schedule_with_purpose')) return structuredClone(loanRows);

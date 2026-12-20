@@ -58,7 +58,7 @@ const missing = createScheduleRouter({
   requireAdminApiAuth: admin, requireOpsManagerAuth: manager,
   runCommand: unexpected, runRpc: unexpected,
   runReadOnlySql: async query => query.includes('static_weekly_v6_schedule_authority_state')
-    ? [{ governed:false, authority_source:sources[1], projection_status:'legacy_ungoverned' }]
+    ? [{ service_date: query.match(/'(\d{4}-\d{2}-\d{2})'::date/)[1], governed:false, authority_source:sources[1], projection_status:'legacy_ungoverned' }]
     : [{ current_service_date:dates[1], roster_count:0, assignment_count:0 }],
 });
 const day = missing.stack.find(layer => layer.route?.path === '/day').route;
@@ -88,5 +88,14 @@ for (const invalid of [rows.slice(1), [rows[0],rows[0],...rows.slice(2)], rows.m
   rows.map(row => ({...row,source:null})), rows.map(row => ({...row,projection_status:null}))]) {
   assert.equal((await checkWindow(invalid)).response.statusCode,503);
 }
+for(const altered of [
+ {...rows[0],source:sources[1]}, {...rows[0],projection_id:null}, {...rows[0],publication_id:null},
+ {...rows[0],assignment_count:null}, {...rows[0],roster_count:-1}, {...rows[0],assignment_count:'2'},
+ {...rows[0],governed:false}, {...rows[3],service_date:dates[0],projection_id:'stale'},
+ {...rows[3],service_date:dates[0],roster_count:null},
+]){
+ assert.equal((await checkWindow([altered,...rows.slice(1)])).response.statusCode,503);
+}
+
 if (process.argv.includes('--print-query')) process.stdout.write(sql);
-else console.log('Published schedule window passed current, stale, published-empty and legacy dates, a DST boundary, five incomplete-authority refusals and zero writes.');
+else console.log('Published schedule window passed current, stale, published-empty and legacy dates, a DST boundary, fourteen incomplete-authority refusals and zero writes.');

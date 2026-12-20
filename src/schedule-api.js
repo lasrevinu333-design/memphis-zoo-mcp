@@ -134,6 +134,33 @@ export function createScheduleRouter({
     requireManagerRead(req, res, next);
   }
 
+  function invalidScheduleAuthority(serviceDate) {
+    return Object.assign(new Error("The schedule records do not agree. Refresh the schedule."), {
+      status: 503, code: "schedule_authority_invalid", readiness: { service_date: serviceDate },
+    });
+  }
+
+  function isDailyRecord(row, source) {
+    return row?.governed === false && source === "legacy_daily_schedule"
+      && row.version_id == null && row.publication_id == null && row.projection_id == null;
+  }
+
+  function hasPublishedIds(row) {
+    return [row.publication_id, row.projection_id].every(id => typeof id === "string" && id.trim() !== "");
+  }
+
+  function validScheduleCounts(row) {
+    return [row?.roster_count, row?.assignment_count].every(n => Number.isSafeInteger(n) && n >= 0);
+  }
+
+  function validScheduleAuthority(row, source) {
+    if (row?.governed === true) {
+      return source === "static_weekly_projection" && typeof row.projection_status === "string"
+        && row.projection_status.trim() !== "";
+    }
+    return isDailyRecord(row, source) && row.projection_status === "legacy_ungoverned";
+  }
+
   async function loadScheduleAuthorityState(serviceDate, { includeDay = false } = {}) {
     const requested = String(serviceDate || "").trim();
     if (!requested) throw new Error("service_date is required.");
@@ -171,12 +198,9 @@ export function createScheduleRouter({
       throw error;
     }
     const state = Array.isArray(rows) && rows.length === 1 ? rows[0] : null;
-    if (!state || typeof state.governed === "undefined" || !state.authority_source || !state.projection_status) {
-      const invalid = new Error("The schedule authority returned an invalid readiness result.");
-      invalid.status = 503;
-      invalid.code = "schedule_authority_invalid";
-      invalid.readiness = { service_date: requested };
-      throw invalid;
+    if (!validScheduleAuthority(state, state?.authority_source)
+        || (state.service_date !== undefined && state.service_date !== requested)) {
+      throw invalidScheduleAuthority(requested);
     }
     return state;
   }
@@ -185,8 +209,10 @@ export function createScheduleRouter({
     const requested = String(serviceDate || "").trim();
     if (!requested) throw new Error("service_date is required.");
     const authority = authorityState ?? await loadScheduleAuthorityState(requested);
-    if (authority.governed === true || String(authority.governed).toLowerCase() === "true") {
+    if (authority.service_date !== requested) throw invalidScheduleAuthority(requested);
+    if (authority.governed) {
       if (authority.projection_status === "current") {
+        if (!hasPublishedIds(authority)) throw invalidScheduleAuthority(requested);
         return {
           ready: true,
           source: authority.authority_source,
@@ -220,17 +246,13 @@ export function createScheduleRouter({
         (select count(*)::int from public.daily_work_roster r where r.service_date = '${esc(requested)}'::date and r.active = true) as roster_count,
         (select count(*)::int from public.daily_schedule_assignments dsa where dsa.service_date = '${esc(requested)}'::date) as assignment_count
     `);
-    const readiness = Array.isArray(readinessRows) && readinessRows.length ? readinessRows[0] : {};
-    const hasRosterCount = Object.prototype.hasOwnProperty.call(readiness, "roster_count");
-    const hasAssignmentCount = Object.prototype.hasOwnProperty.call(readiness, "assignment_count");
-    if (!hasRosterCount || !hasAssignmentCount) {
-      return { ready: true, compatibility_read: true };
+    const readiness = Array.isArray(readinessRows) && readinessRows.length === 1 ? readinessRows[0] : null;
+    if (!validScheduleCounts(readiness) || !/^\d{4}-\d{2}-\d{2}$/.test(readiness.current_service_date)) {
+      throw invalidScheduleAuthority(requested);
     }
-    const currentServiceDate = String(readiness.current_service_date || requested);
-    const rosterCount = Number(readiness.roster_count || 0);
-    const assignmentCount = Number(readiness.assignment_count || 0);
+    const { current_service_date: currentServiceDate, roster_count: rosterCount, assignment_count: assignmentCount } = readiness;
     if (rosterCount > 0 && assignmentCount > 0) {
-      return { ready: true, roster_count: rosterCount, assignment_count: assignmentCount };
+      return { ready: true, source: authority.authority_source, roster_count: rosterCount, assignment_count: assignmentCount };
     }
     const error = new Error(
       requested < currentServiceDate
@@ -259,7 +281,7 @@ export function createScheduleRouter({
     const authority = await loadScheduleAuthorityState(serviceDate, { includeDay: true });
     const readiness = await assertScheduleReadyForRead(serviceDate, authority);
     const { day_roster: roster, day_segments: segments } = authority;
-    const currentRow = row => row.projection_status === 'current'
+    const currentRow = row => row?.projection_status === 'current'
       && row.publication_id === readiness.publication_id && row.projection_id === readiness.projection_id;
     if (!Array.isArray(roster) || !Array.isArray(segments)
         || (readiness.projection_status === 'current' && (
@@ -319,12 +341,27 @@ export function createScheduleRouter({
         ) as data
       `);
     } catch (error) {
-      if (/function\s+public\.static_weekly_v5_read_employee_day[^\n]*does not exist/i.test(String(error?.message || ''))) return null;
+      if (/function\s+public\.static_weekly_v5_read_employee_day[^\n]*does not exist/i.test(String(error?.message || ''))) {
+        throw Object.assign(new Error("The employee schedule reader is unavailable."), {
+          status: 503, code: "schedule_authority_unavailable", readiness: { service_date: serviceDate },
+        });
+      }
       throw error;
     }
-    const data = Array.isArray(rows) && rows.length ? rows[0].data : null;
-    if (data?.governed === false) return null;
-    if (!data || typeof data !== 'object' || data.governed !== true) {
+    const data = Array.isArray(rows) && rows.length === 1 ? rows[0]?.data : null;
+    if (data?.governed === false) {
+      if (!isDailyRecord(data, data.source) || data.service_date !== serviceDate
+          || (data.projection_status != null && data.projection_status !== "legacy_ungoverned")) {
+        throw invalidScheduleAuthority(serviceDate);
+      }
+      // Only a confirmed daily record can fall through to the historical readers.
+      // A publication may have become current between the two reads.
+      const readiness = await assertScheduleReadyForRead(serviceDate);
+      if (readiness.source !== data.source) throw invalidScheduleAuthority(serviceDate);
+      return null;
+    }
+    if (!validScheduleAuthority(data, data?.source) || data.service_date !== serviceDate
+        || (data.projection_status === "current" && !hasPublishedIds(data))) {
       const error = new Error('The weekly schedule authority returned an invalid employee schedule response.');
       error.status = 503;
       error.code = 'weekly_schedule_read_invalid';
@@ -1100,25 +1137,33 @@ export function createScheduleRouter({
              case when a.governed and a.projection_status='current' then
                (select count(*)::int from public.static_weekly_v6_read_roster(d.service_date) r
                 where r.publication_id=a.publication_id and r.projection_id=a.projection_id and r.active)
-             when not a.governed then
+             when not a.governed and a.authority_source='legacy_daily_schedule'
+               and a.projection_status='legacy_ungoverned' and a.version_id is null
+               and a.publication_id is null and a.projection_id is null then
                (select count(*)::int from public.daily_work_roster r where r.service_date=d.service_date and r.active)
              end as roster_count,
              case when a.governed and a.projection_status='current' then
                (select count(*)::int from public.static_weekly_v6_read_schedule_segments(d.service_date) s
                 where s.publication_id=a.publication_id and s.projection_id=a.projection_id)
-             when not a.governed then
+             when not a.governed and a.authority_source='legacy_daily_schedule'
+               and a.projection_status='legacy_ungoverned' and a.version_id is null
+               and a.publication_id is null and a.projection_id is null then
                (select count(*)::int from public.daily_schedule_assignments s where s.service_date=d.service_date)
              end as assignment_count
-      from dates d left join lateral public.static_weekly_v6_schedule_authority_state(d.service_date) a on true
+      from dates d left join lateral public.static_weekly_v6_schedule_authority_state(d.service_date) a on a.service_date = d.service_date
       order by d.service_date
     `);
     if (!Array.isArray(rows) || rows.length !== days) throw Object.assign(new Error("Incomplete schedule window."), { status: 503 });
     return rows.map((row, index) => {
-      if (row.service_date !== addDaysToIsoDate(startDate, index) || typeof row.governed !== "boolean"
-          || !row.source || !row.projection_status) throw Object.assign(new Error("Incomplete schedule authority."), { status: 503 });
-      const ready = row.governed
-        ? row.projection_status === "current" && Boolean(row.publication_id && row.projection_id)
-        : row.roster_count > 0 && row.assignment_count > 0;
+      const requested = addDaysToIsoDate(startDate, index);
+      if (row?.service_date !== requested || !validScheduleAuthority(row, row.source)) {
+        throw invalidScheduleAuthority(requested);
+      }
+      const current = row.projection_status === "current";
+      if ((current && !hasPublishedIds(row)) || ((!row.governed || current) && !validScheduleCounts(row))) {
+        throw invalidScheduleAuthority(requested);
+      }
+      const ready = row.governed ? current : row.roster_count > 0 && row.assignment_count > 0;
       return { ...row, ready };
     });
   }
@@ -1923,7 +1968,6 @@ export function createScheduleRouter({
         optionalTimestampLiteral(req.query.as_of || req.query.at),
       );
       if (!data) {
-        await assertScheduleReadyForRead(serviceDate);
         const rows = await runReadOnlySql(`
           select public.sch_get_employee_work_status(
             '${esc(serviceDate)}'::date,
@@ -2087,7 +2131,6 @@ export function createScheduleRouter({
         const error = new Error("The current recurring schedule is not ready for this phone."); error.status = 503; throw error;
       } else data = await loadStaticWeeklyEmployeeDay(serviceDate, resolvedEmployeeId, atSql);
       if (!data) {
-        await assertScheduleReadyForRead(serviceDate);
         const [pageRows, fullDayItems] = await Promise.all([
           runReadOnlySql(`
             select public.sch_employee_my_schedule_page(
@@ -2337,7 +2380,6 @@ export function createScheduleRouter({
       const { employeeId } = await resolveEmployeeIdFromRequest(req);
       let data = await loadStaticWeeklyEmployeeDay(serviceDate, employeeId, atSql);
       if (!data) {
-        await assertScheduleReadyForRead(serviceDate);
         const [pageRows, fullDayItems] = await Promise.all([
           runReadOnlySql(`
             select public.sch_employee_my_schedule_page(
@@ -2358,7 +2400,7 @@ export function createScheduleRouter({
       res.setHeader("Content-Type", "text/html; charset=utf-8");
       res.status(200).send(renderMyScheduleHtml(data));
     } catch (error) {
-      res.status(400).send(renderMyScheduleHtml({
+      res.status(Number(error?.status) || 400).send(renderMyScheduleHtml({
         employee: { display_name: "My Schedule" },
         shift: null,
         phase: "error",
