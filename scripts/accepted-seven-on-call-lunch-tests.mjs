@@ -1,22 +1,13 @@
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
+import {currentSevenPeriod} from './fixtures/current-seven-period.mjs';
 import {createHash} from 'node:crypto';
-import {readApprovedManualWeek} from '../src/approved-manual-week.js';
-import {readAcceptedSevenManualWeek} from '../src/accepted-seven-manual-week.js';
-import {prepareApprovedManualSourceDraft} from '../src/approved-manual-source-draft.js';
 import {acceptedSevenOnCallLunchAuthority,validateAcceptedSevenOnCallLunch,isAcceptedSevenOnCallLunch} from '../src/accepted-seven-on-call-lunch.js';
 import {prepareApprovedStaticTemplateProjection} from '../src/static-weekly-recurring-staffing-adaptation.js';
 import {contentDigest,installStaticWeeklySha256HexAccelerator} from '../src/static-weekly-schedule-model.js';
 import {assertNormalOwnerEligibility} from '../src/static-weekly-owner-eligibility.js';
 installStaticWeeklySha256HexAccelerator(x=>createHash('sha256').update(x).digest('hex'));
 let checks=0;const check=(name,fn)=>{fn();checks++;};
-const week=readAcceptedSevenManualWeek(readApprovedManualWeek()),draft=prepareApprovedManualSourceDraft({week,referenceBytes:fs.readFileSync(new URL('../'+week.referenceBindings.reference.path,import.meta.url))});
-const raw=structuredClone(draft.sourceDraft);delete raw.publicationAuthority;
-raw.serviceDate='2026-11-16';Object.assign(raw.version,{id:'00000000-0000-4000-8000-000000007101',publicationId:'00000000-0000-4000-8000-000000007102',status:'published',effectiveStart:raw.serviceDate});
-// Clearly fixture-only post-supported-vacancy shape. This creates no live
-// roster readback, vacancy receipt, source registration or publication.
-const kiltra='7044faec-4bbd-57ca-a898-ddd719503113';raw.slots.find(s=>s.id===kiltra).incumbencies=[];
-raw.version.vacantSlotIds=[...new Set([...raw.version.vacantSlotIds,kiltra])].sort();
+const {week,draft,source:raw}=currentSevenPeriod('2027-01-04');
 const config=structuredClone(draft.ownerConfig);config.effectiveDate=raw.serviceDate;
 const beforeAssignments=JSON.stringify(raw.version.assignments),a=acceptedSevenOnCallLunchAuthority();
 const version=()=>({lunchCoveragePolicy:{sourceDigest:week.dataDigest},manualGroupRatingAuthority:{manifestSha256:week.manifestSha256,
@@ -42,7 +33,7 @@ for(const mutate of [v=>{v.manualGroupRatingAuthority.acceptedSevenOnCallLunch.w
  v=>{v.manualGroupRatingAuthority.acceptedSevenOnCallLunch.extraPermission=true;}]){
  check('unknown authority refuses',()=>{const v=version();mutate(v);assert.throws(()=>validateAcceptedSevenOnCallLunch(v));});
 }
-check('missing authority leaves legacy behavior',()=>assert.equal(validateAcceptedSevenOnCallLunch({}),null));
+check('missing authority grants no exception',()=>assert.equal(validateAcceptedSevenOnCallLunch({}),null));
 check('validated authority cannot be extended by a caller',()=>assert.throws(()=>allowed.windows.push(a.windows[0]),TypeError));
 function prepare(source){
  const templateId='accepted-seven-on-call-fixture',roleSlotIds=week.referenceBindings.people.map(p=>p.slotId).sort(),
@@ -53,8 +44,30 @@ function prepare(source){
   selection:{schema:'custodial.static-template-selection.v1',kind:'INITIAL_BASELINE',templateId,serviceDate:source.serviceDate,
    availablePersonIds:week.referenceBindings.people.map(p=>p.employeeId)}});
 }
-check('the prior native eligibility refusal is reproduced without owner exception',()=>assert.throws(()=>prepare(raw),e=>e.code==='static_template_lunch_coverage_incompatible'));
-Object.assign(raw.version.manualGroupRatingAuthority,version().manualGroupRatingAuthority);
+check('the native eligibility check refuses the same week without the on-call decision',()=>{
+ const unapproved=structuredClone(raw);
+ delete unapproved.version.manualGroupRatingAuthority.acceptedSevenOnCallLunch;
+ assert.throws(()=>prepare(unapproved),e=>e.code==='static_template_lunch_coverage_incompatible');
+});
+check('standing appointments match the approved recipients, days and hours',()=>{
+ const name=slot=>week.referenceBindings.people.find(p=>p.slotId===slot).approvedName.split(' ')[0];
+ assert.equal(name(a.helperSlotId),'Alijah');
+ assert.deepEqual(a.windows.map(w=>[w.dayOfWeek,name(w.normalOwnerSlotId),w.start,w.end]),
+  [[5,'Jada','10:00','11:00'],[6,'Xavier','12:30','13:30'],[0,'Xavier','12:30','13:30']]);
+});
+check('a separate dated appointment must bind the full hour, helper, recipient and location',()=>{
+ const request={...scope(),dayOfWeek:3,window:{start:'11:00',end:'12:00'}};
+ const eligible=()=>isAcceptedSevenOnCallLunch(request);
+ assert.equal(eligible(),false);
+ request.datedLunch={recipientSlotId:request.normalOwnerSlotId,window:{...request.window},candidateSlotIds:[request.covererSlotId]};
+ assert.equal(eligible(),true);
+ for(const change of [r=>r.datedLunch.recipientSlotId='different',r=>r.datedLunch.candidateSlotIds=[],
+  r=>r.datedLunch.window.end='11:59',r=>r.window.end=r.datedLunch.window.end='11:59',
+  r=>r.entries[0].work.locationCodeSnapshot='CHINA']){
+  const copy={...structuredClone(request),authority:allowed};
+  change(copy);assert.equal(isAcceptedSevenOnCallLunch(copy),false);
+ }
+});
 const result=prepare(raw);
 check('all35 full scheduled lunches now qualify',()=>{assert.equal(result.lunch.lunches.length,35);assert.ok(result.lunch.lunches.every(l=>l.status==='PLANNED'));});
 check('all323 normal rows stay unchanged and no optimizer runs',()=>{assert.equal(result.initialBaseline.projection.assignments.length,323);assert.equal(JSON.stringify(raw.version.assignments),beforeAssignments);assert.equal(result.solverInvoked,false);assert.equal(result.mapping.unchanged,true);});
