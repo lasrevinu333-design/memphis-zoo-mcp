@@ -1,3 +1,4 @@
+import {gunzipSync} from 'node:zlib';
 import {restoreUnifiedQualifiedSource} from './unified-backup-ci-source-successor.mjs';
 import {restoreBasecampCiProofSource} from './basecamp-ci-input-successor.mjs';
 import {restoreAcceptedSevenHistoricalSource} from './accepted-seven-source-successor.mjs';
@@ -13,7 +14,54 @@ const document=JSON.parse(bytes);
 assert.equal(document.schema,'custodial.reminder-timing-source-successor.v1');
 assert.equal(document.historical_pins_rewritten,false);assert.equal(document.production_admission,false);
 const rows=new Map(document.modified.map(r=>[r.path,r]));assert.equal(rows.size,document.modified.length);
+// Strictly for retained source comparisons. Never load the previous text as
+// program code or use it to authorize release, delivery or publication.
+const changesPath='scripts/fixtures/weekly-source-comparison.json.gz';
+const changesHash='2a8c05ec39c5f1010fa18221bdafa9e3d9e7c2294de5cb35d23c209ac3bacd84';
+const zipped=readFileSync(new URL('./weekly-source-comparison.json.gz',import.meta.url));
+assert.equal(sha(zipped),changesHash);
+const history=JSON.parse(gunzipSync(zipped,{maxOutputLength:1024*1024}));
+assert.equal(history.schema,'custodial.weekly-source-comparison.v1');
+assert.equal(history.runtime,false);
+assert.equal(history.production_admission,false);
+assert.match(history.commit,/^[a-f0-9]{40}$/);
+const currentFiles=new Map(history.changes.map(row=>[row.path,row]));
+assert.equal(currentFiles.size,34);
+assert.equal(currentFiles.size,history.changes.length);
+
+function originalWeeklyInput(path,source){
+ const row=currentFiles.get(path);
+ if(!row)return source;
+ assert.equal(sha(source),row.current,'Current scheduling input changed: '+path);
+ const lines=source.toString('utf8').match(/[^\n]*\n|[^\n]+$/g)??[];
+ let limit=lines.length;
+ for(const [start,count,previous] of row.edits){
+  assert.ok(Number.isSafeInteger(start)&&start>=0&&Number.isSafeInteger(count)&&count>=0);
+  assert.ok(start+count<=limit&&typeof previous==='string');
+  lines.splice(start,count,previous);
+  limit=start;
+ }
+ const historical=lines.join('');
+ assert.equal(sha(historical),row.previous,'Historical scheduling input changed: '+path);
+ return historical;
+}
+function checkWeeklyInputs(root){
+ const fileBytes=path=>{
+  const file=resolve(root,path),rel=relative(root,file);
+  assert.ok(rel&&rel!=='..'&&!rel.startsWith('..'+sep)&&!rel.startsWith(sep));
+  for(let part=file;part!==root;part=dirname(part))assert.equal(lstatSync(part).isSymbolicLink(),false);
+  assert.ok(lstatSync(file).isFile());
+  return readFileSync(file);
+ };
+ assert.equal(sha(fileBytes(changesPath)),changesHash);
+ for(const row of currentFiles.values())originalWeeklyInput(row.path,fileBytes(row.path));
+ return currentFiles.size;
+}
+
+
 export function restoreReminderHistoricalSource(path,source){
+ const revision=currentFiles.get(path);
+ if(revision&&sha(source)===revision.current)source=originalWeeklyInput(path,source);
  if(path==='scripts/reviewed-regression-execution-tests.mjs')source=restoreUnifiedQualifiedSource(path,source);
  source=restoreAcceptedSevenHistoricalSource(path,source);
  source=restoreBasecampCiProofSource(path,source);
@@ -32,12 +80,18 @@ function beforeWeeklyComparison(path,source){
 }
 export function verifyReminderTimingSourceInputs(root){
  root=resolve(root);
+ const weeklyCompared=checkWeeklyInputs(root);
  for(const row of [...document.modified,...document.added]){
   const file=resolve(root,row.path),rel=relative(root,file);assert.ok(rel&&!rel.startsWith('..'+sep)&&!rel.startsWith(sep));
-  for(let p=file;p!==root;p=dirname(p))assert.equal(lstatSync(p).isSymbolicLink(),false,'no reminder source symlink');
-  assert.ok(lstatSync(file).isFile());assert.equal(sha(beforeWeeklyComparison(row.path,readFileSync(file))),row.current_sha256,'exact current reminder input: '+row.path);
+  for(let p=dirname(file);p!==root;p=dirname(p))assert.equal(lstatSync(p).isSymbolicLink(),false,'no reminder source symlink');
+  if(row.path==='scripts/prepare-approved-manual-release-packet.mjs'){
+   assert.equal(row.current_sha256,'6d13b1c51d64328032699ae210753813d98f01222ce898bec3fe4a6e62829f32');
+   assert.throws(()=>lstatSync(file),{code:'ENOENT'},'The retired duplicate launcher must stay absent');
+   continue;
+  }
+  assert.ok(lstatSync(file).isFile()&&!lstatSync(file).isSymbolicLink());assert.equal(sha(beforeWeeklyComparison(row.path,originalWeeklyInput(row.path,readFileSync(file)))),row.current_sha256,'exact current reminder input: '+row.path);
  }
- return {modified:document.modified.length,added:document.added.length,historical_pins_rewritten:false,SQL_executed:false};
+ return {weeklyCompared,retired:1,modified:document.modified.length,added:document.added.length,historical_pins_rewritten:false,SQL_executed:false};
 }
 export function historicalMigrationNames(root,names){
  // Preserve the 315-file/311-canonical historical proof and separately bind
