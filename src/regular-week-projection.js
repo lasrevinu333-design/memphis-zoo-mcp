@@ -38,7 +38,7 @@ function prepareDuties(packet,reference,person){
    const work=(row,id,points)=>{
     const slot=person(row.owner)?.position;
     return {...base,workId:id,dayOfWeek:weekday,window:windowOf(row),ownerSlotId:slot??null,
-     originSlotId:slot??null,manualBaseOwnerSlotId:slot?normal?.position??null:null,
+     originSlotId:slot??null,manualBaseOwnerSlotId:slot?(person(row.forId)??normal)?.position??null:null,
      coveragePurpose:row.kind==='regular'?'NORMAL_AREA_OWNERSHIP':
        row.kind==='relief'?'lunch_coverage':row.kind==='uncovered'?'UNCOVERED':'INHERITED_ALERTS_AND_ISSUES_ONLY',
      serviceEffortMinutes:points,serviceEffortProvenance:base.serviceEffortProvenance};

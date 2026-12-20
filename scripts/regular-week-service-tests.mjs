@@ -302,6 +302,23 @@ try{
   assert.ok(closedResult.issuedGaps.some(g=>g.date>=frameStart&&g.start==='07:00'));
  }
  console.log('PASS all 23 Thursday groups explicitly uncovered, no synthetic employees or relief alerts');
+ reset();eligible=[];edited=null;
+ // The later handoff owner starts lunch while still holding this area.
+ // Its relief responsibility must never be attached to the morning owner.
+ const inherited=body((await request()).data),monday=inherited.plan.days[0];
+ const reliefOwner=monday.shifts.find(s=>s.lunch==='10:30'&&s.end==='17:00'&&s.id!==monday.areas.EXPO[0].owner);
+ assert.ok(reliefOwner?.relief);
+ monday.areas.EXPO.push({start:'10:25',owner:reliefOwner.id});
+ const handoffReview=await verify(inherited);
+ await issue({key:'regular-week-'+id(488),request:inherited,reviewedDigest:handoffReview.reviewedDigest,qualifiedHireIds:[]});
+ for(const {envelope} of lastProjection.frames){
+  const cover=envelope.assignments.find(a=>a.day_of_week===1&&a.work_snapshot.locationCodeSnapshot==='EXPO'
+   &&a.explanation.kind==='relief'&&a.work_snapshot.window.start==='10:30');
+  assert.equal(cover.owner_person_id,reliefOwner.relief);
+  assert.equal(cover.baseline_owner_person_id,reliefOwner.id);
+  assert.equal(cover.work_snapshot.manualBaseOwnerSlotId,cover.baseline_owner_slot_id);
+ }
+ console.log('PASS inherited lunch duty retains its actual normal owner across a handoff');
  reset();
  // Exercise a second admission against an edited publication. Retaining
  // the original plan for eligibility must not reset the first hire's work.
