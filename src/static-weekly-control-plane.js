@@ -1,3 +1,4 @@
+import {managerFrame,regularWeekScope} from './regular-week-scope.js';
 import {regularHireOperations} from './regular-hire.js';
 import {matchesPublishedAssignments, matchesPublishedFrame, matchesPublishedLunch, matchesPublishedLunchWeek,
   preserveIssuedSchedule, validatePublicationWindow} from './accepted-seven-publication-coverage.js';
@@ -1959,14 +1960,16 @@ export function createStaticWeeklyControlPlane({
         const publicationId=snapshot.current_publication.publication_id,versionId=snapshot.current_publication.version_id,
           revision=snapshot.authority_revision;
         let registered=await sourceFor(client,publicationId,frame);
-        if(!isApprovedManualPublication(registered))return snapshot;
+        const regular=regularWeekScope(registered);
+        if(!regular&&!isApprovedManualPublication(registered))return snapshot;
         const periodEnd=start=>new Date(Date.parse(start+'T12:00Z')+6*86400000).toISOString().slice(0,10),
           origin=requireDate(registered.effective_start??registered.compiler_input.version.effectiveStart,'approved activation origin'),
           publicationEnd=registered.compiler_input.version.effectiveEnd,
-          matchesSource=(source,date)=>isApprovedManualPublication(source)&&source.compiler_input.serviceDate===date
+          matchesSource=(source,date)=>(regular?regularWeekScope(source)?.reviewedDigest===regular.reviewedDigest:
+            isApprovedManualPublication(source))&&source.compiler_input.serviceDate===date
             &&source.publication_id===publicationId&&source.version_id===versionId&&source.authority_revision===revision;
         let frameEnd=periodEnd(frame);
-        if(!matchesSource(registered,frame)||approvedManualMaterializationFrame(registered,frame)!==frame||snapshot.week_end!==frameEnd
+        if(!matchesSource(registered,frame)||managerFrame(registered,frame)!==frame||snapshot.week_end!==frameEnd
           ||week<origin||(publicationEnd!=null&&week>=requireDate(publicationEnd,'approved publication end')))
           throw fail('static_manual_period_source_changed');
         if(week<frame){
@@ -1978,7 +1981,7 @@ export function createStaticWeeklyControlPlane({
           const dated=await sourceFor(client,publicationId,week);
           if(!matchesSource(dated,week)||dated.source_id!==registered.source_id)
             throw fail('static_manual_period_source_changed');
-          frame=approvedManualMaterializationFrame(registered,week);
+          frame=managerFrame(registered,week);
           frameEnd=periodEnd(frame);
           const exact=await snapshotFor(client,frame);
           if(exact?.week_start!==frame||exact.week_end!==frameEnd||exact.current_service_date!==today
@@ -1986,7 +1989,7 @@ export function createStaticWeeklyControlPlane({
             ||exact.current_publication?.version_id!==versionId)throw fail('static_manual_period_source_changed');
           const exactSource=await sourceFor(client,publicationId,frame);
           if(!matchesSource(exactSource,frame)||exactSource.source_id!==registered.source_id
-            ||approvedManualMaterializationFrame(exactSource,week)!==frame)throw fail('static_manual_period_source_changed');
+            ||managerFrame(exactSource,week)!==frame)throw fail('static_manual_period_source_changed');
           snapshot=exact;
           registered=exactSource;
         }
@@ -1994,11 +1997,29 @@ export function createStaticWeeklyControlPlane({
         // Source identity is available even when its projection is absent/stale.
         // This metadata never represents current assignments or a new publication.
         snapshot={...snapshot,approved_manual_period:{schema:'custodial.approved-manual-period-window.v1',
-          manifestSha256:registered.compiler_input.version.manualGroupRatingAuthority.manifestSha256,
+          // This hash identifies the unchanged area catalog only. The
+          // manager revision is identified by its separate review digest.
+          manifestSha256:(regular?.referenceRatings??registered.compiler_input.version.manualGroupRatingAuthority).manifestSha256,
+          ...(regular?{regularWeekDigest:regular.reviewedDigest}:{}),
           publicationId:registered.publication_id,versionId:registered.version_id,origin,frameStart:frame,frameEnd,normalSourceLocked:true,
           rosterSlotIds:registered.compiler_input.slots.map(slot=>slot.id)}};
         const projection=snapshot.latest_projection,compiler=projection?.compiler_version;
         const dated=compiler==='approved-manual-period-v1',reminderWeek=frameEnd>='2026-12-28';
+        if(regular){
+          const input=registered.compiler_input;
+          if(input.version.id!==versionId||input.version.publicationId!==publicationId
+            ||snapshot.current_publication.authority_source_id!==registered.source_id)
+            throw fail('static_manual_period_source_changed');
+          if(snapshot.projection_status!=='current')return snapshot;
+          if(compiler!=='regular-week-v1'||!projection.projection_id
+            ||!matchesPublishedAssignments(projection,{frameStart:frame,projectionId:projection.projection_id,publicationId,versionId})
+            ||Object.entries({publication_id:publicationId,version_id:versionId,week_start:frame,week_end:frameEnd})
+             .some(([key,value])=>Object.hasOwn(projection,key)&&projection[key]!==value))
+            throw fail('static_manual_current_projection_view_changed');
+          const lunchDocument=await managerLunchWeekFor(client,frame,projection.projection_id);
+          return {...snapshot,approved_manual_schedule:approvedManualManagerView({
+            snapshot,source:input,lunchDocument,projectionAvailability:input.version.slotAvailability})};
+        }
         if(snapshot.projection_status!=='current'||!(dated||compiler==='approved-static-fixed-v1'
           ||compiler==='approved-manual-repeat-v1'))return snapshot;
         // A missing reminder reader only limits enrichment. Validate the
@@ -3070,19 +3091,49 @@ export function createStaticWeeklyControlPlane({
     },
     async getRosterSourceDetails({ manager, sourceId, effectiveStart, expectedRevision }) {
       const actor = requireManager(manager), id = requireSourceId(sourceId);
-      const date = requireDate(effectiveStart,"staffing effective start"), week = mondayForDate(date);
+      const date = requireDate(effectiveStart,"staffing effective start"), monday = mondayForDate(date);
       const revision = requireRevision(expectedRevision);
       return transaction(async client => {
         await lockStaticWeeklyAuthority(client);
-        const snapshot = await snapshotFor(client,week);
+        let snapshot = await snapshotFor(client,date);
         if (snapshot?.authority_revision !== revision) throw fail("static_weekly_staffing_source_revision_changed");
         if (!Array.isArray(snapshot.roster)) throw fail("static_weekly_staffing_roster_unavailable");
-        const registered = await registeredSourceFor(client,id,week);
         const original = await call(client,"static_weekly_v3_read_authority_source",[id]);
-        if (registered?.source_id !== id || !registered.compiler_input?.version || !Array.isArray(registered.compiler_input.slots))
-          throw fail("static_weekly_staffing_source_unavailable");
         if (original?.source_id !== id || !original.compiler_input || !Array.isArray(original.compiler_input.slots))
           throw fail("static_weekly_staffing_registered_source_unavailable");
+        // Resolve the selected day against the immutable registration. A Monday
+        // lookup can predate a midweek activation or select a different period.
+        const regular=regularWeekScope(original);
+        const manual = isApprovedManualPublication(original)||!!regular;
+        let week = monday;
+        if (manual) {
+          try { week = managerFrame(original,date); }
+          catch { throw fail("static_manual_period_source_changed"); }
+          // A selected civil date near the boundary can follow today into
+          // the next publication window. Read the original source's anchor
+          // under the same authority lock before comparing the binding.
+          if (snapshot.week_start > date && snapshot.current_service_date >= snapshot.week_start) {
+            snapshot = await snapshotFor(client,week);
+            if (snapshot?.authority_revision !== revision) throw fail("static_weekly_staffing_source_revision_changed");
+            if (!Array.isArray(snapshot.roster)) throw fail("static_weekly_staffing_roster_unavailable");
+          }
+          if (!snapshot.current_publication?.publication_id || snapshot.week_start !== week
+            || snapshot.week_end !== new Date(Date.parse(week+'T12:00Z') + 6*86400000).toISOString().slice(0,10))
+            throw fail("static_manual_period_source_changed");
+        }
+        const registered = manual
+          ? await call(client, "static_weekly_v3_read_authority_source", [id, week])
+          : await registeredSourceFor(client, id, week);
+        if (registered?.source_id !== id || !registered.compiler_input?.version || !Array.isArray(registered.compiler_input.slots))
+          throw fail("static_weekly_staffing_source_unavailable");
+        if ((isApprovedManualPublication(registered)||!!regularWeekScope(registered)) !== manual
+          || regularWeekScope(registered)?.reviewedDigest!==regular?.reviewedDigest
+          || (regular&&(snapshot.current_publication.version_id!==registered.compiler_input.version.id
+            ||snapshot.current_publication.publication_id!==registered.compiler_input.version.publicationId
+            ||snapshot.current_publication.authority_source_id!==id))
+          || (manual && (registered.compiler_input.serviceDate !== week
+          || registered.compiler_input.version.effectiveStart !== original.compiler_input.version.effectiveStart)))
+          throw fail("static_manual_period_source_changed");
         return {schema:"custodial.roster-source-details.v1",manager_id:actor.managerId,
           source_id:id,effective_start:date,week_start:week,authority_revision:revision,
           current_source_digest:postgresJsonbContentDigest(registered.compiler_input),

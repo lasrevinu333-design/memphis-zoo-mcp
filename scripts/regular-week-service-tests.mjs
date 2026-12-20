@@ -63,6 +63,25 @@ const database={async connect(){return {async query(sql,args){
   result={manager_id:manager.manager_id,credential_id:credentialId,device_id:deviceId,owner:true};
  }else if(sql.includes('static_weekly_read_manual_activation_roster'))result=roster;
  else if(sql.includes('static_weekly_list_coverall_activation_choices'))result=choices;
+ else if(sql.includes('static_weekly_v3_read_manager_snapshot')){
+  const f=lastProjection.frames[0];
+  const {versionId,publicationId,sourceId}=roster.parentPublication;
+  result={schema:'memphis-zoo.static-weekly-manager-snapshot.v1',week_start:f.frameStart,week_end:f.frameEnd,
+    roster:roster.rosterSlots.map(s=>({slot_id:s.slotId})),current_service_date:roster.serviceDate,authority_revision:roster.authorityRevision,
+    current_publication:{version_id:versionId,publication_id:publicationId,authority_source_id:sourceId},
+    projection_status:'current',latest_projection:{compiler_version:f.envelope.compiler_version,
+      projection_id:id(911),assignments:f.envelope.assignments}};
+ }
+ else if(sql.includes('static_weekly_v8_read_lunch_document')){
+  const {lunchDocument:doc}=lastProjection.frames[0];
+  return {rows:Array.from({length:7},(_,day_index)=>{
+   const service_date=plus(args[0],day_index);
+   return {day_index,result:{service_date,projection_id:id(911),persistence_status:'PERSISTED',projection_status:'current',
+     document_identity:doc.document_identity,loans:doc.loans.filter(l=>l.service_date===service_date),
+     responsibilities:doc.responsibilities.filter(l=>l.service_date===service_date)}};
+  })};
+ }
+ else if(sql.includes('static_weekly_initial_fill_slots'))result=[];
  else if(sql.includes('static_weekly_read_regular_week_appointments')){
   assert.equal(args[1],roster.parentPublication.publicationId);
   result=edited.people.slice(7).map(p=>({employeeId:p.id,displayName:p.name,active:true,slotId:p.position}));
@@ -107,7 +126,8 @@ const database={async connect(){return {async query(sql,args){
    result={schema:'custodial.regular-hires.v1',managerId:args[0],effectiveStart:args[1],serviceDate:roster.serviceDate,
      ...roster.parentPublication,effectiveStart:args[1],authorityRevision:publication.authority_revision,hires:eligible};
  }
- else if(sql.includes('static_weekly_v3_read_authority_source')){assert.deepEqual(args,[auth.source_id]);result=auth;}
+ else if(sql.includes('static_weekly_v3_read_authority_source')){assert.equal(args[0],auth.source_id);result=structuredClone(auth);
+  if(args.length===2)result.compiler_input.serviceDate=args[1];}
  else if(sql.includes('static_weekly_v3_read_publication_source')){
   assert.equal(args[0],publication.publication_id);
   result=structuredClone(publication);result.compiler_input.serviceDate=args[1];
@@ -329,6 +349,20 @@ try{
   at(hire.slotId).incumbencies.push({personId:hire.employeeId,displayName:hire.displayName,effectiveStart:start,effectiveEnd:null,incumbencyId:id(940+n)});
   auth={source_id:sourceId,compiler_input:structuredClone(source)};
   publication={source_id:sourceId,version_id:versionId,publication_id:publicationId,authority_revision:authorityRevision,compiler_input:structuredClone(source)};
+  const selected=plus(start,2);
+  const current=await cp.getManagerSnapshot({manager:operator,weekStart:selected});
+  assert.equal(current.approved_manual_period?.regularWeekDigest,checked.reviewedDigest);
+  assert.equal(current.approved_manual_period.frameStart,start);
+  assert.equal(current.approved_manual_schedule.days.length,7);
+  assert.equal(current.approved_manual_schedule.uncoveredWindows.length,published.gaps.length+published.openings.length);
+  const openedSource=await cp.getRosterSourceDetails({manager:operator,sourceId,effectiveStart:selected,expectedRevision:authorityRevision});
+  assert.equal(openedSource.week_start,start);
+  assert.equal(openedSource.compiler_input.version.regularWeekRevision.reviewedDigest,checked.reviewedDigest);
+  assert.deepEqual(openedSource.initial_fill_slot_ids??[],[]);
+  const last=frames[0].envelope.assignments.at(-1);
+  last.projection_id=id(933);
+  await assert.rejects(cp.getManagerSnapshot({manager:operator,weekStart:selected}));
+  delete last.projection_id;
  }
  eligible=[];
  const recheck=()=>get('?effective_start='+plus(date,14));

@@ -29,7 +29,8 @@ function dayReminders(date,week,availability,items){
 // projection/lunch companion. Ratings do not replace the conserved legacy
 // effort budgets, authorize an assignment, or choose an absence objective.
 export function approvedManualManagerView({snapshot,source,lunchDocument,projectionAvailability=null,reminderItems=[],verifiedReminderDates=null}){
- const version=source?.version||source?.versions?.[0],ratings=version?.manualGroupRatingAuthority;
+ const version=source?.version||source?.versions?.[0],revision=version?.regularWeekRevision,
+  ratings=revision?.referenceRatings??version?.manualGroupRatingAuthority;
  if(!ratings)return null;
  assert.equal(ratings.schema,'custodial.approved-manual-group-ratings.v1');
  assert.equal(ratings.manifestSha256,'fe02bbdebc736d95360b55cc7dfe5b73c5a9eaa76f364f1c0f4420a0afb9950f');
@@ -79,7 +80,18 @@ export function approvedManualManagerView({snapshot,source,lunchDocument,project
     if(row.status!=='assigned'||!row.owner_slot_id)continue;
     const places=new Set((row.work_snapshot.includedLocations||[]).map(location=>location.locationId));
     const relief=[];
-    for(const loan of liveLoans){
+    // Manager revisions store effective occurrences, not the pre-lunch
+    // owner. Never apply a second coverage overlay to these rows.
+    if(revision){
+     const duty=row.work_snapshot;
+     if(duty.coveragePurpose==='lunch_coverage'){
+      const matches=responsibilities.filter(r=>r.coverer_slot_id===row.owner_slot_id&&r.coverer_person_id===row.owner_person_id
+       &&liveLoans.some(l=>l.loan_id===r.loan_id)&&r.segments.some(s=>s.workId===duty.workId&&s.window.start===duty.window.start
+       &&s.window.end===duty.window.end));
+      assert.equal(matches.length,1,'Relief must match one actual helper and interval');
+      relief.push(...matches);
+     }
+    }else for(const loan of liveLoans){
      const normalOwner=loan.normal_owner_slot_id===row.owner_slot_id;
      const matching=responsibilities.filter(r=>r.loan_id===loan.loan_id&&(r.segments||[]).some(s=>{
       if(codesByWorkId.get(s.workId)!==group.code)return false;
