@@ -1,12 +1,52 @@
 import assert from 'node:assert/strict';
-import './approved-manual-week-tests.mjs';
 import {fullHourLunchFixture} from './fixtures/full-hour-lunch-source.mjs';
 import {compileStaticWeeklySchedule} from '../src/static-weekly-schedule-compiler.js';
 import {generateStaticWeeklySchedulingProgram,postgresJsonbContentDigest as digest} from '../src/static-weekly-schedule-program.js';
 import {deriveLunchCoverageFromPreparedProblem,createStaticWeeklyLunchCoverageCandidate} from '../src/static-weekly-lunch-coverage.js';
 import {createStaticWeeklyLunchAuthorityDocument,verifyStaticWeeklyLunchAuthorityDocument} from '../src/static-weekly-lunch-authority-adapter.js';
 import {validateFullHourLunchPolicy} from '../src/static-weekly-lunch-policy.js';
-import './approved-manual-native-template-tests.mjs';
+import {prepareCurrentWeekPreview} from '../src/accepted-seven-preview.js';
+import {prepareCurrentManualSourceDraft} from '../src/approved-manual-source-draft.js';
+import {installStaticWeeklySha256HexAccelerator} from '../src/static-weekly-schedule-model.js';
+import {createHash} from 'node:crypto';
+
+installStaticWeeklySha256HexAccelerator(text=>createHash('sha256').update(text).digest('hex'));
+function verifyRegularLunches(){
+ const {week,compilerData}=prepareCurrentWeekPreview();
+ const {lunchCoveragePolicy:policy,availabilityInputs:shifts,assignmentInputs:work}=compilerData;
+ const original=JSON.stringify(week);
+ const draft=prepareCurrentManualSourceDraft(week);
+ const version=draft.sourceDraft.version;
+ assert.equal(week.referenceBindings.people.length,7);
+ assert.equal(draft.published,false);
+ assert.deepEqual(draft.restrictionConflicts,[]);
+ assert.deepEqual(version.lunchCoveragePolicy,policy);
+ assert.equal(version.assignments.length,323);
+ assert.equal(work.length,323);
+ assert.equal(compilerData.policy0945,'OWNER_APPROVED_NO_CHANGEOVER');
+ assert.equal(validateFullHourLunchPolicy(policy,digest).size,35);
+ assert.equal(shifts.length,35);
+ const mins=t=>Number(t.slice(0,2))*60+Number(t.slice(3));
+ for(const {slotId,dayOfWeek,lunch} of shifts){
+  const loans=policy.loans.filter(l=>l.normalOwnerSlotId===slotId&&l.dayOfWeek===dayOfWeek);
+  assert.equal(loans.length,1);
+  const [{window,areas}]=loans;
+  assert.deepEqual(window,lunch);
+  assert.equal(mins(window.end)-mins(window.start),60);
+  const helpers=new Set(areas.map(a=>a.covererSlotId));
+  assert.equal(helpers.size,1);
+  assert.ok(!helpers.has(slotId));
+  const helper=shifts.find(s=>s.dayOfWeek===dayOfWeek&&helpers.has(s.slotId));
+  assert.ok(helper&&helper.shift.start<=window.start&&window.end<=helper.shift.end);
+  assert.ok(helper.lunch.end<=window.start||window.end<=helper.lunch.start);
+  const expected=work.filter(w=>w.dayOfWeek===dayOfWeek&&w.ownerSlotId===slotId
+   &&w.window.start<window.end&&window.start<w.window.end).map(w=>w.locationCodeSnapshot);
+  assert.deepEqual(areas.map(a=>a.locationCode).sort(),[...new Set(expected)].sort());
+ }
+ assert.equal(JSON.stringify(week),original);
+ console.log(JSON.stringify({regularWeek:true,people:7,assignments:work.length,lunches:shifts.length,published:false}));
+}
+verifyRegularLunches();
 
 async function assertOverlappingAreaRefused(){
   const {input,people}=fullHourLunchFixture(),version=input.versions[0];

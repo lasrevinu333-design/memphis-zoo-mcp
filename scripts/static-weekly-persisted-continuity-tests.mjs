@@ -10,7 +10,7 @@ const path=process.env.STATIC_WEEKLY_COVERAGE_PACKET;
 assert.ok(path,'explicit synthetic/local candidate packet required; no database/network');
 const packet=JSON.parse(readFileSync(path,'utf8'));
 const original=JSON.stringify(packet),source=packet.compilerInput;
-const config=JSON.parse(readFileSync(new URL('../config/custodial-recurring-schedule-20260923.json',import.meta.url),'utf8'));
+const config=JSON.parse(readFileSync(new URL('./fixtures/schedule-history/custodial-recurring-schedule-20260923.json',import.meta.url),'utf8'));
 const positions=new Map(Object.values(config.slots).map(p=>[p.slotId,p]));
 const minutes=t=>Number(t.slice(0,2))*60+Number(t.slice(3,5));
 const ids=r=>r.includedLocations?.length?r.includedLocations.map(x=>x.locationId):[r.locationId];

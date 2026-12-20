@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import {historicalBaseBytes} from './fixtures/historical-base-packet.mjs';
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { createRequire } from "node:module";
@@ -54,7 +55,7 @@ const pattern = deriveRecurringStaffingPattern({ currentConfig: bound.currentCon
   targetSlots: bound.currentConfig.slots, fullOwners: owners, fullConfig: full, highs }).config;
 let fullNineSource = null;
 if (count === 9) {
-  fullNineSource = structuredClone(JSON.parse(fs.readFileSync(full.basePacket.path)).compilerInput);
+  fullNineSource = structuredClone(JSON.parse(historicalBaseBytes(full)).compilerInput);
   for (const slot of Object.values(target)) {
     const row = fullNineSource.slots.find((item) => item.id === slot.slotId);
     assert.ok(row);

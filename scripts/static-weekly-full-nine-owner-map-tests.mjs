@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import {historicalBaseBytes} from './fixtures/historical-base-packet.mjs';
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { createHash } from "node:crypto";
@@ -8,7 +9,7 @@ const hash = (bytes) => createHash("sha256").update(bytes).digest("hex");
 const fullBytes = fs.readFileSync(new URL("../config/custodial-recurring-schedule-20260924.json", import.meta.url));
 const full = JSON.parse(fullBytes);
 const frozen = JSON.parse(fs.readFileSync(new URL("../config/custodial-full-nine-family-owners-20260926.json", import.meta.url)));
-const baseBytes = fs.readFileSync(full.basePacket.path);
+const baseBytes = historicalBaseBytes(full);
 assert.equal(frozen.schema, "custodial.full-position-owner-map.v1");
 assert.equal(hash(fullBytes), frozen.fullConfigSha256);
 assert.equal(hash(baseBytes), frozen.basePacketSha256);

@@ -357,9 +357,7 @@ try{
  const delegatedKey='regular-week-'+id(479);
  const delegatedCommand={key:delegatedKey,reviewedDigest:delegatedPreview.reviewedDigest,request:delegatedDraft,qualifiedHireIds:[]};
  await assert.rejects(issue(command,delegated));
- const delegatedResult=await issue(delegatedCommand,delegated);
- assert.equal(delegatedResult.receipt.managerId,delegate.manager_id);
- assert.equal(delegatedResult.issuedGaps.length,16);
+ let delegatedResult;
  if(process.argv.includes('--scheduling-http')){
   // Exercise both POSTs through the real request and lease middleware on loopback.
   const {createServer}=await import('node:http');
@@ -384,9 +382,17 @@ try{
    };
    const review=await send('regular-week/review',delegatedDraft);
    assert.equal(review.status,200);assert.equal(review.body.data.reviewedDigest,delegatedPreview.reviewedDigest);
+   assert.equal(writes,1);
+   const first=await send('regular-week/publish',delegatedCommand);
+   assert.equal(first.status,200);
+   delegatedResult=first.body.data;
+   assert.equal(delegatedResult.state,'PUBLISHED');
+   assert.equal(delegatedResult.receipt.key,delegatedKey);
+   assert.equal(writes,2);
    const replay=await send('regular-week/publish',delegatedCommand);
    assert.equal(replay.status,200);assert.deepEqual(replay.body.data,delegatedResult);
-   assert.equal(begins,2);assert.equal(releases,2);
+   assert.equal(writes,2);
+   assert.equal(begins,3);assert.equal(releases,3);
    assert.equal((await send('regular-hires?effective_start='+date)).status,403);
    manager={...delegate,roles:['CUSTODIAN']};
    for(const [path,input] of [['regular-week/review',delegatedDraft],['regular-week/publish',delegatedCommand],
@@ -394,9 +400,12 @@ try{
     assert.ok([401,403].includes((await send(path,input)).status));
    }
    assert.equal(begins,releases);
-   console.log('PASS Manager scheduling HTTP review and exact retry, settled leases, separate personnel controls and custodian denial');
+   console.log('PASS Manager scheduling HTTP review, direct publication and exact retry, settled leases, separate personnel controls and custodian denial');
   }finally{manager=delegate;await new Promise(resolve=>server.close(resolve));}
- }
+ }else delegatedResult=await issue(delegatedCommand,delegated);
+ assert.equal(delegatedResult.receipt.managerId,delegate.manager_id);
+ assert.equal(delegatedResult.issuedGaps.length,16);
+ assert.deepEqual(await issue(delegatedCommand,delegated),delegatedResult);
  const delegatedOutcome=()=>get('/outcome?key='+delegatedKey,delegatedSession.token);
  assert.deepEqual((await delegatedOutcome()).data,delegatedResult);
  const denied={...delegated,permissions:{...delegated.permissions,regenerate_routes:false}};

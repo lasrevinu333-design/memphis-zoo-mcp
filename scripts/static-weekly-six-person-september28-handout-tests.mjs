@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 const source = JSON.parse(readFileSync(new URL('../config/custodial-six-person-handout-20260928.json', import.meta.url), 'utf8'));
-const draft = JSON.parse(readFileSync(new URL('../config/custodial-six-person-static-20260928.json', import.meta.url), 'utf8'));
+const draft = JSON.parse(readFileSync(new URL('./fixtures/schedule-history/custodial-six-person-static-20260928.json', import.meta.url), 'utf8'));
 assert.equal(source.schema, 'custodial.six-person-owner-handout.v1');
 assert.equal(source.source_pdf_sha256, '925751c37e454e0fadb9d88eb57a46dd6a47c1ffe19deadf85189ad9bba2f0aa');
 assert.equal(source.pages, 30);

@@ -6,7 +6,7 @@ import {createStaticWeeklyLunchAuthorityDocument,verifyStaticWeeklyLunchAuthorit
 const path=process.env.STATIC_WEEKLY_COVERAGE_PACKET;
 assert.ok(path,'explicit local prepared packet required; no database/network');
 const packet=JSON.parse(readFileSync(path,'utf8'));
-const config=JSON.parse(readFileSync(new URL('../config/custodial-recurring-schedule-20260923.json',import.meta.url),'utf8'));
+const config=JSON.parse(readFileSync(new URL('./fixtures/schedule-history/custodial-recurring-schedule-20260923.json',import.meta.url),'utf8'));
 const untouched=JSON.stringify(packet),input=structuredClone(packet.compilerInput);
 const originalVacancies=[...input.version.vacantSlotIds];assert.equal(originalVacancies.length,3);
 // These identities exist only in this future-full-staff simulation, never a

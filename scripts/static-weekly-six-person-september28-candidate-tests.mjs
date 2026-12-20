@@ -6,7 +6,7 @@ import {postgresJsonbContentDigest} from '../src/static-weekly-schedule-program.
 const path=process.env.STATIC_WEEKLY_SIX_PERSON_PACKET;
 assert.ok(path,'explicit generated candidate packet required; no production connection');
 const packet=JSON.parse(readFileSync(path,'utf8'));
-const config=JSON.parse(readFileSync(new URL('../config/custodial-six-person-static-20260928.json',import.meta.url),'utf8'));
+const config=JSON.parse(readFileSync(new URL('./fixtures/schedule-history/custodial-six-person-static-20260928.json',import.meta.url),'utf8'));
 const source=packet.compilerInput,assignments=source.version.assignments;
 const phase=row=>row.window.start==='09:45'?'equalized':'morning';
 assert.equal(postgresJsonbContentDigest(source),packet.sourceDigest);

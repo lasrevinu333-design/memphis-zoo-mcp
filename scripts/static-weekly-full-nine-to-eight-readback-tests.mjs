@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import {historicalBaseBytes} from './fixtures/historical-base-packet.mjs';
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { createRequire } from "node:module";
@@ -14,7 +15,7 @@ const highs = await require("highs")({});
 const six = JSON.parse(fs.readFileSync(new URL("../config/custodial-six-person-static-20260926.json", import.meta.url)));
 const full = JSON.parse(fs.readFileSync(new URL("../config/custodial-recurring-schedule-20260924.json", import.meta.url)));
 const owners = JSON.parse(fs.readFileSync(new URL("../config/custodial-full-nine-family-owners-20260926.json", import.meta.url))).owners;
-const fullSource = structuredClone(JSON.parse(fs.readFileSync(full.basePacket.path)).compilerInput);
+const fullSource = structuredClone(JSON.parse(historicalBaseBytes(full)).compilerInput);
 const target = structuredClone(six.slots);
 for (const [index, key] of ["OPTION1", "OPTION2", "OPTION4"].entries()) {
   const slot = target[key];

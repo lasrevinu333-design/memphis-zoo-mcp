@@ -1,19 +1,21 @@
 #!/usr/bin/env node
+import {readHistoricalOwnerConfig} from './fixtures/historical-owner-config-source.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {createHash} from 'node:crypto';
 import {postgresJsonbContentDigest} from '../src/static-weekly-schedule-program.js';
 const read=p=>JSON.parse(fs.readFileSync(p,'utf8'));
-const record=read('config/custodial-friday-herpetarium-accepted-exception-20260930.json');
-const configPath='config/custodial-six-person-static-20261005.json',config=read(configPath);
-const document=read(process.argv[2]||'evidence/final-october-candidate/phone-pdf-data.json');
-const transition=read('evidence/final-october-candidate/transition-candidate.json');
+const record=read(new URL('./fixtures/schedule-history/custodial-friday-herpetarium-accepted-exception-20260930.json',import.meta.url));
+const configBytes=readHistoricalOwnerConfig(),config=JSON.parse(configBytes);
+assert.ok(process.argv[2]&&process.argv[3],'Supply the frozen phone document and transition packet');
+const document=read(process.argv[2]);
+const transition=read(process.argv[3]);
 let checks=0;
 function validate(doc,ack){
  assert.equal(ack.binding.candidateRevision,document.revision);
  assert.equal(ack.binding.transitionSourceDigest,transition.sourceDigest);
  assert.equal(ack.binding.recurringSourceDigest,document.recurringSourceDigest);
- assert.equal(ack.binding.availabilityConfigSha256,createHash('sha256').update(fs.readFileSync(configPath)).digest('hex'));
+ assert.equal(ack.binding.availabilityConfigSha256,createHash('sha256').update(configBytes).digest('hex'));
  assert.deepEqual(ack.scope,{dayOfWeek:5,locationCode:'HERPETARIUM',window:{start:'15:00',end:'16:00'},expectedStatus:'OPEN',ownerSlotId:null,ownerPersonId:null,appliesTo:'October 1-4 transition and October 5 recurring pattern under the unchanged approved six-person availability'});
  assert.equal(ack.acceptance.acceptedBy,'Eric');assert.equal(ack.acceptance.acceptedAtUtc,'2026-09-30T22:50:24Z');
  assert.equal(ack.acceptance.decision,'We will just leave it open.');

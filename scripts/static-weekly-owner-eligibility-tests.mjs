@@ -1,9 +1,11 @@
+import {historicalBaseBytes} from './fixtures/historical-base-packet.mjs';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {validateOwnerEligibilityConfig,assertNormalOwnerEligibility,hardRestrictedSlots,verifiedBaseRestrictionInventory} from '../src/static-weekly-owner-eligibility.js';
 const read=name=>JSON.parse(readFileSync(new URL('../config/'+name,import.meta.url),'utf8'));
-const old=read('custodial-recurring-schedule-20260923.json'),config=read('custodial-recurring-schedule-20260924.json');
+const old=JSON.parse(readFileSync(new URL('./fixtures/schedule-history/custodial-recurring-schedule-20260923.json',import.meta.url),'utf8'));
+const config=read('custodial-recurring-schedule-20260924.json');
 validateOwnerEligibilityConfig(config);
 const normalized=structuredClone(config);normalized.schema=old.schema;
 // OC24-04 moved Gregory's fixed lunch to noon after the original v1 fixture.
@@ -28,7 +30,7 @@ assert.deepEqual(hardRestrictedSlots(config,'HERPETARIUM'),[config.slots.ALIJAH.
 assert.throws(()=>assertNormalOwnerEligibility(config.slots.ALIJAH,'HERPETARIUM'),/forbidden family/);
 assert.deepEqual(hardRestrictedSlots(config,'EAST_ADMIN'),[],'normal geography does not become a universal exclusion');
 assert.deepEqual(hardRestrictedSlots(config,'EAST_ADMIN',['synthetic-hard-inherited']),['synthetic-hard-inherited'],'hard inherited data not silently erased');
-const bytes=readFileSync(config.basePacket.path),hash=createHash('sha256').update(bytes).digest('hex');
+const bytes=historicalBaseBytes(config),hash=createHash('sha256').update(bytes).digest('hex');
 assert.equal(hash,config.basePacket.sha256);
 const base=JSON.parse(bytes),inventory=verifiedBaseRestrictionInventory(base.compilerInput,hash);
 assert.equal(inventory.nonemptyRestrictionCount,0);

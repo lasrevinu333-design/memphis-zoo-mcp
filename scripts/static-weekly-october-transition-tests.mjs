@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import {readHistoricalOwnerConfig} from './fixtures/historical-owner-config-source.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {createOctoberTransitionCandidate,assertTransitionDate,selectOctoberCandidateDay,compilerInput} from '../src/static-weekly-october-transition-candidate.js';
@@ -8,11 +9,12 @@ import {verifyStaticWeeklyScheduleResult} from '../src/static-weekly-schedule-ve
 import {prepareStaticWeeklyRegistrationArtifact} from './static-weekly-schedule-candidate-importer.mjs';
 const dir=process.argv[2];assert.ok(dir,'explicit local evidence directory required');
 const read=p=>JSON.parse(fs.readFileSync(p,'utf8'));
-const config=read('config/custodial-six-person-static-20261005.json');
-const old=read('config/custodial-six-person-static-20260928.json');
+const config=JSON.parse(readHistoricalOwnerConfig());
+const old=read(new URL('./fixtures/schedule-history/custodial-six-person-static-20260928.json',import.meta.url));
 const same=structuredClone(config);same.effectiveDate=old.effectiveDate;delete same.dateAuthority;
 assert.deepEqual(same,old,'date correction cannot change approved availability/geography/workload');
-const packet=read('evidence/october5-recurring.json');
+assert.ok(process.argv[3],'Supply the frozen recurring packet as the second input');
+const packet=read(process.argv[3]);
 const transition=read(`${dir}/transition-candidate.json`);
 const document=read(`${dir}/phone-pdf-data.json`);
 const original=JSON.stringify(packet);

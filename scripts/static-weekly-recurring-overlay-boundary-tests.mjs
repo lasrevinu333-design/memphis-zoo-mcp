@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import {historicalBaseBytes} from './fixtures/historical-base-packet.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { adaptRegisteredRecurringSource } from '../src/static-weekly-recurring-staffing-adaptation.js';
@@ -9,7 +10,7 @@ assert.ok(packetPath, 'exact frozen six-person source packet required');
 const six = JSON.parse(readFileSync(new URL('../config/custodial-six-person-static-20260926.json', import.meta.url)));
 const full = JSON.parse(readFileSync(new URL('../config/custodial-recurring-schedule-20260924.json', import.meta.url)));
 const sixSource = JSON.parse(readFileSync(packetPath)).compilerInput;
-const fullSource = JSON.parse(readFileSync(full.basePacket.path)).compilerInput;
+const fullSource = JSON.parse(historicalBaseBytes(full)).compilerInput;
 let checks = 0;
 for (const staffed of [6, 9]) {
   const config = structuredClone(staffed === 6 ? six : full);
