@@ -44,6 +44,9 @@ const rows=base.slots.map((s,i)=>({slotId:s.id,label:s.label,slotCode:'FIX'+i,in
 for(let i=0;i<13;i++)rows.push({slotId:id(100+i),label:'Earlier position '+i,slotCode:'HIST'+i,incumbencies:[]});
 const original={schema:'custodial.manual-live-roster-readback.v1',serviceDate:origin,authorityRevision:41,
  parentPublication:parent,rosterSlots:rows,employees:week.referenceBindings.people.map(p=>({employeeId:p.employeeId,displayName:p.approvedName,active:true,hasMessenger:true}))};
+const plus=(d,n)=>new Date(Date.parse(d+'T12:00Z')+n*86400000).toISOString().slice(0,10);
+const saved=new Map();
+let changeAppointments=null,writes=0,ready=true,edited=null,lastProjection,corruptRead=false;
 let eligible=[],roster,auth,publication;const calls=[];
 function reset(){
  roster=structuredClone(original);
@@ -51,7 +54,6 @@ function reset(){
  publication={source_id:id(1),version_id:id(2),publication_id:id(3),compiler_input:structuredClone(base),authority_revision:41};
 }
 const at=slotId=>roster.rosterSlots.find(row=>row.slotId===slotId);
-const binding=(ordinal,start,end=null)=>({personId:id(900+ordinal),incumbencyId:id(700+ordinal),displayName:'Synthetic incumbent '+ordinal,effectiveStart:start,effectiveEnd:end});
 const choices={schema:'custodial.approved-manual-activation-options.v2',serviceDate:origin,authorityRevision:41,choices:[],active:null};
 const database={async connect(){return {async query(sql,args){
  calls.push(sql);
@@ -61,14 +63,55 @@ const database={async connect(){return {async query(sql,args){
   result={manager_id:manager.manager_id,credential_id:credentialId,device_id:deviceId,owner:true};
  }else if(sql.includes('static_weekly_read_manual_activation_roster'))result=roster;
  else if(sql.includes('static_weekly_list_coverall_activation_choices'))result=choices;
- else if(sql.includes('static_weekly_read_regular_hires')){
-   result={schema:'custodial.regular-hires.v1',managerId:args[0],effectiveStart:args[1],serviceDate:origin,
-     ...parent,effectiveStart:args[1],authorityRevision:41,hires:eligible};
+ else if(sql.includes('static_weekly_read_regular_week_appointments')){
+  assert.equal(args[1],roster.parentPublication.publicationId);
+  result=edited.people.slice(7).map(p=>({employeeId:p.id,displayName:p.name,active:true,slotId:p.position}));
+  changeAppointments?.(result);
  }
- else if(sql.includes('static_weekly_v3_read_authority_source')){assert.deepEqual(args,[id(1)]);result=auth;}
+ else if(sql.includes('static_weekly_read_regular_week_basis')){
+  result={schema:'custodial.regular-week-basis.v1',managerId:args[0],serviceDate:roster.serviceDate,
+   ...roster.parentPublication,effectiveStart:args[1],authorityRevision:roster.authorityRevision,
+   previousPublishedThrough:plus(args[1],8),publishedThrough:plus(args[1],13),edited,nativeWriterReady:ready};
+ }
+ else if(sql.includes('static_weekly_read_regular_week_outcome')){
+  assert.equal(args[0],manager.manager_id);
+  assert.deepEqual(args.slice(2),[credentialId,deviceId,'full_access']);
+  result=structuredClone(saved.get(args[1])??null);
+ }
+ else if(sql.includes('static_weekly_read_published_regular_week')){
+  result=structuredClone([...saved.values()].find(s=>s.receipt.publicationId===args[1]));
+  if(corruptRead)result.request.coverage.pop();
+ }
+ else if(sql.includes('static_weekly_publish_regular_week')){
+  const [actor,key,body,credential,device,access,projection]=args;
+  assert.deepEqual([actor,credential,device,access],[manager.manager_id,credentialId,deviceId,'full_access']);
+  assert.equal(saved.has(key),false);writes++;
+  assert.equal(body.schema,'custodial.regular-week-publication.v1');
+  assert.equal(projection.schema,'custodial.regular-week-projection.v1');
+  assert.equal(projection.frames.length,2);
+  for(const [i,frame] of projection.frames.entries()){
+   assert.equal(frame.frameStart,plus(body.request.effectiveStart,i*7));
+   assert.equal(frame.frameEnd,plus(frame.frameStart,6));
+   assert.equal(new Set(frame.envelope.assignments.map(a=>a.service_date)).size,7);
+   assert.equal(frame.lunchDocument.loans.length,body.lunches.length);
+   assert.ok(frame.envelope.assignments.some(a=>a.status==='open'&&a.owner_person_id===null));
+  }
+  const {publicationId,versionId,sourceId}=projection;
+  const {effectiveStart,binding}=body.request;
+  result={schema:'custodial.regular-week-receipt.v1',key,managerId:actor,reviewedDigest:body.reviewedDigest,
+    publicationId,versionId,sourceId,effectiveStart,publishedThrough:binding.publishedThrough,authorityRevision:binding.authorityRevision+1};
+  saved.set(key,structuredClone({request:body,receipt:result}));
+  lastProjection=projection;
+ }
+ else if(sql.includes('static_weekly_read_regular_hires')){
+   result={schema:'custodial.regular-hires.v1',managerId:args[0],effectiveStart:args[1],serviceDate:roster.serviceDate,
+     ...roster.parentPublication,effectiveStart:args[1],authorityRevision:publication.authority_revision,hires:eligible};
+ }
+ else if(sql.includes('static_weekly_v3_read_authority_source')){assert.deepEqual(args,[auth.source_id]);result=auth;}
  else if(sql.includes('static_weekly_v3_read_publication_source')){
-  assert.equal(args[0],id(3));
+  assert.equal(args[0],publication.publication_id);
   result=structuredClone(publication);result.compiler_input.serviceDate=args[1];
+  const origin=roster.parentPublication.effectiveStart;
   const frame=new Date(Date.parse(origin)+Math.floor((Date.parse(args[1])-Date.parse(origin))/604800000)*604800000).toISOString().slice(0,10);
   const end=new Date(Date.parse(frame)+604800000).toISOString().slice(0,10);
   for(const slot of result.compiler_input.slots)slot.incumbencies=(at(slot.id)?.incumbencies??[]).filter(r=>r.effectiveStart<end&&(!r.effectiveEnd||r.effectiveEnd>frame)).map(({incumbencyId,...r})=>r);
@@ -168,4 +211,136 @@ try{
  eligible[1].slotId=eligible[0].slotId;assert.notEqual((await request()).status,200);
  eligible=[];roster.authorityRevision++;assert.notEqual((await request()).status,200);
  console.log('PASS manager-only effective week, altered source, stale edits, exact gaps and appointed hires');
+ reset();eligible=[];
+ const operator={manager_id:manager.manager_id,manager_display_name:'Fixture',credential_id:credentialId,
+  device_id:deviceId,access_level:'full_access'};
+ const prior=body((await request()).data);
+ prior.plan.days[3].shifts.find(s=>s.id===peopleByName('Kathy')).relief=null;
+ const preview=await verify(prior);
+ assert.equal(preview.binding.publishedThrough,plus(date,13));
+ assert.equal(preview.publicationAvailable,true);
+ assert.deepEqual(preview.openings.map(x=>x.area),['CHINA','EVENT_CENTER']);
+ const key='regular-week-'+id(474);
+ const command={key,qualifiedHireIds:[],reviewedDigest:preview.reviewedDigest,request:prior};
+ const issue=(input=command,who=operator)=>cp.publishRegularWeek({manager:who,body:input});
+ const lookup=()=>cp.readRegularWeekOutcome({manager:operator,key});
+ assert.equal((await lookup()).state,'NOT_FOUND');
+ await assert.rejects(issue({...command,reviewedDigest:'1'.repeat(64)}));
+ await assert.rejects(issue({...command,qualifiedHireIds:[id(800)]}));
+ await assert.rejects(issue({...command,qualifiedHireIds:undefined}));
+ await assert.rejects(issue({...command,key:'invalid'}));
+ await assert.rejects(issue({...command,projection:{}}));
+ await assert.rejects(issue(command,{...operator,read_only:true}));
+ const tampered=structuredClone(command);tampered.request.plan.days[3].shifts[0].relief=null;
+ if(!assertSafeDifferent(tampered,command))tampered.request.plan.days[0].shifts[0].relief=null;
+ function assertSafeDifferent(a,b){return JSON.stringify(a)!==JSON.stringify(b);}
+ await assert.rejects(issue(tampered));
+ ready=false;
+ assert.equal((await verify(prior)).publicationAvailable,false);
+ await assert.rejects(issue());ready=true;
+ assert.equal(writes,0);
+ // A mismatch on the independent read must abort, even if the writer
+ // returned a structurally valid receipt. Simulate the transaction rollback.
+ corruptRead=true;
+ await assert.rejects(issue(),{code:'regular_week_publication_conflict'});
+ assert.equal(calls.at(-1),'rollback');
+ saved.delete(key);writes=0;corruptRead=false;
+ const published=await issue();
+ assert.equal(published.state,'PUBLISHED');assert.equal(published.receipt.key,key);
+ assert.equal(published.request.plan.days.length,7);assert.equal(published.gaps.length,6);
+ assert.equal(published.openings.length,2);
+ assert.equal(published.issuedGaps.length,16);
+ assert.ok(published.issuedGaps.every(g=>g.areaName&&g.date>=date&&g.date<=plus(date,13)));
+ assert.equal(published.issuedGaps.filter(g=>g.date>plus(date,6)).length,8);
+ assert.equal(writes,1);
+ assert.deepEqual(await lookup(),published);
+ assert.deepEqual(await issue(),published);
+ await assert.rejects(issue(tampered));assert.equal(writes,1);
+ const readback=await get('/outcome?key='+key);
+ assert.equal(readback.status,200);assert.deepEqual(readback.data,published);
+ assert.notEqual((await get('/outcome?key='+key,'')).status,200);
+ const damaged=structuredClone(saved.get(key));saved.get(key).request.coverage.pop();
+ await assert.rejects(lookup());saved.set(key,damaged);
+ roster.authorityRevision++;
+ assert.deepEqual(await issue(),published);
+ await assert.rejects(issue({...command,key:'regular-week-'+id(475)}));assert.equal(writes,1);
+ console.log('PASS authority, exact dates, two frames, atomic reread, stale review, ineligible role, original receipt recovery');
+ // No one on Thursday. The native work is open, there are no relief
+ // recipients or shift rows that day and all other days remain intact.
+ reset();eligible=[];edited=null;
+ const noStaff=body((await request()).data);
+ noStaff.plan=structuredClone(cleared.plan);
+ const gapsOnly=await verify(noStaff);
+ const closedCmd={key:'regular-week-'+id(487),request:noStaff,reviewedDigest:gapsOnly.reviewedDigest,qualifiedHireIds:[]};
+ const closedResult=await issue(closedCmd);
+ for(const {frameStart,envelope,lunchDocument} of lastProjection.frames){
+  const missing=envelope.assignments.filter(a=>a.day_of_week===4);
+  assert.equal(new Set(missing.map(a=>a.work_snapshot.locationCodeSnapshot)).size,23);
+  assert.ok(missing.every(a=>!a.owner_person_id&&!a.owner_slot_id&&!a.work_snapshot.manualBaseOwnerSlotId&&a.status==='open'));
+  assert.ok(lunchDocument.loans.every(l=>l.day_of_week!==4));
+  assert.ok(envelope.authority.projectionAvailability.every(a=>a.dayOfWeek!==4));
+  assert.ok(closedResult.issuedGaps.some(g=>g.date>=frameStart&&g.start==='07:00'));
+ }
+ console.log('PASS all 23 Thursday groups explicitly uncovered, no synthetic employees or relief alerts');
+ reset();
+ // Exercise a second admission against an edited publication. Retaining
+ // the original plan for eligibility must not reset the first hire's work.
+ const startCount=writes;
+ for(let n=0;n<2;n++){
+  const start=plus(date,n*7);
+  const hire={hireId:id(800+n),employeeId:id(810+n),slotId:ordinary[n],displayName:'Appointment '+n,effectiveStart:start};
+  eligible=[hire];
+  const opened=await get('?effective_start='+start);
+  assert.equal(opened.status,200,JSON.stringify(opened).slice(0,180));
+  const next=opened.data;
+  assert.equal(next.people.length,8+n);
+  assert.deepEqual(next.people.filter(p=>p.hireId).map(p=>p.hireId),[hire.hireId]);
+  const entry={...body(next),effectiveStart:start,plan:structuredClone(next.savedPlan??next.plan)};
+  const unchanged=await verify(entry);assert.equal(unchanged.changes,0);assert.equal(unchanged.publicationAvailable,false);
+  if(n)assert.equal(entry.plan.days[0].areas.EXPO[0].owner,id(810));
+  const day=entry.plan.days[0];
+  day.shifts.push({id:hire.employeeId,start:'08:00',end:'17:00',lunch:'12:00',relief:peopleByName('Karen')});
+  day.areas[n?'AQUARIUM':'EXPO'][0].owner=hire.employeeId;
+  const checked=await verify(entry);
+  assert.equal(checked.publicationAvailable,true);
+  const cmd={request:entry,key:'regular-week-'+id(501+n),reviewedDigest:checked.reviewedDigest,qualifiedHireIds:[hire.hireId]};
+  for(const ids of [[],[id(999)],[hire.hireId,hire.hireId]])await assert.rejects(issue({...cmd,qualifiedHireIds:ids}));
+  const published=await issue(cmd);
+  assert.equal(writes,startCount+n+1);
+  assert.deepEqual(await issue(cmd),published);
+  await assert.rejects(issue({...cmd,qualifiedHireIds:[]}));
+  const {publicationId,versionId,sourceId,authorityRevision,effectiveStart}=published.receipt;
+  const {source,frames,document}=lastProjection;
+  assert.equal(source.version.vacantSlotIds.length,1-n);
+  assert.equal(document.slot_availability.length,36+n);
+  assert.equal(source.version.regularWeekRevision.people.length,8+n);
+  assert.equal(source.version.lunchCoveragePolicy.loans.length,36+n);
+  assert.ok(document.assignments.every(row=>row.workload_points>0));
+  for(const {envelope,lunchDocument} of frames){
+   assert.ok(envelope.assignments.some(a=>a.owner_person_id===hire.employeeId));
+   assert.ok(envelope.assignments.every(a=>a.status==='assigned'||!a.baseline_owner_person_id&&!a.owner_person_id&&!a.owner_slot_id));
+   assert.ok(lunchDocument.responsibilities.every(a=>!a.creates_deep_clean));
+   assert.equal(lunchDocument.notification_intents.length%2,0);
+  }
+  edited=structuredClone(saved.get(cmd.key).request);
+  roster.parentPublication={publicationId,sourceId,versionId,effectiveStart};
+  roster.serviceDate=start;roster.authorityRevision=authorityRevision;
+  // The legacy transition roster is deliberately limited to its original participants.
+  at(hire.slotId).incumbencies.push({personId:hire.employeeId,displayName:hire.displayName,effectiveStart:start,effectiveEnd:null,incumbencyId:id(940+n)});
+  auth={source_id:sourceId,compiler_input:structuredClone(source)};
+  publication={source_id:sourceId,version_id:versionId,publication_id:publicationId,authority_revision:authorityRevision,compiler_input:structuredClone(source)};
+ }
+ eligible=[];
+ const recheck=()=>get('?effective_start='+plus(date,14));
+ assert.equal((await recheck()).data.people.length,9);
+ assert.deepEqual((await recheck()).data.savedPlan,edited.request.plan);
+ for(changeAppointments of [a=>a.pop(),a=>a[0].active=false,a=>a[0].employeeId=id(123),a=>a[0].slotId=a[1].slotId,
+   a=>a[1].displayName='Replaced',a=>a.push({...a[0]})])assert.notEqual((await recheck()).status,200);
+ changeAppointments=null;
+ const previous=structuredClone(edited);
+ edited.request.plan.days[0].shifts.pop();assert.notEqual((await recheck()).status,200);edited=previous;
+ publication.compiler_input.version.regularWeekRevision.people.pop();
+ assert.notEqual((await recheck()).status,200);
+ assert.deepEqual(await lookup(),published);
+ console.log('PASS successive 7 to 8 to 9, two independent qualification approvals, saved edits and receipt after supersession');
 }finally{await cp.close();}

@@ -94,6 +94,10 @@ export function reviewRegularWeek(seed,plan){
   for(const [index,day] of plan.days.entries()){
     keys(day,['weekday','shifts','areas']);
     const source=seed.plan.days[index],weekday=source.weekday,date=dateForWeekday(seed.effectiveStart,weekday);
+    // A later edit compares with the issued plan. The original daily
+    // coverage obligations and the approved lunch exceptions stay fixed.
+    const previous=seed.savedPlan?.days[index]??source;
+    expect(previous.weekday===weekday,'Published day no longer matches its source.');
     const problem=reason=>issues.push({date,weekday,reason});
     const window=seed.windows[index];
     expect(day.weekday===weekday&&Array.isArray(day.shifts)&&day.shifts.length<=people.size,'Invalid day or staffing count.');
@@ -116,7 +120,7 @@ export function reviewRegularWeek(seed,plan){
       lunches.push({date,weekday,owner:id,start:lunch,end:clock(t+60),relief});
     }
     for(const p of seed.people){
-      const before=source.shifts.find(s=>s.id===p.id),after=day.shifts.find(s=>s.id===p.id);
+      const before=previous.shifts.find(s=>s.id===p.id),after=day.shifts.find(s=>s.id===p.id);
       const summary=s=>s?[s.start,s.end,s.lunch,s.relief]:null;
       if(JSON.stringify(summary(before))!==JSON.stringify(summary(after)))
         changes.push({date,weekday,employee:p.id,before:before??null,after:after??null});
@@ -138,8 +142,9 @@ export function reviewRegularWeek(seed,plan){
         keys(part,['owner','start']);
         expect(known(part.owner)&&validTime(part.start),'Invalid assignment or time.');
       }
-      if(rows.length!==prior.length||rows.some((r,n)=>r.owner!==prior[n]?.owner||r.start!==prior[n]?.start))
-        changes.push({date,weekday,area,before:prior,after:rows});
+      const last=previous.areas[area];
+      if(rows.length!==last.length||rows.some((r,n)=>r.owner!==last[n]?.owner||r.start!==last[n]?.start))
+        changes.push({date,weekday,area,before:last,after:rows});
       if(rows.some((r,n)=>r.start>=window.end||(n&&r.start<=rows[n-1].start))){
         problem(name+' needs ordered handoffs before '+window.end+'.');continue;
       }

@@ -61,7 +61,10 @@ for(const path of ['/static-weekly/recurring-adaptation/PREVIEW', '/static-weekl
 let currentChecks=0;const currentSame=(actual,expected,label)=>{assert.deepEqual(actual,expected,label);currentChecks++;};
 const sourceSha=path=>createHash('sha256').update(readFileSync(new URL(path,import.meta.url))).digest('hex');
 currentSame(sourceSha('./fixtures/static-weekly-manager-operation-before-general-owner.mjs'),'74510b9c0f65f6ad03e523e7bd7ff5b0d4af859ec8939044781bfce58797c717','exact historical208368 Source');
-currentSame(sourceSha('../src/static-weekly-manager-operation.js'),'83419f6ef68ea2eaf95655f4b6b798b2d36c9835e269e1044d0aff588f9753fd','exact current manager owner Source');
+const priorOwner=readFileSync(new URL('../src/static-weekly-manager-operation.js',import.meta.url),'utf8')
+ .replace("    ||routePath==='/static-weekly/regular-week/outcome'\n",'');
+currentSame(createHash('sha256').update(priorOwner).digest('hex'),'83419f6ef68ea2eaf95655f4b6b798b2d36c9835e269e1044d0aff588f9753fd','only the original publication lookup was added');
+currentSame(sourceSha('../src/static-weekly-manager-operation.js'),'3bf86a2c3f059bb8962b7566f73e4c9f0e1aa40e566880d43817970228ba33e6','exact current manager owner Source');
 currentSame(CURRENT_MANAGER_OPERATION_MILLISECONDS,60000,'same absolute owner budget');currentSame(CURRENT_CLEANUP_RESERVE_MILLISECONDS,5000,'same interior cleanup reserve');
 for(const path of ['/static-weekly/manager-snapshot','/static-weekly/recurring-adaptation/preview//','/static-weekly/recurring-adaptation/preview-extra','/static-weekly/approved-initial/confirm','/static-weekly/staffing-commands/confirm']){
  const f=fixture(path,'POST',beginCurrentBoundedManagerRequest);currentSame(f.context.deadlineAt,60100,'all static-weekly POST starts at original ingress');currentSame(f.context.readOnly,false,'POST is not a readonly owner');currentSame(f.timer.delay,55000,'same reserve');f.finish();currentSame(f.timer,null,'normal completion clears exact timer');
@@ -82,7 +85,7 @@ for(const [path,method]of [['/static-weekly/approved-choices-extra','GET'],['/st
  const f=fixture('/static-weekly/manager-snapshot','POST',beginCurrentBoundedManagerRequest);f.res.emit('close');currentSame(f.context.signal.aborted,true,'current premature close aborts original owner');currentSame(f.timer,null,'close clears owned timer');
 }
 { const f=fixture('/static-weekly/approved-choices','GET',beginCurrentBoundedManagerRequest);f.expire();currentSame(f.context.signal.aborted,true,'choices keeps original ingress deadline');currentSame(f.status,503,'choices timeout fails closed');currentSame(f.timer,null,'choices deadline clears timer'); }
-for(const path of ['/static-weekly/regular-week','/static-weekly/regular-hires','/static-weekly/staffing/operations/original']){
+for(const path of ['/static-weekly/regular-week','/static-weekly/regular-week/outcome','/static-weekly/regular-hires','/static-weekly/staffing/operations/original']){
  const f=fixture(path,'GET',beginCurrentBoundedManagerRequest);
  currentSame(f.context.readOnly,true,'protected read remains read-only');
  currentSame(f.context.deadlineAt,60100,'manager week, hire and original status use the request deadline');
@@ -95,5 +98,8 @@ for(const path of ['/static-weekly/regular-week/review','/static-weekly/regular-
 const review=fixture('/static-weekly/regular-week/review','POST',beginCurrentBoundedManagerRequest);
 currentSame(review.context.readOnly,false,'the editor review POST must settle its mutation lease');
 review.finish();currentSame(review.timer,null,'editor review releases timer');
+const publish=fixture('/static-weekly/regular-week/publish','POST',beginCurrentBoundedManagerRequest);
+currentSame(publish.context.readOnly,false,'publication must settle its mutation lease');
+publish.finish();currentSame(publish.timer,null,'publication releases timer');
 // CURRENT_OWNER_COVERAGE_END
 console.log(JSON.stringify({status:'PASS',checks,currentChecks,currentOwnerSourceSha256:sourceSha('../src/static-weekly-manager-operation.js'),historicalOwnerSourceSha256:sourceSha('./fixtures/static-weekly-manager-operation-before-general-owner.mjs'),scope:'original28 frozen208368 route cases plus actual current allPOST/approvedGET ingress/cleanup; no HTTP/SQL/solver'}));

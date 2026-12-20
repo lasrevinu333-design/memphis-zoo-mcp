@@ -1,4 +1,6 @@
 import {isDeepStrictEqual as equal} from 'node:util';
+import {checkPublicationBasis,openings,publicationOperations} from './regular-week-publication.js';
+import {readCurrentWeekSource} from './accepted-seven-manual-week.js';
 import {regularVacancyReview} from './regular-vacancy-review.js';
 import {readApprovedManualWeekForSource} from './accepted-manual-week-selection.js';
 import {postgresJsonbContentDigest as digest} from './static-weekly-schedule-program.js';
@@ -82,28 +84,53 @@ export function regularWeekOperations({transaction,requireManager,lockStaticWeek
   const list=await call(client,'static_weekly_read_regular_hires',[managerId,effectiveStart]);
   try{
    const review=regularVacancyReview({roster,registered,published,effectiveStart});
-   const normal=readApprovedManualWeekForSource(published.compiler_input);
+   const basis=await call(client,'static_weekly_read_regular_week_basis',[managerId,effectiveStart]);
+   const horizon=checkPublicationBasis(basis,review,managerId);
+   const source=published.compiler_input,prior=basis.edited,marker=source.version.regularWeekRevision;
+   if(Boolean(marker)!==(prior!==null))refuse();
+   const normal=marker?readCurrentWeekSource().week:readApprovedManualWeekForSource(source);
    if(list?.schema!=='custodial.regular-hires.v1'||list.managerId!==managerId
     ||!['effectiveStart','serviceDate','publicationId','sourceId','versionId','authorityRevision'].every(k=>list[k]===review[k])
     ||!Array.isArray(list.hires)||!list.hires.every(h=>review.positions.some(p=>p.slotId===h.slotId&&p.status==='AVAILABLE_FOR_REVIEW')))refuse();
    const hires=[...list.hires].sort((a,b)=>a.slotId.localeCompare(b.slotId));
    const seed=regularWeekSeed(normal,effectiveStart,hires);
+   let employees=roster.employees;
+   if(marker){
+    const {request,coverage,lunches,people,reviewedDigest}=prior;
+    if(prior.schema!=='custodial.regular-week-publication.v1'||marker.reviewedDigest!==reviewedDigest||
+       digest({request,coverage,lunches})!==reviewedDigest||!equal(marker.people,people.map(({id,name,position})=>({id,name,position})))||
+       !equal(marker.people.slice(0,7),seed.people.slice(0,7))||!equal(request.people,marker.people.map(({id,name})=>({id,name}))))refuse();
+    seed.people=[...marker.people,...seed.people.slice(7)];
+    if(new Set(seed.people.map(p=>p.id)).size!==seed.people.length||seed.people.length>9)refuse();
+    // The transition roster intentionally retains the initial cohort. A
+    // placed hire must be read from the confirmed effective appointment,
+    // and must still be active. Never infer activation from the draft.
+    const placed=marker.people.slice(7);
+    if(placed.length){
+     const appointments=await call(client,'static_weekly_read_regular_week_appointments',
+       [managerId,review.publicationId,effectiveStart]);
+     if(!Array.isArray(appointments)||appointments.length!==placed.length||
+        !placed.every(p=>appointments.some(a=>a.active===true&&a.employeeId===p.id&&
+          a.displayName===p.name&&a.slotId===p.position))||
+        appointments.some(a=>employees.some(e=>e.employeeId===a.employeeId)))refuse();
+     employees=[...employees,...appointments];
+    }
+    seed.savedPlan=request.plan;
+    const previous=reviewRegularWeek(seed,seed.savedPlan);
+    if(previous.issues.length)refuse();
+   }
    const {sourceId,publicationId,versionId,authorityRevision}=review;
-   return {roster,seed:{...seed,binding:{managerId,publicationId,versionId,sourceId,authorityRevision,
+   const active=seed.people.every(p=>p.hireId||roster.rosterSlots.some(s=>s.slotId===p.position&&s.incumbencies.some(i=>
+     i.personId===p.id&&i.effectiveStart<=effectiveStart&&(!i.effectiveEnd||i.effectiveEnd>horizon.publishedThrough))));
+   const ready=basis.nativeWriterReady&&active&&source.version.effectiveStart<effectiveStart;
+   return {roster:{...roster,employees},source,ready,seed:{...seed,binding:{...horizon,managerId,publicationId,versionId,sourceId,authorityRevision,
      effectiveStart,admissionsDigest:digest(hires),sourceDigest:digest(published.compiler_input)}}};
   }catch{refuse();}
  }
- return {
-  readRegularWeek({manager,effectiveStart}){
-   const {managerId}=requireManager(manager);
-   return transaction(async client=>(await read(client,managerId,effectiveStart)).seed);
-  },
-  checkRegularWeek({manager,request}){
-   const {managerId}=requireManager(manager);
-   return transaction(async client=>{
+ async function prepare(client,managerId,request){
     if(request?.schema!=='custodial.regular-week-draft.v1'||!equal(Object.keys(request).sort(),
       ['binding','effectiveStart','people','plan','schema','sourceDigest']))refuse();
-    const {seed,roster}=await read(client,managerId,request.effectiveStart);
+    const {seed,roster,source,ready}=await read(client,managerId,request.effectiveStart);
     if(!equal(request.binding,seed.binding)||request.sourceDigest!==seed.sourceDigest||
        !equal(request.people,seed.people.map(({id,name})=>({id,name}))))refuse();
     let review;
@@ -113,11 +140,26 @@ export function regularWeekOperations({transaction,requireManager,lockStaticWeek
     }catch{refuse();}
     if(review.issues.length)refuse();
     const {counts,gaps,assignments,lunches,changes,coverage}=review;
-    return {schema:'custodial.regular-week-review.v1',binding:seed.binding,counts,gaps,
+    const hires=seed.people.filter(p=>p.hireId);
+    const packet={schema:'custodial.regular-week-publication.v1',request,coverage,lunches,
+      reviewedDigest:digest({request,coverage,lunches}),people:seed.people,windows:seed.windows,
+      openings:openings(coverage),qualifiedHireIds:hires.map(p=>p.hireId).sort()};
+    const result={schema:'custodial.regular-week-review.v1',binding:seed.binding,counts,gaps,openings:packet.openings,
       areaMinutes:accountAreaMinutes(seed,request.plan,review),
       assignments:assignments.length,lunches:lunches.length,changes:changes.length,
-      reviewedDigest:digest({request,coverage,lunches}),published:false};
-   });
+      reviewedDigest:packet.reviewedDigest,published:false,
+      publicationAvailable:ready&&changes.length>0&&hires.every(h=>lunches.some(l=>l.owner===h.id))};
+    return {packet,source,result};
+ }
+ return {
+  ...publicationOperations({transaction,requireManager,lockStaticWeeklyAuthority,call,prepare}),
+  readRegularWeek({manager,effectiveStart}){
+   const {managerId}=requireManager(manager);
+   return transaction(async client=>(await read(client,managerId,effectiveStart)).seed);
+  },
+  checkRegularWeek({manager,request}){
+   const {managerId}=requireManager(manager);
+   return transaction(async client=>(await prepare(client,managerId,request)).result);
   }
  };
 }

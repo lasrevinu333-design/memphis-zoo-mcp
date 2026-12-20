@@ -320,6 +320,13 @@ export function createStaticWeeklyControlPlaneRuntime({
   }));
   app.post('/static-weekly/regular-week/review',requireManagerWrite,namedManager,respond(req=>
     authorityControlPlane.checkRegularWeek({manager:manager(req),request:req.body})));
+  app.post('/static-weekly/regular-week/publish',requireManagerWrite,namedManager,respond(req=>
+    authorityControlPlane.publishRegularWeek({manager:manager(req),body:req.body})));
+  app.get('/static-weekly/regular-week/outcome',requireManagerWrite,namedManager,respond(req=>{
+    if(Object.keys(req.query).length!==1||typeof req.query.key!=='string')
+      throw fail('regular_week_publication_conflict','Check the original publication.');
+    return authorityControlPlane.readRegularWeekOutcome({manager:manager(req),key:req.query.key});
+  }));
   app.get("/static-weekly/manager-snapshot", requireManagerRead, namedReadManager, respond((req) => authorityControlPlane.getManagerSnapshot({ manager: manager(req), weekStart: req.query?.week_start })));
   app.get('/static-weekly/manual-activation/roster',requireManagerWrite,namedManager,respond(req=>{
     const query=req.query;

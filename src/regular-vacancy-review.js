@@ -1,4 +1,8 @@
 import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {canonicalJson} from './static-weekly-schedule-model.js';
+import {readCurrentWeekSource} from './accepted-seven-manual-week.js';
+import {approvedManualRecurringFrame} from './approved-manual-recurring-period.js';
 import {readApprovedManualWeekForSource} from './accepted-manual-week-selection.js';
 import {approvedManualMaterializationFrame} from './approved-manual-recurring-transport.js';
 
@@ -34,10 +38,35 @@ export function regularVacancyReview({roster,registered,published,effectiveStart
   if(source.version.effectiveEnd!==null){date(source.version.effectiveEnd);assert.ok(effectiveStart<source.version.effectiveEnd);}
   // Validate the original registration unchanged. The dated source can contain
   // later occupants, but may not change the approved assignments or policy.
-  const week=readApprovedManualWeekForSource(seed);
+  const marker=seed.version.regularWeekRevision;
+  const reference=marker?readCurrentWeekSource():null;
+  const week=reference?.week??readApprovedManualWeekForSource(seed);
   const regular=new Map(week.referenceBindings.people.map(p=>[p.slotId,p]));
-  const roles=seed.version.vacantSlotIds;
+  const roles=seed.version.vacancyCapableSlotIds.filter(id=>!regular.has(id));
   assert.equal(roles.length,2);
+  if(marker){
+    const hash=v=>createHash('sha256').update(canonicalJson(v)).digest('hex');
+    const fixed=reference.fixed;
+    assert.equal(marker.schema,'custodial.regular-week-revision.v1');
+    assert.match(marker.reviewedDigest,/^[0-9a-f]{64}$/);
+    assert.equal(marker.reviewedDigest,seed.version.lunchCoveragePolicy.sourceDigest);
+    assert.equal(hash(marker.referenceRatings),fixed.manualGroupRatingAuthority);
+    assert.equal(hash(marker.qualificationReference),fixed.slotAvailability);
+    assert.equal(hash(seed.proximity),reference.proximity);
+    assert.equal(hash([...seed.version.vacancyCapableSlotIds].sort()),fixed.vacancyCapableSlotIds);
+    for(const key of ['manualPolicyDeltaSha256','manualNormalRestrictionAuthority','manualAreaScopeDefinitions','namedAbsentSlotIds'])
+      assert.equal(hash(seed.version[key]),fixed[key]);
+    assert.deepEqual(source.version.regularWeekRevision,marker);
+    assert.equal(seed.version.id,versionId);assert.equal(seed.version.publicationId,publicationId);
+    assert.ok(marker.people.length>=7&&marker.people.length<=9);
+    assert.equal(new Set(marker.people.map(p=>p.id)).size,marker.people.length);
+    assert.deepEqual(marker.people.slice(0,7),week.referenceBindings.people.map(p=>({id:p.employeeId,name:p.approvedName,position:p.slotId})));
+    for(const p of marker.people.slice(7)){
+      uuid(p.id);assert.ok(roles.includes(p.position)&&!regular.has(p.position));
+      regular.set(p.position,{employeeId:p.id,approvedName:p.name});
+    }
+    assert.deepEqual([...seed.version.vacantSlotIds].sort(),roles.filter(s=>!regular.has(s)).sort());
+  }else assert.ok(!source.version.regularWeekRevision);
   for(const k of ['assignments','slotAvailability','lunchCoveragePolicy','manualGroupRatingAuthority',
     'manualNormalRestrictionAuthority','manualAreaScopeDefinitions','manualPolicyDeltaSha256','namedAbsentSlotIds',
     'vacancyCapableSlotIds'])assert.deepEqual(source.version[k],seed.version[k]);
@@ -66,7 +95,7 @@ export function regularVacancyReview({roster,registered,published,effectiveStart
     rows.sort(rangeOrder);
     for(let i=1;i<rows.length;i++)assert.ok(rows[i-1].effectiveEnd!==null&&rows[i-1].effectiveEnd<=rows[i].effectiveStart);
   }
-  const frame=approvedManualMaterializationFrame(published,effectiveStart);
+  const frame=marker?approvedManualRecurringFrame(origin,effectiveStart).frameStart:approvedManualMaterializationFrame(published,effectiveStart);
   const end=new Date(Date.parse(frame+'T12:00Z')+7*86400000).toISOString().slice(0,10);
   const dated=new Map(source.slots.map(s=>[s.id,s])),empty=[];
   assert.equal(dated.size,source.slots.length);assert.equal(dated.size,seed.slots.length);

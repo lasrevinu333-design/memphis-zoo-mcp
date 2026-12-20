@@ -21,6 +21,7 @@ export function beginBoundedManagerRequest(req, res, {
     ||routePath==='/static-weekly/approved-choices'
     ||routePath==='/static-weekly/manager-snapshot'
     ||routePath==='/static-weekly/regular-week'
+    ||routePath==='/static-weekly/regular-week/outcome'
     ||routePath==='/static-weekly/regular-hires'
     ||/^\/static-weekly\/staffing\/operations\/[^/]+$/.test(routePath)
     ||['/static-weekly/manual-activation/roster','/static-weekly/manual-activation/outcome'].includes(routePath)
