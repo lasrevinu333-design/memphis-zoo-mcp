@@ -85,8 +85,8 @@ async function withServer(app, test) {
 const currentCalls = [];
 await withServer(buildApp(async (sql) => {
   currentCalls.push(sql);
-  if (sql.includes("static_weekly_v5_read_employee_day")) return [{ data: employeeDay() }];
-  if (sql.includes("static_weekly_v27_read_home_time_facts")) return [{facts:homeTimes()}];
+  if (sql.includes("static_weekly_v5_read_employee_day")&&!sql.includes("static_weekly_v27_read_home_time_facts")) return [{ data: employeeDay() }];
+  if (sql.includes("static_weekly_v27_read_home_time_facts")) return [{service_date:homeTimes().service_date,facts:homeTimes()}];
   throw new Error(`legacy schedule read was reached: ${sql}`);
 }), async (origin) => {
   const summary = await fetch(`${origin}/schedule-api/my-day-summary?employee_id=${employeeId}&service_date=${serviceDate}`);
@@ -105,7 +105,11 @@ await withServer(buildApp(async (sql) => {
 
   const html = await fetch(`${origin}/schedule-api/my-schedule?employee_id=${employeeId}&service_date=${serviceDate}`);
   assert.equal(html.status, 200);
-  assert.match(await html.text(), /Taylor New[\s\S]*Teton Restroom/);
+  const page = await html.text();
+  assert.match(page, /Taylor New[\s\S]*<h2>Assigned Areas<\/h2>/);
+  assert.match(page, /Teton Restroom<small>08:00 AM – 10:00 AM<\/small>/);
+  assert.match(page, /Teton Restroom<small>02:00 PM – 03:00 PM<\/small>/);
+  assert.doesNotMatch(page, /08:00 AM – 03:00 PM/);
 });
 assert.equal(currentCalls.every((sql) => sql.includes("static_weekly_v5_read_employee_day") || sql.includes("static_weekly_v27_read_home_time_facts")), true, "governed dates read only canonical published authority, not the legacy scheduler");
 assert.equal(currentCalls.some(sql=>/static_weekly_(?:digest|compiler_exception_set|accepted_exception_set)/.test(sql)),false,
@@ -137,14 +141,14 @@ await withServer(buildApp(async (sql) => {
       employee_active: true,
     }];
   }
-  if (sql.includes("static_weekly_v5_read_employee_day")) {
+  if (sql.includes("static_weekly_v5_read_employee_day")&&!sql.includes("static_weekly_v27_read_home_time_facts")) {
     assert.match(sql, new RegExp(employeeId));
     assert.doesNotMatch(sql, new RegExp(conflictingEmployeeId));
     return [{ data: employeeDay() }];
   }
   if (sql.includes("static_weekly_v27_read_home_time_facts")) {
     assert.match(sql,new RegExp(employeeId));assert.doesNotMatch(sql,new RegExp(conflictingEmployeeId));
-    return [{facts:homeTimes()}];
+    return [{service_date:homeTimes().service_date,facts:homeTimes()}];
   }
   throw new Error(`unexpected authenticated employee-day query: ${sql}`);
 }, (req, _res, next) => {
@@ -363,6 +367,13 @@ await withServer(buildApp(async (sql) => {
   assert.deepEqual(loans.map(item => item.is_current), [false, true]);
   assert.equal(data.raw_items.length, 2);
   assert.equal(data.current_items.length, 1);
+
+  const html = await fetch(`${origin}/schedule-api/my-schedule?employee_id=${employeeId}&service_date=${serviceDate}`);
+  assert.equal(html.status, 200);
+  const page = await html.text();
+  assert.match(page, /<h2>Lunch Coverage<\/h2>/);
+  assert.match(page, /Loan Restrooms<small>11:00 AM – 12:00 PM<\/small>/);
+  assert.match(page, /Loan Restrooms<small>11:30 AM – 12:30 PM<\/small>/);
 });
 console.log('LUNCH_DISPLAY_HTTP_BOUNDARY_PASS');
 
@@ -378,6 +389,7 @@ console.log("STATIC_WEEKLY_EMPLOYEE_DAY_ROUTE_PASS");
     projection_status: 'legacy_ungoverned', version_id: null, publication_id: null, projection_id: null };
   const segment = { ...employeeDay().all_items[0], ...weekly, assigned_employee_id: employeeId, segment_number: 1 };
   const device = { canonical_device_id: 'TEST_DEVICE', device_active: true,
+    canonical_device_pk:'80000000-0000-4000-8000-000000000008', assignment_epoch:1,
     assigned_employee_id: employeeId, employee_active: true };
   const testDevice = (req, _res, next) => { req.memphisDevice = device; next(); };
   const stale = { ...weekly, projection_status: 'stale_staffing_change' };

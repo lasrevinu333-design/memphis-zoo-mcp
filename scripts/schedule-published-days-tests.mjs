@@ -38,9 +38,12 @@ async function call(path,date,now=today,published=false,dayRows={}){
     }});
   const route=router.stack.find(layer=>layer.route?.path===path).route;
   const response={status(code){this.code=code;return this;},json(body){this.body=body;return this;},
+    setHeader(name,value){(this.headers??={})[name]=value;},
     type(){return this;},set(){return this;},send(body){this.body=body;return this;}};
   await route.stack.at(-1).handle({body:{service_date:date},query:{service_date:date,days:'1',location_code:'TEST',employee_id:employeeId,
     at:date+'T09:00:00-06:00'},headers:{},get(){return null;}},response);
+  if(['/my-day-summary','/my-schedule','/work-status'].includes(path))
+    assert.equal(response.headers?.['Cache-Control'],'private, no-store');
   assert.deepEqual(writes,[]);
   return {response,queries};
 }

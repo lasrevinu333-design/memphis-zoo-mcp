@@ -41,9 +41,12 @@ await check('wrong projection, employee and publication are rejected',()=>{for(c
 await check('unaccepted or wrong-publication exceptions are not used',()=>{for(const key of ['status','publicationId']){const r=clone(record);r.exceptions=[change('lunch',{lunch:{start:'13:00',end:'14:00'}})];r.exceptions[0][key]=key==='status'?'draft':id(99);assert.equal(deriveHomeTimeFacts(day,r).shift,null);}});
 await check('duplicate and malformed commands refuse fabricated times',()=>{const r=clone(record);r.exceptions=[change('lunch',{lunch:{start:'13:00',end:'14:00'}})];r.exceptions.push(clone(r.exceptions[0]));assert.equal(deriveHomeTimeFacts(day,r).shift,null);r.exceptions=[{...change('lunch'),sequence:'invalid'}];assert.equal(deriveHomeTimeFacts(day,r).shift,null);});
 await check('lookup is scoped to the accepted employee and exact projection',async()=>{
-  const queries=[];const value=await readHomeTimeFacts({day,employeeId:id(1),runReadOnlySql:async sql=>{queries.push(sql);return [{facts:bounded}];}});
+  const queries=[];const value=await readHomeTimeFacts({day,employeeId:id(1),runReadOnlySql:async sql=>{queries.push(sql);return [{service_date:day.service_date,facts:bounded}];}});
   assert.equal(value.shift.shift_start,'08:00');assert.equal(queries.length,1);
-  assert.equal(queries[0],`select public.static_weekly_v27_read_home_time_facts('${day.service_date}'::date,'${id(1)}'::uuid,'${id(3)}'::uuid,'${id(2)}'::uuid) as facts`);
+  assert.ok(queries[0].includes(`date_trunc('week','${day.service_date}'::timestamp)::date+n`));
+  assert.match(queries[0],/generate_series\(0,6\)/);
+  assert.ok(queries[0].includes(`public.static_weekly_v27_read_home_time_facts(d,'${id(1)}'::uuid,'${id(3)}'::uuid,'${id(2)}'::uuid)`));
+  assert.ok(queries[0].includes(`case when facts is null then public.static_weekly_v5_read_employee_day(d,'${id(1)}'::uuid)`));
   assert.doesNotMatch(queries[0],/weekly_schedule_compiled_projections|projection_envelope|static_weekly_(?:digest|compiler_exception_set|accepted_exception_set)/);
   assert.doesNotMatch(queries[0],/\b(insert|update|delete|alter|drop|truncate)\b/i);
 });
@@ -58,6 +61,18 @@ await check('projected accepted time changes override unchanged base roster',()=
   const value=deriveProjectedHomeTimeFacts(day,r);assert.equal(value.shift.start,'07:00');assert.equal(value.lunch.start,'13:00');});
 await check('projected working override can activate an off base but not departed employee',()=>{const r=clone(projected);r.roster.active=false;
   assert.equal(deriveProjectedHomeTimeFacts(day,r).schedule_status,'scheduled');r.roster.staffing_state='departed_named_absent';assert.equal(deriveProjectedHomeTimeFacts(day,r).schedule_status,'off');});
+await check('a confirmed absence is distinct from an unavailable or mismatched projection',()=>{
+  const r=clone(bounded);r.availability[0].status='absent';
+  const off=deriveBoundedHomeTimeFacts(day,r);
+  assert.equal(off.reason,null);assert.equal(off.schedule_status,'off');
+  assert.equal(off.phase,'off_day');assert.deepEqual(off.shift,{active:false});assert.equal(off.lunch,null);
+  for(const bad of [null,{...r,projection_id:id(70)},{...r,employee_id:id(71)},
+    {...r,availability:[]},{...r,availability:[...r.availability,...r.availability]}]){
+    const missing=deriveBoundedHomeTimeFacts(day,bad);
+    assert.equal(missing.reason,'published_time_facts_unavailable');assert.equal(missing.shift,null);
+    assert.notEqual(missing.schedule_status,'off');
+  }
+});
 await check('projected absent unavailable and departed states remain off',()=>{for(const status of ['absent','unavailable','departed_named_absent']){const r=clone(projected);r.availability[0].status=status;assert.equal(deriveProjectedHomeTimeFacts(day,r).schedule_status,'off');}
   const r=clone(projected);r.employee_active=false;assert.equal(deriveProjectedHomeTimeFacts(day,r).schedule_status,'off');});
 await check('projected partial absence union preserves full PTO and real gaps',()=>{for(const [windows,off]of [[[['08:00','12:00'],['12:00','17:00']],true],[[['12:00','18:00'],['07:00','13:00']],true],[[['08:00','11:59'],['12:00','17:00']],false]]){
@@ -95,6 +110,33 @@ await check('dated reader contract remains unchanged with exact revision require
   assert.deepEqual(await readHomeTimeFacts({day:datedDay,employeeId:day.employee_id,runReadOnlySql:async()=>[{facts}]}),facts);
   const wrong={...facts,candidate_revision:'stale'};
   assert.equal((await readHomeTimeFacts({day:datedDay,employeeId:day.employee_id,runReadOnlySql:async()=>[{facts:wrong}]})).shift,null);
+});
+await check('workdays require seven exact civil dates, including confirmed off days and absences',async()=>{
+ const days=Array.from({length:7},(_,n)=>{
+  const service_date=`2026-09-${21+n}`,facts=clone(bounded);
+  facts.service_date=service_date;
+  Object.assign(facts.availability[0],{serviceDate:service_date,dayOfWeek:(n+1)%7,status:n===1?'absent':'working'});
+  return {service_date,facts};
+ });
+ const sunday=days[6].service_date;
+ days[6]={service_date:sunday,facts:null,off_day:{...day,service_date:sunday,source:'static_weekly_projection',governed:true,
+  phase:'off_day',schedule_status:'off',shift:null,all_items:[]}};
+ const read=(rows,when=day)=>readHomeTimeFacts({day:when,employeeId:day.employee_id,runReadOnlySql:async()=>rows});
+ const expected=['2026-09-21','2026-09-23','2026-09-24','2026-09-25','2026-09-26'];
+ const facts=await read(days);
+ assert.equal(facts.work_week_start,day.service_date);
+ assert.deepEqual(facts.work_dates,expected);
+ const off=await read(days,{...day,service_date:sunday});
+ assert.equal(off.shift.active,false);assert.deepEqual(off.work_dates,expected);
+ for(const mutate of [
+  rows=>rows.pop(),rows=>rows[6].off_day=null,rows=>rows[6].off_day.all_items.push({}),
+  rows=>rows[6].off_day.publication_id=id(12),rows=>rows[1].facts.employee_id=id(22),
+  rows=>rows[2].facts.projection_id=id(32),rows=>rows[5].facts.projection_status='stale',
+  rows=>rows[4]=clone(rows[2]),rows=>rows[3].facts.availability[0].dayOfWeek=0
+ ]){
+  const broken=clone(days);mutate(broken);const result=await read(broken);
+  assert.equal(result.work_dates,undefined);assert.equal(result.shift.shift_start,'08:00');
+ }
 });
 console.log(JSON.stringify({scope:'Published-time model and read-only query construction with synthetic SQL results; no database write or migration execution',passed:results.filter(r=>r.passed).length,failed:results.filter(r=>!r.passed).length,results},null,2));
 process.exitCode=results.some(result=>!result.passed)?1:0;

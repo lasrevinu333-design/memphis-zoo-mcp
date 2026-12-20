@@ -9,6 +9,7 @@ import express from "express";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { getGeminiApiKey } from "./utils/gemini-config.js";
 import { resolveCanonicalDevice } from "./device-identity.js";
+import { CANONICAL_UUID, lookupScheduleEmployee, readScheduleDirectory, scheduleAssignmentCheck } from "./schedule-employee-identity.js";
 import { consolidateScheduleItems } from "./schedule-display.js";
 
 const MONTH_LOOKUP = {
@@ -30,7 +31,6 @@ const PTO_GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/mo
 const PTO_GEMINI_MODEL = String(process.env.SCHEDULE_GEMINI_MODEL || process.env.MEMPHIS_GEMINI_MODEL || process.env.GEMINI_MODEL || "gemini-2.5-flash").trim();
 const PTO_GEMINI_TIMEOUT_MS = Math.max(1000, Number.parseInt(String(process.env.SCHEDULE_GEMINI_TIMEOUT_MS || process.env.MEMPHIS_GEMINI_TIMEOUT_MS || "12000"), 10) || 12000);
 const PTO_GEMINI_MAX_OUTPUT_TOKENS = Math.max(256, Number.parseInt(String(process.env.SCHEDULE_GEMINI_MAX_OUTPUT_TOKENS || "1200"), 10) || 1200);
-const CANONICAL_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const SHA256_HEX = /^[0-9a-f]{64}$/;
 
 function getScheduleGeminiApiKey() {
@@ -623,7 +623,12 @@ export function createScheduleRouter({
   }
 
   async function listPtoRows({ startDate, endDate = startDate } = {}) {
-    const rows = await runReadOnlySql(`
+    requirePtoRange(startDate, endDate);
+    const unavailable = () => Object.assign(new Error("PTO records are unavailable. Refresh and try again."),
+      { status: 503, code: "pto_records_unavailable" });
+    let rows;
+    try {
+      rows = await runReadOnlySql(`
       select *
       from (
         select
@@ -690,18 +695,21 @@ export function createScheduleRouter({
           and dao.absence_date between '${esc(startDate)}'::date and '${esc(endDate)}'::date
       ) pto
       order by start_date asc, employee_name asc, end_date asc, source_table asc
-    `);
-    return Array.isArray(rows) ? rows : [];
-  }
-
-  async function hasPtoTable() {
-    const rows = await runReadOnlySql(`
-      select
-        to_regclass('public.employee_planned_time_off') is not null
-        or to_regclass('public.employee_pto') is not null
-        or to_regclass('public.daily_absence_overrides') is not null as exists
-    `);
-    return Boolean(Array.isArray(rows) && rows.length && rows[0].exists);
+      `, { requireComplete:true });
+    } catch { throw unavailable(); }
+    if (!Array.isArray(rows)) throw unavailable();
+    const seen = new Set();
+    for (const row of rows) {
+      const key = row?.source_table + "/" + row?.id;
+      if (!["employee_planned_time_off","employee_pto","daily_absence_overrides"].includes(row?.source_table)
+          || typeof row.id !== "string" || !CANONICAL_UUID.test(row.id)
+          || typeof row.employee_id !== "string" || !CANONICAL_UUID.test(row.employee_id)
+          || seen.has(key) || row.active !== true
+          || !isPtoDate(row.start_date) || !isPtoDate(row.end_date) || row.end_date < row.start_date
+          || row.end_date < startDate || row.start_date > endDate) throw unavailable();
+      seen.add(key);
+    }
+    return rows;
   }
 
   const COVERALL_SLOT_CODES = ["COVERALL_01", "COVERALL_02", "COVERALL_03", "COVERALL_04"];
@@ -859,14 +867,35 @@ export function createScheduleRouter({
     });
   }
 
-  async function importPtoRows(inputRows = []) {
-    if (!Array.isArray(inputRows) || !inputRows.length) throw new Error("rows must be a non-empty array.");
-    const employeeRows = await runReadOnlySql(`
-      select id as employee_id, display_name, employee_code
+  function readActiveEmployees() {
+    return readScheduleDirectory(runReadOnlySql, `
+      select
+        id as employee_id,
+        employee_code,
+        display_name,
+        role,
+        active,
+        coalesce(employee_code, '') not in (${coverAllEmployeeCodeSqlList()}) as absence_eligible
       from public.employees
       where active = true
-      order by display_name
+      order by display_name, id
     `);
+  }
+
+  function isPtoDate(value) {
+    return typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)
+      && buildDate(...value.split("-").map(Number)) === value;
+  }
+
+  function requirePtoRange(start, end) {
+    if (!isPtoDate(start) || !isPtoDate(end) || end < start) {
+      throw new Error("Choose valid PTO dates with the end on or after the start.");
+    }
+  }
+
+  async function importPtoRows(inputRows = []) {
+    if (!Array.isArray(inputRows) || !inputRows.length) throw new Error("rows must be a non-empty array.");
+    const employeeRows = (await readActiveEmployees()).filter(row => row.absence_eligible);
     const normalizeName = (value) => String(value || "")
       .toLowerCase()
       .normalize("NFKD")
@@ -912,27 +941,43 @@ export function createScheduleRouter({
       return score;
     }
     function resolveEmployeeLoose(employeeId, employeeName) {
-      if (employeeId && byId.has(employeeId)) return byId.get(employeeId);
+      // A supplied ID must still identify an eligible employee. Never
+      // reassign an absence by name when that person leaves the roster.
+      if (employeeId) return byId.get(employeeId.toLowerCase()) || null;
       const exact = byName.get(String(employeeName || "").trim().toLowerCase());
-      if (exact) return exact;
+      if (exact?.length === 1) return exact[0];
+      function ambiguous() {
+        throw new Error(`More than one active employee matches ${employeeName}. Select the intended employee by ID.`);
+      }
+      if (exact?.length > 1) ambiguous();
       let best = null;
       let bestScore = -Infinity;
-      for (const row of employeeRows || []) {
+      let tied = false;
+      for (const row of employeeRows) {
         const score = nameScore(employeeName, row.display_name);
         if (score > bestScore) {
           best = row;
           bestScore = score;
+          tied = false;
+        } else if (score === bestScore && best?.employee_id !== row.employee_id) {
+          tied = true;
         }
       }
-      return bestScore >= 12 ? best : null;
+      if (bestScore < 12) return null;
+      if (tied) ambiguous();
+      return best;
     }
     const byId = new Map();
     const byName = new Map();
-    for (const row of employeeRows || []) {
+    for (const row of employeeRows) {
       const employeeId = String(row.employee_id || "").trim();
-      const displayName = String(row.display_name || "").trim();
+      const displayName = String(row.display_name || "").trim().toLowerCase();
       if (employeeId) byId.set(employeeId, row);
-      if (displayName) byName.set(displayName.toLowerCase(), row);
+      if (displayName) {
+        const matches = byName.get(displayName) || [];
+        matches.push(row);
+        byName.set(displayName, matches);
+      }
     }
 
     const normalized = [];
@@ -943,18 +988,27 @@ export function createScheduleRouter({
       if (!employee?.employee_id) {
         throw new Error(`Could not resolve PTO employee: ${employeeName || employeeId || "unknown"}`);
       }
+      const start = requireDate(rawRow?.start_date || rawRow?.service_date);
+      const end = requireDate(rawRow?.end_date || rawRow?.return_date || start);
+      requirePtoRange(start, end);
       normalized.push({
         employee_id: String(employee.employee_id),
         employee_name: String(employee.display_name || employeeName || "").trim(),
-        start_date: requireDate(rawRow?.start_date || rawRow?.service_date),
-        end_date: requireDate(rawRow?.end_date || rawRow?.return_date || rawRow?.start_date || rawRow?.service_date),
+        start_date: start,
+        end_date: end,
         pto_type: String(rawRow?.pto_type || rawRow?.type || "PTO").trim() || "PTO",
         source: String(rawRow?.source || "import").trim() || "import",
         notes: rawRow?.notes == null ? null : String(rawRow.notes),
       });
     }
 
-    await runCommand("pto_import", { rows: normalized });
+    let receipt;
+    try { receipt = await runCommand("pto_import", { rows: normalized }); }
+    catch { receipt = null; }
+    if (receipt?.ok !== true) {
+      throw Object.assign(new Error("Could not confirm the PTO import. Check the saved PTO records before retrying."),
+        { status: 503, code: "pto_import_unconfirmed" });
+    }
 
     return normalized;
   }
@@ -1898,18 +1952,7 @@ export function createScheduleRouter({
       throw new Error("device_id, employee_id, employee_name, or employee_code is required.");
     }
 
-    const predicate = employeeCode
-      ? `employee_code ilike '${esc(employeeCode)}'`
-      : `display_name ilike '${esc(employeeName)}%'`;
-    const employeeRows = await runReadOnlySql(`
-      select id as employee_id
-      from public.employees
-      where active = true and ${predicate}
-      order by case when display_name ilike '${esc(employeeName)}' then 0 else 1 end, display_name
-      limit 1
-    `);
-    if (!Array.isArray(employeeRows) || !employeeRows.length) throw new Error("Active employee not found.");
-    return { employeeId: employeeRows[0].employee_id, assignment: null };
+    return { employeeId: await lookupScheduleEmployee(runReadOnlySql, {employeeName, employeeCode}), assignment: null };
   }
 
   function renderMyScheduleHtml(data) {
@@ -1917,7 +1960,6 @@ export function createScheduleRouter({
     const items = Array.isArray(data?.items) ? data.items : [];
     const KNOWN_RESTROOM_EXHIBIT_BASES = new Set(["teton", "china", "expo", "zambezi", "memmex", "bonobos"]);
     const ALWAYS_LAST_LOCATION_RANKS = [["cat country", 0], ["primate canyon", 1], ["primate pavilion", 2], ["primate pavillion", 2]];
-    const normalizePurpose = (value) => String(value || "area_owner").trim().toLowerCase();
     const normalizeLocationName = (value) => String(value || "").toLowerCase().replace(/[_-]+/g, " ").replace(/\s+/g, " ").trim();
     const isRestroomLocationName = (value) => /\b(restroom|restrooms|bathroom|bathrooms|toilet|toilets)\b/.test(normalizeLocationName(value));
     const stripRestroomSuffix = (value) => normalizeLocationName(value).replace(/\b(restroom|restrooms|bathroom|bathrooms|toilet|toilets)\b/g, "").replace(/\s+/g, " ").trim();
@@ -1957,21 +1999,25 @@ export function createScheduleRouter({
       return a.display.localeCompare(b.display);
     };
     const pairBases = buildRestroomPairBases(items);
-    const sortedItems = [...items].sort((a, b) => compareScheduleItemNames(itemDisplayName(a), itemDisplayName(b), pairBases));
-    const scheduleTitle = (() => {
-      const purposes = sortedItems.map((item) => normalizePurpose(item?.coverage_purpose || item?.purpose || item?.kind));
-      if (purposes.some((purpose) => purpose === "lunch_coverage")) return "Lunch Coverage";
-      if (purposes.some((purpose) => purpose === "late_coverage")) return "Afternoon Call Coverage";
-      if (purposes.length && purposes.every((purpose) => purpose === "deep_clean")) return "Morning Assigned Areas";
-      return "Assigned Areas";
-    })();
+    const renderSection = (section) => {
+      const sortedItems = [...section.items].sort((a, b) =>
+        compareScheduleItemNames(itemDisplayName(a), itemDisplayName(b), pairBases));
+      const entries = sortedItems.map((item) => {
+        const time = section.key !== "reminder" && item.time_label
+          ? `<small>${htmlEscape(item.time_label)}</small>` : "";
+        const instruction = item.instruction ? `<small>${htmlEscape(item.instruction)}</small>` : "";
+        return `<li>${htmlEscape(itemDisplayName(item))}${time}${instruction}</li>`;
+      });
+      return `<section class="card"><h2>${htmlEscape(section.title)}</h2><ul>${entries.join("")}</ul></section>`;
+    };
     const formatDate = (value) => {
       if (!value) return "Unknown date";
       const date = new Date(`${value}T12:00:00`);
       return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleDateString([], { weekday: "long", month: "long", day: "numeric", year: "numeric" });
     };
-    const locationsHtml = sortedItems.length
-      ? `<section class="card"><h2>${htmlEscape(scheduleTitle)}</h2><ul>${sortedItems.map((item) => `<li>${htmlEscape(itemDisplayName(item))}</li>`).join("")}</ul></section>`
+    const sections = data?.display_sections || [];
+    const locationsHtml = sections.length
+      ? sections.map(renderSection).join("")
       : `<section class="card"><div class="empty">${htmlEscape(data?.notice || "No assignments are currently listed.")}</div></section>`;
 
     return `<!doctype html>
@@ -1993,6 +2039,7 @@ export function createScheduleRouter({
   .card h2 { margin:0 0 12px; font-size:20px; color:var(--teal); }
   ul { list-style:none; padding:0; margin:0; display:grid; gap:8px; }
   li { padding:12px 14px; background:#f8fbfa; border:1px solid #e1ece8; border-radius:13px; font-weight:700; }
+  li small { display:block; margin-top:4px; color:var(--muted); font-weight:500; }
   .empty { color:var(--muted); font-weight:650; text-align:center; padding:8px; }
 </style>
 </head>
@@ -2031,6 +2078,7 @@ export function createScheduleRouter({
   });
 
   router.get("/work-status", requireManagerRead, async (req, res) => {
+    res.setHeader("Cache-Control", "private, no-store");
     try {
       const serviceDate = requireDate(req.query.service_date || req.query.date || (await getServiceDate()));
       const employeeId = String(req.query.employee_id || "").trim();
@@ -2042,27 +2090,9 @@ export function createScheduleRouter({
         throw new Error("employee_id must be a valid UUID.");
       }
 
-      if (!resolvedEmployeeId && employeeCode) {
-        const employeeRows = await runReadOnlySql(`
-          select id as employee_id
-          from public.employees
-          where active = true
-            and employee_code ilike '${esc(employeeCode)}'
-          order by display_name
-          limit 1
-        `);
-        resolvedEmployeeId = Array.isArray(employeeRows) && employeeRows.length ? employeeRows[0].employee_id : "";
+      if (!resolvedEmployeeId) {
+        resolvedEmployeeId = await lookupScheduleEmployee(runReadOnlySql, {employeeCode, employeeName, aliases:true});
       }
-
-      if (!resolvedEmployeeId && employeeName) {
-        const resolvedRows = await runReadOnlySql(`
-          select public.sch_resolve_employee_ref('${esc(employeeName)}') as data
-        `);
-        const resolved = Array.isArray(resolvedRows) && resolvedRows.length ? resolvedRows[0].data : null;
-        if (resolved?.ok && resolved.employee_id) resolvedEmployeeId = resolved.employee_id;
-      }
-
-      if (!resolvedEmployeeId) throw new Error("employee_id, employee_code, or employee_name is required and must resolve to an active employee.");
 
       let data = await loadStaticWeeklyEmployeeDay(
         serviceDate,
@@ -2118,6 +2148,7 @@ export function createScheduleRouter({
   });
 
   router.get("/my-day", requireEmployeeDevice, async (req, res) => {
+    res.setHeader("Cache-Control", "private, no-store");
     try {
       const deviceId = String(req.memphisDevice?.canonical_device_id || req.memphisDevice?.device_id || req.query.device_id || req.query.device || "").trim();
       if (!deviceId) throw new Error("device_id is required.");
@@ -2131,7 +2162,9 @@ export function createScheduleRouter({
         res.status(404).json({ ok: false, error: "This device is not assigned to an active employee." });
         return;
       }
+      const verify = scheduleAssignmentCheck(req.memphisDevice, assignment, getAssignedEmployeeForDevice);
       const rows = await loadCanonicalScheduleSegments(serviceDate, assignment.assigned_employee_id);
+      await verify();
       res.status(200).json({
         ok: true,
         data: {
@@ -2155,12 +2188,14 @@ export function createScheduleRouter({
   });
 
   router.get("/my-day-summary", requirePersonalScheduleAccess, async (req, res) => {
+    res.setHeader("Cache-Control", "private, no-store");
     try {
       const deviceId = String(req.memphisDevice?.canonical_device_id || req.memphisDevice?.device_id || req.query.device_id || req.query.device || "").trim();
       const employeeId = String(req.query.employee_id || "").trim();
       const employeeName = String(req.query.employee_name || req.query.name || "").trim();
-      if (!deviceId && !employeeId && !employeeName) {
-        throw new Error("device_id, employee_id, or employee_name is required.");
+      const employeeCode = String(req.query.employee_code || req.query.code || "").trim();
+      if (!deviceId && !employeeId && !employeeName && !employeeCode) {
+        throw new Error("device_id, employee_id, employee_code, or employee_name is required.");
       }
 
       const serviceDate = requireDate(req.query.service_date || req.query.date || (await getServiceDate()));
@@ -2179,20 +2214,8 @@ export function createScheduleRouter({
           return;
         }
         resolvedEmployeeId = assignment.assigned_employee_id;
-      } else if (employeeName) {
-        const employeeRows = await runReadOnlySql(`
-          select id as employee_id
-          from public.employees
-          where active = true
-            and display_name ilike '${esc(employeeName)}%'
-          order by case when display_name ilike '${esc(employeeName)}' then 0 else 1 end, display_name
-          limit 1
-        `);
-        if (!Array.isArray(employeeRows) || !employeeRows.length) {
-          res.status(404).json({ ok: false, error: "Active employee not found." });
-          return;
-        }
-        resolvedEmployeeId = employeeRows[0].employee_id;
+      } else if (!employeeId) {
+        resolvedEmployeeId = await lookupScheduleEmployee(runReadOnlySql, {employeeName, employeeCode});
       }
 
       if (req.memphisDevice && (req.memphisDevice.assigned_employee_id !== resolvedEmployeeId
@@ -2204,6 +2227,7 @@ export function createScheduleRouter({
       // reader can turn it into a 503 and leave an old usable phone cache.
       const delivery = assignment ? await readScheduleDelivery({ serviceDate, assignment,
         credentialId: req.memphisDeviceCredential?.credential_id }) : null;
+      const verify = scheduleAssignmentCheck(req.memphisDevice, assignment, getAssignedEmployeeForDevice);
       const verifyRecurringAuthority = delivery?.mode === "RECURRING_SCHEDULE" && delivery.authorityOrigin != null;
       let data;
       let coverageRead;
@@ -2300,6 +2324,8 @@ export function createScheduleRouter({
           throw error;
         }
       }
+      // Supplementary work and publication reads can span a handset transfer.
+      if (verify) await verify();
       res.status(200).json({
         ok: true,
         data: {
@@ -2475,10 +2501,12 @@ export function createScheduleRouter({
   });
 
   router.get("/my-schedule", requirePersonalScheduleAccess, async (req, res) => {
+    res.setHeader("Cache-Control", "private, no-store");
     try {
       const serviceDate = requireDate(req.query.service_date || req.query.date || (await getServiceDate()));
       const atSql = optionalTimestampLiteral(req.query.as_of || req.query.at);
-      const { employeeId } = await resolveEmployeeIdFromRequest(req);
+      const { employeeId, assignment } = await resolveEmployeeIdFromRequest(req);
+      const verify = scheduleAssignmentCheck(req.memphisDevice, assignment, getAssignedEmployeeForDevice);
       let data = await loadStaticWeeklyEmployeeDay(serviceDate, employeeId, atSql);
       if (!data) {
         const [pageRows, fullDayItems] = await Promise.all([
@@ -2494,6 +2522,7 @@ export function createScheduleRouter({
         const pageData = Array.isArray(pageRows) && pageRows.length ? pageRows[0].data : null;
         data = combineFullDaySchedule(pageData, fullDayItems);
       }
+      if (verify) await verify();
       if (!data?.ok) {
         res.status(404).send(renderMyScheduleHtml(data || { employee: { display_name: "My Schedule" }, items: [], notice: "Schedule not found." }));
         return;
@@ -2545,44 +2574,31 @@ export function createScheduleRouter({
   });
 
   router.get("/employees", requireManagerRead, async (_req, res) => {
+    res.setHeader("Cache-Control", "private, no-store");
     try {
-      const rows = await runReadOnlySql(`
-        select
-          id as employee_id,
-          employee_code,
-          display_name,
-          role,
-          active,
-          coalesce(employee_code, '') not in (${coverAllEmployeeCodeSqlList()}) as absence_eligible
-        from public.employees
-        where active = true
-        order by display_name
-      `);
-      res.status(200).json({ ok: true, data: rows || [], meta: { version: appVersion, release_id: releaseId, contract_version: contractVersion } });
+      const rows = await readActiveEmployees();
+      res.status(200).json({ ok: true, data: rows, meta: { version: appVersion, release_id: releaseId, contract_version: contractVersion } });
     } catch (error) {
       fail(res, error, "Employees failed");
     }
   });
 
   router.get("/employee-aliases", requireManagerRead, async (req, res) => {
+    res.setHeader("Cache-Control", "private, no-store");
     try {
-      const employeeRef = String(req.query.employee || req.query.employee_name || req.query.employee_code || "").trim();
+      const employeeId = String(req.query.employee_id || "").trim().toLowerCase();
+      const employeeName = String(req.query.employee || req.query.employee_name || "").trim();
+      const employeeCode = String(req.query.employee_code || "").trim();
       const includeInactive = String(req.query.include_inactive || "").trim() === "1";
       let employeeFilterSql = "";
 
-      if (employeeRef) {
-        const resolvedRows = await runReadOnlySql(`
-          select public.sch_resolve_employee_ref('${esc(employeeRef)}') as data
-        `);
-        const resolved = Array.isArray(resolvedRows) && resolvedRows.length ? resolvedRows[0].data : null;
-        if (!resolved?.ok || !resolved.employee_id) {
-          res.status(404).json({ ok: false, error: "Employee alias lookup could not resolve that employee." });
-          return;
-        }
-        employeeFilterSql = `and e.id = '${esc(resolved.employee_id)}'::uuid`;
+      if (employeeId || employeeName || employeeCode) {
+        const id = employeeId || await lookupScheduleEmployee(runReadOnlySql, {employeeName, employeeCode, aliases:true});
+        if (!CANONICAL_UUID.test(id)) throw new Error("Select a valid employee ID.");
+        employeeFilterSql = `and e.id = '${esc(id)}'::uuid`;
       }
 
-      const rows = await runReadOnlySql(`
+      const rows = await readScheduleDirectory(runReadOnlySql, `
         select
           a.id as alias_id,
           a.employee_id,
@@ -2597,10 +2613,10 @@ export function createScheduleRouter({
         join public.employees e on e.id = a.employee_id
         where (${includeInactive ? "true" : "a.active = true"})
           ${employeeFilterSql}
-        order by e.display_name, a.alias_text
-      `);
+        order by e.display_name, a.alias_text, a.id
+      `, { aliases:true });
 
-      res.status(200).json({ ok: true, data: rows || [], meta: { version: appVersion, release_id: releaseId, contract_version: contractVersion } });
+      res.status(200).json({ ok: true, data: rows, meta: { version: appVersion, release_id: releaseId, contract_version: contractVersion } });
     } catch (error) {
       fail(res, error, "Employee aliases failed");
     }
@@ -2648,10 +2664,11 @@ export function createScheduleRouter({
   router.patch("/shift-templates/metadata", requireSchedulePin, retiredScheduleGeneration);
 
   router.get("/pto", requireManagerRead, async (req, res) => {
+    res.setHeader("Cache-Control", "private, no-store");
     try {
       const startDate = requireDate(req.query.start_date || req.query.service_date || req.query.date || (await getServiceDate()));
       const endDate = requireDate(req.query.end_date || startDate);
-      const rows = (await hasPtoTable()) ? await listPtoRows({ startDate, endDate }) : [];
+      const rows = await listPtoRows({ startDate, endDate });
       res.status(200).json({ ok: true, data: { start_date: startDate, end_date: endDate, rows }, meta: { version: appVersion, release_id: releaseId, contract_version: contractVersion } });
     } catch (error) {
       fail(res, error, "PTO lookup failed");

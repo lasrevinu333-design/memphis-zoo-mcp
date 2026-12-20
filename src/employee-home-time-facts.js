@@ -66,7 +66,9 @@ export function deriveProjectedHomeTimeFacts(day,record) {
     ||!AVAILABILITY_STATES.has(a.status)
     ||a.blockedWindows!=null&&!Array.isArray(a.blockedWindows))return base;
   try{
-    const off=()=>({...base,phase:'off_day',schedule_status:'off',shift:{active:false}});
+    // This projection positively identifies an off day. Only unresolved
+    // reads should carry the unavailable reason from the fallback.
+    const off=()=>({...base,reason:null,phase:'off_day',schedule_status:'off',shift:{active:false}});
     if(!record.employee_active||r.staffing_state==='departed_named_absent'||a.status!=='working')return off();
     const shift=normalizeWindow(a.shift,'published projected shift');
     const lunch=a.lunch==null?null:normalizeWindow(a.lunch,'published projected lunch');
@@ -93,6 +95,40 @@ export function deriveBoundedHomeTimeFacts(day,record,expectedRoster=null) {
       .some(key=>!same(record.roster?.[key],expectedRoster[key])))return unavailable(day);
   return deriveProjectedHomeTimeFacts(day,record);
 }
+// A missing roster row is not proof of a day off. Only the canonical
+// employee-day reader can confirm an omitted date in this exact projection.
+function canonicalOff(day,employeeId,off){
+ return day.projection_status==='current'&&same(employeeId,day.employee_id||day.employee?.id)
+  &&off?.governed===true&&off.source==='static_weekly_projection'&&off.projection_status==='current'
+  &&off.service_date===day.service_date&&same(off.employee_id,employeeId)
+  &&same(off.publication_id,day.publication_id)&&same(off.projection_id,day.projection_id)
+  &&off.phase==='off_day'&&off.schedule_status==='off'
+  &&(off.shift===null||off.shift?.active===false)
+  &&Array.isArray(off.all_items)&&off.all_items.length===0;
+}
+function weekFacts(day,employeeId,rows){
+ const fallback=unavailable(day),date=new Date(day.service_date+'T12:00:00Z');
+ date.setUTCDate(date.getUTCDate()-(date.getUTCDay()+6)%7);
+ const start=date.toISOString().slice(0,10),workDates=[];
+ let complete=rows.length===7,today=null;
+ for(const row of rows){
+  const service_date=row.service_date;
+  if(service_date!==date.toISOString().slice(0,10))complete=false;
+  const current={...day,service_date};
+  const facts=row.facts===null&&canonicalOff(current,employeeId,row.off_day)
+   ?{...unavailable(current),reason:null,phase:'off_day',schedule_status:'off',shift:{active:false}}
+   :deriveBoundedHomeTimeFacts(current,row.facts);
+  if(facts.shift?.active===true)workDates.push(service_date);
+  else if(facts.shift?.active!==false)complete=false;
+  if(service_date===day.service_date){
+   if(today)return fallback;
+   today=facts;
+  }
+  date.setUTCDate(date.getUTCDate()+1);
+ }
+ if(!today)return fallback;
+ return complete?{...today,work_week_start:start,work_dates:workDates}:today;
+}
 export async function readHomeTimeFacts({day,employeeId,runReadOnlySql}) {
   const fallback=unavailable(day);
   if(!UUID.test(employeeId||'')||!UUID.test(day.projection_id||'')||!UUID.test(day.publication_id||'')
@@ -108,27 +144,19 @@ export async function readHomeTimeFacts({day,employeeId,runReadOnlySql}) {
         &&facts?.contract_version==='employee-home-time-facts.v1'?facts:fallback;
     }catch{return fallback;}
   }
-  // The application reader cannot directly see projection rows under RLS.
-  // Keep the exact employee/publication/projection lookup inside its existing
-  // bounded reader, which checks canonical freshness before returning times.
-  const sql=`select public.static_weekly_v27_read_home_time_facts('${day.service_date}'::date,'${employeeId}'::uuid,'${day.publication_id}'::uuid,'${day.projection_id}'::uuid) as facts`;
+  if(day.projection_status!=='current'||!same(employeeId,day.employee_id||day.employee?.id))return fallback;
+  // One snapshot, one round trip, seven civil dates for the same employee.
+  // Only invoke the off-day reader where a projected record was omitted.
+  const sql=`select d::text as service_date,facts,
+    case when facts is null then public.static_weekly_v5_read_employee_day(d,'${employeeId}'::uuid) end as off_day
+    from (with dates as (
+      select date_trunc('week','${day.service_date}'::timestamp)::date+n as d from generate_series(0,6) n
+    ), bounded as materialized (
+      select d,public.static_weekly_v27_read_home_time_facts(d,'${employeeId}'::uuid,'${day.publication_id}'::uuid,'${day.projection_id}'::uuid) as facts from dates
+    ) select d,facts from bounded) week_rows order by d`;
   try{
     const rows=await runReadOnlySql(sql);
-    if(!Array.isArray(rows)||rows.length!==1)return fallback;
-    if(rows[0].facts!==null)return deriveBoundedHomeTimeFacts(day,rows[0].facts);
-    // An approved weekly roster can omit a person's off day. A missing time
-    // row alone is not OFF: require the existing canonical employee-day reader
-    // to explicitly say OFF for this same current publication and projection.
-    const days=await runReadOnlySql(`select public.static_weekly_v5_read_employee_day('${day.service_date}'::date,'${employeeId}'::uuid) as day`);
-    const off=Array.isArray(days)&&days.length===1?days[0].day:null;
-    if(day.projection_status!=='current'||!same(employeeId,day.employee_id||day.employee?.id)
-      ||off?.governed!==true||off.source!=='static_weekly_projection'||off.projection_status!=='current'
-      ||off.service_date!==day.service_date||!same(off.employee_id,employeeId)
-      ||!same(off.publication_id,day.publication_id)||!same(off.projection_id,day.projection_id)
-      ||off.phase!=='off_day'||off.schedule_status!=='off'
-      ||!(off.shift===null||off.shift?.active===false)
-      ||!Array.isArray(off.all_items)||off.all_items.length!==0)return fallback;
-    return {...fallback,reason:null,phase:'off_day',schedule_status:'off',shift:{active:false}};
-  }
-  catch{return fallback;}
+    if(!Array.isArray(rows)||rows.length===0||rows.length>7)return fallback;
+    return weekFacts(day,employeeId,rows);
+  }catch{return fallback;}
 }

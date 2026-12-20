@@ -28,11 +28,16 @@ function valid(){
 let envelope,calls=[],events=[],sinkThrows=false,rpcThrows=false;
 const originalWarn=console.warn;
 console.warn=(...args)=>{if(sinkThrows)throw Error('synthetic diagnostic sink failure');events.push(args);};
+const current={service_date:date,governed:true,projection_status:'current',publication_id:publication,
+  projection_id:projection,projection_authority_revision:'19'};
+let observed=current;
 const read=async sql=>{
   calls.push('read');
+  if(sql.includes('static_weekly_v6_schedule_authority_state'))return observed?[structuredClone(observed)]:[];
   if(sql.includes('from public.device_aliases'))return [structuredClone(assignment)];
+  if(sql.includes('static_weekly_v27_read_home_time_facts'))return [{service_date:day.service_date,facts:null,off_day:structuredClone(day)}];
   if(sql.includes('static_weekly_v5_read_employee_day'))return [{day:structuredClone(day),data:structuredClone(day)}];
-  if(sql.includes('static_weekly_v27_read_home_time_facts')||sql.includes('roster_facts'))return [{facts:null}];
+  if(sql.includes('roster_facts'))return [{facts:null}];
   throw Error('Unexpected synthetic SQL');
 };
 const runRpc=async name=>{
@@ -108,6 +113,18 @@ try{
     const r=await request(e);assert.equal(r.status,200);assert.equal(r.body.data.home_facts.phase,'off_day');
     assert.equal(r.body.data.recurring_delivery.applicationStatus,'PENDING');assert.deepEqual(events,[]);
     assert.ok(!calls.some(x=>x.includes('ack')),'read does not fake device acknowledgment');
+  });
+  await test('an absent or changed publication cannot return a schedule',async()=>{
+    try{
+      for(observed of [null,{...current,projection_authority_revision:'20'},{...current,publication_id:id(88)},
+        {...current,projection_id:id(89)},{...current,projection_status:'stale_staffing_change'}]){
+        const r=await request(valid());
+        assert.equal(r.status,503);
+        assert.equal(r.body.code,'weekly_schedule_read_invalid');
+        assert.equal(r.body.data,undefined);
+        assert.deepEqual(events,[]);
+      }
+    }finally{observed=current;}
   });
   await test('unavailable authority remains unavailable without an origin refusal event',async()=>{
     const r=await request({schema:'static-weekly.device-schedule-delivery.v1',mode:'UNAVAILABLE',delivery:null});
