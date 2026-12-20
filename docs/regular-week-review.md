@@ -90,7 +90,7 @@ python3 scripts/verify-original-week-calendar.py "$SCHEDULER" --full-package
 for size in 7 8 9
 do
   python3 scripts/verify-regular-week-continuation.py \
-    "$CASES"/{case,prior,continuation}-"$size".json --calendar --full-package || exit 1
+    "$CASES"/{case,prior,continuation}-"$size".json --calendar --full-package --backup-rows || exit 1
 done
 ```
 
@@ -154,10 +154,21 @@ Both isolated Python checks now use the candidate hire SQL and inspect the
 actual fixture triggers, RLS and application role access. The native check
 covers five new tables. The continuation check covers all six.
 
+With `--calendar --full-package --backup-rows`, the synthetic cases also
+read the six new tables and the changed application bindings from the
+committed fixture. The check runs a read-only snapshot, compares the
+writer's output against an independent projection, casts each value
+back to its PostgreSQL type and compares the decoded bytes. It follows
+the hire, placement, approval and calendar records across the seven
+tables. Missing and duplicated rows, reordered rows, altered fields
+and lost SQL nulls must fail. Only aggregate results go to the test log.
+This check covers the row format. It cannot establish recovery from an
+actual backup.
+
 For a future qualified backup, compare the original same-snapshot namespace
 and private relation census with the complete signed DATA catalog using
 `compareRegularWeekBackupMetadata({namespaces,privateRelations,summary,catalog,checksumPaths})`.
-This offline comparison requires the 59 columns in the six new tables and
+This offline comparison requires the 60 columns in the six new tables and
 all 23 in manual_application_bindings, including historical fields and its
 appended publication ID. It also requires the composite frame key, both xid8
 fields, date arrays, the typed text encoding and exact file membership even

@@ -3,11 +3,15 @@
 untracked case-8.json, prior-8.json and continuation-8.json positional paths.
 Optionally include a Scheduler checkout as a fourth argument for case 7, 8 or 9.
 Append --calendar to issue the third week from the approved calendar.
-Add --full-package last to verify the 18 changes together.
+Add --full-package to verify the 18 changes together.
+With --calendar --full-package and no Scheduler path, append --backup-rows
+to compare the committed synthetic schedule records and their text encoding.
 Tests use only the cached PG17.6 image, no network or host data mounts.
 """
 from pathlib import Path
 import json,sys,runpy,subprocess
+backup_rows=sys.argv[-1]=='--backup-rows'
+if backup_rows:sys.argv.pop()
 combined=sys.argv[-1]=='--full-package'
 if combined:sys.argv.pop()
 automatic=sys.argv[-1]=='--calendar'
@@ -206,6 +210,11 @@ else:
   block('20261030155202',38,47),candidate('regular-week-calendar'),
   block('20260926220510',8,20),candidate('regular-week-issuance')])
 sql='\n'.join([setup,original,initial,calendar['before'],test,calendar['after']])
+if backup_rows:
+ if not (combined and automatic and len(sys.argv)==4 and people in (7,8,9) and Path(sys.argv[1]).name==f'case-{people}.json'):
+  raise SystemExit('Use --calendar --full-package --backup-rows with a synthetic case 7, 8 or 9')
+ row_tool=['unshare','-Urn','--','node','scripts/fixtures/backup-text/regular-week-rows.mjs']
+ sql+='\n'+subprocess.check_output([*row_tool,'--projection'],text=True,timeout=45)
 check_absence=people==8 or len(sys.argv)==5
 if len(sys.argv)==5:
  if people not in (7,8,9) or Path(sys.argv[1]).name!=f'case-{people}.json':raise SystemExit('Use synthetic case 7, 8 or 9 for the staffing check')
@@ -230,6 +239,13 @@ else:result=subprocess.run(image,input=sql,capture_output=True,text=True,timeout
 if result.returncode:
  print(next((line[:165] for line in result.stderr.splitlines() if 'ERROR:' in line),'Synthetic PG test failed'),file=sys.stderr)
  raise SystemExit(1)
+if backup_rows:
+ rows='\n'.join(line[4:] for line in result.stdout.splitlines() if line.startswith('RWB:'))
+ check=subprocess.run([*row_tool,'--check',str(people)],input=rows,capture_output=True,text=True,timeout=45)
+ if check.returncode or not check.stdout.startswith(f'PASS {people} employees, 7 tables, 83 columns, '):
+  where=next((l.rsplit('/',1)[-1][:70] for l in check.stderr.splitlines() if 'regular-week-rows.mjs:' in l),'missing evidence')
+  raise SystemExit('Synthetic backup row comparison failed at '+where)
+ print(check.stdout.strip())
 if combined and 'PASS package rollback, 18 units, 48 setting restorations and 7 table definitions' not in result.stdout:
  raise SystemExit('Missing combined package check')
 if automatic and ('PASS committed automatic week' not in result.stdout or 'PASS automatic calendar matches' not in result.stdout):

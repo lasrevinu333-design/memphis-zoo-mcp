@@ -1,0 +1,30 @@
+{
+  "scope": "NEW_NATIVE_SQL_NULL_JSON_NULL_SHIPPING_CODEC_COUNTEREXAMPLE",
+  "outcome": "DATA_FIDELITY_DEFECT_REPRODUCED_NOT_PRODUCT_PASS",
+  "actual_SQL": true,
+  "results": [
+    {
+      "native_type": "json",
+      "SQL_null_and_JSON_null_are_distinct": true,
+      "producer_raw_rows_identical": true,
+      "shipping_encoded_lines_identical": true,
+      "shipping_decoded_rows_identical": true,
+      "row_sha256": "11352dae1e930716f6d5865f4264017cbf8104833312eaa00582f9230ba729c8"
+    },
+    {
+      "native_type": "jsonb",
+      "SQL_null_and_JSON_null_are_distinct": true,
+      "producer_raw_rows_identical": true,
+      "shipping_encoded_lines_identical": true,
+      "shipping_decoded_rows_identical": true,
+      "row_sha256": "11352dae1e930716f6d5865f4264017cbf8104833312eaa00582f9230ba729c8"
+    }
+  ],
+  "encoding": "postgres-json-text-line.v1",
+  "target_objects_written": 0,
+  "transaction": "OWN_READ_ONLY_ROLLED_BACK",
+  "normal_backup_capture_or_restore": false,
+  "whole_G31": false,
+  "old_numeric_groups_replayed": 0,
+  "permissions_changed": false
+}

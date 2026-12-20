@@ -1,0 +1,18 @@
+{
+  "row_count": "1",
+  "row": "{\"release_id\":\"synthetic-week\",\"backend_commit\":\"1111111111111111111111111111111111111111\",\"frontend_commit\":\"2222222222222222222222222222222222222222\",\"migration_head\":\"20000101000000\",\"migration_manifest_sha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"environment_contract_version\":\"test-only\",\"status\":\"fixture\",\"details_json\":{\"fixture\": true},\"created_at\":\"2026-02-03T11:23:32.456789+00:00\",\"deployed_at\":\"2026-02-03T12:34:56.123456+00:00\",\"recovery_staged\":false}",
+  "legacy": {
+    "release_id": "synthetic-week",
+    "backend_commit": "1111111111111111111111111111111111111111",
+    "frontend_commit": "2222222222222222222222222222222222222222",
+    "migration_head": "20000101000000",
+    "migration_manifest_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "environment_contract_version": "test-only",
+    "status": "fixture",
+    "details_json": {
+      "fixture": true
+    },
+    "created_at": "2026-02-03T11:23:32.456Z",
+    "deployed_at": "2026-02-03T12:34:56.123Z"
+  }
+}

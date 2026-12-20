@@ -12,15 +12,24 @@ import {
   requireProductionBackupPage,
 } from "./production-backup-pg-dump-command.mjs";
 
+async function previousTextWriter(){
+  const {createHash}=await import('node:crypto');
+  const {gunzipSync}=await import('node:zlib');
+  const before=gunzipSync(readFileSync(new URL('./fixtures/backup-text/source-before.mjs.gz',import.meta.url)),
+    {maxOutputLength:27220}).toString('utf8');
+  assert.equal(createHash('sha256').update(before).digest('hex'),'600bdc95a9a1a7e2e4f55a2bf8076c382ec644f55e047a5f3bbd92e80f7758a2');
+  assert.ok(before.includes('select row_to_json(snapshot_row)::text as row'));
+  return before;
+}
+
 // NEW post-capture profile/lifecycle join only. Execute shipping recheck and
 // outer cleanup fragments, with inert ports; not PostgreSQL/runtime evidence.
 if (process.argv.includes("--storage-original-json-profile-only")) {
   const source=readFileSync(new URL("./production-backup.mjs",import.meta.url),"utf8");
   const a=source.indexOf("  // Re-enter the original native text profile"),z=source.indexOf("  const archived = finishRawStorageObjectArchiveRow",a);
   const c=source.indexOf("} catch (error) {\n  backupLifecycleFailed = true;"),d=source.indexOf("await finishBackupArtifacts();",c);
-  const p=source.indexOf("const backupNativeTextOutputStatements"),q=source.indexOf("function walkFiles(",p);
-  assert.ok(a>0&&z>a&&c>z&&d>c&&p>0&&q>p);
-  const profile=new Function(source.slice(p,q)+"\nreturn backupNativeTextOutputStatements;")();
+  assert.ok(a>0&&z>a&&c>z&&d>c);
+  const {backupNativeTextOutputStatements:profile}=await import('./fixtures/backup-text/native-projection.mjs');
   const AsyncFunction=Object.getPrototypeOf(async function(){}).constructor;
   const execute=new AsyncFunction("ports","const {client,original,object,storageConsistencyProjection,"+
     "backupNativeTextOutputStatements,encodeProductionBackupTextColumnsDataRow,endBackupClient}=ports;"+
@@ -104,7 +113,7 @@ if (process.argv.includes("--storage-original-json-producer-only")) {
   assert.equal(array, '[\n' + row + ',\n' + archived + '\n]\n'); checks++;
   ports.writeRawStorageInventory("/UNIT/inert/storage-objects.json", [archived]);
   assert.equal(writes[0].bytes, ports.encodeRawStorageInventoryRows([archived]));
-  assert.deepEqual(writes[0].options, {mode: 0o600}); assert.equal(modes[0].mode, 0o600); checks++;
+  assert.deepEqual(writes[0].options, {mode: 0o600,flag:'wx'}); assert.equal(modes[0].mode, 0o600); checks++;
   for (const bad of [null, [], {row}, "null", "[]", "{"]) {
     assert.throws(() => ports.encodeRawStorageInventoryRows([bad])); checks++;
   }
@@ -144,12 +153,15 @@ if (process.argv.includes("--storage-original-json-producer-only")) {
   assert.equal(captured.storageObjects[0].archive_row, template); assert.equal(captured.storageObjects[0].consistency, state); checks++;
   const readStart = source.indexOf("  const current = await client.query(", source.indexOf("for (const original of storageObjects)"));
   const readEnd = source.indexOf("  originalObjectManifestText.push(archived);", readStart);
+  const measured=source.indexOf("const capturedBytes = await captureBackupStorageObject(");
+  assert.ok(measured>0 && measured<readStart && readStart<readEnd);
+  assert.ok(source.slice(readStart,readEnd).includes("size_bytes: capturedBytes,"));
   const recheck = new AsyncFunction("p", "const {client,storageConsistencyProjection,object,original,file,outputPath," +
-    "statSync,sha256File,encodeProductionBackupTextColumnsDataRow,finishRawStorageObjectArchiveRow}=p;" +
+    "capturedBytes,sha256File,encodeProductionBackupTextColumnsDataRow,finishRawStorageObjectArchiveRow}=p;" +
     "let backupTransactionMayBeOpen=true;" + source.slice(readStart, readEnd) + "\nreturn archived;");
   const run = (after, count=1) => recheck({storageConsistencyProjection:captured.storageConsistencyProjection,
     object:values, original:captured.storageObjects[0], file, outputPath:"/UNIT/inert/original",
-    statSync:() => ({size:3}), sha256File:async()=>digest,
+    capturedBytes:Buffer.byteLength("abc"), sha256File:async()=>digest,
     encodeProductionBackupTextColumnsDataRow:backupWire.encodeProductionBackupTextColumnsDataRow,
     finishRawStorageObjectArchiveRow:ports.finishRawStorageObjectArchiveRow,
     client:{async query(sql,args){if(sql==="rollback")return {};assert.ok(sql.includes(" consistency from storage.objects snapshot_row"));
@@ -184,11 +196,9 @@ if(process.argv.includes('--native-text-columns-producer-only')){
  const {createHash}=await import('node:crypto');
  const source=readFileSync(new URL('./production-backup.mjs',import.meta.url),'utf8');
  assert.equal(createHash('sha256').update(readFileSync(new URL('./production-backup-pg-dump-command.mjs',import.meta.url))).digest('hex'),
-  '1eab2cbf085be4feae2f6db7fb71e93096acbaf8e0ccf5c859e7a10f9ed870ab');
- const helperStart=source.indexOf('function quoteIdentifier(value) {'),helperEnd=source.indexOf('function walkFiles(directory) {',helperStart);
- assert.ok(helperStart>0&&helperEnd>helperStart);
- const {quoteIdentifier,qualified,backupTextColumnsProjection:projection,backupNativeTextOutputStatements:settings}=
-  new Function('types','Buffer',source.slice(helperStart,helperEnd)+'\nreturn {quoteIdentifier,qualified,backupTextColumnsProjection,backupNativeTextOutputStatements};')(types,Buffer);
+  '6d0bb83a263e8c103c46094de05a5082c88d4cf96ead95d6d904ca3b277870d2');
+ const {quoteIdentifier,qualified,backupTextColumnsProjection:projection,backupNativeTextOutputStatements:settings,projectionSource}=
+  await import('./fixtures/backup-text/native-projection.mjs');
  const AsyncFunction=Object.getPrototypeOf(async function(){}).constructor;
  if(want('projection')){
   const fields=[['simple',"E'simple'",'snapshot_row."simple"::text'],
@@ -215,7 +225,7 @@ if(process.argv.includes('--native-text-columns-producer-only')){
   assert.equal(evaluated,0);cases++;
   // Independent key-literal and identifier quoting must not depend on
   // standard_conforming_strings or silently drop generated/identity columns.
-  assert.ok(!source.slice(helperStart,helperEnd).includes('.filter('));cases++;
+  assert.ok(!projectionSource.includes('.filter('));cases++;
   groups++;
  }
  const loopStart=source.indexOf('  for (const catalog of catalogResult.rows) {');
@@ -316,11 +326,9 @@ if(process.argv.includes('--native-text-columns-producer-only')){
   assert.equal(countFailure.streams.length,0);cases++;
   const badColumns=await recorded({catalogs:[{schema_name:'public',table_name:'unit_invalid',columns:[{name:'same'},{name:'same'}],primary_key:[]}]});
   assert.equal(badColumns.failed,true);assert.equal(badColumns.queries.length,0);assert.equal(badColumns.streams.length,0);cases++;
-  const before=readFileSync('/home/eric/Documents/Codex/2026-10-09/task-9/typed-text-backup-producer-product-20261018-v1/before/scripts/production-backup.mjs','utf8');
-  assert.equal(createHash('sha256').update(before).digest('hex'),'600bdc95a9a1a7e2e4f55a2bf8076c382ec644f55e047a5f3bbd92e80f7758a2');
-  assert.ok(before.includes('select row_to_json(snapshot_row)::text as row'));
+  await previousTextWriter();
   assert.ok(!source.slice(loopStart,loopEnd).includes('row_to_json('));
-  const nativeFailure=readFileSync('/home/eric/Documents/Codex/2026-09-13/i-x20/work/autonomous-repair-20260923/overnight-readiness-20261006/restore-runtime-authorized-KM9tAR/json-null-fidelity-v120-Bn0B0w/PRODUCT_RESULT.json');
+  const nativeFailure=readFileSync(new URL('./fixtures/backup-text/typed-null-result.json',import.meta.url),'utf8');
   assert.equal(createHash('sha256').update(nativeFailure).digest('hex'),'c87f482023c5844bafc5d1483f84babd42d0823b3ef5f2d02cc537baa0903f17');
   assert.ok(JSON.parse(nativeFailure).results.every(r=>r.SQL_null_and_JSON_null_are_distinct&&r.producer_raw_rows_identical));cases++;
   groups++;
@@ -337,7 +345,8 @@ if(process.argv.includes('--native-text-columns-producer-only')){
   assert.equal(await enter({async connect(){events.push('connect');},async query(statement){events.push(statement);}},productionBackupSnapshotStatements,settings),true);
   assert.deepEqual(events,['connect',...productionBackupSnapshotStatements,...expected]);cases++;
   assert.ok(end<source.indexOf('applicationSchemaSections = await captureApplicationSchema(exportedSnapshot)'));
-  for(const marker of ['  const snapshotResult =','  const migrationResult =','  const cronResult =','  const catalogResult =',
+  for(const marker of ['  const snapshotResult =','  const migrationLedgerResult =',
+   '  migrationLedger = migrationLedgerResult.rows;', '  migrationHead = String(migrationLedger.at(-1)?.version', '  const cronResult =','  const catalogResult =',
    '  const releaseResult =','originalMetadata = await captureProductionBackupOriginalMetadata(client)'])assert.ok(end<source.indexOf(marker));cases++;
   for(const badSetting of expected){const failure=Error('UNIT_FORMAT_SETTING_REFUSED'),events=[];let caught;
    try{await enter({async connect(){events.push('connect');},async query(statement){events.push(statement);if(statement===badSetting)throw failure;}},productionBackupSnapshotStatements,settings);}
@@ -345,8 +354,12 @@ if(process.argv.includes('--native-text-columns-producer-only')){
    assert.ok(events.every(e=>e==='connect'||productionBackupSnapshotStatements.includes(e)||expected.includes(e)));cases++;
   }
   assert.deepEqual(productionBackupSnapshotStatements,['begin isolation level repeatable read read only deferrable','set local row_security = off']);cases++;
-  assert.equal(source.includes('const schemas = productionBackupDataSchemas;'),true);
-  assert.ok(source.includes('requireProductionBackupDataScope(namespaceResult.rows,privateRelationResult.rows,catalogResult.rows)'));cases++;
+  assert.ok(source.includes('const schemaCandidates=productionBackupAllowedDataSchemas;'));
+  assert.ok(source.includes('let schemas = productionBackupDataSchemas;'));
+  assert.deepEqual(backupWire.productionBackupAllowedDataSchemas,[...productionBackupDataSchemas,
+   'custodial_employment','custodial_coverall','custodial_leadership_private']);
+  assert.ok(source.includes('schemas=requireProductionBackupDataScope(namespaceResult.rows,privateRelationResult.rows,catalogResult.rows);'));
+  assert.ok(source.indexOf('schemas=requireProductionBackupDataScope(')<loopStart);cases++;
   groups++;
  }
  console.log(JSON.stringify({selector:'native-text-columns-producer-only',part:part||'all-new',groups,cases,
@@ -382,15 +395,23 @@ if(process.argv.includes('--native-text-columns-codec-only')){
 
 if(process.argv.includes('--original-release-row-only')){
  const {readProductionBackupOriginalRelease}=await import('./production-backup-original-metadata.mjs');
- const root='/home/eric/Documents/Codex/2026-09-13/i-x20/work/autonomous-repair-20260923/overnight-readiness-20261006/restore-runtime-authorized-KM9tAR/auth-complete-original-producer-path-v75/';
- const catalog=JSON.parse(readFileSync(root+'inventory/table-catalog.json'));
- const table=catalog.find(t=>t.schema_name==='public'&&t.table_name==='release_deployment_manifest');
- assert.equal(table.row_count,'1');
- const raw=JSON.parse(readFileSync(root+table.data_file,'utf8').trimEnd());assert.equal(typeof raw,'string');
+ // Keep real archive rows out of source control. The portable fixture was
+ // rendered by PostgreSQL 17.6 from a synthetic release with two timestamps.
+ // A separate historical comparison can send only this record over stdin.
+ const historical=process.argv.includes('--captured-release-stdin');
+ const text=readFileSync(historical?0:new URL('./fixtures/backup-text/release-row.json',import.meta.url),'utf8');
+ const {createHash}=await import('node:crypto');
+ if(!historical)assert.equal(createHash('sha256').update(text).digest('hex'),
+  '35e00cab6e3fe7e293777d6a08be8ada28ed6bb9b4f72313e6f776a0ed7bf705');
+ const {row_count,row:raw,legacy:old}=JSON.parse(text);
+ assert.equal(row_count,'1');assert.equal(typeof raw,'string');
  const actual=readProductionBackupOriginalRelease({command:'SELECT',rowCount:1,rows:[{original_row:raw}]});
  assert.deepEqual(actual,JSON.parse(raw));assert.equal(actual.recovery_staged,false);
  assert.match(actual.created_at,/\.\d{6}\+00:00$/);assert.match(actual.deployed_at,/\.\d{6}\+00:00$/);
- const old=JSON.parse(readFileSync(root+'backup-summary.json')).source_identity.release;
+ for(const field of ['created_at','deployed_at']){
+  assert.notEqual(actual[field],old[field]);
+  assert.equal(Date.parse(actual[field]),Date.parse(old[field]));
+ }
  assert.notEqual(actual.created_at,old.created_at);assert.equal(Object.hasOwn(old,'recovery_staged'),false);
  for(const reply of [{command:'SELECT',rowCount:0,rows:[]},{command:'SELECT',rowCount:2,rows:[{original_row:raw},{original_row:raw}]},
   {command:'SELECT',rowCount:1,rows:[{original_row:null}]},{command:'SELECT',rowCount:1,rows:[{original_row:'[]'}]}])
@@ -398,7 +419,7 @@ if(process.argv.includes('--original-release-row-only')){
  const source=readFileSync(new URL('./production-backup.mjs',import.meta.url),'utf8');
  assert.ok(source.includes('select row_to_json(r)::text original_row'));
  assert.ok(source.includes('releaseIdentity = readProductionBackupOriginalRelease(releaseResult);'));
- console.log(JSON.stringify({scope:'NEW_SHIPPING_RELEASE_ROW_CAPTURE_NATIVE_PG_ORIGINAL_FIXTURE',complete_original_row:true,
+ console.log(JSON.stringify({scope:'NEW_SHIPPING_RELEASE_ROW_CAPTURE_NATIVE_PG_ORIGINAL_FIXTURE',historical_input:historical,complete_original_row:true,
   microseconds_preserved:true,recovery_staged_preserved:true,malformed_or_ambiguous_refusals:4,SQL:0,old_groups:0}));process.exit(0);
 }
 
@@ -691,8 +712,14 @@ if (process.argv.includes("--schema-section-evidence-only")) {
   const captureSource = source.slice(captureStart, captureEnd);
   const sectionStart = captureSource.indexOf("\n  const sections = [];");
   assert.ok(sectionStart > 0);
-  assert.equal(hash(captureSource.slice(0, sectionStart)), "5d4af573a170c41193ef88a8a6524fbca9f4089b8e3ce36ccb9761468d9f38dd",
-    "Original full-schema command and validation must remain unchanged");
+  const prefix=captureSource.slice(0,sectionStart);
+  assert.equal(hash(prefix),"b2e484ecc2127ccfb7de3bb6e1443d20f1ed63b54ebd6f2544df5093effdc717");
+  // Retain the original complete command check. Only the file validation
+  // and mode now differ, and the linked-file cases exercise them below.
+  const original=prefix.slice(0,prefix.indexOf('  const applicationSchemaState = lstatSync('))+
+    '  if (!statSync(applicationSchemaPath).isFile() || statSync(applicationSchemaPath).size < 1024) {\n'+
+    '    throw new Error("The synchronized application schema is missing or implausibly small.");\n  }';
+  assert.equal(hash(original),"5d4af573a170c41193ef88a8a6524fbca9f4089b8e3ce36ccb9761468d9f38dd");
   async function capture({ failSection, badOutput } = {}) {
     const calls = [], files = new Map(), hashed = [];
     const context = {
@@ -716,11 +743,18 @@ if (process.argv.includes("--schema-section-evidence-only")) {
         files.set(path, { text: sectionArg ? `-- ${sectionArg}\nCREATE TABLE fixture_owned(id bigint);\n` : "x".repeat(2048),
           regular: !(sectionArg && badOutput === "nonfile"), empty: !!(sectionArg && badOutput === "empty") });
       },
-      statSync(path) {
-        const file = files.get(path); if (!file) throw new Error("synthetic missing output");
-        return { isFile: () => file.regular, size: file.empty ? 0 : Buffer.byteLength(file.text) };
+      chmodSync(path,mode) {
+        const file = files.get(path);
+        assert.ok(file && file.regular && !file.empty);
+        assert.equal(mode,0o600); file.mode=mode;
       },
-      async sha256File(path) { hashed.push(path); return hash(files.get(path).text); },
+      lstatSync(path) {
+        const file = files.get(path); if (!file) throw new Error("synthetic missing output");
+        const part=path===context.applicationSchemaPath?"full":"section";
+        return { nlink: badOutput===part+"-linked"?2:1,
+          isFile: () => file.regular && badOutput!==part+"-symlink", size: file.empty ? 0 : Buffer.byteLength(file.text) };
+      },
+      async sha256File(path) { assert.equal(files.get(path).mode,0o600); hashed.push(path); return hash(files.get(path).text); },
     };
     const fn = runInNewContext(captureSource + "\ncaptureApplicationSchema", context, { timeout: 1000 });
     try { return { result: await fn(fixture.exportedSnapshot), calls, files, hashed }; }
@@ -729,6 +763,16 @@ if (process.argv.includes("--schema-section-evidence-only")) {
   const complete = await capture();
   assert.equal(complete.error, undefined);
   assert.equal(complete.calls.length, 3);
+  assert.equal(complete.files.size,3);
+  for (const file of complete.files.values()) assert.equal(file.mode,0o600);
+  for (const badOutput of ["full-linked","section-linked","full-symlink","section-symlink"]) {
+    const refused=await capture({badOutput});
+    assert.ok(refused.error); assert.equal(refused.result,undefined);
+    assert.equal(refused.calls.length,badOutput.startsWith("full")?1:2);
+    assert.equal(refused.hashed.length,0);
+    assert.equal([...refused.files.values()].at(-1).mode,undefined);
+  }
+  cases.push("full schema and sections require one regular file and private permissions before hashing");
   assert.deepEqual(complete.calls[0], full);
   for (const args of complete.calls) assert.ok(args.includes(`--snapshot=${fixture.exportedSnapshot}`));
   assert.deepEqual(complete.hashed, profiles.map(profile => join("/private/backup", profile.path)));
@@ -767,7 +811,11 @@ if (process.argv.includes("--schema-section-evidence-only")) {
   cases.push("existing signature binding incorporates evidence hashes without format/authority change");
   assert.ok(source.indexOf("applicationSchemaSections = await captureApplicationSchema(exportedSnapshot)") < source.indexOf("await client.query(\"commit\")"));
   assert.ok(source.indexOf("application_schema_sections: requireProductionBackupSchemaSections(applicationSchemaSections)") < source.indexOf("archiveSignatureBinding({"));
-  assert.ok(source.includes("const hashFiles = [...walkFiles(backupDir), join(backupDir, \"backup-summary.json\")].sort();"));
+  const summary=source.indexOf('writeJson(join(backupDir, "backup-summary.json"), summary);');
+  const files=source.indexOf('const hashFiles = readBackupFiles(backupDir);');
+  const manifest=source.indexOf('for (const path of hashFiles) manifestLines.push(');
+  const seal=source.indexOf('const archiveDigest = await sha256File(join(backupDir, "SHA256SUMS"));');
+  assert.ok(summary>0 && summary<files && files<manifest && manifest<seal && seal<source.indexOf('archiveSignatureBinding({'));
   cases.push("producer awaits both sections under snapshot and inventories files before completed seal");
   console.log(JSON.stringify({ selector: "--schema-section-evidence-only", count: cases.length, cases,
     status: "PASS_BOUNDED_INPROCESS_EVIDENCE_PROFILE", limits: "Synthetic command/output callbacks + actual capture function and signature binding structure only; no pg_dump, subprocess, SQL, file/archive capture, HMAC/signature, key, network or restore execution." }));
@@ -791,28 +839,59 @@ if (process.argv.includes("--private-original-lossless-wire-only")) {
   assert.notEqual(JSON.stringify(parser114(raw)),raw.trim());
   assert.notEqual(String(parser114(raw).epoch),diagnostic.exact_expected_epoch_token);
   assert.notEqual(String(parser3802(raw).epoch),diagnostic.exact_expected_epoch_token);
-  function shippingWrite(item) {
+  const before=await previousTextWriter();
+  const previousWrite=before.split('\n').find(line=>line.includes('stream.write(')&&line.includes('item.row'));
+  function historicalWrite(item) {
     const lines=[];
-    runInNewContext(writeStatement,{rows:[item],stream:{write:line=>lines.push(line)},
+    runInNewContext(previousWrite,{rows:[item],stream:{write:line=>lines.push(line)},
       encodeProductionBackupDataRow:backupWire.encodeProductionBackupDataRow});
     assert.equal(lines.length,1);return lines[0];
   }
-  // Simulate ONLY the actual query result's installed field codec. The changed
-  // ::text cast selects text OID25; no PostgreSQL connection/query is executed.
-  const sourceUsesText=source.includes("row_to_json(snapshot_row)::text as row");
-  const item={row:pg.types.getTypeParser(sourceUsesText?25:114,"text")(raw)};
+  assert.ok(previousWrite);
+  const text=pg.types.getTypeParser(25,'text');
+  const item={row:text(raw)};
   const result={rowCount:1,rows:[item]};
   assert.strictEqual(requireProductionBackupPage(result,{offset:0,rowCount:1,pageSize:1000}),result.rows);
-  const actualLine=shippingWrite(item),decoded=JSON.parse(actualLine);
-  console.log(JSON.stringify({...diagnostic,actual_shipping_query_text_cast:sourceUsesText,
-    actual_shipping_line_value_type:typeof decoded,exact_raw_retained:decoded===raw,
-    physical_jsonl_lines:actualLine.split("\n").length-1}));
-  assert.equal(typeof decoded,"string","Shipping backup must envelope raw PostgreSQL JSON text, not a rounded object");
-  assert.equal(decoded,raw,"Exact whitespace, integer/numeric tokens, Unicode, bytea and nested JSON must remain original");
-  assert.deepEqual(Buffer.from(decoded,"utf8"),Buffer.from(raw,"utf8"));
-  assert.equal(actualLine.endsWith("\n"),true);assert.equal(actualLine.split("\n").length,2);
-  const cases=["installed114/3802 actual rounding reproduced; actual shipping text row/string-line exact"];
   assert.equal(backupWire.productionBackupDataEncoding,"postgres-json-text-line.v1");
+  assert.equal(JSON.parse(historicalWrite(item)),raw);
+  const cases=["installed JSON and JSONB parser rounding reproduced, historical text row exact"];
+
+  // Exercise the installed text codec and the actual current write statement.
+  // Feed a synthetic native text result, preserving the JSON token stream as
+  // one PostgreSQL field. SQL NULL and JSON null have different wire values.
+  const {backupTextColumnsProjection}=await import('./fixtures/backup-text/native-projection.mjs');
+  assert.ok(source.includes('const rowProjection = backupTextColumnsProjection(catalog.columns);'));
+  assert.ok(source.includes('select ${rowProjection} as row from (select * from only ${target}'));
+  assert.ok(backupTextColumnsProjection([{name:'payload'}]).endsWith(')::text'));
+  assert.equal(backupWire.productionBackupTextColumnsDataEncoding,"postgres-text-columns-line.v2");
+  const cursor=source.includes("declare custodial_backup_rows no scroll cursor");
+  const expectedWrite=cursor
+    ? 'if (!stream.write(`${encodeProductionBackupTextColumnsDataRow(item.row)}\\n`)) await once(stream, "drain");'
+    : 'for (const item of rows) stream.write(`${encodeProductionBackupTextColumnsDataRow(item.row)}\\n`);';
+  assert.equal(writeStatement.trim(),expectedWrite);
+  async function currentWrite(row){
+    const lines=[],events=[];
+    const stream={write:line=>{lines.push(line);return false;}};
+    await runInNewContext('(async()=>{'+writeStatement+'})()',{
+      item:{row},rows:[{row}],stream,once:async(target,event)=>{
+        assert.equal(target,stream);events.push(event);
+      },encodeProductionBackupTextColumnsDataRow:backupWire.encodeProductionBackupTextColumnsDataRow});
+    assert.deepEqual(events,cursor?['drain']:[]);
+    assert.equal(lines.length,1);
+    assert.equal(lines[0].split('\n').length,2);
+    assert.ok(lines[0].endsWith('\n'));
+    return backupWire.decodeProductionBackupTextColumnsDataRow(lines[0].slice(0,-1));
+  }
+  const wire=text(JSON.stringify({payload:raw,sqlNull:null,jsonNull:'null',exact:diagnostic.exact_expected_epoch_token}));
+  const native=[{row:wire},{row:'{"payload":"9007199254740995"}'},{row:'{"payload":null}'}];
+  for(let offset=0;offset<native.length;offset+=2){
+    const rows=native.slice(offset,offset+2);
+    const page=requireProductionBackupPage({rows,rowCount:rows.length},{offset,rowCount:native.length,pageSize:2});
+    for(const {row} of page)assert.deepEqual(Buffer.from(await currentWrite(row)),Buffer.from(row));
+  }
+  assert.equal(JSON.parse(await currentWrite(wire)).payload,raw);
+  await assert.rejects(()=>currentWrite(raw));
+  cases.push("native writer retained exact text, SQL and JSON nulls, Unicode and large tokens across complete pages");
   for(const value of [raw,'{}','\n{ "empty":"", "array":[], "large":1e400 }\t','{"nested":{"original":[3,2,1]},"escaped":"\\uD800"}']) {
     const line=backupWire.encodeProductionBackupDataRow(value);
     assert.equal(JSON.parse(line),value);assert.deepEqual(Buffer.from(JSON.parse(line)),Buffer.from(value));
@@ -823,7 +902,7 @@ if (process.argv.includes("--private-original-lossless-wire-only")) {
   assert.strictEqual(requireProductionBackupPage(first,{offset:0,rowCount:3,pageSize:2}),first.rows);
   assert.strictEqual(requireProductionBackupPage(last,{offset:2,rowCount:3,pageSize:2}),last.rows);
   assert.strictEqual(first.rows[0],validRows[0]);assert.strictEqual(first.rows[0].row,raw);
-  assert.deepEqual([...first.rows,...last.rows].map(shippingWrite).map(line=>JSON.parse(line)),validRows.map(row=>row.row));
+  assert.deepEqual([...first.rows,...last.rows].map(historicalWrite).map(line=>JSON.parse(line)),validRows.map(row=>row.row));
   cases.push("multiple complete pages retain original row objects and exact raw text");
   for(const value of [null,undefined,0,{},[],Buffer.from('{}'),'','{bad','[]','null','1','"object?"','{}{}','{"x":NaN}','{"x":1,}']) {
     assert.throws(()=>backupWire.encodeProductionBackupDataRow(value));
@@ -839,14 +918,14 @@ if (process.argv.includes("--private-original-lossless-wire-only")) {
   assert.throws(()=>requireProductionBackupPage({rowCount:1,rows:[{row:parser114(raw)}]},{offset:0,rowCount:1,pageSize:1}));
   assert.throws(()=>requireProductionBackupPage({rowCount:1,rows:[{row:parser3802(raw)}]},{offset:0,rowCount:1,pageSize:1}));
   cases.push("already parsed JSON/JSONB object cannot enter lossless text producer");
-  assert.ok(sourceUsesText);
-  assert.ok(source.includes("data_encoding: productionBackupDataEncoding"));
-  assert.ok(source.indexOf("data_encoding: productionBackupDataEncoding")<source.indexOf('writeJson(join(backupDir, "inventory", "table-catalog.json")'));
+  assert.ok(before.includes("data_encoding: productionBackupDataEncoding"));
+  assert.ok(source.includes("data_encoding: productionBackupTextColumnsDataEncoding"));
+  assert.ok(source.indexOf("data_encoding: productionBackupTextColumnsDataEncoding")<source.indexOf('writeJson(join(backupDir, "inventory", "table-catalog.json")'));
   assert.ok(source.includes('database_catalog_sha256: databaseCatalogSha256'));
   assert.ok(source.indexOf('database_catalog_sha256: databaseCatalogSha256')<source.indexOf('archiveSignatureBinding({'));
   cases.push("existing signed table catalog binds fixed data_encoding; no archive authority change");
   console.log(JSON.stringify({selector:"--private-original-lossless-wire-only",status:"PASS_INSTALLED_PG_AND_OWNING_WIRE_CASES",cases,
-    count:cases.length,encoding:backupWire.productionBackupDataEncoding,
+    count:cases.length,encoding:backupWire.productionBackupTextColumnsDataEncoding,historicalEncoding:backupWire.productionBackupDataEncoding,
     limits:"Installed pg codecs, actual shipping write statement and actual helpers in-process only; no SQL, backup, signing, encryption or restore execution."}));
   process.exit(0);
 }
