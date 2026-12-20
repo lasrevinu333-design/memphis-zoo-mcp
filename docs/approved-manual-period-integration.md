@@ -1,9 +1,11 @@
 # Approved manual schedule integration
 
-Main works alone. The seven approved normal schedules and their frozen packet
-stay unchanged. The owner approved the exact 75% proximity / 25% workload
-calculation; it applies to dated absence adjustments. Activation uses the actual
-server service date as soon as the implementation is ready and verified.
+Use the [accepted seven-person week](static-schedule-publishing-pipeline.md) as
+the recurring baseline until an approved revision takes effect. It has 35
+one-hour lunches. The approved 75% proximity and 25% workload calculation applies
+to dated absence adjustments. Preserve valid coverage and show each uncovered
+area, date and exact Memphis start and end times before and after publication.
+Preparation alone does not activate a schedule or authorize release.
 
 PTO is entered manually by Eric or through Sophia's existing authorized entry
 path. Manager-confirmed full-day PTO and call-outs use the existing canonical
@@ -49,7 +51,7 @@ alone cannot establish that relationship. Dated day bases are retained in the
 native authority so a later third absence can recover the original two-person
 plan rather than reconstructing or reoptimizing it.
 
-## Remaining native admission
+## Source301 integration plan (historical)
 
 1. Connect manager-entered PTO/call-outs to this preparation from the existing
    canonical staffing/day-change command owner. Preserve original keys, accepted
@@ -82,12 +84,10 @@ The prospective total of 30 positions is not an employee headcount. The plan
 explicitly refuses Source301 admission and still requires the fresh registry,
 dependency and atomic transaction gates above.
 
-The current canonical source still has 301 migrations. No Source302 migration
-has been adopted. The new native DATA path is not yet a live manager save path.
-Final populated-target rehearsal, the final release pair/CI, live release and
-the signed app build follow that admission work. Eric performs physical testing.
+The following results describe the previous Source301 roster and its migration
+state. They cannot validate a later schedule, release or employee count.
 
-## Implementation evidence
+## Source301 implementation evidence (historical)
 
 The fresh owned Source301 SQL check qualified 346 normal assignments, 40
 full-hour lunches, 40 employee-day readbacks, 162,540 location/minute ownership

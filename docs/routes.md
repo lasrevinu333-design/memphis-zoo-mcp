@@ -115,7 +115,9 @@ Routes are mounted under:
 ```
 
 Use Weekly Schedule for changes to the repeating pattern, absences and CoverAll hours.
-The schedule API reads issued work. Obsolete write requests stop after the access check.
+Check shifts, lunches and relief against the issued week. Obsolete generation and
+shift template requests return HTTP 410 after the access check, without reading or
+writing the former templates.
 Reopen a lost confirmation through the original Weekly Schedule request.
 
 | Method | Path | Purpose |
