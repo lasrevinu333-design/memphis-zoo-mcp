@@ -5,6 +5,7 @@ Run from a local pinned database source checkout with candidate SQL in proposals
 Pass matching untracked JS case-{7,8,9,off,tail}.json and prior-{...}.json.
 The second hire case also requires sibling case-8.json. These fixtures use
 two complete frames. No real accounts, device enrollment or network.
+Use --repeat-permissions alone for the original-pattern permission fixture.
 Append --scheduling-manager to exercise the regular-week scheduling permission
 without general administrative access, using the same synthetic publication.
 Requires the matching PG17.6 image to be present. Never downloads a missing image.
@@ -417,15 +418,22 @@ def scheduling_fixture(sql):
   EXCEPTION WHEN insufficient_privilege THEN NULL;END;""")
 
 if __name__=='__main__':
- scheduling=len(sys.argv)==4 and sys.argv[3]=='--scheduling-manager'
- if (len(sys.argv)!=3 and not scheduling) or not __debug__: raise SystemExit('Use python3 with the generated JS case-8.json and prior-8.json paths')
- pr=capture(predecessor)
- sql='\n'.join([pr,candidate('regular-manager-hires'),
-  candidate('regular-week-publication'),candidate('regular-week-appointments'),candidate('regular-week-native-authority'),
-  capture(installed_fragments),candidate('regular-week-lunch'),
-  candidate('regular-week-lunch-readers'),candidate('regular-week-native-writer'),guard_checks(),
-  candidate('regular-week-manager-publication'),
-  scheduling_fixture(capture(test)) if scheduling else capture(test)])
+ if sys.argv[1:]==['--repeat-permissions'] and __debug__:
+  import runpy
+  suite=runpy.run_path('scripts/regular_week_repeat_fixture.py')
+  sql='\n'.join([capture(predecessor),suite['definitions'](block),candidate('regular-week-manager-repeat'),suite['test']])
+  marker='PASS original week scheduling permission'
+ else:
+  marker='PASS public wrapper'
+  scheduling=len(sys.argv)==4 and sys.argv[3]=='--scheduling-manager'
+  if (len(sys.argv)!=3 and not scheduling) or not __debug__: raise SystemExit('Use python3 with the generated JS case-8.json and prior-8.json paths')
+  pr=capture(predecessor)
+  sql='\n'.join([pr,candidate('regular-manager-hires'),
+   candidate('regular-week-publication'),candidate('regular-week-appointments'),candidate('regular-week-native-authority'),
+   capture(installed_fragments),candidate('regular-week-lunch'),
+   candidate('regular-week-lunch-readers'),candidate('regular-week-native-writer'),guard_checks(),
+   candidate('regular-week-manager-publication'),
+   scheduling_fixture(capture(test)) if scheduling else capture(test)])
  result=run(['docker','run','--rm','--pull','never','--network','none','--user','postgres','--read-only',
   '--tmpfs','/tmp:rw,nosuid,nodev,mode=1777,size=384m','--cap-drop','ALL','--security-opt','no-new-privileges',
   '--cpus=1','-i','--entrypoint','/bin/bash',
@@ -439,7 +447,7 @@ pg_ctl -D /tmp/db -m fast -w stop >/dev/null'''],input=sql,capture_output=True,t
  if result.returncode:
   print(next((line[:165] for line in result.stderr.splitlines() if 'ERROR:' in line),'Synthetic PG test failed'),file=sys.stderr)
   raise SystemExit(1)
- if 'PASS public wrapper' not in result.stdout: raise SystemExit('Missing final native publication proof')
+ if marker not in result.stdout: raise SystemExit('Missing final native publication proof')
  print(result.stdout.strip())
  for line in result.stderr.splitlines():
   if 'Native publication elapsed' in line: print(line)
