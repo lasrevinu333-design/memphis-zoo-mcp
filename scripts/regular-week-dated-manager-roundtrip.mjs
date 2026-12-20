@@ -7,7 +7,8 @@ import {createStaticWeeklyControlPlane} from '../src/static-weekly-control-plane
 import {installStaticWeeklySha256HexAccelerator} from '../src/static-weekly-schedule-model.js';
 installStaticWeeklySha256HexAccelerator(s=>createHash('sha256').update(s).digest('hex'));
 const rows=JSON.parse(readFileSync(0));
-assert.equal(rows.length,2);
+const single=process.argv[2]==='one-day';
+assert.equal(rows.length,single?1:2);
 let count=0,gaps=0;
 for(const {projection:p,lunch,source,managerId,authorityRevision,frameRead} of rows){
  const {publication_id:pub,version_id:version,projection_id:id,week_start:start,week_end:end}=p;
@@ -75,4 +76,4 @@ for(const {projection:p,lunch,source,managerId,authorityRevision,frameRead} of r
   assert.deepEqual((await open()).approved_manual_schedule,view);
  }finally{await plane.close();}
 }
-console.log('PASS Manager reopened accepted work and refused ten altered reads',JSON.stringify({weeks:rows.length,count,gaps}));
+console.log(single?'PASS Manager reopened accepted work and refused five altered reads':'PASS Manager reopened accepted work and refused ten altered reads',JSON.stringify({weeks:rows.length,count,gaps}));

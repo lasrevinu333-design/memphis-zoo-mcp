@@ -22,14 +22,21 @@ async function databaseCall(name,args){
  assert.equal(done,false);
  return JSON.parse(value);
 }
-const [first,last]=weeks;
-assert.equal(weeks.length,2);
+const [first]=weeks;
+const single=payload.period!==undefined;
+assert.equal(weeks.length,single?1:2);
 const {originalCommand:c,managerId,authorityRevision,publicationId,versionId,sourceId}=first;
-assert.deepEqual(last.originalCommand,c);
+for(const w of weeks)assert.deepEqual(w.originalCommand,c);
 const command={operation_id:c.operationId,state:'PREPARING',prepared_by_manager_id:c.preparerId,
  semantic_body:c.semanticBody,semantic_digest:c.semanticDigest,expected_revision:c.expectedRevision,
  current_service_date:c.currentServiceDate,original_cancellation_target:c.originalCancellationTarget};
-const frames=weeks.flatMap(w=>w.days.map(d=>({serviceDate:d.serviceDate,frameStart:w.frameStart})));
+const frames=weeks.flatMap(w=>w.days.filter(d=>d.serviceDate>=c.semanticBody.startDate&&d.serviceDate<=c.semanticBody.endDate).map(d=>({serviceDate:d.serviceDate,frameStart:w.frameStart})));
+if(single){
+ assert.equal(frames.length,1);
+ assert.equal(c.semanticBody.startDate,c.semanticBody.endDate);
+ assert.deepEqual(payload.period.originalCommand,c);
+ assert.deepEqual(payload.period.frames.map(({serviceDate,frameStart})=>({serviceDate,frameStart})),frames);
+}else assert.equal(frames.length,14);
 const preview=(rows)=>({operation_id:c.operationId,state:'PREPARED',prepared_by_manager_id:managerId,
  semantic_body:c.semanticBody,preview:{weeks:rows.filter(r=>r.candidateKind==='projection').map(({payload:p})=>({
   publicationId:p.publicationId,week_start:p.envelope.week_start,week_end:p.envelope.week_end,versionId:p.envelope.authority.versionId,
@@ -61,7 +68,7 @@ async function attempt(mode){
    result=await databaseCall('cancel',args);
   }
   else if(sql.includes('static_weekly_read_coverall_choice_summary'))result=null;
-  else if(sql.includes('static_weekly_staffing_period_frames'))result={schema:'custodial.staffing-source-period-frames.v1',originalCommand:c,frames};
+  else if(sql.includes('static_weekly_staffing_period_frames'))result=payload.period??{schema:'custodial.staffing-source-period-frames.v1',originalCommand:c,frames};
   else if(sql.includes('static_weekly_v11_read_current_refresh_targets'))result=targets??[{serviceDate:first.frameStart,employeeId:priorOnly}];
   else if(sql.includes('static_weekly_v3_read_manager_snapshot')){
    result=snapshot(byDate(args[0]));
@@ -116,8 +123,8 @@ async function attempt(mode){
   assert.equal(out.state,'PREPARED');
   const reopened=await plane.getStaffingCommand({manager,operationId:c.operationId});
   assert.deepEqual(reopened.preview,out.preview);
-  assert.equal(reads,4);assert.equal(witness,1);
-  assert.equal(out.preview.weeks.length,2);
+  assert.equal(reads,weeks.length*2);assert.equal(witness,1);
+  assert.equal(out.preview.weeks.length,weeks.length);
   const refresh=staged.filter(r=>r.candidateKind==='schedule_refresh');
   for(const target of targets??[{serviceDate:first.frameStart,employeeId:priorOnly}])
    assert.ok(refresh.some(r=>r.payload.employeeId===target.employeeId&&r.serviceDate===target.serviceDate));
@@ -140,6 +147,10 @@ async function attempt(mode){
    assert.deepEqual(out.preview.weeks[i].prearrivalUnowned,gaps);
    for(const day of w.days){
     const included=refresh.filter(r=>r.serviceDate===day.serviceDate);
+    if(!frames.some(f=>f.serviceDate===day.serviceDate)){
+     assert.deepEqual(included,[]);
+     continue;
+    }
     if(c.semanticBody.commandKind==='absence')assert.ok(included.some(r=>r.payload.employeeId===c.semanticBody.employeeId));
     assert.ok(included.every(r=>r.payload.projectionIdentity===env.database_projection_identity&&
      r.payload.lunchDocumentIdentity===lunchDocument.document_identity&&r.payload.weekStart===w.frameStart));
@@ -159,7 +170,9 @@ async function attempt(mode){
     assert.equal(current.state,'ACCEPTED');assert.equal(current.accepted_revision,saved.authority_revision);
     const {replayed,...original}=saved;
     assert.deepEqual(current.accepted_receipt,original);
-    assert.equal(Object.keys(saved.projections).length,2);
+    assert.equal(Object.keys(saved.projections).length,weeks.length);
+    assert.equal(saved.device_intent_count,single?1:0);
+    assert.equal(saved.missing_device_targets.length,refresh.length-saved.device_intent_count);
     for(const pair of pairs){
      const proof=saved.projections[pair.envelope.week_start];
      assert.equal(proof.projection_identity,pair.envelope.database_projection_identity);
@@ -181,7 +194,7 @@ async function attempt(mode){
   if(process.argv[2]){
    const fd=Number(process.argv[2]);assert.ok(Number.isSafeInteger(fd)&&fd>=3);writeFileSync(fd,JSON.stringify(pairs));
   }
-  console.log('PASS Manager preparation, two original periods, exact gaps, dated refresh targets and idempotent preview');
+  console.log(single?'PASS Manager only requested one day including exact refresh targets':'PASS Manager preparation, two original periods, exact gaps, dated refresh targets and idempotent preview');
  }finally{await plane.close();}
 }
 try{

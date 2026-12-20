@@ -72,7 +72,7 @@ def drive(scheduler,request,exchange,operation=930,confirm=False):
  from tempfile import TemporaryFile
  command=request['weeks'][0]['originalCommand']
  identity=[command['operationId'],command['preparerId']]
- if operation not in (930,932,933) or identity!=[f'10000000-0000-4000-8000-{operation+1000:012d}',request['weeks'][0]['managerId']]:
+ if operation not in (930,932,933,934,935) or identity!=[f'10000000-0000-4000-8000-{operation+1000:012d}',request['weeks'][0]['managerId']]:
   raise ValueError('Only synthetic Manager and operation are permitted')
  approval=operation+30
  if confirm:request=dict(request,confirmationKey=f'10000000-0000-4000-8000-{approval+1000:012d}')
@@ -99,6 +99,8 @@ def drive(scheduler,request,exchange,operation=930,confirm=False):
        setup='CREATE OR REPLACE FUNCTION pg_temp.args() RETURNS jsonb LANGUAGE sql AS $$SELECT '+value(data)+'$$;\nSAVEPOINT original_request;\n'
        receipt=result=exchange(setup+rpc(stage_call.replace('fixture_id(930)',f'fixture_id({operation})')))
        if confirm:
+        if operation in (934,935):
+         exchange(f"COMMIT;BEGIN;SELECT pg_temp.change_phone(fixture_id({operation}));COMMIT;BEGIN;SELECT 'RESULT:true';\n")
         exchange(f"COMMIT;BEGIN;SELECT pg_temp.check_confirm(fixture_id({operation}),fixture_id({approval}));SELECT 'RESULT:true';\n")
        if receipt.get('replayed') is not False:raise ValueError('First stage returned a replay')
       elif name=='accept' and confirm and args==[identity[0],data['preview'],request['confirmationKey'],identity[1]]:
@@ -125,15 +127,20 @@ def drive(scheduler,request,exchange,operation=930,confirm=False):
     if 'PASS Manager confirmation' not in report:raise ValueError('Manager receipt check missing')
     counts=exchange(f"SELECT 'RESULT:'||pg_temp.check_saved(fixture_id({operation}))::text;\n")
     views=exchange(manager_view(operation))
-    if len(views)!=2:raise ValueError('Private frame count changed')
+    single=operation in (934,935)
+    if len(views)!=(1 if single else 2):raise ValueError('Private frame count changed')
     for view in views:
      q=view['projection']
      params=value([q['publication_id'],q['week_start'],q['projection_id']])
      view['frameRead']=exchange(rpc('public.static_weekly_read_regular_week_frame(fixture_id(1),('+params+'->>0)::uuid,('+params+'->>1)::date,('+params+'->>2)::uuid)'))
-    display=subprocess.run(['unshare','-Urn','node','scripts/regular-week-dated-manager-roundtrip.mjs'],
+    args=['unshare','-Urn','node','scripts/regular-week-dated-manager-roundtrip.mjs']
+    display=subprocess.run(args+(['one-day'] if single else []),
       input=json.dumps(views),text=True,capture_output=True,timeout=45)
     if display.returncode or 'PASS Manager reopened accepted work' not in display.stdout:
      raise ValueError('Manager readback of the dated schedule failed')
+    if single:
+     receipt_check=exchange(f"SELECT 'RESULT:'||pg_temp.check_one_day(fixture_id({operation}))::text;\n")
+     print('PASS one-day recipients and unchanged duties',json.dumps(receipt_check))
     print(display.stdout.strip())
     print('PASS saved',command['semanticBody']['commandKind'],json.dumps(counts),flush=True)
    elif 'PASS PostgreSQL seasonal preview' not in report or 'PASS refused seven' not in report:
@@ -208,6 +215,7 @@ def verify_stage(image,sql,scheduler):
    pairs=drive(scheduler,request,exchange)
    negative=Path('scripts/fixtures/regular-week-stage-refusals.sql').read_text()
    checks=Path('scripts/fixtures/regular-week-confirmation.sql').read_text()
+   checks+='\n'+Path('scripts/fixtures/regular-week-one-day.sql').read_text()
    exchange(negative+"\nROLLBACK TO SAVEPOINT original_request;\n"+checks+"\nSELECT 'RESULT:true';\n")
    if drive(scheduler,request,exchange,930,True)!=pairs:raise ValueError('Saved staffing pair changed')
    returned=exchange(remaining_window(932,True))
@@ -224,6 +232,9 @@ def verify_stage(image,sql,scheduler):
    again=exchange(remaining_window(933,False))
    drive(scheduler,again,exchange,933,True)
    print('PASS two interrupted approvals rolled back and retried without partial work')
+   for operation in (934,935):
+    one=exchange(f"SELECT 'RESULT:'||pg_temp.short_request(fixture_id({operation}))::text;\n")
+    drive(scheduler,one,exchange,operation,True)
    pg.stdin.write("ROLLBACK;\n")
    pg.stdin.close()
    lines+=list(iter(stream.get,None))
@@ -243,7 +254,7 @@ def verify_stage(image,sql,scheduler):
    thread.join(timeout=5)
 
 def manager_view(operation):
- if operation not in (930,932,933):raise ValueError('Synthetic operation required')
+ if operation not in (930,932,933,934,935):raise ValueError('Synthetic operation required')
  return f"""
  SELECT 'RESULT:'||jsonb_agg(jsonb_build_object(
   'source',s.canonical_source,'managerId',fixture_id(1),'authorityRevision',c.accepted_revision,

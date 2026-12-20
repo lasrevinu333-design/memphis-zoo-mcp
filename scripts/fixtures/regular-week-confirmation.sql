@@ -46,7 +46,7 @@ BEGIN
   ASSERT NOT EXISTS(SELECT FROM public.weekly_schedule_authority_revisions WHERE command_id=op);
   ASSERT NOT EXISTS(SELECT FROM public.static_weekly_staffing_command_receipts WHERE operation_id=op AND event_kind='ACCEPTED');
  END LOOP;
- IF cmd.command_kind='absence' THEN
+ IF cmd.command_kind='absence' AND cmd.start_date<>cmd.end_date THEN
   BEGIN
    CREATE TRIGGER interrupt_second BEFORE INSERT ON public.weekly_schedule_lunch_documents
     FOR EACH ROW EXECUTE FUNCTION pg_temp.interrupt_second_lunch();
@@ -76,10 +76,14 @@ BEGIN
  ASSERT (SELECT current_revision FROM public.static_weekly_schedule_control WHERE singleton)=rev;
  ASSERT (SELECT count(*) FROM public.static_weekly_staffing_command_receipts WHERE operation_id=op AND event_kind='ACCEPTED')=1;
  ASSERT (SELECT count(*) FROM public.weekly_schedule_authority_revisions WHERE command_id=op)=1;
- ASSERT cmd.accepted_receipt->>'device_intent_count'='0';
- ASSERT jsonb_array_length(cmd.accepted_receipt->'missing_device_targets')=(
-  SELECT count(*) FROM public.static_weekly_staffing_staged_candidates WHERE operation_id=op AND candidate_kind='schedule_refresh');
- ASSERT NOT EXISTS(SELECT FROM public.static_weekly_schedule_application_intents WHERE operation_id=op);
+ IF op IN(fixture_id(934),fixture_id(935)) THEN
+  ASSERT cmd.start_date=cmd.end_date;
+ ELSE
+  ASSERT cmd.accepted_receipt->>'device_intent_count'='0';
+  ASSERT jsonb_array_length(cmd.accepted_receipt->'missing_device_targets')=(
+   SELECT count(*) FROM public.static_weekly_staffing_staged_candidates WHERE operation_id=op AND candidate_kind='schedule_refresh');
+  ASSERT NOT EXISTS(SELECT FROM public.static_weekly_schedule_application_intents WHERE operation_id=op);
+ END IF;
  BEGIN
   SET LOCAL ROLE static_weekly_control_plane;
   PERFORM public.static_weekly_v11_accept_staffing_command(op,cmd.preview_digest,fixture_id(990),fixture_id(1));
@@ -111,6 +115,6 @@ BEGIN
   gaps:=gaps+(SELECT count(*) FROM public.weekly_schedule_occurrences WHERE projection_id=id AND state='open');
   meals:=meals+jsonb_array_length(f.lunch->'loans');
  END LOOP;
- ASSERT weeks=2 AND segments>0 AND meals>0 AND gaps>0;
+ ASSERT weeks=CASE WHEN cmd.start_date=cmd.end_date THEN 1 ELSE 2 END AND segments>0 AND meals>0 AND gaps>0;
  RETURN jsonb_build_object('weeks',weeks,'intervals',intervals,'gaps',gaps,'lunches',meals,'reliefSegments',segments,'revision',rev);
 END $saved$;

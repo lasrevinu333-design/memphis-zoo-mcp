@@ -152,7 +152,19 @@ The fixture commits in its temporary cluster to exercise deferred checks.
 It reopens the absence, return and subsequent absence in fresh transactions
 and compares the same work and relief in the Manager service. The original
 frame, confirmed changes, restored duties and subsequent week are separate
-immutable records. No handset is enrolled and no delivery worker runs.
+immutable records.
+
+The final two changes affect one date. A second employee who owns work
+that day calls out and then returns while the first employee remains out.
+Compare all other duties, loans and relief with the prior approval. After
+the return, compare all seven days with the earlier one-absence schedule.
+The isolated database uses six synthetic phone records. One qualifies.
+One changes employees between preview and approval. The others are
+inactive, unconfirmed, revoked or expired. Compare the exact queued
+employee, date, device, assignment epoch, credential, projection, revision
+and lunch identity. Explicitly account for the employees without a current
+device. The earlier tests use empty device tables. No real phone is
+enrolled and no delivery worker runs.
 
 The comparison covers the selected functions on synthetic data only.
 It cannot establish installed function identity, recovery readiness, hosted
