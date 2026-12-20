@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """Isolated successor test. Run from the candidate database root with matching
 untracked case-8.json, prior-8.json and continuation-8.json positional paths.
+Optionally include a Scheduler checkout as a fourth argument for case 8.
 Tests use only the cached PG17.6 image, no network or host data mounts.
 """
 from pathlib import Path
 import json,sys,runpy,subprocess
-if len(sys.argv)!=4 or not __debug__: raise SystemExit('Use python3 plus case, prior and continuation fixture paths')
+if len(sys.argv) not in (4,5) or not __debug__: raise SystemExit('Use python3 plus case, prior and continuation fixture paths')
 lib=runpy.run_path('scripts/verify-regular-week-native.py')
 capture,block,candidate=(lib[k] for k in ('capture','block','candidate'))
 frame=json.loads(Path(sys.argv[3]).read_text())
@@ -145,11 +146,16 @@ SELECT 'PASS continuation',count(*),count(*) FILTER(WHERE state='open'),
  (SELECT count(*) FROM custodial_coverall.manual_application_intents t JOIN custodial_coverall.regular_week_continuations c USING(projection_id))
  FROM public.weekly_schedule_occurrences o JOIN custodial_coverall.regular_week_continuations c USING(projection_id);
 ROLLBACK;"""
-sql='\n'.join([capture(lib['predecessor']),candidate('regular-manager-hires'),
+definitions='\n'.join([capture(lib['predecessor']),candidate('regular-manager-hires'),
  candidate('regular-week-publication'),candidate('regular-week-appointments'),candidate('regular-week-native-authority'),capture(lib['installed_fragments']),
  candidate('regular-week-lunch'),candidate('regular-week-lunch-readers'),candidate('regular-week-native-writer'),
- extra,candidate('regular-week-continuation'),lib['guard_checks'](True),initial,test])
-result=subprocess.run(['docker','run','--rm','--pull','never','--network','none','--user','postgres','--read-only',
+ extra,candidate('regular-week-continuation'),lib['guard_checks'](True)])
+sql='\n'.join([definitions,initial,test])
+check_absence=len(json.loads(Path(sys.argv[1]).read_text())['body']['people'])==8
+if len(sys.argv)==5 and not check_absence:raise SystemExit('Use synthetic case 8 for the staffing pair check')
+if check_absence:
+ sql+='\n'+runpy.run_path('scripts/regular_week_absence_fixture.py')['suffix']()
+image=['docker','run','--rm','--pull','never','--network','none','--user','postgres','--read-only',
  '--tmpfs','/tmp:rw,nosuid,nodev,mode=1777,size=384m','--cap-drop','ALL','--security-opt','no-new-privileges',
  '--cpus=1','-i','--entrypoint','/bin/bash',
  'sha256:28f0e16a019e648089fc1a6d333549a55548f6019c15ae4bd7cd58b989027518','-ceu',
@@ -158,11 +164,31 @@ mkdir /tmp/db /tmp/socket
 initdb -D /tmp/db -A trust -E UTF8 --no-locale >/dev/null
 pg_ctl -D /tmp/db -l /tmp/run.log -o "-c jit=off -c listen_addresses= -c unix_socket_directories=/tmp/socket -c statement_timeout=60000" -w start >/dev/null
 psql -X -Atq -v ON_ERROR_STOP=1 -h /tmp/socket -d postgres -f /tmp/unit.sql
-pg_ctl -D /tmp/db -m fast -w stop >/dev/null'''],input=sql,capture_output=True,text=True)
+pg_ctl -D /tmp/db -m fast -w stop >/dev/null''']
+result=subprocess.run(image,input=sql,capture_output=True,text=True)
 if result.returncode:
  print(next((line[:165] for line in result.stderr.splitlines() if 'ERROR:' in line),'Synthetic PG test failed'),file=sys.stderr)
  raise SystemExit(1)
 if 'PASS continuation' not in result.stdout: raise SystemExit('Missing final native publication proof')
+if check_absence and ('PASS regular-week absence basis' not in result.stdout or 'PASS accepted operation' not in result.stdout):
+ raise SystemExit('Missing original command and dated staffing checks')
+if len(sys.argv)==5:
+ from tempfile import TemporaryFile
+ basis,=[line[6:] for line in result.stdout.splitlines() if line.startswith('BASIS:')]
+ # Do not print the proposal. It includes the synthetic roster.
+ with TemporaryFile() as out:
+  check=subprocess.run(['unshare','-Urn','--','node','scripts/regular-week-absence-roundtrip.mjs',str(out.fileno())],
+   cwd=Path(sys.argv[4]).resolve(),input=basis,pass_fds=(out.fileno(),),capture_output=True,text=True,timeout=75)
+  if check.returncode or 'PASS SQL to isolated dated planner' not in check.stdout:raise SystemExit('Scheduler rejected the dated input')
+  print(check.stdout.strip())
+  out.seek(0)
+  proposal=out.read()
+ pair=runpy.run_path('scripts/regular_week_absence_fixture.py')['pair'](basis,proposal)
+ compared=subprocess.run(image,input=definitions+'\n'+pair,capture_output=True,text=True,timeout=90)
+ if compared.returncode or 'PASS PostgreSQL compared' not in compared.stdout:
+  print(next((line[:165] for line in compared.stderr.splitlines() if 'ERROR:' in line),'Pair validation failed'),file=sys.stderr)
+  raise SystemExit(1)
+ print(next(line for line in compared.stdout.splitlines() if line.startswith('PASS PostgreSQL compared')))
 # Feed actual stored rows into the same Manager view without printing
 # synthetic employee records. Only aggregate counters leave the check.
 display=subprocess.run(['unshare','-Urn','--','node','scripts/regular-week-manager-roundtrip.mjs'],

@@ -13,7 +13,11 @@ test('keep the separate proposal outside the 24-unit plan and deployments',()=>{
  assert.equal(result.predecessor.expectedLedgerCount,462);
  assert.equal(result.executionAuthorized,false);
  assert.equal(result.installedState,'UNVERIFIED');
- assert.equal(result.units.length,10);
+ assert.equal(result.units.length,12);
+ assert.deepEqual(result.units.find(u=>u.file==='regular-week-absence-pair.review.sql').requires,
+  ['regular-week-absence-basis.review.sql','regular-week-lunch.review.sql']);
+ assert.deepEqual(result.units.find(u=>u.file==='regular-week-absence-basis.review.sql').requires,
+  ['regular-week-continuation.review.sql']);
  assert.deepEqual(result.units.filter(u=>u.rollbackOnly).map(u=>u.file),[
   'recurring-current-roster.review.sql','regular-week-lunch-interval.review.sql']);
  assert.equal(result.additionalTables.length,6);
