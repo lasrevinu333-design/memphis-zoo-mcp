@@ -19,13 +19,55 @@ export function approvedManualRecurringFrame(origin,serviceDate){
  const index=Math.floor((d-o)/(7*DAY)),frameStart=new Date(o+index*7*DAY).toISOString().slice(0,10);
  return {origin,periodIndex:index,frameStart,frameEnd:new Date(date(frameStart)+6*DAY).toISOString().slice(0,10)};
 }
-// Small component transposition; callers never pass/store the13MB feasibility.
-// SQL derives the same rows privately, so client-generated DATA cannot authorize it.
-export function repeatApprovedManualNormalRows({sourceId,origin,frameStart,assignments,projectionAvailability,lunchDocument,overlayCompilerInput}){
- uuid(sourceId);const f=approvedManualRecurringFrame(origin,frameStart);assert.equal(f.frameStart,frameStart);assert.ok(f.periodIndex>0);
- const expectedCount=normalAssignmentCount(overlayCompilerInput?.version?.lunchCoveragePolicy?.sourceDigest);
- assert.ok(Array.isArray(assignments)&&assignments.length===expectedCount);assert.ok(Array.isArray(projectionAvailability));
- assert.equal(lunchDocument.loans.length,acceptedManualPatternProfile(overlayCompilerInput.version.lunchCoveragePolicy.sourceDigest).lunches);assert.equal(lunchDocument.week_start,origin);assert.ok(overlayCompilerInput&&overlayCompilerInput.serviceDate===origin);assert.deepEqual(overlayCompilerInput.exceptions,[]);
+// Only the accepted seven-person base reaches this path. A normal lunch
+// covers one intact work package per responsibility for the full hour.
+// Reconstruct the required set from verified duties, never from its row count.
+// A dated exception or an edited week has its own coverage authority.
+function checkNormalRelief(assignments,document,planned,owners){
+ const expected=new Map();
+ for(const loan of planned.values()){
+  assert.equal(loan.status,'PLANNED','Unexpected normal lunch status');
+  const window={start:loan.coverage_start,end:loan.coverage_end};
+  const work=new Map();
+  for(const row of assignments){
+   if(row.day_of_week!==loan.day_of_week||row.owner_slot_id!==loan.normal_owner_slot_id)continue;
+   const item=row.work_snapshot,normal=item.window;
+   if(item.serviceMode==='reminder_only'||normal.start>=window.end||normal.end<=window.start)continue;
+   const normalWindow={start:normal.start>window.start?normal.start:window.start,
+    end:normal.end<window.end?normal.end:window.end};
+   work.set(row.plan_work_id,{planWorkId:row.plan_work_id,workId:row.work_id,serviceMode:item.serviceMode,
+    normalWindow,window,includedLocations:item.includedLocations});
+  }
+  assert.ok(work.size,'Missing normal relief work');
+  expected.set(loan.loan_id,work);
+ }
+ const ids=new Set();
+ for(const r of document.responsibilities){
+  const l=planned.get(r.loan_id),work=expected.get(r.loan_id);
+  assert.ok(l&&l.service_date===r.service_date&&l.day_of_week===r.day_of_week&&
+   l.normal_owner_slot_id===r.normal_owner_slot_id&&l.normal_owner_person_id===r.normal_owner_person_id&&
+   l.helper_slot_ids[0]===r.coverer_slot_id&&owners.get(r.coverer_slot_id)===r.coverer_person_id&&
+   r.coverage_start===l.coverage_start&&r.coverage_end===l.coverage_end&&
+   r.coverage_purpose==='lunch_coverage'&&r.check_deadline_policy==='inherit_existing_90_minute_deadline'&&
+   r.creates_deep_clean===false&&hash(r.responsibility_id)&&!ids.has(r.responsibility_id),
+   'Unexpected normal relief');
+  ids.add(r.responsibility_id);
+  assert.ok(Array.isArray(r.segments)&&r.segments.length===1,'Unexpected normal relief segment count');
+  const [segment]=r.segments;
+  assert.ok(work.has(segment.planWorkId),'Unexpected normal relief duty');
+  assert.deepEqual(segment,work.get(segment.planWorkId),'Unexpected normal relief segment');
+  work.delete(segment.planWorkId);
+ }
+ assert.ok([...expected.values()].every(work=>!work.size),'Missing normal relief');
+}
+// Both the complete source and the Manager's seven separate dated replies
+// must describe the same static week. Dated absences use a different compiler.
+export function assertNormalWeekRows({origin,assignments,projectionAvailability,lunchDocument,source:overlayCompilerInput}){
+ assert.equal(overlayCompilerInput.serviceDate,origin);
+ const expectedCount=normalAssignmentCount(overlayCompilerInput.version?.lunchCoveragePolicy?.sourceDigest);
+ assert.ok(Array.isArray(assignments)&&assignments.length===expectedCount);
+ assert.ok(Array.isArray(projectionAvailability));
+ assert.equal(lunchDocument.loans.length,acceptedManualPatternProfile(overlayCompilerInput.version.lunchCoveragePolicy.sourceDigest).lunches);
  // Component rows are separate inputs. A valid source digest alone cannot
  // bind a copied owner or relief row to the approved work.
  const week=readApprovedManualWeekForSource(overlayCompilerInput);
@@ -33,6 +75,7 @@ export function repeatApprovedManualNormalRows({sourceId,origin,frameStart,assig
  const names=new Map(week.referenceBindings.people.map(p=>[p.slotId,p.approvedName]));
  const available=new Map(overlayCompilerInput.version.slotAvailability.map(a=>[a.dayOfWeek+':'+a.slotId,a]));
  for(const row of projectionAvailability){
+  assert.equal(row.serviceDate,dayDate(origin,row.dayOfWeek),'Unexpected normal shift date');
   const key=row.dayOfWeek+':'+row.slotId,expected=available.get(key);
   assert.ok(expected&&row.incumbentPersonId===owners.get(row.slotId)&&row.incumbentName===names.get(row.slotId)
    &&(row.incumbentSlotId===undefined||row.incumbentSlotId===row.slotId),'Unexpected normal shift');
@@ -46,17 +89,16 @@ export function repeatApprovedManualNormalRows({sourceId,origin,frameStart,assig
   day.weekday+':'+byName.get(l.recipient),{start:l.start,end:l.end,helper:byName.get(l.coverer)}])));
  const planned=new Map();
  for(const l of lunchDocument.loans){
+  assert.ok(Number.isInteger(l.day_of_week)&&l.day_of_week>=0&&l.day_of_week<=6&&
+   l.service_date===dayDate(origin,l.day_of_week),'Unexpected normal lunch date');
   const key=l.day_of_week+':'+l.normal_owner_slot_id,b=breaks.get(key);
   assert.ok(b&&l.normal_owner_person_id===owners.get(l.normal_owner_slot_id)
    &&l.coverage_start===b.start&&l.coverage_end===b.end,'Unexpected normal lunch');
+  hash(l.loan_id);
+  assert.ok(!planned.has(l.loan_id),'Unexpected normal lunch identity');
   assert.deepEqual(l.helper_slot_ids,[b.helper]);breaks.delete(key);planned.set(l.loan_id,l);
  }
- for(const r of lunchDocument.responsibilities){
-  const l=planned.get(r.loan_id);
-  assert.ok(l&&l.service_date===r.service_date&&l.normal_owner_slot_id===r.normal_owner_slot_id
-   &&l.normal_owner_person_id===r.normal_owner_person_id&&l.helper_slot_ids[0]===r.coverer_slot_id
-   &&owners.get(r.coverer_slot_id)===r.coverer_person_id,'Unexpected normal relief');
- }
+ assert.equal(breaks.size,0,'Missing normal lunch');
  const seen=new Set();for(const r of assignments){assert.ok(Number.isInteger(r.day_of_week)&&r.day_of_week>=0&&r.day_of_week<=6);
   assert.equal(r.service_date,dayDate(origin,r.day_of_week));assert.equal(r.status,'assigned');uuid(r.owner_person_id);
   const a=work.get(r.work_id);
@@ -70,7 +112,26 @@ export function repeatApprovedManualNormalRows({sourceId,origin,frameStart,assig
     'includedLocations','serviceMode','window','originSlotId'])
    assert.deepEqual(r.work_snapshot[k],a[k],'Unexpected normal work snapshot');
   work.delete(r.work_id);
+  assert.equal(r.plan_work_id,r.day_of_week+':'+r.work_id,'Unexpected normal plan work identity');
   assert.ok(!seen.has(r.plan_work_id));seen.add(r.plan_work_id);}
+ assert.equal(work.size,0,'Incomplete normal work');
+ checkNormalRelief(assignments,lunchDocument,planned,owners);
+}
+
+// Small component transposition; callers never pass/store the13MB feasibility.
+// SQL derives the same rows privately, so client-generated DATA cannot authorize it.
+export function repeatApprovedManualNormalRows({sourceId,origin,frameStart,assignments,projectionAvailability,lunchDocument,overlayCompilerInput}){
+ uuid(sourceId);const f=approvedManualRecurringFrame(origin,frameStart);assert.equal(f.frameStart,frameStart);assert.ok(f.periodIndex>0);
+ assert.equal(lunchDocument.week_start,origin);
+ assert.deepEqual(overlayCompilerInput.exceptions,[]);
+ assertNormalWeekRows({origin,assignments,projectionAvailability,lunchDocument,source:overlayCompilerInput});
+ // Prior employment or publication authority may expire before the next week.
+ readApprovedManualWeekForSource({...overlayCompilerInput,serviceDate:frameStart});
+ const {document_identity,...body}=lunchDocument;
+ assert.ok(document_identity===digest(body)&&lunchDocument.source_input_digest===digest(overlayCompilerInput)&&
+  lunchDocument.semantic_snapshot?.loans_digest===digest(lunchDocument.loans)&&
+  lunchDocument.semantic_snapshot?.responsibilities_digest===digest(lunchDocument.responsibilities),
+  'Unexpected normal lunch document');
  const overlayInput={...clone(overlayCompilerInput),serviceDate:frameStart},overlayInputDigest=digest(overlayInput),
   nativeHash=v=>createHash('sha256').update(canonicalJson(v)).digest('hex'),loanIds=new Map();
  const rows=assignments.map(r=>{const service_date=dayDate(frameStart,r.day_of_week);return {...clone(r),service_date,

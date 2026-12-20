@@ -140,6 +140,159 @@ check('Exact existing native canonical date-bound key formulas, not a private ha
  assert.equal(r.responsibility_id,nativeHash({loanId:r.loan_id,areaId,covererSlotId:r.coverer_slot_id}));
  const n=repeated.notification_intents[0];assert.equal(n.notification_key,nativeHash({loanId:n.loan_id,slot:n.coverer_slot_id,event:n.event}));
 });
+import {approvedManualManagerView} from '../src/approved-manual-manager-view.js';
+check('Manager rejects a changed normal week even when a whole lunch and all its relief disappear together',()=>{
+ const frame=repeated.frameStart,projectionId='00000000-0000-4000-8000-000000009103';
+ const source={...fixture.overlayCompilerInput,serviceDate:frame};
+ const snapshot={week_start:frame,week_end:repeated.frameEnd,projection_status:'current',
+  current_publication:{publication_id:source.version.publicationId},
+  latest_projection:{compiler_version:'approved-manual-repeat-v1',projection_id:projectionId,assignments:repeated.assignments}};
+ const lunchDocument={persistence_status:'PERSISTED',projection_id:projectionId,
+  loans:repeated.loans,responsibilities:repeated.responsibilities};
+ const input={source,snapshot,lunchDocument,projectionAvailability:repeated.projectionAvailability};
+ const view=approvedManualManagerView(input);
+ assert.equal(view.days.length,7);
+ assert.equal(approvedManualManagerView({...input,lunchDocument:null}).days.length,0);
+ const shuffled=copy(input);
+ shuffled.lunchDocument.loans.reverse();
+ shuffled.lunchDocument.responsibilities.reverse();
+ assert.deepEqual(approvedManualManagerView(shuffled),view);
+ for(const change of [
+  x=>{const removed=x.lunchDocument.loans.pop();
+   x.lunchDocument.responsibilities=x.lunchDocument.responsibilities.filter(r=>r.loan_id!==removed.loan_id);},
+  x=>x.lunchDocument.responsibilities[0].coverer_person_id=manager,
+  x=>x.lunchDocument.responsibilities[0].segments[0].window.start='02:00',
+  x=>x.lunchDocument.loans[0].coverage_end='23:00',
+  x=>x.lunchDocument.loans[0].service_date=plus(x.lunchDocument.loans[0].service_date,1),
+  x=>x.snapshot.latest_projection.assignments[0].owner_person_id=manager,
+  x=>x.projectionAvailability[0].shift.end='23:00',
+  x=>x.projectionAvailability[0].serviceDate=plus(x.projectionAvailability[0].serviceDate,1),
+ ]){
+  const damaged=copy(input);change(damaged);
+  assert.throws(()=>approvedManualManagerView(damaged));
+ }
+ assert.deepEqual(approvedManualManagerView(input),view);
+});
+// Real Manager controller, approved seven-person source, generated dates and
+// recorded RPC shapes. No fixture loaders replace the normal row verifier.
+{
+ const {createStaticWeeklyControlPlane}=await import('../src/static-weekly-control-plane.js');
+ const frameStart='2026-12-28',frameEnd=plus(frameStart,6),projectionId='00000000-0000-4000-8000-000000009103';
+ const frame=repeatApprovedManualNormalRows({...rowsInput,frameStart});
+ const input={...fixture.overlayCompilerInput,serviceDate:frameStart};
+ const pub={publication_id:input.version.publicationId,version_id:input.version.id};
+ const actor={manager_id:manager,manager_display_name:'Test',credential_id:request,device_id:'fixture',
+  access_level:'full_access',read_only:false,permissions:{schema:'custodial.manager-permissions.v1',
+   read:true,regenerate_routes:true,owner:true}};
+ const scope={week_start:frameStart,week_end:frameEnd};
+ let mode='ok',batches=0;
+ const db={async query(sql,args=[]){
+  const result=value=>({rows:[{result:value}]});
+  if(sql.includes('static_weekly_manual_projection_view_basis(uuid,uuid)'))
+   return {rows:[{reader:'248e55cdc08857cdf9f3b5cf1d7f3a06095cce32609ab57d17c74d151a673b60'}]};
+  if(sql.includes('static_weekly_v3_read_manager_snapshot'))return result({...scope,authority_revision:42,
+   projection_status:'current',projection_authority_revision:42,
+   current_publication:{...pub,authority_source_id:source,effective_start:fixture.origin},
+   latest_projection:{...scope,...pub,projection_id:projectionId,compiler_version:'approved-manual-repeat-v1',
+    assignments:frame.assignments}});
+  if(sql.includes('static_weekly_v3_read_publication_source'))return result({...pub,authority_revision:42,
+   effective_start:fixture.origin,source_id:source,compiler_input:input});
+  if(sql.includes('static_weekly_manual_projection_view_basis'))return result({
+   schema:'custodial.approved-manual-projection-view-basis.v1',projectionId,publicationId:pub.publication_id,
+   versionId:pub.version_id,frameStart,frameEnd,projectionAvailability:frame.projectionAvailability,
+   reminderItems:[],verifiedReminderDates:[]});
+  if(sql.includes('static_weekly_v8_read_lunch_document')){
+   assert.ok(sql.includes('generate_series'));assert.deepEqual(args,[frameStart]);batches++;
+   const rows=Array.from({length:7},(_,day_index)=>{
+    const day=plus(frameStart,day_index),onDate=r=>r.service_date===day;
+    return {day_index,result:{service_date:day,projection_id:projectionId,persistence_status:'PERSISTED',
+     document_identity:'c'.repeat(64),loans:copy(frame.loans.filter(onDate).reverse()),
+     responsibilities:copy(frame.responsibilities.filter(onDate).reverse())}};
+   });
+   const later=rows[6].result;
+   if(mode==='missing')later.persistence_status='MISSING';
+   if(mode==='pair'){
+    const loan=later.loans.pop();
+    later.responsibilities=later.responsibilities.filter(r=>r.loan_id!==loan.loan_id);
+   }
+   if(mode==='changed')later.responsibilities[0].coverer_person_id=manager;
+   return {rows};
+  }
+  if(sql==='select public.custodial_begin_application_mutation()')return {rows:[]};
+  if(sql.includes('pg_backend_pid()'))return {rows:[{pid:12,xid:'1'}]};
+  if(sql.includes('custodial_action_actor_v1'))return result({manager_id:manager});
+  if(/^(begin|commit|rollback|set local |select pg_catalog.pg_advisory_xact_lock|select 1)/i.test(sql))return {rows:[]};
+  throw Error('Unexpected command in normal Manager read '+sql.slice(0,60));
+ },release(){}};
+ const cp=createStaticWeeklyControlPlane({database:{connect:async()=>db,close:async()=>{}},shutdownCompiler:async()=>{}});
+ const open=async()=> (await cp.getManagerSnapshot({manager:actor,weekStart:frameStart})).approved_manual_schedule;
+ try{
+  const original=await open();
+  assert.equal(original.days.length,7);
+  for(mode of ['pair','changed'])await assert.rejects(open(),{code:'static_manual_current_projection_view_changed'});
+  mode='missing';assert.equal((await open()).days.length,0);
+  mode='ok';assert.deepEqual(await open(),original);
+  assert.equal(batches,5);
+  checks.push('Manager reopened all daily lunch replies, refused incomplete or altered Sunday and recovered');
+ }finally{await cp.close();}
+}
+check('Ordinary weeks keep the same people, shifts, duties, handoffs and relief across both time changes',()=>{
+ for(const weeks of [7,8,18,19,20,52,53,54,69]){
+  const offset=7*weeks;
+  const next=repeatApprovedManualNormalRows({...rowsInput,frameStart:plus(fixture.origin,offset)});
+  assert.equal(next.solverInvoked,false);
+  assert.equal(next.normalSourceChanged,false);
+  for(const [rows,originals,dateField,changed] of [
+   [next.assignments,fixture.assignments,'service_date',['owner_digest','exact_owner_identity']],
+   [next.projectionAvailability,fixture.projectionAvailability,'serviceDate',[]],
+   [next.loans,fixture.lunchDocument.loans,'service_date',['loan_id']],
+   [next.responsibilities,fixture.lunchDocument.responsibilities,'service_date',['loan_id','responsibility_id']],
+  ]){
+   assert.equal(rows.length,originals.length);
+   for(const [i,row] of rows.entries()){
+    const expected=copy(originals[i]);
+    expected[dateField]=plus(expected[dateField],offset);
+    for(const k of changed){assert.notEqual(row[k],expected[k]);expected[k]=row[k];}
+    assert.deepEqual(row,expected);
+   }
+  }
+ }
+ assert.equal(digest(fixture),before);
+});
+check('Reject missing, duplicated or changed lunch relief even when the copy is internally consistent',()=>{
+ for(const mutate of [
+  d=>d.responsibilities.pop(),
+  d=>d.responsibilities=[],
+  d=>d.responsibilities[1]=copy(d.responsibilities[0]),
+  d=>d.responsibilities[0].segments=[],
+  d=>d.responsibilities[0].segments[0].normalWindow.start='01:27',
+  d=>d.responsibilities[0].segments[0].window.end='01:27',
+  d=>d.responsibilities[0].segments[0].includedLocations=[],
+  d=>d.responsibilities[0].segments[0].workId='other',
+  d=>d.responsibilities[0].coverage_start='01:27',
+  d=>d.responsibilities[0].creates_deep_clean=true,
+  d=>d.responsibilities[0].responsibility_id=d.responsibilities[1].responsibility_id,
+  d=>d.loans[0].status='UNASSIGNED',
+ ]){
+  const d=copy(fixture.lunchDocument);
+  mutate(d);
+  for(const k of ['loans','responsibilities'])d.semantic_snapshot[k+'_digest']=digest(d[k]);
+  delete d.document_identity;
+  d.document_identity=digest(d);
+  assert.throws(()=>repeatApprovedManualNormalRows({...rowsInput,lunchDocument:d}),/normal (lunch|relief)/);
+ }
+});
+check('Reject stale lunch proof, shifted service identity and an expired repeat',()=>{
+ for(const mutate of [
+  d=>d.lunchDocument.document_identity='0'.repeat(64),
+  d=>d.lunchDocument.semantic_snapshot.responsibilities_digest='0'.repeat(64),
+  d=>d.assignments[0].plan_work_id='different',
+  d=>d.overlayCompilerInput.version.effectiveEnd=plus(fixture.origin,10),
+ ]){
+  const changed=copy(rowsInput);mutate(changed);
+  assert.throws(()=>repeatApprovedManualNormalRows(changed));
+ }
+});
 check('No prior-frame global loan/responsibility/notification job key is reused',()=>{
  for(const [old,current,key] of [[fixture.lunchDocument.loans,repeated.loans,'loan_id'],[fixture.lunchDocument.responsibilities,repeated.responsibilities,'responsibility_id'],[fixture.lunchDocument.notification_intents,repeated.notification_intents,'notification_key']]){
   const oldKeys=new Set(old.map(r=>r[key]));assert.equal(new Set(current.map(r=>r[key])).size,current.length);assert.ok(current.every(r=>!oldKeys.has(r[key])));

@@ -1,3 +1,4 @@
+import {assertNormalWeekRows} from './approved-manual-recurring-period.js';
 import assert from 'node:assert/strict';
 import {approvedManualUncoveredWindows} from './approved-manual-coverage-display.js';
 import {FULL_HOUR_LUNCH_POLICY_SCHEMA} from './static-weekly-lunch-policy.js';
@@ -52,6 +53,16 @@ export function approvedManualManagerView({snapshot,source,lunchDocument,project
  if(uncoveredWindows.length)view.uncoveredWindows=uncoveredWindows;
  if(lunchDocument?.persistence_status!=='PERSISTED')return view;
  assert.equal(lunchDocument.projection_id,view.projectionId);
+ // An incomplete repeat can otherwise put the normal owner back on duty
+ // for the entire lunch. Do not apply this static check to a dated exception.
+ if(snapshot.latest_projection.compiler_version==='approved-manual-repeat-v1'){
+  try{
+   assertNormalWeekRows({origin:snapshot.week_start,assignments:projected,projectionAvailability,lunchDocument,source});
+  }catch{
+   throw Object.assign(Error('The saved week and lunch relief do not match. Refresh the schedule.'),
+    {code:'static_manual_current_projection_view_changed'});
+  }
+ }
  const availabilityRows=projectionAvailability===null?(snapshot.availability||[]):projectionAvailability.map(a=>({
    slot_id:a.slotId,service_date:a.serviceDate,day_of_week:a.dayOfWeek,availability_state:a.status,
    shift_start:a.shift?.start??null,shift_end:a.shift?.end??null}));
