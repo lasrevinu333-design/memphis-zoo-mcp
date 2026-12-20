@@ -16,6 +16,8 @@ export function visitorRuntimeFixture({nowMs=Date.now(),read,write,html}={}) {
  const writes=[],queries=[],routes={};
  class Clock extends Date {constructor(...args){super(...(args.length?args:[nowMs]));}static now(){return nowMs;}}
  const context={...attendance,parseAttendanceDocument,Date:Clock,AbortController,setTimeout,clearTimeout,
+  // Imported helpers use the host clock unless passed the fixture instant.
+  normalizeAttendanceRecord:(row,options)=>attendance.normalizeAttendanceRecord(row,{nowMs,...options}),
   ATTENDANCE_STALE_AFTER_MS:3600000,ATTENDANCE_CACHE_MS:30000,ATTENDANCE_TIMEOUT_MS:1000,
   ATTENDANCE_SOURCE_URL:'https://synthetic.invalid/',ATTENDANCE_CF_CLEARANCE:'',
   APP_VERSION:'synthetic',RELEASE_ID:'synthetic',attendanceCache:{data:null,fetched_at_ms:0},

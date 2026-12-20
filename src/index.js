@@ -1124,7 +1124,10 @@ async function loadStoredAttendance() {
     limit 1
   `);
   if (!Array.isArray(rows) || rows.length === 0) return null;
-  return normalizeAttendanceRecord(rows[0], { staleAfterMs: ATTENDANCE_STALE_AFTER_MS });
+  const stored = normalizeAttendanceRecord(rows[0], { staleAfterMs: ATTENDANCE_STALE_AFTER_MS });
+  // updated_at records a database write. Without a valid capture time the
+  // count cannot be assigned to a Chicago day, even as a stale fallback.
+  return stored?.fetched_at ? stored : null;
 }
 
 async function persistAttendanceState(payload = {}) {

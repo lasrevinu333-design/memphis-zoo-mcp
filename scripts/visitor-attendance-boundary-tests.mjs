@@ -107,6 +107,31 @@ for(const offset of [-3599000,0,59000]){
  await test('F3 compatible current manager observation '+offset,async()=>{const f=visitorRuntimeFixture({nowMs});assert.equal((await f.manager({...payload,fetched_at:iso(nowMs+offset)})).code,200);});
 }
 await test('F3 future saved row is not fresh',()=>{assert.equal(normalizeAttendanceRecord({...payload,fetched_at:'2099-01-01T00:00:00Z'},{nowMs}).stale,true);});
+for(const fetched_at of [null, '', 'not-a-date']){
+ await test(`A row write cannot date a missing observation (${JSON.stringify(fetched_at)})`,async()=>{
+  const read=()=>[{...payload,fetched_at,updated_at:iso(nowMs)}];
+  const refreshed=await visitorRuntimeFixture({nowMs,read,html:page('31')}).publicRead();
+  assert.equal(refreshed.code,200);
+  assert.equal(refreshed.body.meta.mode,'scrape_fallback');
+  assert.equal(refreshed.body.data.attendance,31);
+  assert.equal(refreshed.body.data.stale,false);
+  const unavailable=await visitorRuntimeFixture({nowMs,read,html:'offline'}).publicRead();
+  assert.equal(unavailable.code,502);
+  assert.equal(unavailable.body.ok,false);
+  assert.equal(unavailable.body.data,undefined);
+ });
+}
+await test('A genuinely observed zero remains current and an old observation remains explicitly stale',async()=>{
+ for(const age of [0,3600001]){
+  const fetched_at=iso(nowMs-age),read=()=>[{...payload,fetched_at,updated_at:iso(nowMs)}];
+  const result=await visitorRuntimeFixture({nowMs,read,html:'offline'}).publicRead();
+  assert.equal(result.code,200);
+  assert.equal(result.body.meta.mode,age===0?'stored':'stale_stored_fallback');
+  assert.equal(result.body.data.source_timestamp,fetched_at);
+  assert.equal(result.body.data.attendance,0);
+  assert.equal(result.body.data.stale,age!==0);
+ }
+});
 await test('F3 future stored row does not suppress public refresh',async()=>{
  const f=visitorRuntimeFixture({nowMs,read:()=>[{...payload,fetched_at:'2099-01-01T00:00:00Z'}],html:page('23')});
  const res=await f.publicRead();assert.equal(res.body.meta.mode,'scrape_fallback');assert.equal(res.body.data.attendance,23);
