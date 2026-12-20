@@ -164,8 +164,12 @@ definitions='\n'.join([capture(lib['predecessor']),candidate('regular-manager-hi
  candidate('regular-week-publication'),candidate('regular-week-appointments'),candidate('regular-week-native-authority'),capture(lib['installed_fragments']),
  candidate('regular-week-lunch'),candidate('regular-week-lunch-readers'),candidate('regular-week-native-writer'),
  extra,candidate('regular-week-continuation'),candidate('regular-week-manager-publication'),lib['guard_checks'](True)])
-sql='\n'.join([definitions,initial,test])
+calendar=runpy.run_path('scripts/regular_week_calendar_fixture.py')
 people=len(json.loads(Path(sys.argv[1]).read_text())['body']['people'])
+original=calendar['original'](initial) if people==7 else ''
+sql='\n'.join([definitions,block('20261004140657',9,29),block('20261004140657',174,189),
+ block('20261030155202',38,47),candidate('regular-week-calendar'),
+ original,initial,calendar['before'],test,calendar['after']])
 check_absence=people==8 or len(sys.argv)==5
 if len(sys.argv)==5:
  if people not in (7,8,9) or Path(sys.argv[1]).name!=f'case-{people}.json':raise SystemExit('Use synthetic case 7, 8 or 9 for the staffing check')
@@ -189,6 +193,10 @@ else:result=subprocess.run(image,input=sql,capture_output=True,text=True,timeout
 if result.returncode:
  print(next((line[:165] for line in result.stderr.splitlines() if 'ERROR:' in line),'Synthetic PG test failed'),file=sys.stderr)
  raise SystemExit(1)
+if original and 'PASS original seven requires matching confirmation' not in result.stdout:
+ raise SystemExit('Missing original seven confirmation check')
+if 'PASS 14-day approved window' not in result.stdout or 'PASS independent calendar read' not in result.stdout:
+ raise SystemExit('Missing published calendar evidence')
 if 'PASS continuation' not in result.stdout: raise SystemExit('Missing final native publication proof')
 if check_absence and ('PASS regular-week absence basis' not in result.stdout or 'PASS accepted operation' not in result.stdout):
  raise SystemExit('Missing original command and dated staffing checks')
