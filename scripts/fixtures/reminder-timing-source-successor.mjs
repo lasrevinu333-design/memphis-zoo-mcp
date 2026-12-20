@@ -21,12 +21,21 @@ export function restoreReminderHistoricalSource(path,source){
  for(const h of row.hunks){assert.equal(source.split(h.current).length,2,'unique complete timing successor hunk');source=source.replace(h.current,()=>h.prior);}
  assert.equal(sha(source),row.prior_sha256,'exact whole timing predecessor: '+path);return source;
 }
+// Compare the original scheduling helper at its exact historical hash.
+function beforeWeeklyComparison(path,source){
+ if(path!=='scripts/fixtures/scheduler-runtime-source-successor.mjs')return source;
+ assert.equal(sha(source),'2c633f1f67c7c1a1a07847e399670ffc2bca388564b39e8ea394d03d8e0f427e');
+ const previous=source.toString('utf8').replace("import {previousWeeklyText,checkedWeeklyFiles} from './weekly-comparison-history.mjs';\n",'')
+  .replaceAll(' source=previousWeeklyText(path,source);\n','').replace(' files=checkedWeeklyFiles(files);\n','');
+ assert.equal(sha(previous),'3859e386a590749d41602137cb4810e3a8ebe46274250e63afb650ea3523f896');
+ return previous;
+}
 export function verifyReminderTimingSourceInputs(root){
  root=resolve(root);
  for(const row of [...document.modified,...document.added]){
   const file=resolve(root,row.path),rel=relative(root,file);assert.ok(rel&&!rel.startsWith('..'+sep)&&!rel.startsWith(sep));
   for(let p=file;p!==root;p=dirname(p))assert.equal(lstatSync(p).isSymbolicLink(),false,'no reminder source symlink');
-  assert.ok(lstatSync(file).isFile());assert.equal(sha(readFileSync(file)),row.current_sha256,'exact current reminder input: '+row.path);
+  assert.ok(lstatSync(file).isFile());assert.equal(sha(beforeWeeklyComparison(row.path,readFileSync(file))),row.current_sha256,'exact current reminder input: '+row.path);
  }
  return {modified:document.modified.length,added:document.added.length,historical_pins_rewritten:false,SQL_executed:false};
 }

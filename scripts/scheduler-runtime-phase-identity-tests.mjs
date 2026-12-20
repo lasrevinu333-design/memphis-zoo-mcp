@@ -1,3 +1,4 @@
+import {previousWeeklyText} from './fixtures/weekly-comparison-history.mjs';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
@@ -7,9 +8,12 @@ import {initializeStaticWeeklySolverEngine} from '../src/static-weekly-schedule-
 import {solveRecurringPhaseCanonicalMinimum,assertRecurringPhaseIdentityEncoding,createRecurringIdentityUnitObjective} from '../src/static-weekly-recurring-phase-authority.js';
 const sha=x=>createHash('sha256').update(x).digest('hex');installStaticWeeklySha256HexAccelerator(sha);
 const bytes=readFileSync(new URL('./static-weekly-recurring-phase-authority-tests.mjs',import.meta.url));
-assert.equal(sha(bytes),'5ca762a9765b497e1bd5fe1c634b46284886a106762d6c7308cd7321b8e46533');
+assert.equal(sha(bytes),'1c5d20e67fbbd67f7b9984def522b0ceaa3f0d50ff9ac2880d3de7c88873ceaa');
+const previous=previousWeeklyText('scripts/static-weekly-recurring-phase-authority-tests.mjs',bytes.toString());
+assert.equal(sha(previous),'5ca762a9765b497e1bd5fe1c634b46284886a106762d6c7308cd7321b8e46533');
 const text=bytes.toString(),start="const slotA=",end='// Independent finite oracle';
 assert.equal(text.split(start).length,2);assert.equal(text.split(end).length,2);
+assert.equal(text.slice(text.indexOf(start),text.indexOf(end)),previous.slice(previous.indexOf(start),previous.indexOf(end)));
 // Extract only the unchanged synthetic data factory; product imports remain current.
 const fixture=Function('ledger',text.slice(text.indexOf(start),text.indexOf(end))+';return fixture;')(new Map(getScheduleComponentWeightLedger().families.map(f=>[f.code,f])));
 const solver=await initializeStaticWeeklySolverEngine({maxOldGenerationSizeMb:256,maxWasmMemoryPages:1536,maxSemiSpaceSizeMb:4});let checks=0;

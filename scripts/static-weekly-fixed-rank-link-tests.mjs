@@ -3,13 +3,14 @@ import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {constants,readFileSync,openSync,fstatSync,closeSync,mkdtempSync,writeFileSync,unlinkSync,rmdirSync} from 'node:fs';
 import {tmpdir} from 'node:os';
-import {join} from 'node:path';
+import {isAbsolute,join} from 'node:path';
+import {realpathSync} from 'node:fs';
 import {pathToFileURL,fileURLToPath} from 'node:url';
 import {isDeepStrictEqual} from 'node:util';
 import * as current from '../src/static-weekly-schedule-program.js';
 import {restoreFullHourProofSource} from './fixtures/full-hour-source-predecessors.mjs';
 // Pure representation proof. No engine, solver, receipt fabrication or
-// publication. --actual additionally checks the privately retained exact LP;
+// publication. --actual DIRECTORY additionally checks the privately retained exact LP;
 // the portable run NEVER claims that omitted private artifact was examined.
 const sha=v=>createHash('sha256').update(v).digest('hex');
 const BASE='b2e70ef652ec4aef05252d1890136f9fa66a5fa2ac97aba40d6b76d0815be068';
@@ -24,12 +25,15 @@ const originalLink='    loads.forEach((entry, itemIndex) => ranks.forEach((rank,
 export function reverseFixedRankLinks(source){
  source=restoreFullHourProofSource('src/static-weekly-schedule-program.js',source);
  assert.equal(sha(source),FINAL,'Exact final product bytes required');
+ return withoutFixedLinks(source,BASE);
+}
+function withoutFixedLinks(source,expected,keepCacheHelper=false){
  for(const needle of [helperStart,buildStart,linkStart,linkEnd])assert.equal(source.split(needle).length,2,'Unique guarded source seam');
  const begin=source.indexOf(helperStart),end=source.indexOf(buildStart,begin);
- let previous=source.slice(0,begin)+source.slice(end);
+ let previous=keepCacheHelper?source:source.slice(0,begin)+source.slice(end);
  const a=previous.indexOf(linkStart),b=previous.indexOf(linkEnd,a);
  assert.ok(a>=0&&b>a);previous=previous.slice(0,a)+originalLink+previous.slice(b);
- assert.equal(sha(previous),BASE,'Exact two-hunk reversal; unrelated drift forbidden');return previous;
+ assert.equal(sha(previous),expected,'Exact two-hunk reversal; unrelated drift forbidden');return previous;
 }
 async function moduleFrom(source){
  const resolved=source.replace(/from (["'])(\.\/[^"'\n]+)\1/g,(_,quote,relative)=>`from ${quote}${new URL(relative,SOURCE).href}${quote}`);
@@ -81,8 +85,13 @@ function compareModels(oldModel,newModel){
 function privateFile(file,digest,size){
  const fd=openSync(file,constants.O_RDONLY|constants.O_NOFOLLOW);try{const s=fstatSync(fd);assert.ok(s.isFile()&&s.uid===process.getuid());assert.equal(s.mode&0o777,0o600);if(size!==null)assert.equal(s.size,size);else assert.ok(s.size>0&&s.size<=16*1024*1024);const bytes=readFileSync(fd);assert.equal(sha(bytes),digest);return bytes;}finally{closeSync(fd);}
 }
-async function actualProof(legacy){
- const directory='/home/eric/Documents/Codex/2026-10-02/place-lifecycle-worker/native-highs-growth-actual-20261003-2314';
+function privateDirectory(directory){
+ assert.ok(typeof directory==='string' && isAbsolute(directory),'--actual requires an explicit absolute fixture directory');
+ assert.equal(realpathSync(directory),directory,'Use the canonical fixture directory');
+ assert.equal(realpathSync(join(directory,'private-tier44')),join(directory,'private-tier44'));
+ return directory;
+}
+async function actualProof(legacy,directory){
  const inputFile=join(directory,'input.json'),inputBytes=privateFile(inputFile,'d2b0e74eecfb2e6e0c98747a5435fe1d0797b08bc1ed195eb86b61f71666e7f4',null);
  const input=JSON.parse(inputBytes);
  assert.equal(sha(JSON.stringify(input.source)),'5b2961200fb5be9615de9b473ad3281a940ce42e5f54aebfe98984e27521976f');
@@ -106,8 +115,13 @@ async function actualProof(legacy){
  return{...proof,actualFallbackModels:fallbacks,requestSha256:originalBytes,originalMetadataSha256:'bcd8e31089e16c699d02d45e924b7f4660a2a1fe34893f6af175d1680784e6d3',originalLPImmutable:true};
 }
 export async function runStaticWeeklyFixedRankLinkTests({actual=false}={}){
+ const directory=actual===false?null:privateDirectory(actual);
  const started=performance.now();let checks=0;
- const previous=reverseFixedRankLinks(text);checks++;
+ // Verify the original pinned two-hunk comparison without executing it.
+ reverseFixedRankLinks(text);checks++;
+ assert.equal(sha(text),'4035d594b9ca3f868d018f07480e8d50525297e7fa05b45f90eff75ff7cdfee6');
+ // The current model cache calls the helper independently of the rank links.
+ const previous=withoutFixedLinks(text,'0888310d62c80264bb8efee202ccd51779da1dd76c5b965fa24194e7935cfed2',true);
  for(const bad of [text+'\n',text.replace(linkStart,linkStart+linkStart),text.replace('const modelBytes =','const modelBytesX =')]){assert.throws(()=>reverseFixedRankLinks(bad));checks++;}
  const legacy=await moduleFrom(previous),privateModule=await moduleFrom(text+'\nexport { fixedBinaryDailyRankValues as __testFixedValues };\n'),helper=privateModule.__testFixedValues;
  for(const [file,digest]of [['static-weekly-schedule-model.js','6c956a2f3e7cb1a9f6366515393cf2eab03639776f64e53a38317a0010956271'],['static-weekly-schedule-verifier.js','1700488fafa6e7683aed9ba11e1d6b0eb9800ed4a19d2713410a987417bfcabf'],['static-weekly-schedule-compiler.js','12256a5922c1f1e4f4d4b67da211c4adb74f5b328fb82ff178eb032387f94b03']]){assert.equal(sha(restoreRecognizedRuntimeSource('src/'+file,readFileSync(new URL('../src/'+file,import.meta.url),'utf8'))),digest);checks++;}
@@ -150,15 +164,15 @@ export async function runStaticWeeklyFixedRankLinkTests({actual=false}={}){
   const witness=new Map([...seed.binary,...seed.general].map(v=>[v,0]));witness.set([...seed.x.values()][0],1);
   const oldIt=legacy.iterateStaticWeeklySchedulingWitnessTiers(oldProgram,witness),newIt=current.iterateStaticWeeklySchedulingWitnessTiers(program,witness);
   let boundTie=false;
-  while(true){const oldStep=oldIt.next(),newStep=newIt.next();assert.equal(oldStep.done,newStep.done);if(oldStep.done)break;assert.equal(newStep.value.error,undefined);assert.equal(oldStep.value.value,newStep.value.value);same(oldStep.value.objective,newStep.value.objective,'Recomputed objective unchanged');
+  while(true){const oldStep=oldIt.next(),newStep=newIt.next();assert.equal(oldStep.done,newStep.done);if(oldStep.done)break;assert.equal(oldStep.value.error,undefined);assert.equal(newStep.value.error,undefined);assert.equal(oldStep.value.value,newStep.value.value);same(oldStep.value.objective,newStep.value.objective,'Recomputed objective unchanged');
    if(newStep.value.objective.family==='daily_stable_tie'){compareModels(oldStep.value.model,newStep.value.model);boundTie=true;break;}same(oldStep.value.model,newStep.value.model,'Earlier unfixed tier exact original');}
   oldIt.return();newIt.return();assert.equal(boundTie,true);checks++;
  }
- const actualResult=actual?await actualProof(legacy):null;
+ const actualResult=directory?await actualProof(legacy,directory):null;
  assert.ok(performance.now()-started<60000);
  return{status:'PASS',checks,cellTruthCases,completeTruthCases,completeFeasibleCases,hostileGuardCases:mutations.length,tiny,actual:actualResult,actualPrivateCaptureChecked:actual,sourceSha256:sha(text),retainedFullHourPredecessorSha256:FINAL,predecessorSha256:BASE,elapsedMs:performance.now()-started,pid:process.pid,solver:false,engine:false,publication:false,independentlyProvesOptimality:false,allocationBenefitUnmeasured:true};
 }
 if(process.argv[1]===fileURLToPath(import.meta.url)){
- assert.ok(process.argv.length===2||(process.argv.length===3&&process.argv[2]==='--actual'));
- console.log(JSON.stringify(await runStaticWeeklyFixedRankLinkTests({actual:process.argv[2]==='--actual'})));
+ assert.ok(process.argv.length===2||(process.argv.length===4&&process.argv[2]==='--actual'));
+ console.log(JSON.stringify(await runStaticWeeklyFixedRankLinkTests({actual:process.argv[3]??false})));
 }

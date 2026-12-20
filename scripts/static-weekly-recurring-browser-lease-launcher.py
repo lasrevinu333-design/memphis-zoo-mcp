@@ -1,6 +1,7 @@
 """Test-only exact 218/219 manager SQL fixture with guarded isolated Chromium.
 
---preflight performs source/dependency checks only. --run requires the live
+Set CUSTODIAL_RECURRING_FIXTURE_BACKEND to the exact installed test backend.
+preflight performs source/dependency checks only. run requires the live
 supported BrowserLeaseClient; it never uses shared user Chrome or a phone.
 """
 import argparse
@@ -25,7 +26,7 @@ STAGE_219 = 'current-manager-219'
 PROFILE_SCHEMAS = {STAGE: 'custodial.recurring-browser-218-plan.v1',
     STAGE_219: 'custodial.recurring-browser-219-plan.v1'}
 IMAGE = 'supabase/postgres@sha256:fbf77524fc188126c1775fd2d2e54040bde295438a3e6f07936f3c39e6f688ed'
-INSTALLED_BACKEND = Path('/home/eric/Documents/Codex/2026-09-13/i-x20/work/autonomous-repair-20260923/release-integration-20261002/backend')
+DEPENDENCY_INPUT = 'CUSTODIAL_RECURRING_FIXTURE_BACKEND'
 BACKEND_LOCK_SHA256 = '2085bec2833f5e08e3314aa12003b2a8e0863b07837742384e92072b77beb6b1'
 # Only packages reached by this fixture's SQL reader, authenticated runtime,
 # and fused solver. Their transitive imports resolve inside the pinned installed
@@ -65,8 +66,17 @@ def digest(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
-def validate_backend_dependency_source(backend, installed=INSTALLED_BACKEND):
+def installed_backend(value=None):
+    """The archived 218/219 test must never search another checkout."""
+    value = os.environ.get(DEPENDENCY_INPUT) if value is None else value
+    if not value:
+        raise ValueError('set ' + DEPENDENCY_INPUT + ' to the exact installed test backend')
+    return exact_directory(value, 'installed test backend')
+
+
+def validate_backend_dependency_source(backend, installed=None):
     """Read-only lock/content validation; preflight never creates dependencies."""
+    installed = installed_backend(installed)
     lock_path = backend / 'package-lock.json'
     installed_lock = installed / 'package-lock.json'
     if digest(lock_path) != BACKEND_LOCK_SHA256 or digest(installed_lock) != BACKEND_LOCK_SHA256:
@@ -141,7 +151,7 @@ def record_backend_dependency_cleanup(layout, receipt, failures):
         failures.append('backend_dependency_cleanup:' + type(error).__name__)
 
 
-def install_backend_dependencies(backend, installed=INSTALLED_BACKEND, smoke=True, clean=None,
+def install_backend_dependencies(backend, installed=None, smoke=True, clean=None,
         layout=None):
     """Use a real ignored node_modules directory, never an untracked root link."""
     source = validate_backend_dependency_source(backend, installed)
@@ -219,7 +229,7 @@ def git(root, *args):
     return subprocess.check_output(['git', *args], cwd=root, text=True, timeout=20).strip()
 
 
-def load_plan(plan_path, expected_sha):
+def load_plan(plan_path, expected_sha, installed=None):
     if not SHA.fullmatch(expected_sha) or digest(plan_path) != expected_sha:
         raise ValueError('exact plan SHA mismatch')
     metadata = Path(plan_path).stat()
@@ -246,7 +256,7 @@ def load_plan(plan_path, expected_sha):
             raise ValueError(label + ' exact source identity or cleanliness changed')
     if os.path.lexists(backend / 'node_modules'):
         raise ValueError('backend dependency directory must not preexist')
-    validate_backend_dependency_source(backend)
+    validate_backend_dependency_source(backend, installed)
     dependencies = (
         (frontend / 'node_modules/playwright/index.mjs', 'playwright_index_sha256'),
         (frontend / 'node_modules/playwright/package.json', 'playwright_package_sha256'),
@@ -441,7 +451,8 @@ def classify_stage_cleanup(cleanup, stage_pid, lease_pid):
 
 def run(plan_path, expected_sha):
     from forge.browser import BrowserLeaseClient, CleanupTracker
-    plan, backend, frontend, parent, members = load_plan(plan_path, expected_sha)
+    installed = installed_backend()
+    plan, backend, frontend, parent, members = load_plan(plan_path, expected_sha, installed)
     profile = plan['stage']
     output = Path(tempfile.mkdtemp(prefix='recurring-browser-' + profile[-3:] + '-', dir=parent))
     os.chmod(output, 0o700)
@@ -503,12 +514,12 @@ def run(plan_path, expected_sha):
         signal.signal(signum, interrupt)
     execution_error = None
     try:
-        install_backend_dependencies(backend, layout=dependency_layout)
+        install_backend_dependencies(backend, installed=installed, layout=dependency_layout)
         receipt['backend_dependency_layout'] = {
             'kind': 'OWNED_REAL_IGNORED_DIRECTORY_EXACT_PACKAGE_LINKS',
             'packages': list(dependency_layout['packages']),
             'source_lock_sha256': BACKEND_LOCK_SHA256,
-            'installed_source': str(INSTALLED_BACKEND),
+            'installed_source': str(installed),
         }
         private_json(output / 'source-receipt.json', receipt)
         print('RECURRING_BROWSER_OUTPUT=' + str(output), flush=True)

@@ -1,3 +1,4 @@
+import {previousWeeklyText,checkedWeeklyFiles} from './weekly-comparison-history.mjs';
 // Test-only byte provenance. Runtime modules never import this helper.
 import {restoreReminderHistoricalSource} from './reminder-timing-source-successor.mjs';
 import assert from 'node:assert/strict';
@@ -13,6 +14,7 @@ assert.equal(document.profiles.length,9);
 const profiles=new Map(document.profiles.map(row=>[row.path,row]));assert.equal(profiles.size,9);
 export const isRuntimeSuccessorPath=path=>profiles.has(path);
 export function restoreRuntimeCurrentSource(path,source){
+ source=previousWeeklyText(path,source);
  const row=profiles.get(path);assert.ok(row,'explicit runtime successor path required');assert.equal(typeof source,'string');
  assert.equal(sha(source),row.current_sha256,'whole qualified runtime successor required: '+path);
  assert.ok(row.hunks.length>0&&row.hunks.length<=16);
@@ -20,10 +22,12 @@ export function restoreRuntimeCurrentSource(path,source){
  assert.equal(sha(source),row.prior_sha256,'entire frozen predecessor required');return source;
 }
 export function restoreRecognizedRuntimeSource(path,source){
+ source=previousWeeklyText(path,source);
  const row=profiles.get(path);return row&&sha(source)===row.current_sha256?restoreRuntimeCurrentSource(path,source):source;
 }
 const paths=[...profiles.keys(),...document.owning_inputs.map(row=>row.path)];assert.equal(new Set(paths).size,paths.length);
 export function validateRuntimeSuccessorInputs(files){
+ files=checkedWeeklyFiles(files);
  assert.deepEqual(Object.keys(files).sort(),paths.slice().sort());
  for(const row of document.profiles)restoreRuntimeCurrentSource(row.path,files[row.path]);
  for(const row of document.owning_inputs){const source=restoreReminderHistoricalSource(row.path,files[row.path]);assert.equal(Buffer.byteLength(source),row.bytes);assert.equal(sha(source),row.sha256,'actual runtime owning input: '+row.path);}

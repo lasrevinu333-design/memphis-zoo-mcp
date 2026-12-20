@@ -101,7 +101,7 @@ with tempfile.TemporaryDirectory(prefix='mz-browser-launcher-pure-') as director
     test_backend = own / 'backend'
     test_backend.mkdir()
     shutil.copyfile(SOURCE.parent.parent / 'package-lock.json', test_backend / 'package-lock.json')
-    assert launcher.validate_backend_dependency_source(test_backend) == launcher.INSTALLED_BACKEND / 'node_modules'
+    assert launcher.validate_backend_dependency_source(test_backend) == launcher.installed_backend() / 'node_modules'
     assert not os.path.lexists(test_backend / 'node_modules')
     dotenv_file = test_backend / '.env'
     dotenv_file.touch()
@@ -289,7 +289,7 @@ for required in ('BrowserLeaseClient()', 'client.acquire(', 'client.renew(',
         'assertCurrentManager219MigrationSet();',
         'browser-stage-cleanup.json', 'owned_container_absent(child.pid)',
         'browser-process.json', 'stop_exact_marked_processes(',
-        'install_backend_dependencies(backend, layout=dependency_layout)',
+        'install_backend_dependencies(backend, installed=installed, layout=dependency_layout)',
         'record_backend_dependency_cleanup(dependency_layout, receipt, failures)',
         "env={'PATH': '/usr/bin:/bin', 'LANG': 'C.UTF-8'}",
         'child_process_group_absent', 'source-receipt.json'):
