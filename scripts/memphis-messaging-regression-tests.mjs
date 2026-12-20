@@ -548,6 +548,7 @@ assert.ok(locationNotificationStateSql, 'location status reminder route should q
 assert.match(locationNotificationStateSql, /'30000000-0000-0000-0000-000000000001'::uuid as employee_id/, 'location notification guard must be scoped to the same device-assigned employee used for payload rows');
 
 const locationGuardReadCalls = [];
+let guardFixture = null;
 let locationGuardQueriedStatuses = false;
 const locationGuardApp = express();
 locationGuardApp.use(express.json());
@@ -568,6 +569,7 @@ locationGuardApp.use('/messaging-api', createTestMessagingRouter({
       }];
     }
     if (/notification_state/i.test(query)) {
+      if (guardFixture !== null) return guardFixture;
       return [{
         requested_device_id: 'KIOSK_99',
         device_id: 'KIOSK_99',
@@ -595,6 +597,17 @@ await withServer(locationGuardApp, async (baseUrl) => {
   assert.deepEqual(payload.data, [], 'Off-shift employee devices should receive no location reminder payloads');
   assert.equal(payload.meta.notification_state.notifications_silent, true);
   assert.equal(payload.meta.notification_state.silent_reason, 'scheduled_shift_ended');
+  const incomplete = { employee_id: '30000000-0000-0000-0000-000000000099', is_employee_device: true };
+  const allowed = { ...incomplete, notifications_silent: false, silent_reason: 'on_shift' };
+  for (guardFixture of [[], [incomplete], [allowed, allowed], [{ ...allowed, employee_id: null }],
+    [{ ...allowed, is_employee_device: undefined }], [{ ...allowed, silent_reason: '' }]]) {
+    const unavailable = await fetch(`${baseUrl}/messaging-api/device-location-status-reminders?device_id=KIOSK_99&service_date=${SERVICE_DATE}&limit=2`);
+    assert.equal(unavailable.status, 200);
+    const state = await unavailable.json();
+    assert.deepEqual(state.data, []);
+    assert.deepEqual(state.meta.notification_state, { notifications_silent: true, silent_reason: 'state_unavailable' });
+  }
+
 });
 assert.equal(locationGuardQueriedStatuses, false, 'Off-shift location reminder guard must stop before querying location statuses');
 assert.ok(locationGuardReadCalls.find((sql) => /notification_state/i.test(sql)), 'Location reminder guard should query notification state');
@@ -658,6 +671,9 @@ offShiftThreadsApp.use('/messaging-api', createTestMessagingRouter({
   runReadOnlySql: async (sql) => {
     const query = String(sql || '');
     offShiftThreadReadCalls.push(query);
+    if (query.includes("public.device_aliases") && query.includes("TEST_ALIAS")) {
+      return [{ canonical_device_id: 'KIOSK_ON', device_id: 'KIOSK_ON', device_active: true }];
+    }
     if (/msg_get_user_by_device\('KIOSK_99'\)/i.test(query)) {
       return [{ msg_user_id: '10000000-0000-0000-0000-000000009999', display_name: 'Off Shift Employee', role: 'employee' }];
     }
@@ -732,6 +748,10 @@ await withServer(offShiftThreadsApp, async (baseUrl) => {
   assert.equal(onShiftPayload.ok, true);
   assert.equal(onShiftPayload.data[0].unread_count, 2, 'On-shift employee devices should preserve unread counts so live phone alerts can work');
   assert.equal(onShiftPayload.meta.notification_state.notifications_silent, false);
+  const alias = await fetch(`${baseUrl}/messaging-api/threads?device_id=TEST_ALIAS`);
+  assert.equal(alias.status, 200);
+  assert.equal((await alias.json()).data[0].unread_count, 2);
+  assert.ok(!offShiftThreadReadCalls.some(sql => sql.includes('notification_state') && sql.includes('TEST_ALIAS')));
 
   const response = await fetch(`${baseUrl}/messaging-api/threads?user_id=10000000-0000-0000-0000-000000009999&device_id=KIOSK_99`);
   assert.equal(response.status, 200);
@@ -752,6 +772,19 @@ await withServer(offShiftThreadsApp, async (baseUrl) => {
   assert.equal(managerPayload.meta.notification_state.silent_reason, 'not_employee_device');
 });
 assert.ok(offShiftThreadReadCalls.find((sql) => /notification_state/i.test(sql)), 'Thread list should query notification state before returning unread counts to device pollers');
+for (const query of [locationNotificationStateSql, offShiftThreadReadCalls.find(sql => /notification_state/i.test(sql))]) {
+  assert.doesNotMatch(query, /daily_work_roster|employee_shift_templates/i);
+  assert.match(query, /public\.static_weekly_v6_schedule_authority_state\(p\.service_date\)/);
+  assert.match(query, /public\.static_weekly_v6_read_roster\(p\.service_date\)/);
+  assert.match(query, /r\.employee_id = i\.employee_id/);
+  assert.match(query, /r\.projection_id = a\.projection_id/);
+  assert.match(query, /r\.publication_id = a\.publication_id/);
+  assert.match(query, /r\.version_id = a\.version_id/);
+  assert.match(query, /r\.projection_status = 'current'/);
+  assert.match(query, /p\.local_now >= \(p\.service_date \+ r\.shift_end\)/);
+  assert.match(query, /admin_overtime_override_enabled/);
+}
+
 
 const EMPLOYEE_USER_ID = '10000000-0000-0000-0000-000000000001';
 const MANAGER_USER_ID = '10000000-0000-0000-0000-000000000002';

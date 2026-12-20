@@ -376,21 +376,6 @@ export function createMessagingRouter({ runReadOnlySql, runRpc, buildHealthPaylo
     return { identity, effectiveUserId, deviceId: normalizedDeviceId, isManagerOverview };
   }
 
-  async function requireDeviceAuth(req, res) {
-    const deviceId = String(req.query?.device_id || req.body?.device_id || req.body?.deviceId || "").trim();
-    const userId = String(req.query?.user_id || req.body?.user_id || req.body?.userId || req.body?.sender_user_id || "").trim();
-    if (!deviceId) {
-      res.status(401).json({ ok: false, error: "device_id is required." });
-      return null;
-    }
-    try {
-      return await resolveViewerContext({ userId, deviceId, managerSession: req.memphisAuth || null,request:req });
-    } catch (error) {
-      res.status(401).json({ ok: false, error: error?.message || "Unauthorized." });
-      return null;
-    }
-  }
-
   async function isThreadParticipant(threadId, userId) {
     if (!threadId || !userId) return false;
     const rows = await runReadOnlySql(`
@@ -425,23 +410,6 @@ export function createMessagingRouter({ runReadOnlySql, runRpc, buildHealthPaylo
         ) as has_memphis_bot
       from public.msg_threads t
       where t.id = '${esc(normalizedThreadId)}'::uuid
-      limit 1
-    `);
-    return Array.isArray(rows) && rows.length ? rows[0] : null;
-  }
-
-  async function getMessageThreadIdentity(messageId) {
-    const normalizedMessageId = String(messageId || "").trim();
-    if (!isUuid(normalizedMessageId)) return null;
-    const rows = await runReadOnlySql(`
-      select
-        m.id as message_id,
-        t.id,
-        t.system_key,
-        t.is_active
-      from public.msg_messages m
-      join public.msg_threads t on t.id = m.thread_id
-      where m.id = '${esc(normalizedMessageId)}'::uuid
       limit 1
     `);
     return Array.isArray(rows) && rows.length ? rows[0] : null;
@@ -514,7 +482,7 @@ export function createMessagingRouter({ runReadOnlySql, runRpc, buildHealthPaylo
     if (!normalizedDeviceId) {
       return normalizeNotificationState({
         requested_device_id: "",
-        notifications_silent: false,
+        notifications_silent: true,
         silent_reason: "missing_device_id",
       });
     }
@@ -529,6 +497,8 @@ export function createMessagingRouter({ runReadOnlySql, runRpc, buildHealthPaylo
       : "coalesce(du.msg_employee_id, dr.assigned_employee_id)";
     const localNowSql = "(now() at time zone 'America/Chicago')";
 
+    // Read the employee and weekly shift in the same snapshot. Never let a
+    // superseded daily row silence a scheduled employee or admit an off day.
     const rows = await runReadOnlySql(`
       select * from (
         with params as (
@@ -589,8 +559,8 @@ export function createMessagingRouter({ runReadOnlySql, runRpc, buildHealthPaylo
           p.local_now,
           r.shift_start,
           r.shift_end,
-          case when r.id is null then null else (p.service_date + r.shift_start) end as shift_start_local,
-          case when r.id is null then null else (p.service_date + r.shift_end) end as shift_end_local,
+          case when r.employee_id is null then null else (p.service_date + r.shift_start) end as shift_start_local,
+          case when r.employee_id is null then null else (p.service_date + r.shift_end) end as shift_end_local,
           (
             coalesce(i.msg_role, '') = 'employee'
             or (
@@ -607,9 +577,10 @@ export function createMessagingRouter({ runReadOnlySql, runRpc, buildHealthPaylo
                 and coalesce(i.msg_role, '') not in ('manager', 'bot', 'ops', 'ops_manager', 'operations_manager')
               )
             ) then false
+            when a.projection_id is null or r.matches_publication is false then true
             when coalesce(ss.setting_value = 'true'::jsonb, false) then false
             when i.employee_id is null then true
-            when r.id is null then true
+            when r.employee_id is null then true
             when r.shift_start is null or r.shift_end is null then true
             when p.local_now < (p.service_date + r.shift_start) then true
             when p.local_now >= (p.service_date + r.shift_end) then true
@@ -623,9 +594,10 @@ export function createMessagingRouter({ runReadOnlySql, runRpc, buildHealthPaylo
                 and coalesce(i.msg_role, '') not in ('manager', 'bot', 'ops', 'ops_manager', 'operations_manager')
               )
             ) then 'not_employee_device'
+            when a.projection_id is null or r.matches_publication is false then 'schedule_authority_unavailable'
             when coalesce(ss.setting_value = 'true'::jsonb, false) then 'admin_overtime_override_enabled'
             when i.employee_id is null then 'no_employee_mapping'
-            when r.id is null then 'no_active_roster_shift'
+            when r.employee_id is null then 'no_active_roster_shift'
             when r.shift_start is null or r.shift_end is null then 'invalid_roster_shift_window'
             when p.local_now < (p.service_date + r.shift_start) then 'scheduled_shift_not_started'
             when p.local_now >= (p.service_date + r.shift_end) then 'scheduled_shift_ended'
@@ -634,29 +606,37 @@ export function createMessagingRouter({ runReadOnlySql, runRpc, buildHealthPaylo
         from params p
         left join identity i on true
         left join public.employees e on e.id = i.employee_id
+        left join lateral public.static_weekly_v6_schedule_authority_state(p.service_date) a
+          on a.service_date = p.service_date and a.governed is true
+         and a.projection_status = 'current' and a.version_id is not null
+         and a.publication_id is not null and a.projection_id is not null
         left join lateral (
-          select r.*
-          from public.daily_work_roster r
-          where r.service_date = p.service_date
-            and r.employee_id = i.employee_id
-            and r.active = true
-          order by r.updated_at desc nulls last, r.created_at desc nulls last
-          limit 1
+          select r.employee_id, nullif(r.shift_start, '')::time as shift_start,
+                 nullif(r.shift_end, '')::time as shift_end,
+                 (r.governed and r.projection_status = 'current'
+                   and r.version_id = a.version_id and r.publication_id = a.publication_id
+                   and r.projection_id = a.projection_id) is true as matches_publication
+          from public.static_weekly_v6_read_roster(p.service_date) r
+          where a.projection_id is not null and r.employee_id = i.employee_id and r.active is true
         ) r on true
         left join public.system_settings ss
           on ss.setting_key = '${esc(OFF_SHIFT_NOTIFICATION_OVERRIDE_SETTING_KEY)}'
-        limit 1
+        limit 2
       ) notification_state
     `);
-    if (!Array.isArray(rows) || !rows.length) {
+    // Multiple active shifts or an incomplete response cannot authorize an alert.
+    const state = Array.isArray(rows) && rows.length === 1 ? rows[0] : null;
+    if (typeof state?.notifications_silent !== "boolean" || typeof state.is_employee_device !== "boolean"
+        || typeof state.silent_reason !== "string" || !state.silent_reason.trim()
+        || (state.is_employee_device && !state.notifications_silent && !state.employee_id)) {
       return normalizeNotificationState({
         requested_device_id: normalizedDeviceId,
         device_id: normalizedDeviceId,
-        notifications_silent: false,
+        notifications_silent: true,
         silent_reason: "state_unavailable",
       }, normalizedDeviceId);
     }
-    return normalizeNotificationState(rows[0], normalizedDeviceId);
+    return normalizeNotificationState(state, normalizedDeviceId);
   }
 
   function shouldSilenceDeviceNotifications(notificationState) {
@@ -670,12 +650,6 @@ export function createMessagingRouter({ runReadOnlySql, runRpc, buildHealthPaylo
   function phoneSuppressedNotificationState(notificationState) {
     if (notificationState?.is_employee_device === true) return notificationState;
     return forceSilentNotificationState(notificationState, String(notificationState?.silent_reason || "not_employee_device"));
-  }
-
-  function shouldQueryPresentationDemosWhenSilent(notificationState) {
-    if (!shouldSilenceDeviceNotifications(notificationState)) return false;
-    const reason = String(notificationState?.silent_reason || "").trim().toLowerCase();
-    return !["missing_device_id", "no_employee_mapping", "device_assignment_mismatch"].includes(reason);
   }
 
   function idsDiffer(a, b) {
@@ -951,44 +925,6 @@ export function createMessagingRouter({ runReadOnlySql, runRpc, buildHealthPaylo
     `;
   }
 
-  function isDirectContactPrompt(body = "") {
-    const raw = String(body || "").trim();
-    const lower = raw.toLowerCase().replace(/[^a-z0-9\s']/g, " " ).replace(/\s+/g, " " ).trim();
-    return /\b(phone|number|contact|call|text|reach)\b/.test(lower)
-      && /\b(eric|operle|mckenneys?|mckinneys?|mcken+e+y?s?|brandy|gull|haley|lejman|jennifer|sheffield|manager|director|facilities|custodial|horticulture|water quality)\b/.test(lower);
-  }
-
-  function scoreContactPrompt(body = "", contact = {}) {
-    const lower = String(body || "").toLowerCase().replace(/[^a-z0-9\s]/g, " " ).replace(/\s+/g, " " ).trim();
-    const haystack = `${contact.display_name || ""} ${contact.role_title || ""} ${contact.department || ""}`.toLowerCase();
-    let score = 0;
-    for (const token of lower.split(/\s+/).filter((x) => x.length >= 3 && !["phone","number","contact","call","text","reach","need","please","give"].includes(x))) {
-      if (haystack.includes(token)) score += 50 + token.length;
-      if (/^mck/.test(token) && haystack.includes("mckenney")) score += 130;
-      if (/^oper/.test(token) && haystack.includes("operle")) score += 130;
-    }
-    if (lower.includes("facilities") && haystack.includes("facilities")) score += 180;
-    if (lower.includes("custodial") && haystack.includes("custodial")) score += 180;
-    return score;
-  }
-
-  function summarizeDirectContact(contact = {}, includePhone = true) {
-    const parts = [`${contact.display_name}: ${contact.role_title}`];
-    if (contact.department) parts.push(contact.department);
-    if (includePhone && contact.phone) parts.push(`phone ${contact.phone}`);
-    else if (includePhone) parts.push("phone not listed");
-    return parts.join(". " ) + ".";
-  }
-
-  async function directContactReply() {
-    // Work-directory access now belongs to the shared responder. It resolves
-    // the original sender's current employee/named/cohort identity and applies
-    // the owner-approved internal work-contact policy before any directory read.
-    // Falling through also preserves the original sourceMessageId for cohort
-    // authority instead of granting access from a device label or role hint.
-    return null;
-  }
-
   function isCapabilityPrompt(body) {
     const raw = String(body || "").trim().toLowerCase().replace(/[^a-z0-9\s']/g, " ").replace(/\s+/g, " ");
     return /\b(what can you do|what do you do|help|commands|features|abilities|capabilities|how can you help)\b/.test(raw);
@@ -1001,17 +937,6 @@ export function createMessagingRouter({ runReadOnlySql, runRpc, buildHealthPaylo
       "Ask me about staffing, schedules, who is working, where someone is assigned, your own schedule from this device, open areas, coverage candidates, upcoming events, attendance, open maintenance tickets, location details, current owner, scan state, manager schedules, and internal contacts.",
       "Try: 'Who has Aquarium today?', 'Where is Tammy assigned?', 'What is my schedule tomorrow?', 'Who can cover Aquarium?', 'Any open tickets at Teton?', or 'What events are coming up?'"
     ].join(" ");
-  }
-
-  function isZooRelatedPrompt(body) {
-    return /\b(memphis zoo|zoo|animal|animals|keeper|keepers|exhibit|habitat|guest|guests|visitor|visitors|attendance|event|events|maintenance|custodial|facilities|operations|ops|aquarium|teton|zambezi|primate|pavilion|herpetarium|cat house|nocturnal|komodo|bonobo)\b/i.test(String(body || ""));
-  }
-
-  function augmentPromptForZooInfoGuardrails(body) {
-    const raw = String(body || "").trim();
-    if (!raw || !isZooRelatedPrompt(raw)) return raw;
-    const priorYear = Math.max(2025, new Date().getFullYear() - 1);
-    return `${raw}\n\nInternal Memphis instruction: This is zoo-related. Prefer local Memphis system data over general model knowledge. If answering with Gemini/general knowledge instead of local records, do not rely on web/current information newer than ${priorYear}. For anything that could have changed after ${priorYear}, say it may need verification in the local system or by a manager.`;
   }
 
   function normalizeMemphisPromptForLocalRouting(body) {
@@ -1033,13 +958,6 @@ export function createMessagingRouter({ runReadOnlySql, runRpc, buildHealthPaylo
 
   async function buildMemphisReply({ userId = "", deviceId = "", threadId = "", body = "", sourceMessageId = "" } = {}) {
     try {
-      const directContact = await directContactReply(body, userId);
-      if (directContact) {
-        return {
-          reply: { text: directContact, meta: { fallback: true, mode: "direct_internal_contact" } },
-          routedBody: body,
-        };
-      }
       if (isCapabilityPrompt(body)) {
         return {
           reply: { text: buildCapabilityReply(), meta: { fallback: true, mode: "local_capability_reply" } },
@@ -1047,6 +965,7 @@ export function createMessagingRouter({ runReadOnlySql, runRpc, buildHealthPaylo
         };
       }
       const routedBody = normalizeMemphisPromptForLocalRouting(body);
+      // The shared responder checks the original sender's authority before a directory lookup.
       let reply = await memphisResponder.generateReply({ userId, deviceId, threadId, userMessage: routedBody, sourceMessageId });
       if (routedBody !== body) {
         reply = {
@@ -1293,10 +1212,10 @@ export function createMessagingRouter({ runReadOnlySql, runRpc, buildHealthPaylo
       const userId = String(req.query.user_id || "").trim();
       const deviceId = String(req.query.device_id || "").trim();
       const viewer = await resolveViewerContext({ userId, deviceId, managerSession: req.memphisAuth || null,request:req });
-      const notificationState = deviceId && !req.memphisAuth ? await getDeviceNotificationState(deviceId) : null;
+      const canonicalViewerDevice = String(viewer.identity?.canonical_device_id || viewer.deviceId || deviceId).trim();
+      const notificationState = deviceId && !req.memphisAuth ? await getDeviceNotificationState(canonicalViewerDevice) : null;
       const suppressedNotificationState = notificationState ? phoneSuppressedNotificationState(notificationState) : null;
       const suppressUnreadForPhone = deviceId && !req.memphisAuth && shouldSuppressPhoneNotificationPayloads(notificationState);
-      const canonicalViewerDevice = String(viewer.identity?.canonical_device_id || viewer.deviceId || deviceId).trim();
       const sql = buildThreadListSql({
         viewerUserId: viewer.effectiveUserId,
         deviceIdentifier: canonicalViewerDevice,
