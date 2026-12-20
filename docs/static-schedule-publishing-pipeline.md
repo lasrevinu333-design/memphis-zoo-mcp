@@ -24,17 +24,41 @@ confirmation. The manager can publish the best valid result with gaps.
 Verify the saved revision by reopening the affected dates. If the response
 is interrupted, look up the original request before attempting another edit.
 
-## Prepare a repeating change
+## Edit and publish the regular week
 
-In the local candidate, use Staffing to review positions for an effective date.
-The new admission procedure needs its database release before that option
-can be used online. In Weekly Schedule choose the effective date and **Edit
-regular week**. Change shifts, relief, area owners and handoffs. **Review week**
-shows differences and coverage. Save the private JSON file to reopen the
-draft against the same date and roster. **Verify with Scheduler** rechecks
-the locked source and the current registrations. The editor only reviews
-changes. Only a release-qualified recurring revision can replace issued
-work. Until then the last accepted publication remains in effect.
+These controls require the matching Manager, Scheduler and qualified
+database release. A saved draft cannot change an issued schedule.
+
+1. For a hire, open **Staffing**, set the effective Memphis date and select
+   **Check regular positions for this date**. Choose a vacant regular
+   position and **Record new hire for the weekly plan**. Enter the name
+   and reason, choose **Preview intended action** and check the position
+   and start date. Choose **Confirm this exact action once**. Check the
+   saved outcome and select **Refresh current roster** after each hire.
+   The current plan has two regular openings. Never use a contractor
+   position or a placeholder to cover a vacancy.
+2. Open **Weekly Schedule**, choose the effective date and select **Edit
+   regular week**. Start from the current revision. For each day, add
+   actual shifts, set the lunches, choose relief and assign areas and
+   handoffs. A recorded hire has no duties until placed in the plan.
+3. Choose **Review week**, then **Verify with Scheduler**. Correct any
+   errors. Review the issue dates and each uncovered interval, including
+   opening hours. Leave a gap unassigned when nobody eligible is there.
+   Confirm a new employee's qualifications only after checking them.
+4. Choose **Publish regular week** and confirm **Publish schedule**.
+   Check the revision and last issued date, reopen the saved schedule,
+   and compare dates, people, relief, open intervals and print output.
+   After an interruption choose **Check saved publication** in the
+   original session before starting another request.
+5. To issue the next missing seven days of that revision, select a date
+   in that period and choose **Materialize Approved Period**. Verify
+   the entire date range before accepting. The next period starts the day
+   after the last issued date. A changed roster, a dated conflict or a
+   skipped period needs review. Do not regenerate a current week to edit
+   the repeating plan.
+
+Use **Save draft** to reopen a private working copy. Verify again after
+an edit. An employee's schedule does not enroll or assign a phone.
 
 See [operating rules](approved-manual-schedule-operations.md) for the
 absence calculation and [location rules](reminder-aware-location-policy.md)
