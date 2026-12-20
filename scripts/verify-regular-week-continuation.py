@@ -165,7 +165,10 @@ initdb -D /tmp/db -A trust -E UTF8 --no-locale >/dev/null
 pg_ctl -D /tmp/db -l /tmp/run.log -o "-c jit=off -c listen_addresses= -c unix_socket_directories=/tmp/socket -c statement_timeout=60000" -w start >/dev/null
 psql -X -Atq -v ON_ERROR_STOP=1 -h /tmp/socket -d postgres -f /tmp/unit.sql
 pg_ctl -D /tmp/db -m fast -w stop >/dev/null''']
-result=subprocess.run(image,input=sql,capture_output=True,text=True)
+if len(sys.argv)==5:
+ from regular_week_stage_fixture import verify_stage
+ result,pairs=verify_stage(image,sql,Path(sys.argv[4]).resolve())
+else:result=subprocess.run(image,input=sql,capture_output=True,text=True,timeout=120)
 if result.returncode:
  print(next((line[:165] for line in result.stderr.splitlines() if 'ERROR:' in line),'Synthetic PG test failed'),file=sys.stderr)
  raise SystemExit(1)
@@ -183,12 +186,23 @@ if len(sys.argv)==5:
   print(check.stdout.strip())
   out.seek(0)
   proposal=out.read()
- pair=runpy.run_path('scripts/regular_week_absence_fixture.py')['pair'](basis,proposal)
+ # Reuse both PostgreSQL results from the same command. Send them
+ # through the Manager transaction, the isolated compiler and the actual
+ # staging payload builder. The staging transport is simulated. Compare
+ # both unpacked weeks in PostgreSQL before accepting this test.
+ first,=[line[6:] for line in result.stdout.splitlines() if line.startswith('FIRST:')]
+ if len(pairs)!=2 or pairs[1]!=json.loads(proposal):raise SystemExit('Manager and isolated worker payloads differ')
+ fixture=runpy.run_path('scripts/regular_week_absence_fixture.py')
+ pair=fixture['pair'](basis,proposal)
+ # Also check the first frame on the same temporary cluster. Use separate
+ # function names, with the comparison installed only once.
+ pair+='\n'+fixture['compare_first'](first,json.dumps(pairs[0],separators=(',',':')).encode())
  compared=subprocess.run(image,input=definitions+'\n'+pair,capture_output=True,text=True,timeout=90)
- if compared.returncode or 'PASS PostgreSQL compared' not in compared.stdout:
+ if compared.returncode or 'PASS PostgreSQL compared' not in compared.stdout or 'PASS both Manager weeks compared' not in compared.stdout:
   print(next((line[:165] for line in compared.stderr.splitlines() if 'ERROR:' in line),'Pair validation failed'),file=sys.stderr)
   raise SystemExit(1)
  print(next(line for line in compared.stdout.splitlines() if line.startswith('PASS PostgreSQL compared')))
+ print('PASS both Manager weeks compared in PostgreSQL')
 # Feed actual stored rows into the same Manager view without printing
 # synthetic employee records. Only aggregate counters leave the check.
 display=subprocess.run(['unshare','-Urn','--','node','scripts/regular-week-manager-roundtrip.mjs'],

@@ -1,3 +1,7 @@
+import {managerFrame,regularWeekScope} from './regular-week-scope.js';
+import assert from 'node:assert/strict';
+import {postgresJsonbContentDigest} from './static-weekly-schedule-program.js';
+
 const dateAt = (start, index) => new Date(Date.parse(start + 'T12:00Z') + index * 86400000).toISOString().slice(0, 10);
 
 // Compare required source time with bound assigned time. Open windows are
@@ -46,4 +50,32 @@ export function approvedManualUncoveredWindows({version, assignments, frameStart
  }
  return gaps.sort((a,b)=>a.serviceDate.localeCompare(b.serviceDate)||a.start.localeCompare(b.start)
   ||a.area.localeCompare(b.area)||a.end.localeCompare(b.end));
+}
+
+export async function withApprovedManualStaffingCoverage(command, readSource) {
+ const supported = w=>['approved-manual-period-v1','regular-week-v1'].includes(w.compilerVersion);
+ if (command?.state !== 'PREPARED' || !command.preview?.weeks?.some(supported)) return command;
+ const weeks = [];
+ for (const week of command.preview.weeks) {
+  if (!supported(week)) { weeks.push(week);continue; }
+  assert.match(week.sourceDigest,/^[a-f0-9]{64}$/);
+  const registered = await readSource(week.publicationId,week.week_start);
+  const regular = week.compilerVersion==='regular-week-v1';
+  const input = registered?.compiler_input;
+  // An edited publication retains its original source digest across all
+  // issued frames. Keep the actual dates on the rows used for accounting.
+  const source = {...input,serviceDate:regular?input?.version?.effectiveStart:week.week_start,exceptions:[]};
+  if (registered?.publication_id!==week.publicationId || registered?.version_id!==week.versionId
+   || source.version?.publicationId!==week.publicationId || source.version?.id!==week.versionId
+   || Boolean(regularWeekScope(registered))!==regular
+   || (regular && (input.serviceDate!==week.week_start || managerFrame(registered,week.week_start)!==week.week_start
+    || dateAt(week.week_start,6)!==week.week_end))
+   || postgresJsonbContentDigest(source)!==week.sourceDigest)
+   throw Object.assign(new Error('The prepared coverage source changed. Read the original staffing command.'),{code:'staffing_approved_original_source_changed'});
+  // Keep the existing Web field for the uncovered-work table, including
+  // opening, closing and any gap between assigned windows.
+  const prearrivalUnowned = approvedManualUncoveredWindows({version:source.version,assignments:week.assignments,frameStart:week.week_start});
+  weeks.push({...week,prearrivalUnowned});
+ }
+ return {...command,preview:{...command.preview,weeks}};
 }

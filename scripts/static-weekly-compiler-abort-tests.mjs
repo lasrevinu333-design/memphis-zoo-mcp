@@ -8,7 +8,7 @@ const resourceLimits = { maxOldGenerationSizeMb: 32, maxSemiSpaceSizeMb: 8, maxW
 assert.equal(STATIC_WEEKLY_COMPILER_RUNTIME_LIMITS.requestMilliseconds <= 60_000, true); checks++;
 assert.throws(() => createStaticWeeklyCompilerRuntime({ requestMilliseconds: 60_001 }), /one-minute operation cap/); checks++;
 const runtime = createStaticWeeklyCompilerRuntime({ workerUrl: fixture, initializationMilliseconds: 1_000,
-  requestMilliseconds: 1_000, resourceLimits });
+  requestMilliseconds: 1_000, maxOutstandingRequests: 2, resourceLimits });
 function alive(pid) {
   try { process.kill(pid, 0); return readFileSync(`/proc/${pid}/stat`, "utf8").split(" ")[2] !== "Z"; }
   catch { return false; }
@@ -29,10 +29,23 @@ try {
     && error?.cause?.message === "synthetic restore cancellation"); checks++;
   await reaped(pid);
   assert.deepEqual(await runtime.compile({ value: "after-abort" }), { ok: true, value: "after-abort" }); checks++;
-  const first = runtime.compile({ value: "first", delay: 200 });
-  const queued = runtime.compile({ value: "never-queued", delay: 0 }, { deadlineMilliseconds: 30 });
+  const priorDispatch = (await runtime.compile({ behavior: "dispatch-id" })).value;
+  let firstFinished = false;
+  const first = runtime.compile({ behavior: "dispatch-id", delay: 450 }).finally(() => { firstFinished = true; });
+  const started = performance.now();
+  const queued = runtime.compile({ value: "must not reach the worker" }, { deadlineMilliseconds: 45 });
   await assert.rejects(queued, error => error?.code === "static_weekly_compiler_queue_timeout"); checks++;
-  assert.deepEqual(await first, { ok: true, value: "first" }); checks++;
+  assert.equal(firstFinished, false, "queue deadline must release the caller before unrelated work finishes"); checks++;
+  assert.ok(performance.now()-started < 220, "45 ms request must not wait for the 450 ms compile"); checks++;
+  const waiting = new AbortController();
+  const cancelled = runtime.compile({ value: "must not reach the worker either" }, { signal: waiting.signal });
+  waiting.abort(new Error("synthetic queued cancellation"));
+  await assert.rejects(cancelled, error => error?.code === "static_weekly_compiler_request_aborted"
+    && error.cause?.message === "synthetic queued cancellation"); checks++;
+  assert.equal(firstFinished, false, "queued cancellation leaves the unrelated compiler running"); checks++;
+  const successor = runtime.compile({ behavior: "dispatch-id" });
+  assert.equal((await first).value, priorDispatch + 1); checks++;
+  assert.equal((await successor).value, priorDispatch + 2, "expired and aborted requests never consume an IPC sequence"); checks++;
   const already = new AbortController(); already.abort();
   await assert.rejects(runtime.compile({ value: "never-start" }, { signal: already.signal }),
     error => error?.code === "static_weekly_compiler_request_aborted"); checks++;

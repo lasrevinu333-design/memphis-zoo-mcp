@@ -108,3 +108,27 @@ the first placement when the second publication fails, and reopens both
 placements on the effective and last published dates. The replacement must
 reject appointment reads against the superseded publication. Run both
 Python checks with the nine-person inputs to cover failure and continuation.
+
+## Dated changes to an edited week
+
+The absence basis, pair comparison and staging proposals are ordered review
+inputs. The staging proposal requires the exact source of the repaired
+staffing writer and the prepared preview reader. It preserves both function
+identities, metadata, permissions and their existing control checks. It adds
+no public RPC and changes no release selection. A private preview has no
+publication authority.
+
+To exercise the isolated staging test, run the continuation check with the
+three case 8 fixtures followed by the matching Scheduler checkout. The
+fixtures must cover two original weeks and a third issued by continuation.
+The check uses the local PostgreSQL 17.6 test image without network or host
+mounts. It passes the two original records, current recipients and dates to
+the Manager service, compares the staged projection and lunches against the
+independent database inputs and reopens the stored preview. Five attempted
+changes must leave the command in PREPARING with no saved candidates or
+prepared receipt. The normal preview must reach PREPARED and roll back.
+
+The test calls the inner v10 writer in the isolated fixture. The outer
+seasonal check, confirmation, delivery, dated cancellation and actual
+third-absence booking still require integrated evidence. The existing
+writers, recovery inputs and deployment controls remain in force.

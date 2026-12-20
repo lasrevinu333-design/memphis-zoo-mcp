@@ -33,10 +33,19 @@ def suffix():
         if setup.count(needle)!=1: raise ValueError('Unexpected fixture predecessor '+needle)
     return setup
 
-def pair(basis,proposal):
-    parts=[(props/'regular-week-absence-pair.review.sql').read_text()]
+def pair_inputs(basis,proposal,prefix):
+    parts=[]
     for name,content in [('before_image',basis.encode()),('proposed_week',proposal)]:
         if len(content)>16777216:raise ValueError('Unexpected test case size')
-        parts.append(f"CREATE FUNCTION pg_temp.{name}() RETURNS jsonb LANGUAGE sql AS $$ SELECT convert_from(decode('{content.hex()}','hex'),'UTF8')::jsonb $$;")
+        parts.append(f"CREATE FUNCTION pg_temp.{prefix}{name}() RETURNS jsonb LANGUAGE sql AS $$ SELECT convert_from(decode('{content.hex()}','hex'),'UTF8')::jsonb $$;")
+    return parts
+
+def compare_first(basis,proposal):
+    parts=pair_inputs(basis,proposal,'first_')
+    parts.append("SELECT custodial_coverall.assert_regular_week_absence_pair(pg_temp.first_before_image(),pg_temp.first_proposed_week()); SELECT 'PASS both Manager weeks compared';")
+    return '\n'.join(parts)
+
+def pair(basis,proposal):
+    parts=[(props/'regular-week-absence-pair.review.sql').read_text(),*pair_inputs(basis,proposal,'')]
     parts.append((here/'regular-week-absence-pair.sql').read_text())
     return '\n'.join(parts)

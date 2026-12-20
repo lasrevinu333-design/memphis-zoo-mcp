@@ -1,3 +1,4 @@
+import {withApprovedManualStaffingCoverage} from './approved-manual-coverage-display.js';
 import {readRegularFrame,matchesRegularFrame,matchesRegularLunchRows} from './regular-week-projection.js';
 import {continueRegularWeek,continuationOutcome} from './regular-week-continuation.js';
 import {managerFrame,regularWeekScope} from './regular-week-scope.js';
@@ -2377,7 +2378,11 @@ export function createStaticWeeklyControlPlane({
         // a changed caller credential or authentication mode merely because
         // no further preparation is necessary.
         requirePrincipal(command);
-        if (command.state === "PREPARED") return command;
+        if (command.state === "PREPARED") {
+          const display = await withApprovedManualStaffingCoverage(command,(id,date)=>sourceFor(client,id,date));
+          requirePrincipal(command);
+          return display;
+        }
         if (command.state !== "PREPARING") throw fail("staffing_operation_not_preparable");
         if (text(command.prepared_by_manager_id) !== actor.managerId) throw fail("staffing_original_preparer_required");
         const originalCommand=canonicalJson(command),capturedCommand=clone(command);
@@ -2428,7 +2433,7 @@ export function createStaticWeeklyControlPlane({
           if(!priorByDate.has(row.serviceDate))priorByDate.set(row.serviceDate,new Set());
           priorByDate.get(row.serviceDate).add(text(row.employeeId));
         }
-        const {prepareApprovedPendingStaffingWeekIsolated}=await import('./static-weekly-schedule-compiler-runtime.js');
+        const {prepareApprovedPendingStaffingWeekIsolated,prepareRegularStaffingIsolated}=await import('./static-weekly-schedule-compiler-runtime.js');
         requirePrincipal(command);meter.checkpoint();
         const prepared = await prepareInsideTransaction(client, async () => {
           const candidates = []; const weeks = []; const inputDigests = [];
@@ -2443,13 +2448,24 @@ export function createStaticWeeklyControlPlane({
             const publicationId = requirePublicationId(snapshot?.current_publication?.publication_id);
             const source = await sourceFor(client, publicationId, weekStart);
             requirePrincipal(command);meter.checkpoint();
-            const manual=source.compiler_input?.version?.manualGroupRatingAuthority?.manifestSha256===
-              'fe02bbdebc736d95360b55cc7dfe5b73c5a9eaa76f364f1c0f4420a0afb9950f';
-            if(!manual&&(regularWeekScope(source)||source.compiler_input?.version?.manualGroupRatingAuthority
+            const manual=isApprovedManualPublication(source),regular=regularWeekScope(source);
+            if(!manual&&!regular&&(source.compiler_input?.version?.manualGroupRatingAuthority
               ||source.compiler_input?.version?.assignments?.some(row=>row.workId?.startsWith('manual:'))))throw fail('static_manual_period_source_changed');
             let overlay,manualBasis=null,manualWorkerInput=null,retainedCancellationDays=[];
             const originalSource=canonicalJson(source),originalSnapshot=canonicalJson(snapshot),bases=[];
-            if(manual){
+            let regularRequest=null,regularArgs=null;
+            if(regular){
+              const {bindRegularStaffingWeek}=await import('./regular-week-staffing.js');
+              requirePrincipal(command);meter.checkpoint();
+              regularArgs=[actor.managerId,operation,publicationId,weekStart,expectedRevision];
+              const basis=await call(client,'static_weekly_read_regular_week_absence_basis',regularArgs);
+              requirePrincipal(command);meter.checkpoint();
+              const dates=frameVector.frames.filter(f=>f.frameStart===weekStart).map(f=>f.serviceDate);
+              regularRequest=bindRegularStaffingWeek({basis,actor,command:frameVector.originalCommand,
+                source,snapshot,frameStart:weekStart,dates});
+              overlay={dates,input:regularRequest,publication:{weekStart,publicationId,
+                versionId:basis.versionId,authorityRevision:expectedRevision}};
+            }else if(manual){
               const coverallBasis=await call(client,'static_weekly_coverall_preparing_basis',[actor.managerId,operation,publicationId,weekStart,expectedRevision]);
               manualBasis=coverallBasis.periodBasis;
               requirePrincipal(command);meter.checkpoint();
@@ -2505,7 +2521,9 @@ export function createStaticWeeklyControlPlane({
             // absolute deadline includes all earlier basis/Source reads.
             let projection,unresolvedPreparationError=null;
             try{
-              if(manual){
+              if(regular){
+                projection=await prepareRegularStaffingIsolated(regularRequest,{deadlineAtMilliseconds:weekDeadline});
+              }else if(manual){
                 const result=await prepareApprovedManualPeriodIsolated(manualWorkerInput,{deadlineAtMilliseconds:weekDeadline});
                 for(const r of retainedCancellationDays){
                   const kept=result.period?.days?.find(d=>d.serviceDate===r.serviceDate);
@@ -2548,7 +2566,11 @@ export function createStaticWeeklyControlPlane({
             const currentSource=await sourceFor(client,publicationId,weekStart);
             requirePrincipal(command);meter.checkpoint();
             if(canonicalJson(currentSource)!==originalSource)throw fail('staffing_approved_original_source_changed');
-            if(manual){
+            if(regular){
+              const reread=await call(client,'static_weekly_read_regular_week_absence_basis',regularArgs);
+              requirePrincipal(command);meter.checkpoint();
+              if(canonicalJson(reread)!==canonicalJson(regularRequest.basis))throw fail('staffing_approved_pending_basis_changed');
+            }else if(manual){
               const current=await call(client,'static_weekly_manual_period_basis',[actor.managerId,publicationId,weekStart,expectedRevision,operation]);
               requirePrincipal(command);meter.checkpoint();
               if(canonicalJson(current)!==canonicalJson(manualBasis))throw fail('staffing_approved_pending_basis_changed');
@@ -2623,7 +2645,9 @@ export function createStaticWeeklyControlPlane({
         const staged=await call(client, "static_weekly_sch022_stage_staffing_command", [operation, JSON.stringify(databaseCandidates),
           prepared.previewDigest, prepared.inputDigest, prepared.publicationVector, actor.managerId,
           prepared.seasonWitnessDigest]);
-        requirePrincipal(command);meter.checkpoint();return staged;
+        requirePrincipal(command);meter.checkpoint();
+        const display=await withApprovedManualStaffingCoverage(staged,(id,date)=>sourceFor(client,id,date));
+        requirePrincipal(command);meter.checkpoint();return display;
       });
     },
     async stageStaffingCommand({ manager, operationId, window, candidates, previewDigest, inputDigest, publicationVector,
@@ -2666,8 +2690,9 @@ export function createStaticWeeklyControlPlane({
         if (command) {
           requireOriginalStaffingManager(manager, command);
           const coverallChoice=await readApprovedManualCoverAllChoiceSummary({client,call,actor,operationId});
+          const display=await withApprovedManualStaffingCoverage(command,(id,date)=>sourceFor(client,id,date));
           requireOriginalStaffingManager(manager, command);
-          return {...command,coverallChoice};
+          return {...display,coverallChoice};
         }
         return command;
       });

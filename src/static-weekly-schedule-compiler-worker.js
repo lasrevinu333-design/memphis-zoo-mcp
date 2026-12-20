@@ -1,3 +1,4 @@
+import {prepareRegularStaffingData} from './regular-week-staffing.js';
 import {prepareApprovedManualPeriodWorkerData} from './approved-manual-period-worker.js';
 import { createHash } from "node:crypto";
 import { types as nativeTypes } from "node:util";
@@ -109,7 +110,7 @@ try {
 let active = false;
 process.on("disconnect", () => process.exit(0));
 process.on("message", async (message) => {
-  if (!message || !new Set(["compile", "approved-pending-staffing", "approved-manual-period"]).has(message.type)) return;
+  if (!message || !new Set(["compile", "approved-pending-staffing", "approved-manual-period", "regular-week-staffing"]).has(message.type)) return;
   if (active) {
     send({ type: "result", id: message.id, error: { code: "static_weekly_compiler_worker_busy", message: "The isolated compiler accepts one serialized request at a time." } });
     return;
@@ -117,14 +118,15 @@ process.on("message", async (message) => {
   active = true;
   let fixedInput=null;
   try {
-    if(message.type==='approved-manual-period'){
+    if(message.type==='approved-manual-period'||message.type==='regular-week-staffing'){
       if(preparationProfile!=='compiler'||!Number.isSafeInteger(message.id)||message.id<1
         ||Object.keys(message).sort().join(',')!=='id,input,preparation,remainingMilliseconds,type'
-        ||message.preparation?.kind!=='approved-manual-period'||Object.keys(message.preparation).join(',')!=='kind'
+        ||message.preparation?.kind!==message.type||Object.keys(message.preparation).join(',')!=='kind'
         ||!Number.isSafeInteger(message.remainingMilliseconds)||message.remainingMilliseconds<1||message.remainingMilliseconds>60_000)
         throw new Error('Invalid manual period preparation IPC data.');
       const deadline=performance.now()+message.remainingMilliseconds;
-      const result=await prepareApprovedManualPeriodWorkerData(message.input,deadline);
+      const prepare=message.type==='regular-week-staffing'?prepareRegularStaffingData:prepareApprovedManualPeriodWorkerData;
+      const result=await prepare(message.input,deadline);
       if(performance.now()>=deadline)throw new Error('The original manual preparation deadline elapsed.');
       send({type:'result',id:message.id,result});
     } else if(message.type==='approved-pending-staffing'){
@@ -145,7 +147,7 @@ process.on("message", async (message) => {
       send({ type: "result", id: message.id, result: prepareResult(result, message.preparation, message.input) });
     }
   } catch (error) {
-    if(message.type==='approved-manual-period'){
+    if(message.type==='approved-manual-period'||message.type==='regular-week-staffing'){
       const failure=serializedError(error);
       send({type:'result',id:message.id,error:{code:/^[A-Za-z0-9_]{1,100}$/.test(failure.code)?failure.code:'approved_manual_period_preparation_failed',
         message:failure.message.slice(0,512)}});

@@ -124,7 +124,7 @@ function scheduleSource(packet,parent,ids,person){
  return {source:canonicalAuthorityInput(version,catalog,[],parent.proximity,origin),issued};
 }
 
-function projectionRow({row,snapshot},frameStart,person){
+export function projectionRow({row,snapshot},frameStart,person){
  const actual=person(row.owner),base=actual?person(row.forId??row.owner):null;
  const planId=row.weekday+':'+snapshot.workId,serviceDate=dateForWeekday(frameStart,row.weekday);
  const identity={plan_work_id:planId,service_date:serviceDate,optimized_owner_slot_id:actual?.position??null,
@@ -138,21 +138,23 @@ function projectionRow({row,snapshot},frameStart,person){
 
 // Announce only the intervals the helper actually covers, with a start/end
 // pair for each uninterrupted loan. Gaps remain explicit open occurrences.
-function lunchFor(l,frameStart,rows,person){
- const normalOwnerSlotId=person(l.owner).position,serviceDate=dateForWeekday(frameStart,l.weekday);
- const window=windowOf(l),owner={normalOwnerSlotId,normalOwnerPersonId:l.owner};
+export function lunchFor(l,frameStart,rows,person){
+ const normalOwnerSlotId=l.capacityId??person(l.owner).position,serviceDate=dateForWeekday(frameStart,l.weekday);
+ const window=windowOf(l),owner={normalOwnerSlotId,normalOwnerPersonId:l.owner,
+  ...(l.capacityId?{normalOwnerCapacityId:l.capacityId}:{})};
  const loanId=digest({...owner,window,serviceDate});
- const covered=rows.filter(r=>r.service_date===serviceDate&&r.explanation.kind==='relief'&&r.baseline_owner_person_id===l.owner);
+ const covered=rows.filter(r=>r.service_date===serviceDate&&r.explanation.kind==='relief'&&r.baseline_owner_person_id===l.owner&&r.baseline_owner_slot_id===normalOwnerSlotId);
  const segments=covered.map(r=>({planWorkId:r.plan_work_id,workId:r.work_id,serviceMode:r.work_snapshot.serviceMode,
   window:r.work_snapshot.window,includedLocations:r.work_snapshot.includedLocations})).sort((a,b)=>a.window.start.localeCompare(b.window.start));
  const responsibilities=[],notificationIntents=[],helperSlotIds=[];
  if(segments.length){
-  const covererSlotId=person(l.relief).position;
+  const covererSlotId=l.covererCapacityId??person(l.relief).position;
   check(covered.every(r=>r.owner_person_id===l.relief&&r.owner_slot_id===covererSlotId&&
    r.work_snapshot.window.start>=window.start&&r.work_snapshot.window.end<=window.end));
   helperSlotIds.push(covererSlotId);
   const responsibilityId=digest({loanId,covererSlotId,segments});
-  responsibilities.push({...owner,responsibilityId,covererSlotId,covererPersonId:l.relief,coveragePurpose:'lunch_coverage',
+  responsibilities.push({...owner,responsibilityId,covererSlotId,covererPersonId:l.relief,
+   ...(l.covererCapacityId?{covererCapacityId:l.covererCapacityId}:{}),coveragePurpose:'lunch_coverage',
    checkDeadlinePolicy:'inherit_existing_90_minute_deadline',createsDeepClean:false,segments});
   const intervals=[];
   for(const {window:w} of segments){

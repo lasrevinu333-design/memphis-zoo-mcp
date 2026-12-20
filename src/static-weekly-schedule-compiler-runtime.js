@@ -1,3 +1,4 @@
+import {captureRegularStaffingInput,captureRegularStaffingResult} from './regular-week-staffing.js';
 import {captureApprovedManualPeriodWorkerInput,captureApprovedManualPeriodWorkerResult} from './approved-manual-period-worker.js';
 /*
  * The canonical compiler performs substantial deterministic JavaScript work
@@ -211,8 +212,8 @@ export function createStaticWeeklyCompilerRuntime({
   let initialization = null;
   let pending = null;
   let sequence = 0;
-  let tail = Promise.resolve();
-  let outstanding = 0;
+  const waiting = new Set();
+  let running = null;
   let lastError = null;
   let workerEvidence = null;
   let workerProfile = null;
@@ -399,7 +400,7 @@ export function createStaticWeeklyCompilerRuntime({
         }
         return;
       }
-      if(active.requestType==='approved-manual-period'){
+      if(active.requestType==='approved-manual-period'||active.requestType==='regular-week-staffing'){
         if(monotonicNowMilliseconds()>=active.workDeadline){
           failActive(candidate,runtimeError('static_weekly_compiler_worker_timeout','The manual period exceeded its original deadline.'));return;
         }
@@ -410,7 +411,10 @@ export function createStaticWeeklyCompilerRuntime({
               ||!/^[A-Za-z0-9_]{1,100}$/.test(message.error.code)||typeof message.error.message!=='string'||message.error.message.length>512)
               throw Error('manual_error_not_closed');
             clearPending(active,active.reject,workerFailure(message.error));
-          }else clearPending(active,active.resolve,captureApprovedManualPeriodWorkerResult(message.result,active.input));
+          }else{
+            const verify=active.requestType==='regular-week-staffing'?captureRegularStaffingResult:captureApprovedManualPeriodWorkerResult;
+            clearPending(active,active.resolve,verify(message.result,active.input));
+          }
         }catch{failActive(candidate,runtimeError('approved_manual_period_protocol_invalid','The manual response differs from its original request.'));}
         return;
       }
@@ -496,7 +500,7 @@ export function createStaticWeeklyCompilerRuntime({
       record.timer.unref?.();
       try {
         candidate.send({ type: requestType, id, input, preparation,
-          ...(['approved-pending-staffing','approved-manual-period'].includes(requestType) ? {remainingMilliseconds: Math.max(1,Math.floor(workDeadline-monotonicNowMilliseconds()))} : {}) }, (error) => {
+          ...(['approved-pending-staffing','approved-manual-period','regular-week-staffing'].includes(requestType) ? {remainingMilliseconds: Math.max(1,Math.floor(workDeadline-monotonicNowMilliseconds()))} : {}) }, (error) => {
           if (!error || record.settled) return;
           const cause = runtimeError("static_weekly_compiler_worker_unavailable", error.message || "The compiler request could not be sent to its process.");
           clearPending(record, () => {}, cause);
@@ -510,10 +514,24 @@ export function createStaticWeeklyCompilerRuntime({
     });
   }
 
+  function startNextRequest() {
+    if (running || closed || !waiting.size) return;
+    const request = waiting.values().next().value;
+    waiting.delete(request);
+    running = request;
+    request.stopWaiting();
+    function finish(settle, result) {
+      running = null;
+      settle(result);
+      startNextRequest();
+    }
+    request.run().then(value => finish(request.resolve, value), error => finish(request.reject, error));
+  }
+
   function enqueue(input = {}, preparation = null, options = {}, requestType = "compile") {
     if (closed) return Promise.reject(runtimeError("static_weekly_compiler_closed", "The isolated compiler is closed."));
-    if (outstanding >= maxOutstandingRequests) return Promise.reject(runtimeError("static_weekly_compiler_busy", "The isolated compiler already has its maximum bounded request queue."));
-    const fixed = ['approved-pending-staffing','approved-manual-period'].includes(requestType);
+    if (waiting.size + Number(running !== null) >= maxOutstandingRequests) return Promise.reject(runtimeError("static_weekly_compiler_busy", "The isolated compiler already has its maximum bounded request queue."));
+    const fixed = ['approved-pending-staffing','approved-manual-period','regular-week-staffing'].includes(requestType);
     const absoluteDeadline = fixed ? options?.deadlineAtMilliseconds : null;
     const requestedDeadline = fixed ? Math.floor(absoluteDeadline-monotonicNowMilliseconds()) : options?.deadlineMilliseconds == null ? requestMilliseconds : Number(options.deadlineMilliseconds);
     if (!Number.isSafeInteger(requestedDeadline) || requestedDeadline < 1 || requestedDeadline > requestMilliseconds) {
@@ -524,14 +542,35 @@ export function createStaticWeeklyCompilerRuntime({
       return Promise.reject(runtimeError("static_weekly_compiler_abort_signal_invalid", "The isolated compiler abort signal is invalid."));
     }
     if (signal?.aborted) return Promise.reject(abortError(signal));
-    outstanding += 1;
     const deadline = fixed ? absoluteDeadline : monotonicNowMilliseconds() + requestedDeadline;
     const cleanupReserve = Math.min(COMPILER_CLEANUP_RESERVE_MS, Math.max(1, Math.floor(requestedDeadline / 10)));
     const workDeadline = deadline - cleanupReserve;
-    const run = () => send(input, preparation, deadline, workDeadline, requestType, signal);
-    const queued = tail.then(run, run);
-    tail = queued.then(() => undefined, () => undefined);
-    return queued.finally(() => { outstanding -= 1; });
+    const { promise, resolve, reject } = Promise.withResolvers();
+    let timer;
+    const onAbort = () => request.cancel(abortError(signal));
+    const request = {
+      promise, resolve, reject,
+      run: () => send(input, preparation, deadline, workDeadline, requestType, signal),
+      stopWaiting() {
+        clearTimeout(timer);
+        signal?.removeEventListener("abort", onAbort);
+      },
+      cancel(cause) {
+        if (!waiting.delete(request)) return;
+        request.stopWaiting();
+        reject(cause);
+      },
+    };
+    waiting.add(request);
+    if (running) {
+      signal?.addEventListener("abort", onAbort, { once: true });
+      timer = setTimeout(() => request.cancel(runtimeError("static_weekly_compiler_queue_timeout",
+        "The isolated compiler request expired while waiting for its serialized execution slot.")),
+        Math.max(0, Math.ceil(workDeadline - monotonicNowMilliseconds())));
+      timer.unref?.();
+    }
+    startNextRequest();
+    return promise;
   }
 
   function compile(input = {}, options = {}) {
@@ -539,6 +578,13 @@ export function createStaticWeeklyCompilerRuntime({
   }
 
   function compileAndPrepare(input = {}, preparation = {}, options = {}) {
+    if(preparation?.kind==='regular-week-staffing'){
+      try{
+        if(Object.keys(preparation).join(',')!=='kind'||!Number.isFinite(options?.deadlineAtMilliseconds))
+          throw runtimeError('static_weekly_compiler_request_deadline_invalid','The original staffing deadline is required.');
+        return enqueue(captureRegularStaffingInput(input),Object.freeze({kind:'regular-week-staffing'}),options,'regular-week-staffing');
+      }catch(error){return Promise.reject(error);}
+    }
     if(preparation?.kind==='approved-manual-period'){
       try{
         if(Object.keys(preparation).join(',')!=='kind'||typeof options?.deadlineAtMilliseconds!=='number'||!Number.isFinite(options.deadlineAtMilliseconds))
@@ -566,7 +612,9 @@ export function createStaticWeeklyCompilerRuntime({
   function initialize(signal = null, deadline = null) {
     // Readiness initialization is not an out-of-band profile switch while a
     // fixed request owns the child. Preserve the existing serialized custody.
-    return outstanding ? tail.then(() => {
+    const admitted = [...waiting];
+    if (running) admitted.push(running);
+    return admitted.length ? Promise.allSettled(admitted.map(request => request.promise)).then(() => {
       if (signal?.aborted) throw abortError(signal);
       if (closed) throw runtimeError('static_weekly_compiler_closed', 'The isolated compiler is closed.');
       return readiness();
@@ -579,6 +627,8 @@ export function createStaticWeeklyCompilerRuntime({
       closed = true;
       state = "closed";
       const cause = runtimeError("static_weekly_compiler_closed", "The isolated compiler was closed by the production runtime.");
+      for (const request of waiting) request.cancel(cause);
+      const activeRequest = running?.promise;
       const candidate = worker;
       let activeInitialization = null;
       if (initialization?.candidate === candidate && !initialization.settled) {
@@ -594,7 +644,7 @@ export function createStaticWeeklyCompilerRuntime({
       catch (error) { cleanupError = error; }
       activeInitialization?.reject(cleanupError || cause);
       activePending?.reject(cleanupError || cause);
-      await tail;
+      if (activeRequest) await activeRequest.catch(() => {});
       if (cleanupError) throw cleanupError;
       state = "closed";
     })();
@@ -615,4 +665,5 @@ export const getStaticWeeklyCompilerReadiness = productionRuntime.getReadiness;
 export const shutdownStaticWeeklyCompiler = productionRuntime.shutdown;
 export const terminateStaticWeeklyCompilerForTest = productionRuntime.terminateForTest;
 
+export const prepareRegularStaffingIsolated=(input,options)=>productionRuntime.compileAndPrepare(input,{kind:'regular-week-staffing'},options);
 export const prepareApprovedManualPeriodIsolated=(input,options)=>productionRuntime.compileAndPrepare(input,{kind:'approved-manual-period'},options);

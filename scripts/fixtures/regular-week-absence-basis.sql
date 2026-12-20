@@ -87,6 +87,10 @@ SELECT 'BASIS:'||public.static_weekly_read_regular_week_absence_basis(fixture_id
  (fixture_continuation()#>>'{envelope,authority,compilerInput,version,publicationId}')::uuid,
  (fixture_continuation()->>'frameStart')::date,
  :fixture_revision)::text;
+SELECT 'FIRST:'||public.static_weekly_read_regular_week_absence_basis(fixture_id(1),fixture_id(930),
+ (fixture_continuation()#>>'{envelope,authority,compilerInput,version,publicationId}')::uuid,
+ (fixture_continuation()->>'frameStart')::date-7,
+ :fixture_revision)::text;
 RESET ROLE;
 SELECT 'PASS regular-week absence basis original and continued weeks, stale identity, dated shifts, active hire and off days';
 
