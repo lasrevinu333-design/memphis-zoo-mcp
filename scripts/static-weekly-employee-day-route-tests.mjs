@@ -367,3 +367,93 @@ await withServer(buildApp(async (sql) => {
 console.log('LUNCH_DISPLAY_HTTP_BOUNDARY_PASS');
 
 console.log("STATIC_WEEKLY_EMPLOYEE_DAY_ROUTE_PASS");
+
+// The employee groups view must never report a day off just because a
+// publication became stale between checking its state and reading the rows.
+{
+  const weekly = { service_date: serviceDate, governed: true, authority_source: 'static_weekly_projection',
+    projection_status: 'current', version_id: homeTimes().roster.version_id,
+    publication_id: employeeDay().publication_id, projection_id: employeeDay().projection_id };
+  const daily = { ...weekly, governed: false, authority_source: 'legacy_daily_schedule',
+    projection_status: 'legacy_ungoverned', version_id: null, publication_id: null, projection_id: null };
+  const segment = { ...employeeDay().all_items[0], ...weekly, assigned_employee_id: employeeId, segment_number: 1 };
+  const device = { canonical_device_id: 'TEST_DEVICE', device_active: true,
+    assigned_employee_id: employeeId, employee_active: true };
+  const testDevice = (req, _res, next) => { req.memphisDevice = device; next(); };
+  const stale = { ...weekly, projection_status: 'stale_staffing_change' };
+  for (const [scenario, state, rows, status] of [
+    ['publication changed', stale, null, 503],
+    ['ordinary', weekly, [segment], 200],
+    ['off', weekly, [], 200],
+    ['historic', daily, [{ ...segment, ...daily }], 200],
+    ['history crossed', daily, [segment], 503],
+    ['missing rows', weekly, null, 503],
+    ['wrong day', weekly, [{ ...segment, service_date: '2027-02-16' }], 503],
+    ['other employee', weekly, [{ ...segment, assigned_employee_id: 'other' }], 503],
+    ['old publication', weekly, [{ ...segment, publication_id: 'other' }], 503],
+    ['old version', weekly, [{ ...segment, version_id: 'other' }], 503],
+    ['old projection', weekly, [{ ...segment, projection_id: 'other' }], 503],
+    ['stale row', weekly, [{ ...segment, projection_status: 'stale_staffing_change' }], 503],
+    ['wrong origin', weekly, [{ ...segment, governed: false }], 503],
+  ]) {
+    const reads = [];
+    await withServer(buildApp(async sql => {
+      if (sql.includes('public.device_aliases')) return [device];
+      if (sql.includes('as roster_count')) return [{current_service_date:'2027-02-17', roster_count:1, assignment_count:1}];
+      reads.push(sql);
+      if (sql.includes('static_weekly_v6_schedule_authority_state')) {
+        // Separate state would still be current here. The later query
+        // observes the new status and the segment reader returns no rows.
+        if (!sql.includes('static_weekly_v6_read_schedule_segments')) return [weekly];
+        return [{ ...state, day_segments: rows }];
+      }
+      if (sql.includes('static_weekly_v6_read_schedule_segments')) return rows ?? [];
+      throw Error('Unexpected employee schedule read');
+    }, testDevice), async origin => {
+      const response = await fetch(origin + '/schedule-api/my-day?service_date=' + serviceDate);
+      const payload = await response.json();
+      assert.equal(response.status, status, scenario);
+      assert.equal(reads.length, 1, scenario);
+      assert.match(reads[0], /static_weekly_v6_schedule_authority_state/);
+      assert.match(reads[0], /static_weekly_v6_read_schedule_segments/);
+      assert.ok(reads[0].includes("assigned_employee_id = '" + employeeId + "'::uuid"));
+      if (status === 200) {
+        assert.equal(payload.data.employee_id, employeeId);
+        assert.equal(payload.data.groups.length, rows.length);
+        if (rows.length) assert.equal(payload.data.groups[0].segments[0].assigned_employee_id, employeeId);
+      } else {
+        assert.equal(payload.code, state === stale ? 'weekly_schedule_rebuild_required' : 'schedule_authority_invalid');
+        assert.ok(!payload.data);
+      }
+    });
+  }
+  console.log('PASS personal schedule in one published snapshot, stale transition and mismatched groups');
+
+  const owner = {service_date:serviceDate, location_code:'CATX', assigned_employee_id:employeeId, owner_type:'EMPLOYEE'};
+  for (const [scenario, state, value, status] of [
+    ['mixed history', {...daily, version_id:weekly.version_id}, owner, 503],
+    ['wrong weekly source', {...weekly, authority_source:daily.authority_source}, owner, 503],
+    ['wrong date', weekly, {...owner, service_date:'2027-02-16'}, 503],
+    ['wrong location', weekly, {...owner, location_code:'ELSEWHERE'}, 503],
+    ['missing service date', {...weekly, service_date:null}, null, 503],
+    ['unavailable', stale, null, 503],
+    ['current', weekly, owner, 200],
+    ['no scheduled owner', weekly, null, 200],
+    ['history', daily, owner, 200],
+  ]) {
+    await withServer(buildApp(async sql => {
+      assert.match(sql, /custodial_operational_location_assignments/);
+      return [{...state, owner:value}];
+    }), async origin => {
+      const response = await fetch(origin + '/schedule-api/current-owner?location_code=catx');
+      const payload = await response.json();
+      assert.equal(response.status, status, scenario);
+      if (status === 200) assert.deepEqual(payload.data, value);
+      else {
+        assert.ok(!payload.data);
+        assert.equal(payload.code, state === stale ? 'weekly_schedule_rebuild_required' : 'schedule_authority_invalid');
+      }
+    });
+  }
+  console.log('PASS owner bound to the same service date, schedule and requested location');
+}

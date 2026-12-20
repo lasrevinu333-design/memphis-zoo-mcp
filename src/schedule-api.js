@@ -161,7 +161,7 @@ export function createScheduleRouter({
     return isDailyRecord(row, source) && row.projection_status === "legacy_ungoverned";
   }
 
-  async function loadScheduleAuthorityState(serviceDate, { includeDay = false } = {}) {
+  async function loadScheduleAuthorityState(serviceDate, { includeDay = false, employeeId = null } = {}) {
     const requested = String(serviceDate || "").trim();
     if (!requested) throw new Error("service_date is required.");
     const day = `'${esc(requested)}'::date`;
@@ -178,6 +178,19 @@ export function createScheduleRouter({
             case when not a.governed or a.projection_status = 'current' then
               (select coalesce(jsonb_agg(to_jsonb(s) order by s.group_name, s.coverage_start::time, s.coverage_end::time, s.segment_number), '[]'::jsonb)
                from public.static_weekly_v6_read_schedule_segments(${day}) s)
+            end as day_segments
+          from public.static_weekly_v6_schedule_authority_state(${day}) a
+        `);
+      } else if (employeeId !== null) {
+        // The segment reader returns no rows when a publication goes stale.
+        // Read its status in the same snapshot so that does not look like a day off.
+        rows = await runReadOnlySql(`
+          select a.*,
+            case when (a.governed and a.projection_status = 'current')
+                   or (not a.governed and a.projection_status = 'legacy_ungoverned') then
+              (select coalesce(jsonb_agg(to_jsonb(s) order by s.group_name, s.coverage_start::time, s.coverage_end::time, s.segment_number), '[]'::jsonb)
+               from public.static_weekly_v6_read_schedule_segments(${day}) s
+               where s.assigned_employee_id = '${esc(employeeId)}'::uuid)
             end as day_segments
           from public.static_weekly_v6_schedule_authority_state(${day}) a
         `);
@@ -265,16 +278,19 @@ export function createScheduleRouter({
     throw error;
   }
 
-  async function loadCanonicalScheduleSegments(serviceDate, employeeId = "") {
-    const employeeClause = employeeId
-      ? `where assigned_employee_id = '${esc(employeeId)}'::uuid`
-      : "";
-    return runReadOnlySql(`
-      select *
-      from public.static_weekly_v6_read_schedule_segments('${esc(serviceDate)}'::date)
-      ${employeeClause}
-      order by group_name, coverage_start::time, coverage_end::time, segment_number
-    `);
+  async function loadCanonicalScheduleSegments(serviceDate, employeeId) {
+    if (!employeeId) throw invalidScheduleAuthority(serviceDate);
+    const state = await loadScheduleAuthorityState(serviceDate, { employeeId });
+    await assertScheduleReadyForRead(serviceDate, state);
+    const rows = state.day_segments;
+    if (!Array.isArray(rows) || rows.some(row =>
+      row?.service_date !== serviceDate || row.assigned_employee_id !== employeeId
+      || row.governed !== state.governed || row.projection_status !== state.projection_status
+      || row.version_id !== state.version_id || row.publication_id !== state.publication_id
+      || row.projection_id !== state.projection_id)) {
+      throw invalidScheduleAuthority(serviceDate);
+    }
+    return rows;
   }
 
   async function loadCanonicalScheduleDay(serviceDate) {
@@ -2020,7 +2036,6 @@ export function createScheduleRouter({
       const deviceId = String(req.memphisDevice?.canonical_device_id || req.memphisDevice?.device_id || req.query.device_id || req.query.device || "").trim();
       if (!deviceId) throw new Error("device_id is required.");
       const serviceDate = requireDate(req.query.service_date || req.query.date || (await getServiceDate()));
-      await assertScheduleReadyForRead(serviceDate);
       const assignment = await getAssignedEmployeeForDevice(deviceId);
       if (!assignment || !assignment.device_active) {
         res.status(404).json({ ok: false, error: "Active device assignment not found." });
@@ -2888,10 +2903,12 @@ export function createScheduleRouter({
           select a.*, requested.at
           from requested cross join lateral public.static_weekly_v6_schedule_authority_state(public.sch_service_date(requested.at)) a
         )
-        select a.governed, a.authority_source, a.projection_status, a.service_date, a.publication_id, a.projection_id,
+        select a.governed, a.authority_source, a.projection_status, a.service_date::text, a.version_id, a.publication_id, a.projection_id,
           case
-            when not a.governed then (select to_jsonb(legacy) from public.sch_get_current_owner(${code}, a.at) legacy limit 1)
-            when a.projection_status = 'current' then (
+            when not a.governed and a.authority_source = 'legacy_daily_schedule'
+              and a.projection_status = 'legacy_ungoverned' and a.version_id is null
+              and a.publication_id is null and a.projection_id is null then (select to_jsonb(legacy) from public.sch_get_current_owner(${code}, a.at) legacy limit 1)
+            when a.governed and a.authority_source = 'static_weekly_projection' and a.projection_status = 'current' then (
               select jsonb_build_object(
                 'location_code', p.location_code, 'location_name', p.location_name, 'service_date', p.service_date,
                 'group_code', p.group_code, 'group_name', p.group_name,
@@ -2913,16 +2930,19 @@ export function createScheduleRouter({
             )
           end as owner
         from authority a
+        where a.service_date = public.sch_service_date(a.at)
       `);
       const authority = Array.isArray(rows) && rows.length === 1 ? rows[0] : null;
-      if (typeof authority?.governed !== 'boolean' || !Object.hasOwn(authority, 'owner')) {
-        const error = new Error("The current owner authority returned an invalid result.");
-        error.status = 503;
-        error.code = "schedule_authority_invalid";
-        throw error;
+      if (!validScheduleAuthority(authority, authority?.authority_source)
+          || !/^\d{4}-\d{2}-\d{2}$/.test(authority.service_date)) {
+        throw invalidScheduleAuthority(authority?.service_date);
       }
       if (authority.governed) await assertScheduleReadyForRead(authority.service_date, authority);
       const data = authority.owner;
+      if (data !== null && (data?.service_date !== authority.service_date
+          || typeof data.location_code !== 'string' || data.location_code.toUpperCase() !== locationCode.toUpperCase())) {
+        throw invalidScheduleAuthority(authority.service_date);
+      }
       res.status(200).json({ ok: true, data, meta: { version: appVersion, release_id: releaseId, contract_version: contractVersion } });
     } catch (error) {
       fail(res, error, "Current owner lookup failed");
