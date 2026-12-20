@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
+import { concreteGpsCaptureTime } from "../src/gps-time.js";
 
 const source = readFileSync(new URL("../src/index.js", import.meta.url), "utf8");
 const start = source.indexOf("function canonicalizeScanArguments(fn, args, device) {");
@@ -11,7 +12,9 @@ const transportStart = source.indexOf("async function executeScanRpcTransport(fn
 const transportEnd = source.indexOf("\nasync function collectBackendAuthorityHealth() {", transportStart);
 assert.ok(transportStart >= 0 && transportEnd > transportStart, "the authenticated transport must remain testable");
 const forwarded = [];
+assert.match(source, /import \{ concreteGpsCaptureTime, validVisitCapture \} from "\.\/gps-time\.js";/);
 const scope = vm.createContext({
+  concreteGpsCaptureTime,
   Date,
   SCAN_RPC_ALLOWLIST: new Set(["tool_evaluate_location_proximity_v2"]),
   isNativeCustodialScanRequest: () => false,

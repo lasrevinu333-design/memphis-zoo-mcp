@@ -38,7 +38,9 @@ import { makeFeedbackPrivateReader, feedbackManagerPageRedirect } from "./feedba
 import { makeCompletionEvidenceReader } from "./completion-taxonomy-manager.js";
 import { hasCanonicalCompletionSelection } from "./completion-selection-read-boundary.js";
 import { makeManagerNotificationHistoryHandler } from "./manager-notification-history.js";
+import { concreteGpsCaptureTime, validVisitCapture } from "./gps-time.js";
 import { installGpsMapContextRoute } from "./gps-map-context-route.js";
+import { offsiteDuringCleaning, surveyedDuringCleaning } from "./work-session-offsite.js";
 import { installAssignedPhoneLocationRoutes } from "./assigned-phone-location.js";
 import { createPlacesAdminRouter } from "./places-api.js";
 import { isMcpReadOnlyNoAuthEnabled, makeMcpConnectorMiddleware } from "./auth/mcp-connector-auth.js";
@@ -403,29 +405,6 @@ function canonicalizeScanArguments(fn, args, device) {
   const assignedEmployeeName = String(device?.assigned_employee_name || "").trim();
   if (assignedEmployeeName && fn === "tool_complete_session") canonicalArgs.p_submitted_by_employee_name = assignedEmployeeName;
   return canonicalArgs;
-}
-
-function concreteGpsCaptureTime(value) {
-  if (typeof value !== "string") return null;
-  const text = value.trim();
-  const parts = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,6}))?(Z|[+-]\d{2}:\d{2})$/.exec(text);
-  if (!parts) return null;
-  const year = Number(parts[1]);
-  const month = Number(parts[2]);
-  const day = Number(parts[3]);
-  const hour = Number(parts[4]);
-  const minute = Number(parts[5]);
-  const second = Number(parts[6]);
-  const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
-  const monthDays = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
-  if (year < 1 || month < 1 || month > 12 || day < 1 || day > monthDays[month - 1]
-      || hour > 23 || minute > 59 || second > 59) return null;
-  if (parts[8] !== "Z") {
-    const zoneHour = Number(parts[8].slice(1, 3));
-    const zoneMinute = Number(parts[8].slice(4, 6));
-    if (zoneHour > 14 || zoneMinute > 59 || (zoneHour === 14 && zoneMinute !== 0)) return null;
-  }
-  return Number.isFinite(Date.parse(text)) ? text : null;
 }
 
 function prepareScanRpcCall(fn, args) {
@@ -1236,8 +1215,14 @@ async function fetchCurrentAttendance(options = {}) {
   }
 }
 
-async function runReadOnlySql(sql) {
-  const result = await runSupabaseReadOnlySql({ sql });
+async function runReadOnlySql(sql, { requireComplete = false, signal } = {}) {
+  const result = await runSupabaseReadOnlySql({ sql, signal });
+  if (requireComplete && (result?.ok !== true || result.response_truncated !== false ||
+      result.row_limit_truncated !== false || result.omitted_oversized_rows !== 0 ||
+      !Array.isArray(result.rows) || result.rowCount !== result.rows.length ||
+      result.originalRowCount !== result.rows.length)) {
+    throw new Error("Complete bounded event source unavailable.");
+  }
   return result.rows;
 }
 
@@ -2992,7 +2977,7 @@ installPublicDashboardDetails(app, {readSummary:runPublicDashboardSummary,
   readEvents:()=>listSharedEvents(runReadOnlySql),readMail:()=>readOperationsMailLedger({client:supabaseAdmin}),readCity:readCityWorkOrders,runReadOnlySql});
 installGpsMapContextRoute(app, {
   requireOpsManagerAuth,
-  runReadOnlyQuery: async sql => runSupabaseReadOnlySql({ sql }),
+  runReadOnlyQuery: (sql, { signal } = {}) => runSupabaseReadOnlySql({ sql, signal }),
 });
 installAssignedPhoneLocationRoutes(app, {
   parseJson: parseScanAuthorityJsonBeforeAuthentication, requireDevice: requireEmployeeDeviceCredential,
@@ -3004,8 +2989,9 @@ app.get("/dashboard-api/summary", requireOpsManagerAuth, async (_req, res) => {
   catch (error) { console.error("dashboard summary failed:", error); res.status(500).json({ ok: false, error: error.message || "Dashboard summary failed" }); }
 });
 app.get("/dashboard-api/work-session-alerts", requireOpsManagerAuth, async (_req, res) => {
+  res.set("Cache-Control", "private, no-store");
   try {
-    const rows = await runReadOnlySql(`
+    const readings = await runReadOnlySql(`
       select
         work.session_id,
         work.session_uuid,
@@ -3016,32 +3002,90 @@ app.get("/dashboard-api/work-session-alerts", requireOpsManagerAuth, async (_req
         work.location_name,
         work.device_identifier,
         work.employee_name,
+        work.ended_at, work.employee_id, latest.ambiguous_capture,
+        greatest(25, public.get_setting_int('gps_max_accuracy_m', 100)) as max_accuracy,
+        greatest(2, public.get_setting_int('gps_max_human_speed_mps', 12)) as max_speed,
+        greatest(5, public.get_setting_int('gps_boundary_hysteresis_m', 15)) as boundary_m,
+        greatest(30, public.get_setting_int('gps_max_observation_age_seconds', 120)) as max_age_s,
         coalesce(latest.result, 'gps_unverified') as result,
-        latest.notes,
         coalesce(latest.payload_json, '{}'::jsonb) as payload_json,
         latest.scanned_at
       from public.custodial_open_work() work
       left join lateral (
-        select se.result, se.notes, se.payload_json, se.scanned_at
-        from public.scan_events se
-        where se.event_type = 'work_position_check'
-          and (
-            se.session_id = work.session_id
-            or se.payload_json->>'session_uuid' = work.session_uuid
-            or (work.client_session_id is not null and se.payload_json->>'client_session_id' = work.client_session_id)
-          )
-        -- Offline replay can arrive after a newer capture. Compare the stored
-        -- phone capture instant first. Missing capture time stays unknown.
-        order by (se.payload_json->>'observed_at')::timestamptz desc nulls last,
-                 se.scanned_at desc, se.id desc
+        -- Parse each capture once. Limit Unix milliseconds before conversion.
+        -- A later unreadable sample leaves proximity uncertain until a fresh fix.
+        with samples as materialized (
+          select se.id, se.result, se.payload_json, se.scanned_at, case
+            when c.stamp ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]([.][0-9]{1,6})?(Z|[+-]((0[0-9]|1[0-3]):[0-5][0-9]|14:00))$'
+              and pg_input_is_valid(c.stamp,'timestamptz') then c.stamp::timestamptz
+            when c.stamp ~ '^[1-9][0-9]{0,14}$' and jsonb_typeof(coalesce(
+              nullif(se.payload_json->'observed_at','null'::jsonb), se.payload_json#>'{position,timestamp}'))='number'
+              then to_timestamp(c.stamp::float8/1000)
+          end as captured
+          from public.scan_events se
+          cross join lateral (select coalesce(se.payload_json->>'observed_at',
+            se.payload_json#>>'{position,timestamp}') as stamp) c
+          where se.event_type = 'work_position_check'
+            and se.device_id = work.device_id and se.location_id = work.location_id
+            and se.device_identifier = work.device_identifier and se.location_code = work.location_code
+            and (
+              (work.source_kind = 'session' and se.session_id = work.session_id)
+              or (work.source_kind = 'native_offline_context' and se.session_id is null
+                and work.client_session_id is not null and se.payload_json->>'client_session_id' = work.client_session_id
+                and se.payload_json->>'session_uuid' = work.session_uuid)
+            )
+        )
+        select t.result, t.payload_json, t.scanned_at,
+          t.captured is null or count(*) over (partition by t.captured) > 1 or coalesce(
+            max(t.scanned_at) filter (where t.captured is null) over () >= t.captured, false
+          ) as ambiguous_capture
+        from samples t
+        order by t.captured desc nulls last, t.scanned_at desc, t.id desc
         limit 1
       ) latest on true
       order by work.started_at
-    `);
-    res.status(200).json({ ok: true, data: rows || [], meta: { version: APP_VERSION, release_id: RELEASE_ID } });
-  } catch (error) {
-    console.error("work session alert lookup failed:", error);
-    res.status(500).json({ ok: false, error: error.message || "Work session alert lookup failed" });
+    `, { requireComplete: true });
+    // Only a complete read can establish that there are no active visits.
+    if (!Array.isArray(readings) || readings.some(row => !row || typeof row !== 'object' ||
+        Array.isArray(row) || typeof row.result !== 'string' || !row.result.trim())) {
+      throw new Error('Active cleaning advisory data unavailable.');
+    }
+    const snapshotTime = Date.now();
+    const rows = readings.map(workAlert);
+    res.status(200).json({ ok: true, data: rows, meta: { version: APP_VERSION, release_id: RELEASE_ID, generated_at: new Date(snapshotTime).toISOString() } });
+
+    // This advisory uses capture time and identity, never a position, distance or free text.
+    function workAlert(row) {
+      const raw = row.payload_json || {};
+      const payload_json = {};
+      for (const key of ['session_uuid', 'client_session_id', 'location_code', 'device_identifier']) {
+        if (typeof raw[key] === 'string' && raw[key] === row[key]) payload_json[key] = raw[key];
+      }
+      const captured = raw.observed_at ?? raw.position?.timestamp ?? row.observed_at;
+      const validTime = validVisitCapture(captured, row, snapshotTime);
+      if (validTime) payload_json.observed_at = captured;
+      const alert = {};
+      for (const key of ['session_id', 'session_uuid', 'client_session_id', 'session_status', 'started_at',
+        'location_code', 'location_name', 'device_identifier', 'employee_name', 'result', 'scanned_at']) {
+        if (Object.hasOwn(row, key)) alert[key] = row[key];
+      }
+      // Re-read the actual evidence at response time. Never relay free text or
+      // trust a cached offsite flag. This advisory does not affect NFC admission.
+      if (['near', 'away', 'inside_scanned_location', 'outside_scanned_location'].includes(alert.result)) {
+        if (!surveyedDuringCleaning(row, snapshotTime)) alert.result = 'gps_unverified';
+      } else if (['not_configured', 'location_uncalibrated'].includes(alert.result)) {
+        if (offsiteDuringCleaning(row, snapshotTime)) alert.result = 'offsite_outside_zoo_campus';
+      } else if (!['boundary_uncertain', 'low_accuracy', 'stale', 'future_clock', 'implausible_jump',
+        'gps_unverified', 'gps_unavailable', 'gps_timestamp_unavailable', 'gps_duplicate_event', 'post_session'].includes(alert.result)) {
+        alert.result = 'gps_unverified';
+      }
+      if (['near', 'away', 'inside_scanned_location', 'outside_scanned_location',
+        'offsite_outside_zoo_campus'].includes(alert.result)) alert.max_age_s = Math.min(120, row.max_age_s);
+      return {...alert, payload_json};
+    }
+  } catch {
+    console.error("Work session alert lookup failed");
+    res.status(500).json({ ok: false, error: "Work session alert lookup failed" });
   }
 });
 function offlineAuthorityManagerId(req) {

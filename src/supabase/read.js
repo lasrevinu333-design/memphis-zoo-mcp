@@ -138,7 +138,7 @@ export function createReadOnlyPool({ connectionString = readOnlyDatabaseUrl(), P
   if (!connectionString) {
     throw new Error("CUSTODIAL_READONLY_DATABASE_URL is required for database reads.");
   }
-  return new PoolClass({
+  const pool = new PoolClass({
     connectionString,
     max: 6,
     idleTimeoutMillis: 10_000,
@@ -146,6 +146,12 @@ export function createReadOnlyPool({ connectionString = readOnlyDatabaseUrl(), P
     application_name: "memphis-custodial-readonly",
     types: readOnlyPgTypes,
   });
+  pool.on?.("error", () => {
+    // pg-pool has already removed the failed idle connection. Avoid logging
+    // connection details, which can contain private database configuration.
+    console.warn("Dedicated database reader lost an idle connection.");
+  });
+  return pool;
 }
 
 function resolveReadOnlyPool(pool) {
@@ -253,24 +259,44 @@ async function rollbackQuietly(client) {
   }
 }
 
-async function executeInReadOnlyTransaction(pool, sql) {
+async function executeInReadOnlyTransaction(pool, read, signal) {
+  signal?.throwIfAborted();
   const client = await resolveReadOnlyPool(pool).connect();
   let reusable = true;
+  let connectionError = null;
+  const onConnectionError = error => { connectionError ??= error; };
+  client.on?.("error", onConnectionError);
+  let discarded = false;
+  const discard = () => {
+    if (discarded) return;
+    discarded = true;
+    client.release(signal.reason || new Error("Dashboard read cancelled"));
+    // Also close an idle socket whose peer never acknowledges termination.
+    client.connection?.stream?.destroy();
+  };
+  signal?.addEventListener("abort", discard, {once:true});
   try {
+    if (signal?.aborted) { discard(); signal.throwIfAborted(); }
     await client.query("begin isolation level repeatable read read only");
     await client.query(`set local statement_timeout = '${DEFAULT_SQL_READ_STATEMENT_TIMEOUT_MS}ms'`);
     await client.query(`set local lock_timeout = '${DEFAULT_SQL_READ_LOCK_TIMEOUT_MS}ms'`);
     await client.query("set local row_security = on");
     await assertDedicatedReadAuthority(client);
-    const result = await client.query(sql);
+    const result = await read(client);
     await client.query("commit");
-    return result.rows;
+    if (connectionError) throw connectionError;
+    return result;
   } catch (error) {
     reusable = false;
-    await rollbackQuietly(client);
+    if (!discarded) await rollbackQuietly(client);
     throw error;
   } finally {
-    client.release(reusable ? undefined : new Error("read-only database transaction failed"));
+    try {
+      signal?.removeEventListener("abort", discard);
+      if (!discarded) client.release(connectionError || (reusable ? undefined : new Error("read-only database transaction failed")));
+    } finally {
+      client.removeListener?.("error", onConnectionError);
+    }
   }
 }
 
@@ -305,7 +331,7 @@ export function sanitizeReadOnlySql(sql) {
   };
 }
 
-export async function runReadOnlySql({ pool, sql, maxRows, max_rows, maxResponseBytes, max_response_bytes } = {}) {
+export async function runReadOnlySql({ pool, sql, maxRows, max_rows, maxResponseBytes, max_response_bytes, signal } = {}) {
   const sanitized = sanitizeReadOnlySql(sql);
   const limits = getReadLimits({
     maxRows: maxRows ?? max_rows,
@@ -313,7 +339,7 @@ export async function runReadOnlySql({ pool, sql, maxRows, max_rows, maxResponse
   });
   const wrappedSql = canWrapReadQuery(sanitized.normalized) ? wrapReadQuery(sanitized.sql, limits) : sanitized.sql;
 
-  const data = await executeInReadOnlyTransaction(pool, wrappedSql);
+  const data = await executeInReadOnlyTransaction(pool, async client => (await client.query(wrappedSql)).rows, signal);
 
   const originalRowCount = Array.isArray(data) ? data.length : null;
   const rowLimitTruncated = Array.isArray(data) && data.length > limits.max_rows;

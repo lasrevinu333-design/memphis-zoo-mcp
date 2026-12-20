@@ -1,4 +1,8 @@
+import { gpsMilliseconds as captureTime } from './gps-time.js';
 'use strict';
+
+import { usableWorkMeasurement } from './work-session-offsite.js';
+import perimeter from './memphis-zoo-perimeter.cjs';
 
 // Existing private named-manager/read-only boundary only. This leaf never
 // collects a position, writes a row, exposes a table or mounts a route.
@@ -51,6 +55,8 @@ const HISTORY_SQL = `
     event.device_id::text as event_device_id, event.location_id::text as event_location_id,
     event.device_identifier as event_device_identifier, event.location_code as event_location_code,
     event.result as event_result, event.scanned_at as received_at,
+    greatest(25, public.get_setting_int('gps_max_accuracy_m', 100)) as max_accuracy,
+    greatest(2, public.get_setting_int('gps_max_human_speed_mps', 12)) as max_speed,
     event.association_count, event.payload_json
   from open_work work
   left join lateral (
@@ -62,9 +68,14 @@ const HISTORY_SQL = `
         'client_latitude', se.payload_json->'client_latitude',
         'client_longitude', se.payload_json->'client_longitude',
         'accuracy_m', se.payload_json->'accuracy_m',
+        'motion_speed_mps', se.payload_json->'motion_speed_mps',
+        'session_state', se.payload_json->'session_state',
+        'evidence_scope', se.payload_json->'evidence_scope',
         'session_uuid', se.payload_json->'session_uuid',
         'client_session_id', se.payload_json->'client_session_id'
-      ) as payload_json
+      ) || case when se.payload_json ? 'original_employee_id' then
+        jsonb_build_object('original_employee_id', se.payload_json->'original_employee_id')
+      else '{}'::jsonb end as payload_json
     from public.scan_events se
     where se.event_type = 'work_position_check' and ${eventLink('work')}
     order by se.scanned_at desc, se.id desc
@@ -76,10 +87,6 @@ const HISTORY_SQL = `
 const text = value => typeof value === 'string' && value.trim() ? value : null;
 const uuid = value => UUID.test(text(value) || '') ? value.toLowerCase() : null;
 const timestamp = value => value instanceof Date && Number.isFinite(value.valueOf()) ? value.toISOString() : text(value);
-function captureTime(value) {
-  return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T.*(?:Z|[+-]\d{2}:\d{2})$/.test(value)
-    ? Date.parse(value) : NaN;
-}
 function identity(row) {
   const session = {
     uuid: text(row.work_session_uuid), sessionId: uuid(row.work_session_id),
@@ -100,6 +107,10 @@ function identity(row) {
     Number.isFinite(captureTime(session.startedAt)) ? session : null;
 }
 function eventBound(row, session, payload) {
+  // Older events can lack the actor field. An explicit conflict or invalid
+  // value must never be relabeled as the employee on this open visit.
+  if (Object.hasOwn(payload, 'original_employee_id') &&
+      uuid(payload.original_employee_id) !== session.employeeId) return false;
   if (row.association_count !== 1 || !uuid(row.event_id) ||
       uuid(row.event_device_id) !== session.deviceId || uuid(row.event_location_id) !== session.locationId ||
       row.event_device_identifier !== session.deviceIdentifier || row.event_location_code !== session.locationCode) return false;
@@ -147,15 +158,19 @@ async function readGpsMapHistory({assertNamedManager, runReadOnlySql, now = Date
     seen.add(row.event_id);
     const observed = captureTime(payload.observed_at), received = captureTime(timestamp(row.received_at));
     const validCapture = Number.isFinite(observed) && observed >= captureTime(session.startedAt) &&
-      observed <= instant && Number.isFinite(received) && observed <= received;
+      observed <= instant && Number.isFinite(received) && observed <= received && received <= instant;
     // Preserve rejected/unknown chronology as a marker, but never return an
     // off-work, bad-clock or rejected-quality coordinate as a measured point.
-    const coordinatesValid = [payload.client_latitude, payload.client_longitude, payload.accuracy_m]
-      .every(value => typeof value === 'number' && Number.isFinite(value)) &&
-      Math.abs(payload.client_latitude) <= 90 && Math.abs(payload.client_longitude) <= 180 && payload.accuracy_m > 0;
-    const measured = validCapture && coordinatesValid && measuredQuality.has(row.event_result);
-    const safePayload = {session_uuid: payload.session_uuid, client_session_id: payload.client_session_id,
-      observed_at: payload.observed_at};
+    const coordinatesValid = usableWorkMeasurement(payload, row) &&
+      (payload.session_state == null || payload.session_state === 'active') &&
+      (payload.evidence_scope == null || payload.evidence_scope === 'active_work_advisory');
+    // Keep a missing point in the time line so the map cannot connect a
+    // path across an off-site interval, even in older manager clients.
+    const measured = validCapture && coordinatesValid && measuredQuality.has(row.event_result)
+      && perimeter.contains(payload.client_latitude, payload.client_longitude);
+    const safePayload = {session_uuid: text(payload.session_uuid) ?? undefined,
+      client_session_id: text(payload.client_session_id) ?? undefined,
+      observed_at: typeof payload.observed_at === 'string' ? payload.observed_at : undefined};
     if (measured) Object.assign(safePayload, {client_latitude: payload.client_latitude,
       client_longitude: payload.client_longitude, accuracy_m: payload.accuracy_m});
     work.observations.push({id: row.event_id, event_type: 'work_position_check',
