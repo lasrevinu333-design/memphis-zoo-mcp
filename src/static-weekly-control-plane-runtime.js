@@ -192,7 +192,8 @@ export function createStaticWeeklyControlPlaneRuntime({
           ||/^\/static-weekly\/staffing-commands\/[^/]+\/coverall-(?:options|prepare)$/.test(route)?"manage_coverall":
           /^\/static-weekly\/staffing-commands(?:\/|$)/.test(route)?"manage_absences":
           ["/static-weekly/exceptions","/static-weekly/day-changes/batch"].includes(route)?"manage_absences":
-          ["/static-weekly/projections","/static-weekly/rebuild-current-projection"].includes(route)?"regenerate_routes":"write";
+          ["/static-weekly/projections","/static-weekly/rebuild-current-projection"].includes(route)
+          ||/^\/static-weekly\/projections\/outcomes\/[^/]+$/.test(route)?"regenerate_routes":"write";
         if(req.staticWeeklyManagerOperation && typeof authorityControlPlane.runManagerOperation==="function") {
           data=await authorityControlPlane.runManagerOperation({manager:manager(req),permission,
             signal:req.staticWeeklyManagerOperation.readOnly?req.staticWeeklyManagerOperation.signal:req.restoreMutationLease.signal,
@@ -552,6 +553,18 @@ app.post("/static-weekly/contractor-capacity", requireManagerCoverAll, namedSche
       idempotencyKey:req.params.idempotencyKey})));
   app.post("/static-weekly/roster/vacant-slots", requireManagerWrite, namedManager, respond((req) => authorityControlPlane.createVacantRosterSlot({ manager: manager(req), slotId: req.body?.slot_id, slotLabel: req.body?.slot_label, expectedRevision: req.body?.expected_revision, idempotencyKey: req.body?.idempotency_key })));
   app.post("/static-weekly/roster/vacant-slots/:slotId/fill", requireManagerWrite, namedManager, respond((req) => authorityControlPlane.fillVacantRosterSlot({ manager: manager(req), sourceId: req.body?.source_id, slotId: req.params.slotId, newEmployeeName: req.body?.new_employee_name, effectiveStart: req.body?.effective_start, reason: req.body?.reason, expectedRevision: req.body?.expected_revision, idempotencyKey: req.body?.idempotency_key })));
+  app.get("/static-weekly/projections/outcomes/:idempotencyKey", requireManagerRegenerate, namedSchedulerManager, respond(async req => {
+    const {operation='either', original:dotKey}=req.query || {};
+    const dotPath=req.params.idempotencyKey==='key' && (dotKey==='.' || dotKey==='..');
+    if (!['materialize','rebuild','either'].includes(operation)
+        || Object.keys(req.query||{}).some(k=>k!=='operation' && !(k==='original' && dotPath))
+        || Object.keys(req.body||{}).length || Array.isArray(req.body)) {
+      throw fail("static_weekly_original_outcome_request_invalid", "Use the saved request key from the original operation.");
+    }
+    const idempotencyKey=dotPath?dotKey:req.params.idempotencyKey;
+    const original=await authorityControlPlane.getApprovedManualRecurringMaterializationStatus({manager:manager(req),idempotencyKey,operation});
+    return { state: original === null ? "NOT_FOUND" : "ACCEPTED", idempotencyKey, original, doesNotAuthorizeRetry: true };
+  }));
   app.post("/static-weekly/projections", requireManagerRegenerate, namedSchedulerManager, respond((req) => authorityControlPlane.materializeProjection({ manager: manager(req), signal:req.restoreMutationLease.signal, deadlineAt:req.staticWeeklyManagerOperation.deadlineAt, publicationId: req.body?.publication_id, serviceDate: req.body?.service_date, expectedRevision: req.body?.expected_revision, idempotencyKey: req.body?.idempotency_key })));
   app.post("/static-weekly/rebuild-current-projection", requireManagerRegenerate, namedSchedulerManager, respond((req) => authorityControlPlane.rebuildCurrentProjection({ manager: manager(req), signal:req.restoreMutationLease.signal, deadlineAt:req.staticWeeklyManagerOperation.deadlineAt, weekStart: req.body?.week_start, expectedRevision: req.body?.expected_revision, idempotencyKey: req.body?.idempotency_key })));
 

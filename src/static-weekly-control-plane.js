@@ -862,21 +862,28 @@ export function createStaticWeeklyControlPlane({
   }
 
   async function managerLunchWeekFor(client, frameStart, projectionId) {
-    // The reader returns only the requested service date's rows. The manager
-    // view needs all seven dates from the same persisted projection document.
+    // One transaction, one statement snapshot, seven calls to the authorized
+    // dated reader. Never borrow a connection or read lunch tables directly.
+    const {rows}=await client.query(`select public.static_weekly_v8_read_lunch_document($1::date + d.day_index) as result,
+      d.day_index from pg_catalog.generate_series(0, 6) as d(day_index) order by d.day_index`,[frameStart]);
+    if (!Array.isArray(rows) || rows.length !== 7)
+      throw fail('static_manual_current_projection_view_changed');
     const frame = {projectionId};
     const week = {persistence_status:'PERSISTED', projection_id:projectionId, loans:[], responsibilities:[]};
     const start = Date.parse(frameStart + 'T00:00:00Z');
+    let missing = false;
     for (let offset = 0; offset < 7; offset++) {
+      if (rows[offset]?.day_index !== offset)
+        throw fail('static_manual_current_projection_view_changed');
       const date = new Date(start + offset * 86400000).toISOString().slice(0,10);
-      const lunch = await call(client,'static_weekly_v8_read_lunch_document',[date]);
-      // A changed authority invalidates the snapshot. A missing companion for
-      // this projection only withholds the unverified lunch phases.
+      const lunch = rows[offset].result;
+      // Missing relief withholds the entire lunch view. Still check the
+      // following days for a conflicting projection or document identity.
       if ((lunch?.projection_status && lunch.projection_status !== 'current') ||
           (lunch?.projection_id && lunch.projection_id !== projectionId))
         throw fail('static_manual_current_projection_view_changed');
-      if (lunch?.persistence_status !== 'PERSISTED') return null;
-      if (offset === 0) frame.lunchDocumentIdentity = lunch.document_identity;
+      if (lunch?.persistence_status !== 'PERSISTED') { missing = true; continue; }
+      frame.lunchDocumentIdentity ??= lunch.document_identity;
       if (!frame.lunchDocumentIdentity || !matchesPublishedLunch(lunch,frame,date) ||
           !Array.isArray(lunch.loans) || !lunch.loans.every(row => row?.service_date === date) ||
           !Array.isArray(lunch.responsibilities) || !lunch.responsibilities.every(row => row?.service_date === date)) {
@@ -885,7 +892,7 @@ export function createStaticWeeklyControlPlane({
       week.loans.push(...lunch.loans);
       week.responsibilities.push(...lunch.responsibilities);
     }
-    return week;
+    return missing ? null : week;
   }
 
   async function snapshotFor(client, weekStart) {
@@ -3186,10 +3193,26 @@ export function createStaticWeeklyControlPlane({
         ]),
       }), { reconcileManagerId: actor.managerId });
     },
-    async getApprovedManualRecurringMaterializationStatus({manager,idempotencyKey}) {
+    async getApprovedManualRecurringMaterializationStatus({manager,idempotencyKey,operation='materialize'}) {
       const actor=requireManager(manager,'regenerate_routes'),key=requireIdempotencyKey(idempotencyKey);
-      return transaction(client=>call(client,'static_weekly_read_manual_recurring_outcome',[actor.managerId,key,
-        requireUuid(manager.credential_id,'approved_manual_recurring_current_credential_required'),manager.device_id,manager.access_level]));
+      if (!['materialize','rebuild','either'].includes(operation)) throw fail('static_weekly_original_outcome_request_invalid');
+      const credential=requireUuid(manager.credential_id,'approved_manual_recurring_current_credential_required');
+      return transaction(async client=>{
+        await lockStaticWeeklyAuthority(client);
+        const read=async storedKey=>{
+          const original=await call(client,'static_weekly_read_manual_recurring_outcome',
+            [actor.managerId,storedKey,credential,manager.device_id,manager.access_level]);
+          if(original!==null && (original?.request?.idempotencyKey!==storedKey || original.request.managerId!==actor.managerId
+            || !original.receipt || original.receipt.operationId!==original.request.operationId || !original.request.operationId
+            || original.currentReadbackRepeated!==false))throw fail('static_weekly_control_plane_busy','The original projection receipt could not be verified.');
+          return original;
+        };
+        // The rebuild writer has always derived its internal key. Keep both ledger histories intact.
+        const direct=operation==='rebuild'?null:await read(key);
+        const rebuilt=operation==='materialize'?null:await read(projectionIdempotencyKey(key));
+        if(direct && rebuilt)throw fail('static_weekly_original_outcome_ambiguous','Choose the original operation with operation=materialize or operation=rebuild.');
+        return direct || rebuilt;
+      });
     },
     async materializeProjection({ manager, publicationId, serviceDate, expectedRevision, idempotencyKey, signal=null, deadlineAt=null }) {
       const actor = requireManager(manager,"regenerate_routes"); const requestedDate = requireDate(serviceDate, "projection start"); const effectivePublicationId = requirePublicationId(publicationId); const revision = requireRevision(expectedRevision); const key = requireIdempotencyKey(idempotencyKey);
