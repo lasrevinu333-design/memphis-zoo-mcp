@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Run from the database checkout with the Scheduler checkout as one argument.
+Append --full-package to exercise all 18 reviewed changes together.
 Only a disposable PG17.6 container with networking disabled is used. Both
 synthetic weeks originate in the current seven-person Scheduler fixture.
 """
@@ -7,6 +8,8 @@ from pathlib import Path
 from tempfile import TemporaryFile
 import json,runpy,subprocess,sys
 
+combined=sys.argv[-1]=="--full-package"
+if combined:sys.argv.pop()
 if len(sys.argv)!=2 or not __debug__:raise SystemExit('Expected Scheduler checkout path and enabled assertions')
 scheduler=Path(sys.argv[1]).resolve()
 lib=runpy.run_path('scripts/verify-regular-week-native.py')
@@ -33,29 +36,23 @@ binding={**ids,'managerId':fixture_id(90),'previousPublishedThrough':'2026-12-29
 example={'body':{'people':people,'request':{'binding':binding}}}
 seed=capture(lambda:lib['synthetic_publication'](example,source))
 extra=block('202610311259',20,40)+'\n'+block('202610311259',151,171)+'\n'+block('20260926194644',8,17)+'\n'+block('20260926194644',67,75)
-definitions='\n'.join([capture(lib['predecessor']),candidate('regular-manager-hires'),
- candidate('regular-week-publication'),candidate('regular-week-appointments'),candidate('regular-week-native-authority'),capture(lib['installed_fragments']),
- candidate('regular-week-lunch'),candidate('regular-week-lunch-readers'),candidate('regular-week-native-writer'),
- extra,candidate('regular-week-continuation'),candidate('regular-week-manager-publication'),lib['guard_checks'](True)])
 calendar=runpy.run_path('scripts/regular_week_calendar_fixture.py')
-setup='\n'.join([definitions,block('20261004140657',9,29),block('20261004140657',174,189),
- block('20261030155202',38,47),candidate('regular-week-calendar'),
- block('20260926220510',8,20),candidate('regular-week-issuance')])+'\n'
-accepted=candidate('accepted-seven-on-call-lunch')
-repeat,=[item for item in json.loads(accepted.split('$target_defs$')[1]) if item['identity']=='public.static_weekly_manual_repeat_components(uuid,date)']
-setup+=repeat['definition']+';\n'
-
-def excerpt(file,a,b):
- return '\n'.join(Path(file).read_text().splitlines()[a-1:b])+'\n'
-manual='proposals/approved-manual-native-period.sql'
-rec='proposals/approved-manual-recurring-period.sql'
-pr='20261031125902'
-setup+='\n'.join([block('20260925050718',52,84),block(pr,4050,4056),block(pr,4377,4391),block(pr,6401,6505),
- block('202608102200',73,103),block('202608231136',6,29),block('202610031400',242,266),
- excerpt('proposals/approved-manual-lunch-admission-proof.sql',130,148),excerpt(manual,111,197),accepted.split('$audit74_fixed_lunch$')[1]+";\n"+"""DO $check$ BEGIN
- ASSERT public.static_weekly_digest_text(pg_get_functiondef('public.static_weekly_v8_assert_lunch_document(uuid,jsonb)'::regprocedure))='6cc9a3a32bcc1456402341e99c413320d5b414f5097c34b60265ab2e48190023';
-END $check$;""",excerpt(rec,182,210)])
-setup+='\n'
+if combined:
+ from regular_week_package_fixture import package_setup,staffing_helper
+ setup=package_setup(lib,extra)
+else:
+ definitions='\n'.join([capture(lib['predecessor']),candidate('regular-manager-hires'),
+  candidate('regular-week-publication'),candidate('regular-week-appointments'),candidate('regular-week-native-authority'),capture(lib['installed_fragments']),
+  candidate('regular-week-lunch'),candidate('regular-week-lunch-readers'),candidate('regular-week-native-writer'),
+  extra,candidate('regular-week-continuation'),candidate('regular-week-manager-publication'),lib['guard_checks'](True)])
+ setup='\n'.join([definitions,block('20261004140657',9,29),block('20261004140657',174,189),
+  block('20261030155202',38,47),candidate('regular-week-calendar'),
+  block('20260926220510',8,20),candidate('regular-week-issuance')])+'\n'
+ from regular_week_package_fixture import manual_sources
+ repeat_definition,shared_manual=manual_sources(lib)
+ pr='20261031125902'
+ setup+='\n'.join([repeat_definition,block('20260925050718',52,84),block(pr,4050,4056),block(pr,4377,4391),
+  block('202608102200',73,103),block('202608231136',6,29),shared_manual])+'\n'
 # Reuse the actual accepted binding test. Give it all baseline rows and
 # one stored slot for each duty. Keep rollback after the two committed writes.
 initial=calendar['original'](seed).split(' INSERT INTO public.static_weekly_approved_template_retirements',1)[0]
@@ -72,7 +69,10 @@ slots=Path('scripts/fixtures/original-seven-slots.sql').read_text()
 anchor=' INSERT INTO weekly_schedule_compiled_projections('
 assert initial.count(anchor)==1
 initial=initial.replace(anchor,slots+anchor)
-setup+="""ALTER TABLE custodial_coverall.activation_receipts ADD COLUMN receipt_json jsonb NOT NULL;
+if not combined:
+ # The narrow test models the older reader patch. The full package applies
+ # the actual absence acceptance input, so it must never run this stand-in.
+ setup+="""ALTER TABLE custodial_coverall.activation_receipts ADD COLUMN receipt_json jsonb NOT NULL;
 DO $dated$
 DECLARE f regprocedure:='public.static_weekly_v8_read_lunch_document(date)'::regprocedure;
 BEGIN
@@ -82,8 +82,9 @@ BEGIN
 
 END $dated$;
 """
-setup+=candidate('regular-week-initial-calendar')
+ setup+=candidate('regular-week-initial-calendar')
 tests=Path('scripts/fixtures/original-seven-calendar.sql').read_text()
+if combined:tests=staffing_helper()+tests
 sql=setup+initial+tests
 image=['docker','run','--rm','--pull','never','--network','none','--user','postgres','--read-only',
  '--tmpfs','/tmp:rw,nosuid,nodev,mode=1777,size=384m','--cap-drop','ALL','--security-opt','no-new-privileges',
@@ -99,5 +100,8 @@ result=subprocess.run(image,input=sql,capture_output=True,text=True,timeout=125)
 if result.returncode:
  raise SystemExit(next((line[:145] for line in result.stderr.splitlines() if 'ERROR:' in line),'Original calendar test failed'))
 messages=[line for line in result.stdout.splitlines() if line.startswith('PASS ')]
+if combined:
+ assert messages.pop(0)=='PASS package rollback, 18 units, 48 setting restorations and 7 table definitions'
+ print('PASS package rollback, 18 units, 48 setting restorations and 7 table definitions')
 assert len(messages)==2 and 'last-day rollback' in messages[0] and 'invalid proofs' in messages[1]
 print(*messages,sep='\n')

@@ -20,7 +20,13 @@ BEGIN
   RAISE EXCEPTION 'Initial publication accepted as an edit';
  EXCEPTION WHEN SQLSTATE '40001' THEN NULL;END;
  BEGIN
-  PERFORM set_config('test.exceptions',jsonb_build_array(jsonb_build_object('serviceDate',d+6,'type','absence'))::text,true);
+  IF to_regclass('public.weekly_schedule_exception_commands') IS NULL THEN
+   PERFORM set_config('test.exceptions',jsonb_build_array(jsonb_build_object('serviceDate',d+6,'type','absence'))::text,true);
+  ELSE
+   RESET ROLE;
+   PERFORM pg_temp.stage_fixture(fixture_id(911),(SELECT id FROM public.employees ORDER BY id LIMIT 1),d+6,d+6,NULL,fixture_id(1),41);
+   SET ROLE static_weekly_control_plane;
+  END IF;
   ASSERT public.static_weekly_approved_calendar()->>'reason'='DATED_STAFFING';
   PERFORM public.static_weekly_issue_initial_calendar(c->>'basisDigest');
   RAISE EXCEPTION 'Dated change ignored';

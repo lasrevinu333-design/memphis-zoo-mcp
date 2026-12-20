@@ -27,7 +27,17 @@ function checkSettings(row){
 }
 
 export function bindSchedulerTransaction(bytes){
- const plan=readSchedulerPlan(bytes);
+ return bindValidated(bytes,readSchedulerPlan(bytes));
+}
+
+// Keep the older operator independent. A later proposal cannot stand in for
+// the earlier plan, and neither reader accepts caller-supplied SQL or locks.
+export async function bindRegularWeekTransaction(bytes){
+ const {readRegularWeekPlan}=await import('./regular-week-plan.mjs');
+ return bindValidated(bytes,readRegularWeekPlan(bytes));
+}
+
+function bindValidated(bytes,plan){
  assert.equal(plan.transaction.authorityBeforeBegin,locks.at(-1));
  assert.ok(plan.transaction.ledgerWithinTransaction&&plan.transaction.isolation==='serializable');
  const planHash=createHash('sha256').update(bytes).digest('hex');

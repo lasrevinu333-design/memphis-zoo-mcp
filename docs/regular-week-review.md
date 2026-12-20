@@ -6,7 +6,7 @@ The foundation and the 24 reviewed units remain separate prerequisites.
 No installation, recovery or publication authority comes from this review.
 
 Run `node scripts/regular-week-review-inventory.mjs` from Database. It compares
-the exact fifteen sources, transaction endings and prerequisites, rebuilds the
+the 20 sources, transaction endings and prerequisites, rebuilds the
 prospective predecessor in memory and lists the six additional tables.
 It never opens a connection or prints SQL. Run
 `node --test scripts/regular-week-review-inventory-tests.mjs` to check
@@ -17,8 +17,8 @@ recurring-current-roster, including capitalization and underscore variants.
 Keep drafts and backup copies outside the directory.
 
 Use `node scripts/regular-week-review-inventory.mjs --boundaries` to check
-the 13 ordered proposals separately from the two rollback checks. The
-report counts 139 statements and 33 local settings. A future transaction
+the 18 ordered proposals separately from the two rollback checks. The
+report counts 172 statements and 48 local settings. A future transaction
 must restore each setting to its entry value before the next unit. Otherwise
 the lunch reader's search path carries into the native writer. The report
 contains no SQL and grants no execution authority.
@@ -40,6 +40,11 @@ contains no SQL and grants no execution authority.
 | regular-week-absence-stage.review.sql | Bind a private preview and refresh recipients to the existing command. |
 | regular-week-absence-accept.review.sql | Verify the locked preview, save the work and relief together, and read the current revision after an absence or return. |
 | regular-week-coverall.review.sql | Bind the confirmed hours to the two saved absences, verify nonemployee assignment and lunch, and retain the exact return. |
+| regular-week-manager-publication.review.sql | Allow a Manager with scheduling permission to review, publish and recover a receipt without a second approver. Keep hiring permission separate. |
+| regular-week-manager-repeat.review.sql | Apply the same scheduling permission to the original seven-person week. Keep explicit staffing changes under their own controls. |
+| regular-week-calendar.review.sql | Read the first unissued dates of the approved pattern and identify any staffing conflicts. |
+| regular-week-issuance.review.sql | Issue only the next seven dates of the saved Manager revision. |
+| regular-week-initial-calendar.review.sql | Continue the original seven-person pattern exactly while it remains the approved publication. |
 | recurring-current-roster.review.sql | Rollback only. Check current roster and notification eligibility. |
 | regular-week-lunch-interval.review.sql | Rollback only. Check the roster change with relief start and end alerts for each actual interval. |
 
@@ -47,6 +52,55 @@ The last two inputs roll back. A coordinated successor needs independent
 review of their combined effects. Keep the historical release selection
 and original signed evidence intact. Never concatenate this table into a
 migration or strip the rollback statements.
+
+## Separate proposal for the Manager week
+
+The 437-entry declaration and the selected foundation step ending at 438
+remain unchanged. The earlier Scheduler proposal would add 24 entries.
+This proposal checks that exact projected history of 462 entries and would
+extend it to 480. These counts describe the proposed sequence. A new
+production read is required before selecting any operation.
+
+Run `node scripts/regular-week-plan.mjs` to print identifiers, counts,
+source hashes and the proposed ledger digests. Each prospective version in
+`release/regular-week-prospective-versions.json` records a distinct UTC
+second in review order. The generator rejects changes to the inputs,
+earlier plan, dependency order, preservation inventory or recovery review.
+No migration files are generated. No calendar service is enabled.
+
+Run `node --test scripts/regular-week-plan-tests.mjs scripts/scheduler-post438-transaction-tests.mjs`
+for offline transaction tests. The two readers reject each other's input.
+The Manager proposal keeps the original source intact for the ledger. For
+each unit, the transaction check uses only the reviewed statements inside
+its wrappers, then restores and verifies all session settings. It checks
+the resulting ledger inside the transaction and always rolls back.
+For recovery after an uncertain response, `compareRegularWeekLedger(bytes,rows)`
+compares the ordered versions, names and statement digests with the full
+predecessor or target. Every partial sequence fails. A matching result
+carries no permission to retry or proceed.
+
+The test doubles cannot establish the permissions, data or installed
+identities of a real target.
+
+After generating the synthetic cases described below, run the combined
+checks from the Database checkout with its pinned Node dependencies.
+
+```bash
+python3 scripts/verify-original-week-calendar.py "$SCHEDULER" --full-package
+for size in 7 8 9
+do
+  python3 scripts/verify-regular-week-continuation.py \
+    "$CASES"/{case,prior,continuation}-"$size".json --calendar --full-package || exit 1
+done
+```
+
+The tests build selected predecessor objects in an empty disposable
+PostgreSQL 17.6 cluster. They roll back all 18 units together and compare
+the original objects and settings. In the same disposable cluster they
+apply the units again, check the six new tables and the changed application
+bindings, then exercise dated reads and retries. They never open an
+operational database or load a backup. The scope excludes the installed
+migration ledger, the populated recovery test and notification delivery.
 
 ## Recovery and delivery
 
@@ -151,7 +205,10 @@ done
 This uses a disposable PostgreSQL cluster without network or data mounts.
 Actor, dates, employment and source reads are synthetic. The driver connects
 the Manager's command reads, season check, stage, discard and confirmation
-to selected database functions through a private pipe. Synthetic ledger
+to selected database functions through a private pipe. Append
+`--full-package` after the Scheduler directory to run the same exercise
+against the complete proposal and verify both weeks again in a second
+empty cluster. Synthetic ledger
 checks run in their own rolled-back transaction. A private discard remains
 distinct from a return after confirmation. A prepared change alone confers
 no publication authority.

@@ -3,10 +3,13 @@
 untracked case-8.json, prior-8.json and continuation-8.json positional paths.
 Optionally include a Scheduler checkout as a fourth argument for case 7, 8 or 9.
 Append --calendar to issue the third week from the approved calendar.
+Add --full-package last to verify the 18 changes together.
 Tests use only the cached PG17.6 image, no network or host data mounts.
 """
 from pathlib import Path
 import json,sys,runpy,subprocess
+combined=sys.argv[-1]=='--full-package'
+if combined:sys.argv.pop()
 automatic=sys.argv[-1]=='--calendar'
 if automatic:sys.argv.pop()
 if len(sys.argv) not in (4,5) or not __debug__: raise SystemExit('Use python3 plus case, prior and continuation fixture paths')
@@ -134,10 +137,33 @@ BEGIN
  ASSERT (SELECT count(*) FROM public.weekly_schedule_occurrences WHERE projection_id=(r->>'projectionId')::uuid)=jsonb_array_length(f#>'{envelope,assignments}');
  -- Later operational changes can prevent a fresh continuation but cannot
  -- erase or recalculate the original immutable command receipt.
- PERFORM set_config('test.exceptions','[{"kind":"new-dated-change"}]',true);
- SET ROLE static_weekly_control_plane;
- ASSERT public.static_weekly_read_regular_week_continuation_outcome(m,k,cred,dev,access_level)->'receipt'=r;
- RESET ROLE;
+ -- Keep this deliberately stale week separate from the Manager readback.
+ BEGIN
+  IF to_regclass('public.weekly_schedule_exception_commands') IS NULL THEN
+   PERFORM set_config('test.exceptions','[{"kind":"new-dated-change"}]',true);
+  ELSE
+   INSERT INTO public.weekly_schedule_exception_commands(authority_revision,exception_type,service_date,
+     base_version_id,publication_id,expected_revision,idempotency_key,actor_manager_id,actor_manager_name_snapshot,
+     reason,payload_json,payload_digest)
+   SELECT authority_revision,'manager_correction',(f->>'frameStart')::date,version_id,publication_id,expected_revision,
+     'test-after-change',m,'Synthetic Manager','Preserve the original receipt','{}',public.static_weekly_digest_jsonb('{}')
+    FROM public.weekly_schedule_publications WHERE publication_id=pub;
+   ASSERT public.static_weekly_compiler_exception_set(pub,(f->>'frameStart')::date)<>'[]'::jsonb;
+  END IF;
+  SET ROLE static_weekly_control_plane;
+  ASSERT public.static_weekly_read_regular_week_continuation_outcome(m,k,cred,dev,access_level)->'receipt'=r;
+  RESET ROLE;
+  IF to_regclass('public.weekly_schedule_exception_commands') IS NOT NULL THEN
+   FOR i IN 0..6 LOOP
+    ASSERT public.static_weekly_v8_read_lunch_document((f->>'frameStart')::date+i)->>'persistence_status'='UNAVAILABLE';
+   END LOOP;
+  END IF;
+  RAISE EXCEPTION 'Discard only the synthetic correction' USING ERRCODE='ZWC01';
+ EXCEPTION WHEN SQLSTATE 'ZWC01' THEN NULL;
+ END;
+ FOR i IN 0..6 LOOP
+  ASSERT public.static_weekly_v8_read_lunch_document((f->>'frameStart')::date+i)->'document_identity'=r->'lunchDocumentIdentity';
+ END LOOP;
  ASSERT NOT EXISTS(
   WITH actual AS (
    SELECT (z->>'occurrence_id')::uuid occurrence_id,t.employee_id,t.service_date
@@ -163,25 +189,30 @@ SELECT 'PASS continuation',count(*),count(*) FILTER(WHERE state='open'),
  (SELECT count(*) FROM custodial_coverall.manual_application_intents t JOIN custodial_coverall.regular_week_continuations c USING(projection_id))
  FROM public.weekly_schedule_occurrences o JOIN custodial_coverall.regular_week_continuations c USING(projection_id);
 ROLLBACK;"""
-definitions='\n'.join([capture(lib['predecessor']),candidate('regular-manager-hires'),
- candidate('regular-week-publication'),candidate('regular-week-appointments'),candidate('regular-week-native-authority'),capture(lib['installed_fragments']),
- candidate('regular-week-lunch'),candidate('regular-week-lunch-readers'),candidate('regular-week-native-writer'),
- extra,candidate('regular-week-continuation'),candidate('regular-week-manager-publication'),lib['guard_checks'](True)])
 calendar=runpy.run_path('scripts/regular_week_calendar_fixture.py')
 people=len(json.loads(Path(sys.argv[1]).read_text())['body']['people'])
 original=calendar['original'](initial) if people==7 else ''
 if automatic:
  test=runpy.run_path('scripts/regular_week_issuance_fixture.py')['exercise'](test,calendar['admissions'])
-sql='\n'.join([definitions,block('20261004140657',9,29),block('20261004140657',174,189),
- block('20261030155202',38,47),candidate('regular-week-calendar'),
- block('20260926220510',8,20),candidate('regular-week-issuance'),
- original,initial,calendar['before'],test,calendar['after']])
+if combined:
+ from regular_week_package_fixture import package_setup
+ setup=package_setup(lib,extra)
+else:
+ definitions='\n'.join([capture(lib['predecessor']),candidate('regular-manager-hires'),
+  candidate('regular-week-publication'),candidate('regular-week-appointments'),candidate('regular-week-native-authority'),capture(lib['installed_fragments']),
+  candidate('regular-week-lunch'),candidate('regular-week-lunch-readers'),candidate('regular-week-native-writer'),
+  extra,candidate('regular-week-continuation'),candidate('regular-week-manager-publication'),lib['guard_checks'](True)])
+ setup='\n'.join([definitions,block('20261004140657',9,29),block('20261004140657',174,189),
+  block('20261030155202',38,47),candidate('regular-week-calendar'),
+  block('20260926220510',8,20),candidate('regular-week-issuance')])
+sql='\n'.join([setup,original,initial,calendar['before'],test,calendar['after']])
 check_absence=people==8 or len(sys.argv)==5
 if len(sys.argv)==5:
  if people not in (7,8,9) or Path(sys.argv[1]).name!=f'case-{people}.json':raise SystemExit('Use synthetic case 7, 8 or 9 for the staffing check')
  print('Testing synthetic edited week with',people,'employees')
 if check_absence:
- sql+='\n'+runpy.run_path('scripts/regular_week_absence_fixture.py')['suffix']()
+ from regular_week_absence_fixture import suffix
+ sql+='\n'+suffix(combined=combined)
 image=['docker','run','--rm','--pull','never','--network','none','--user','postgres','--read-only',
  '--tmpfs','/tmp:rw,nosuid,nodev,mode=1777,size=384m','--cap-drop','ALL','--security-opt','no-new-privileges',
  '--cpus=1','-i','--entrypoint','/bin/bash',
@@ -194,11 +225,13 @@ psql -X -Atq -v ON_ERROR_STOP=1 -h /tmp/socket -d postgres -f /tmp/unit.sql
 pg_ctl -D /tmp/db -m fast -w stop >/dev/null''']
 if len(sys.argv)==5:
  from regular_week_stage_fixture import verify_stage
- result,pairs=verify_stage(image,sql,Path(sys.argv[4]).resolve())
+ result,pairs=verify_stage(image,sql,Path(sys.argv[4]).resolve(),combined=combined)
 else:result=subprocess.run(image,input=sql,capture_output=True,text=True,timeout=120)
 if result.returncode:
  print(next((line[:165] for line in result.stderr.splitlines() if 'ERROR:' in line),'Synthetic PG test failed'),file=sys.stderr)
  raise SystemExit(1)
+if combined and 'PASS package rollback, 18 units, 48 setting restorations and 7 table definitions' not in result.stdout:
+ raise SystemExit('Missing combined package check')
 if automatic and ('PASS committed automatic week' not in result.stdout or 'PASS automatic calendar matches' not in result.stdout):
  raise SystemExit('Automatic calendar was not reopened')
 if original and 'PASS original seven requires matching confirmation' not in result.stdout:
@@ -226,11 +259,11 @@ if len(sys.argv)==5:
  first,=[line[6:] for line in result.stdout.splitlines() if line.startswith('FIRST:')]
  if len(pairs)!=2 or pairs[1]!=json.loads(proposal):raise SystemExit('Manager and isolated worker payloads differ')
  fixture=runpy.run_path('scripts/regular_week_absence_fixture.py')
- pair=fixture['pair'](basis,proposal)
+ pair=fixture['pair'](basis,proposal,combined=combined)
  # Also check the first frame on the same temporary cluster. Use separate
  # function names, with the comparison installed only once.
  pair+='\n'+fixture['compare_first'](first,json.dumps(pairs[0],separators=(',',':')).encode())
- compared=subprocess.run(image,input=definitions+'\n'+pair,capture_output=True,text=True,timeout=90)
+ compared=subprocess.run(image,input=(setup if combined else definitions)+'\n'+pair,capture_output=True,text=True,timeout=90)
  if compared.returncode or 'PASS PostgreSQL compared' not in compared.stdout or 'PASS both Manager weeks compared' not in compared.stdout:
   print(next((line[:165] for line in compared.stderr.splitlines() if 'ERROR:' in line),'Pair validation failed'),file=sys.stderr)
   raise SystemExit(1)

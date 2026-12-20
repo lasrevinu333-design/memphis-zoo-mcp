@@ -25,8 +25,23 @@ def stage_defs():
  public.static_weekly_v10_read_staffing_command(uuid,uuid) TO static_weekly_control_plane;""",
  (Path('proposals/prepared-preview-reader.review.sql')).read_text(),
  Path('proposals/regular-week-absence-pair.review.sql').read_text()])
-def command_setup():
+def request_cache():
+ # Keep just one decoded synthetic payload in this disposable session.
+ # The staging actor can read it but cannot issue or replace a request.
  return r"""
+CREATE TEMP TABLE stage_input(singleton boolean PRIMARY KEY CHECK (singleton),payload jsonb NOT NULL);
+GRANT SELECT ON pg_temp.stage_input TO static_weekly_control_plane;
+CREATE FUNCTION pg_temp.args() RETURNS jsonb LANGUAGE sql AS $$SELECT payload FROM pg_temp.stage_input$$;
+"""
+
+def stage_request(data):
+ # The first rejection test rolls back to this savepoint. Keep the exact
+ # same input across retries, and replace it before the next operation.
+ return ('INSERT INTO pg_temp.stage_input VALUES (true,'+value(data)+') '
+   'ON CONFLICT (singleton) DO UPDATE SET payload=excluded.payload;\nSAVEPOINT original_request;\n')
+
+def command_setup():
+ return request_cache()+r"""
 SET ROLE static_weekly_control_plane;
 SELECT 'TARGETS:'||public.static_weekly_v11_read_current_refresh_targets((fixture_continuation()->>'frameStart')::date-7,
   (fixture_continuation()->>'frameStart')::date+6,fixture_id(1))::text;
@@ -96,7 +111,7 @@ def drive(scheduler,request,exchange,operation=930,confirm=False):
        witness=result=exchange(rpc('public.static_weekly_sch022_preview_staffing_witness('+value(json.loads(raw))+',fixture_id(1))'))
       elif name=='stage' and receipt is None and raw==args[1] and [args[0],args[5]]==identity and args[6]==witness['digest']:
        data=dict(candidates=json.loads(raw),preview=args[2],input=args[3],vector=args[4],witness=args[6])
-       setup='CREATE OR REPLACE FUNCTION pg_temp.args() RETURNS jsonb LANGUAGE sql AS $$SELECT '+value(data)+'$$;\nSAVEPOINT original_request;\n'
+       setup=stage_request(data)
        receipt=result=exchange(setup+rpc(stage_call.replace('fixture_id(930)',f'fixture_id({operation})')))
        if confirm:
         if operation in (934,935):
@@ -162,7 +177,7 @@ def drive(scheduler,request,exchange,operation=930,confirm=False):
    return json.load(output)
 
 
-def verify_stage(image,sql,scheduler):
+def verify_stage(image,sql,scheduler,*,combined=False):
  import json,subprocess,threading,queue
  from tempfile import TemporaryFile
  # Keep one isolated backend. Projection identities are newly generated
@@ -176,12 +191,18 @@ def verify_stage(image,sql,scheduler):
  check=sql.index('DO $fixture$ BEGIN IF to_regprocedure')
  end=sql.index('END $fixture$;',check)+len('END $fixture$;')
  assert origin<check<end<boundary
- setup=sql[:origin]+sql[end:boundary]+stage_defs()+'\n'+part('20260925054802',164,203)
- setup+=Path('proposals/regular-week-absence-stage.review.sql').read_text()+'\n'
- setup+=confirmation_defs()+Path('proposals/regular-week-absence-accept.review.sql').read_text()+'\n'
  from regular_week_coverall_fixture import coverall_defs,verify_coverall
- setup+=coverall_defs()
- setup+=sql[origin:check]+sql[check:end]+'\n'
+ if combined:
+  # The complete proposal already installed the staging and acceptance
+  # functions in dependency order. Keep only the exercise and its inputs.
+  assert not sql[end:boundary].strip()
+  setup=sql[:boundary]
+ else:
+  setup=sql[:origin]+sql[end:boundary]+stage_defs()+'\n'+part('20260925054802',164,203)
+  setup+=Path('proposals/regular-week-absence-stage.review.sql').read_text()+'\n'
+  setup+=confirmation_defs()+Path('proposals/regular-week-absence-accept.review.sql').read_text()+'\n'
+  setup+=coverall_defs()
+  setup+=sql[origin:check]+sql[check:end]+'\n'
  fixture=sql[boundary:]
  split=fixture.index('RESET ROLE;',fixture.index("SELECT 'FIRST:'"))+len('RESET ROLE;')
  # Check the incomplete ledger separately. Its rollback precedes the
@@ -196,7 +217,11 @@ def verify_stage(image,sql,scheduler):
   value,=[line[len(prefix):] for line in lines if line.startswith(prefix)]
   return json.loads(value)
  with TemporaryFile() as log,subprocess.Popen(program,text=True,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=log) as pg:
-  timer=threading.Timer(435,pg.kill)
+  expired=threading.Event()
+  def stop_overdue():
+   expired.set()
+   pg.kill()
+  timer=threading.Timer(435,stop_overdue)
   timer.start()
   stream=queue.SimpleQueue()
   def drain():
@@ -265,6 +290,8 @@ def verify_stage(image,sql,scheduler):
   except Exception:
    if not pg.stdin.closed:pg.stdin.close()
    if pg.poll() is None:pg.wait(timeout=15)
+   if expired.is_set():
+    raise TimeoutError('Disposable staffing test exceeded 435 seconds before all checks completed')
    log.seek(0)
    for l in log.read().decode().splitlines():
     if 'ERROR:' in l or 'CONTEXT:' in l or 'PL/pgSQL function' in l:print(l[:160])
