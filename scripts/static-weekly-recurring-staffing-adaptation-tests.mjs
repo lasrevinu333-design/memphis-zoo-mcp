@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { createRequire } from "node:module";
-import { deriveRecurringStaffingPattern } from "../src/static-weekly-recurring-staffing-adaptation.js";
+import {deriveRecurringStaffingPattern} from './fixtures/historical-staffing.mjs';
 
 const require = createRequire(import.meta.url);
 const highs = await require("highs")({});

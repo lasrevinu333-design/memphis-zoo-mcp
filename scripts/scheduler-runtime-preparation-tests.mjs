@@ -6,7 +6,8 @@ import {installStaticWeeklySha256HexAccelerator as installCurrent} from '../src/
 import {installStaticWeeklySha256HexAccelerator as installPrior} from './fixtures/runtime-predecessor/static-weekly-schedule-model.js';
 import {fullHourLunchFixture} from './fixtures/full-hour-lunch-source.mjs';
 import {createSyntheticFullNineReductionFixture} from './static-weekly-recurring-phase-authority-tests.mjs';
-import {createFullNineReductionContext,deriveRecurringStaffingPattern,createRecurringPhaseSourceBasis} from '../src/static-weekly-recurring-staffing-adaptation.js';
+import {deriveRecurringStaffingPattern} from './fixtures/historical-staffing.mjs';
+import {createFullNineReductionContext, createRecurringPhaseSourceBasis} from '../src/static-weekly-recurring-staffing-adaptation.js';
 import {createRecurringPhaseWeekInvocation,createRecurringPhaseDescriptor,createRecurringPhaseProspectiveSource} from '../src/static-weekly-recurring-phase-authority.js';
 import {initializeStaticWeeklySolverEngine} from '../src/static-weekly-schedule-solver-worker.js';
 const hash=text=>createHash('sha256').update(text,'utf8').digest('hex');installCurrent(hash);installPrior(hash);

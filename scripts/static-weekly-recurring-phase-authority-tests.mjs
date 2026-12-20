@@ -10,11 +10,8 @@ import {contentDigest,canonicalJson,installStaticWeeklySha256HexAccelerator} fro
 import {staticWeeklySafeName} from '../src/static-weekly-schedule-program.js';
 import {postgresJsonbContentDigest as postgresDigest} from '../src/static-weekly-schedule-compiler.js';
 import {getScheduleComponentWeightLedger} from '../src/schedule-component-weight-authority.js';
-import {deriveCanonicalRecurringPhaseCandidate,deriveScalableCanonicalRecurringPhaseCandidate,
- deriveScalableCanonicalRecurringWeekCandidate,deriveRecurringStaffingPattern,recurringSecondaryOwnerReference,
- currentPatternFromPublishedReadback,currentHandoutRecurringStructure,adaptRegisteredRecurringSource,recurringOwnerLunch,
- createRecurringPhaseSourceBasis,recurringPatternFromFinalPhaseSource,createFullNineReductionContext,
- assertFullNineReductionPreferenceReceipt} from '../src/static-weekly-recurring-staffing-adaptation.js';
+import {deriveRecurringStaffingPattern} from './fixtures/historical-staffing.mjs';
+import {deriveCanonicalRecurringPhaseCandidate, deriveScalableCanonicalRecurringPhaseCandidate, deriveScalableCanonicalRecurringWeekCandidate, recurringSecondaryOwnerReference, currentPatternFromPublishedReadback, currentHandoutRecurringStructure, adaptRegisteredRecurringSource, recurringOwnerLunch, createRecurringPhaseSourceBasis, recurringPatternFromFinalPhaseSource, createFullNineReductionContext, assertFullNineReductionPreferenceReceipt} from '../src/static-weekly-recurring-staffing-adaptation.js';
 import {createRecurringPhaseDescriptor,createRecurringPhaseProspectiveSource,
  evaluateRecurringPhaseCanonicalSource,enumerateRecurringPhaseMinimum,assertRecurringPhaseMinimum}
  from '../src/static-weekly-recurring-phase-authority.js';

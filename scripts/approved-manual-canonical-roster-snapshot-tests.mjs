@@ -16,7 +16,10 @@ const tests=[],test=(n,f)=>{f();tests.push(n);},copy=structuredClone,uid=n=>`790
  draft=prepareApprovedManualSourceDraft({week,referenceBytes:readFileSync(new URL('../'+week.referenceBindings.reference.path,import.meta.url))}),
  selection=draft.sourceDraft.slots.filter(s=>s.contractorCapacity).map((s,n)=>({legacy_slot_id:s.id,new_capacity_id:uid(100+n),capacity_code:`CoverAll${String(n+1).padStart(2,'0')}`})),
  args={week,draft,snapshot:raw,effectiveStart:raw.serviceDate,selection,sourceId:uid(1),versionId:uid(2),templatePublicationId:uid(3),templateId:'PURE_PROJECTOR_NOT_REGISTERED',packetId:uid(4),managerId:uid(5)},before=digest({raw,decorated,draft});
-test('Before-fix reproduction was actual and mismatch is retained honestly',()=>{const r=JSON.parse(readFileSync(new URL('BEFORE_FIX_REPRO_RESULT.json',D)));assert.equal(r.state,'CONFIRMED_SOURCE_RAW_VS_DECORATED_HASH_MISMATCH_BEFORE_FIX');assert.notEqual(r.rawDigest,r.decoratedDigest);assert.equal(r.actualFailedSQLRawRosterWasNotSaved,true);});
+test('Before-fix reproduction was actual and mismatch is retained honestly',()=>{const bytes=readFileSync(new URL('BEFORE_FIX_REPRO_RESULT.json',D));
+ assert.equal(createHash('sha256').update(bytes).digest('hex'),'753eea0dd502d0221436010faab44a38baff1b784dece3fc7a1a341e06a9f3c0');
+ const r=JSON.parse(bytes);assert.equal(digest(raw),r.rawDigest);assert.equal(digest(decorated),r.decoratedDigest);
+ assert.equal(r.state,'CONFIRMED_SOURCE_RAW_VS_DECORATED_HASH_MISMATCH_BEFORE_FIX');assert.notEqual(r.rawDigest,r.decoratedDigest);assert.equal(r.actualFailedSQLRawRosterWasNotSaved,true);});
 test('Projector returns exactly SQL six authority fields and no UI sibling',()=>{assert.deepEqual(projectApprovedManualRosterSnapshot(decorated),raw);assert.deepEqual(Object.keys(projectApprovedManualRosterSnapshot(raw)).sort(),['schema','serviceDate','authorityRevision','parentPublication','rosterSlots','employees'].sort());});
 for(const [name,current,prior]of [['roster transition',prepareApprovedManualRosterTransition,oldRoster.prepareApprovedManualRosterTransition],['capacity transition',prepareApprovedManualCapacityTransition,oldRoster.prepareApprovedManualCapacityTransition]]){
  test(name+': raw CLI remains byte-identical to complete previous implementation',()=>{assert.deepEqual(current(args),prior(args));});
@@ -27,7 +30,15 @@ test('Exact historical raw transition from BEFORE-fix run is retained',()=>{
  assert.equal(createHash('sha256').update(bytes).digest('hex'),'837fc6f43fc2b5a506a81264bedf449be82def63e3a243a13fbe86e28eeb868b');
  const historicalWeek=JSON.parse(bytes),historicalDraft=prepareApprovedManualSourceDraft({week:historicalWeek,
   referenceBytes:readFileSync(new URL('../'+historicalWeek.referenceBindings.reference.path,import.meta.url))});
- assert.deepEqual(prepareApprovedManualRosterTransition({...args,week:historicalWeek,draft:historicalDraft}),JSON.parse(readFileSync(new URL('BEFORE_FIX_RAW_TRANSITION.json',D))));
+ // Match the exact original file bytes without shipping another roster dump.
+ const input={...args,week:historicalWeek,draft:historicalDraft};
+ const output=prepareApprovedManualRosterTransition(input);
+ assert.deepEqual(output,oldRoster.prepareApprovedManualRosterTransition(input));
+ const original=JSON.parse(readFileSync(new URL('BEFORE_FIX_REPRO_RESULT.json',D)));
+ assert.equal(output.transitionDigest,original.rawTransitionIdentity);
+ assert.equal(oldRoster.prepareApprovedManualRosterTransition({...input,snapshot:decorated}).transitionDigest,original.decoratedTransitionIdentity);
+ assert.equal(createHash('sha256').update(JSON.stringify(output,null,2)+'\n').digest('hex'),
+  '8c69139567652200747356271ccf6b69a75451bfdcb1257ee0c69794d0d030e9');
 });
 for(const [field,change]of [['schema',s=>s.schema+='-changed'],['serviceDate',s=>s.serviceDate='2026-10-30'],['authorityRevision',s=>s.authorityRevision++],['parentPublication',s=>s.parentPublication.publicationId=uid(80)],['rosterSlots',s=>s.rosterSlots[0].label+=' altered'],['employees',s=>s.employees[0].displayName+=' altered']])test(field+' remains authoritative and tamper changes canonical hash',()=>{const s=copy(raw);change(s);assert.notEqual(digest(projectApprovedManualRosterSnapshot(s)),digest(raw));});
 for(const key of ['authority_revision','unknownSource','approvedManualActivationExtra'])test('Unknown top-level '+key+' refuses',()=>assert.throws(()=>projectApprovedManualRosterSnapshot({...raw,[key]:true})));

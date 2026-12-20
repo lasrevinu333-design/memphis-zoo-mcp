@@ -8,7 +8,7 @@ import {resolve,isAbsolute,dirname,relative} from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import {randomUUID,createHash} from 'node:crypto';
 import {spawnSync} from 'node:child_process';
-import {PREPARATION_SQL} from './prepare-approved-manual-release-packet.mjs';
+import {PREPARATION_SQL} from './fixtures/manual-packet-test-support.mjs';
 import pg from '../node_modules/pg/lib/index.js';
 import {createCiFreshOnlyFixture} from '../scripts/ci-fresh-only-replay.mjs';
 import {seedCompiledEventAuthority,eventAuthorityWeekStart} from '../scripts/fixtures/event-static-authority-fixture.mjs';
@@ -288,7 +288,7 @@ export async function runApprovedManualActivationDatabaseTest({out,constructFixt
  assert.equal(afterInitial===null,extensionSources.length===0,'An extension requires explicit frozen sources');
  for(const p of extensionSources){assert.ok(isAbsolute(p)&&p.startsWith(B+'/'));assert.equal(fs.realpathSync(p),p);}
  const ref=path=>{const raw=fs.readFileSync(path);return {path,sha256:sha(raw),bytes:raw.length};};
- const week=readApprovedManualWeek(),required=[fileURLToPath(import.meta.url),resolve(B,'scripts/prepare-approved-manual-release-packet.mjs'),resolve(W,'fixtures/derive-recorded-predecessor.mjs'),resolve(B,'scripts/ci-fresh-only-replay.mjs'),resolve(B,'scripts/fixtures/event-static-authority-fixture.mjs'),resolve(B,'scripts/schema-fingerprint-catalog.mjs'),resolve(B,'src/static-weekly-control-plane.js'),resolve(B,'src/approved-manual-coverall-management.js'),resolve(B,'src/approved-manual-recurring-transport.js'),resolve(B,'src/approved-manual-period-worker.js'),resolve(B,'src/approved-manual-employment-admission.js'),resolve(B,'src/approved-manual-employment-integration.js'),resolve(B,'release/worker1-employment-admission-20261030/OWNER_APPROVED_EIGHT_ACTIVE_20261031.json')];
+ const week=readApprovedManualWeek(),required=[fileURLToPath(import.meta.url),resolve(B,'scripts/fixtures/manual-packet-test-support.mjs'),resolve(W,'fixtures/derive-recorded-predecessor.mjs'),resolve(B,'scripts/ci-fresh-only-replay.mjs'),resolve(B,'scripts/fixtures/event-static-authority-fixture.mjs'),resolve(B,'scripts/schema-fingerprint-catalog.mjs'),resolve(B,'src/static-weekly-control-plane.js'),resolve(B,'src/approved-manual-coverall-management.js'),resolve(B,'src/approved-manual-recurring-transport.js'),resolve(B,'src/approved-manual-period-worker.js'),resolve(B,'src/approved-manual-employment-admission.js'),resolve(B,'src/approved-manual-employment-integration.js'),resolve(B,'release/worker1-employment-admission-20261030/OWNER_APPROVED_EIGHT_ACTIVE_20261031.json')];
  const spec={schema:'custodial.current-eight-owned-typed-initial-input.v1',constructorMigrations:constructorMigrationCount,componentSql:COMPONENTS.map(p=>ref(resolve(B,p))),performanceProofSql:ref(resolve(B,'proposals/approved-manual-lunch-admission-proof.sql')),historicalReference:ref(resolve(B,'scripts/fixtures/full-nine-v6-source.json')),approvedReference:ref(resolve(B,week.referenceBindings.reference.path)),recordedRoster:ref(resolve(B,'scripts/fixtures/manual-live-roster-20261030.json')),protectedSources:[...new Set([...required,...extensionSources])].map(ref)};
  const input=out+'.INPUT.json';fs.mkdirSync(dirname(out),{recursive:true});fs.writeFileSync(input,JSON.stringify(spec,null,2)+'\n',{flag:'wx',mode:0o600});
  return qualifyCurrentEightTypedInitial({out,input,constructFixture,afterInitial});

@@ -6,8 +6,12 @@ import { basename, extname, relative, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
 
 const backendRoot = resolve(process.env.BACKEND_ROOT || new URL("..", import.meta.url).pathname);
-const frontendRoot = resolve(process.env.FRONTEND_ROOT || "/home/eric/Projects/Engine-auth-gemini-v3");
-const outputRoot = resolve(process.env.REVIEW_OUTPUT_DIR || "/home/eric/Downloads/memphis-zoo-custodial-v3-manifests");
+if (!process.env.FRONTEND_ROOT?.trim() || !process.env.REVIEW_OUTPUT_DIR?.trim()) {
+  throw new Error("Set FRONTEND_ROOT and REVIEW_OUTPUT_DIR for the checkouts being reviewed.");
+}
+const frontendRoot = resolve(process.env.FRONTEND_ROOT);
+const outputRoot = resolve(process.env.REVIEW_OUTPUT_DIR);
+if (!statSync(frontendRoot).isDirectory()) throw new Error("Expected a frontend directory");
 const reviewedAt = new Date().toISOString();
 
 mkdirSync(outputRoot, { recursive: true, mode: 0o700 });

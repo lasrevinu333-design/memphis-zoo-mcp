@@ -4,7 +4,7 @@ import {createHash} from 'node:crypto';
 import {postgresJsonbContentDigest as digest} from './static-weekly-schedule-program.js';
 
 const GPS_SHA256='651ee0aeba8266f4f2b591c13ccc0af86b6fd62b815516ad7f5f10a749ac1c42';
-const GPS_FILE=new URL('../config/schedules/manual-approved-20261030/gps-reference-20261030.json',import.meta.url);
+const GPS_FILE=new URL('../config/schedules/accepted-seven-20261115/area-gps.json',import.meta.url);
 const MANIFEST='fe02bbdebc736d95360b55cc7dfe5b73c5a9eaa76f364f1c0f4420a0afb9950f';
 const coordinates=point=>{
  assert.ok(typeof point.latitude==='number'&&Number.isFinite(point.latitude)&&Math.abs(point.latitude)<=90);

@@ -3,26 +3,36 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { createHash } from "node:crypto";
-import { postgresJsonbContentDigest } from "../src/static-weekly-schedule-compiler.js";
-import { prepareStaticWeeklyRegistrationArtifact } from "./static-weekly-schedule-candidate-importer.mjs";
-import { createShiftEndContinuityPolicy } from "../src/static-weekly-shift-end-derivation.js";
-import {validateOwnerEligibilityConfig,assertNormalOwnerEligibility,hardRestrictedSlots,mandatoryNormalOwner,verifiedBaseRestrictionInventory} from '../src/static-weekly-owner-eligibility.js';
-import {validateScheduleComponentWeightSource,validateScheduleComponentWeightPacket} from '../src/schedule-component-weight-authority.js';
-import {loadCurrentEightEmployeeTarget} from './static-weekly-target-plan-validation.mjs';
-import {createFullHourLunchPolicy} from '../src/static-weekly-lunch-policy.js';
-import {createFreshVerifiedStaticWeeklyLunchAuthorityDocument} from '../src/static-weekly-lunch-authority-adapter.js';
+import { postgresJsonbContentDigest } from "../../src/static-weekly-schedule-compiler.js";
+import { prepareStaticWeeklyRegistrationArtifact } from "../static-weekly-schedule-candidate-importer.mjs";
+import { createShiftEndContinuityPolicy } from "../../src/static-weekly-shift-end-derivation.js";
+import {validateOwnerEligibilityConfig,assertNormalOwnerEligibility,hardRestrictedSlots,mandatoryNormalOwner,verifiedBaseRestrictionInventory} from '../../src/static-weekly-owner-eligibility.js';
+import {validateScheduleComponentWeightSource,validateScheduleComponentWeightPacket} from '../../src/schedule-component-weight-authority.js';
+import {loadCurrentEightEmployeeTarget} from '../static-weekly-target-plan-validation.mjs';
+import {createFullHourLunchPolicy} from '../../src/static-weekly-lunch-policy.js';
+import {createFreshVerifiedStaticWeeklyLunchAuthorityDocument} from '../../src/static-weekly-lunch-authority-adapter.js';
 
-import {compileStaticWeeklyScheduleIsolated,shutdownStaticWeeklyCompiler} from '../src/static-weekly-schedule-compiler-runtime.js';
-import {installStaticWeeklySha256HexAccelerator} from '../src/static-weekly-schedule-model.js';
+import {compileStaticWeeklyScheduleIsolated,shutdownStaticWeeklyCompiler} from '../../src/static-weekly-schedule-compiler-runtime.js';
+import {installStaticWeeklySha256HexAccelerator} from '../../src/static-weekly-schedule-model.js';
 // Match the maintained server runtime: one bounded fused solver process, not
 // one cold WASM process per objective. Hash bytes and acceptance are unchanged.
 installStaticWeeklySha256HexAccelerator(text=>createHash('sha256').update(text,'utf8').digest('hex'));
 const BACKEND = path.resolve(process.cwd());
-const CONFIG_PATH = process.env.STATIC_WEEKLY_OWNER_CONFIG_PATH
-  ? path.resolve(process.env.STATIC_WEEKLY_OWNER_CONFIG_PATH)
-  : path.join(BACKEND, "config/custodial-recurring-schedule-20260924.json");
+// This compiler exists solely for the historical adaptation tests.
+assert.equal(process.env.STATIC_WEEKLY_TEST_FIXTURE,'adaptation');
+const requiredFile=key=>{
+  const value=process.env[key];
+  assert.ok(value&&path.isAbsolute(value)&&fs.statSync(value).isFile(),'Missing historical test input '+key);
+  return value;
+};
+const CONFIG_PATH=requiredFile('STATIC_WEEKLY_OWNER_CONFIG_PATH');
+const evidence={
+  ownerDirectives:requiredFile('STATIC_WEEKLY_OWNER_DIRECTIVES_PATH'),
+  ownerCorrection:requiredFile('STATIC_WEEKLY_OWNER_CORRECTION_PATH'),
+  ownerClarificationsOC24:requiredFile('STATIC_WEEKLY_OWNER_CLARIFICATIONS_PATH')
+};
 const OUTPUT = process.argv[2];
-if (!OUTPUT) throw new Error("Usage: generate-owner-corrected-static-weekly-schedule.mjs <output-packet.json>");
+assert.ok(OUTPUT&&path.isAbsolute(OUTPUT)&&path.dirname(CONFIG_PATH)===path.dirname(OUTPUT),'Expected a temporary test output');
 if (fs.existsSync(OUTPUT) || fs.existsSync(`${OUTPUT}.registration.json`) || fs.existsSync(`${OUTPUT}.component-weights.json`) || fs.existsSync(`${OUTPUT}.lunch.json`)) throw new Error("Refusing to replace existing schedule evidence.");
 const clone = (value) => JSON.parse(JSON.stringify(value));
 const sha256 = (value) => createHash("sha256").update(value).digest("hex");
@@ -36,9 +46,7 @@ function deterministicUuid(label) {
   return `${hex.slice(0,8)}-${hex.slice(8,12)}-${hex.slice(12,16)}-${hex.slice(16,20)}-${hex.slice(20)}`;
 }
 const config = readJson(CONFIG_PATH);
-const BASE_PACKET_PATH = process.env.STATIC_WEEKLY_BASE_PACKET_PATH
-  ? path.resolve(process.env.STATIC_WEEKLY_BASE_PACKET_PATH)
-  : config.basePacket.path;
+const BASE_PACKET_PATH=requiredFile('STATIC_WEEKLY_BASE_PACKET_PATH');
 assert.equal(new Date(`${config.effectiveDate}T00:00:00Z`).getUTCDay(),1,"new recurring publication must start on a Monday");
 validateOwnerEligibilityConfig(config);
 const currentEightTarget=loadCurrentEightEmployeeTarget(config,BACKEND);
@@ -449,7 +457,7 @@ const evidenceFiles = {
   ownerCorrectedSchedule: CONFIG_PATH,
   ...(config.sourceHandout?.path ? { correctedSixPersonAreaMap: path.resolve(BACKEND, config.sourceHandout.path) } : {}),
   eligibilityScope: path.join(BACKEND,'src/static-weekly-owner-eligibility.js'),
-  generator: path.join(BACKEND,"scripts/generate-owner-corrected-static-weekly-schedule.mjs"),
+  generator: path.join(BACKEND,"scripts/fixtures/historical-adaptation-compiler.mjs"),
   compiler: path.join(BACKEND,"src/static-weekly-schedule-compiler.js"),
   canonicalProgram: path.join(BACKEND,"src/static-weekly-schedule-program.js"),
   verifier: path.join(BACKEND,"src/static-weekly-schedule-verifier.js"),
@@ -461,12 +469,7 @@ const evidenceFiles = {
     fullHourLunchDerivation:path.join(BACKEND,'src/static-weekly-lunch-derivation.js'),
   }:{}),
   baseVerifiedSchedule: BASE_PACKET_PATH,
-  ownerDirectives: process.env.STATIC_WEEKLY_OWNER_DIRECTIVES_PATH
-    || "/home/eric/Documents/Codex/2026-08-27/custodial-foundation-delivery/inputs/LATEST_USER_DIRECTIVES_2026-08-27.md",
-  ownerCorrection: process.env.STATIC_WEEKLY_OWNER_CORRECTION_PATH
-    || "/home/eric/Documents/Codex/2026-09-13/i-x20/outputs/OWNER_CORRECTION_20260920.md",
-  ownerClarificationsOC24: process.env.STATIC_WEEKLY_OWNER_CLARIFICATIONS_PATH
-    || "/home/eric/Documents/Codex/2026-09-13/i-x20/outputs/OWNER_CLARIFICATIONS_20260924_OC24.md",
+  ...evidence,
 };
 const packet = {
   packetSchema:"memphis-zoo.static-weekly.verified-schedule-packet.v1",

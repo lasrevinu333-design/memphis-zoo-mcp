@@ -5,14 +5,17 @@ import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
-import { deriveRecurringStaffingPattern, fullPositionOwnerMap } from "../src/static-weekly-recurring-staffing-adaptation.js";
+import {deriveForCompiler as deriveRecurringStaffingPattern} from './fixtures/historical-staffing.mjs';
+import {fullPositionOwnerMap} from "../src/static-weekly-recurring-staffing-adaptation.js";
 
 const require = createRequire(import.meta.url);
 const highs = await require("highs")({});
 const root = path.resolve(import.meta.dirname, "..");
 const six = JSON.parse(fs.readFileSync(path.join(root, "config/custodial-six-person-static-20260926.json")));
 const full = JSON.parse(fs.readFileSync(path.join(root, "config/custodial-recurring-schedule-20260924.json")));
-const base = JSON.parse(fs.readFileSync(full.basePacket.path));
+const historicBase=process.env.STATIC_WEEKLY_BASE_PACKET_PATH;
+assert.ok(historicBase&&path.isAbsolute(historicBase),'Supply the frozen adaptation packet');
+const base = JSON.parse(fs.readFileSync(historicBase));
 const fullOwners = fullPositionOwnerMap(full, base);
 const temporary = fs.mkdtempSync(path.join(os.tmpdir(), "custodial-static-adapt-"));
 const options = ["OPTION1", "OPTION2", "OPTION4"];
@@ -50,8 +53,8 @@ try {
     const outputPath = path.join(temporary, `packet-${count}.json`);
     fs.writeFileSync(configPath, `${JSON.stringify(adapted.config, null, 2)}\n`, { flag: "wx", mode: 0o600 });
     const generated = spawnSync(process.execPath,
-      [path.join(root, "scripts/generate-owner-corrected-static-weekly-schedule.mjs"), outputPath],
-      { cwd: root, env: { ...process.env, STATIC_WEEKLY_OWNER_CONFIG_PATH: configPath },
+      [path.join(root, "scripts/fixtures/historical-adaptation-compiler.mjs"), outputPath],
+      { cwd: root, env: { ...process.env, STATIC_WEEKLY_TEST_FIXTURE: "adaptation", STATIC_WEEKLY_OWNER_CONFIG_PATH: configPath },
         encoding: "utf8", timeout: 300000, maxBuffer: 8 * 1024 * 1024 });
     assert.equal(generated.status, 0, `staffed ${count} compiler: ${generated.stderr || generated.stdout}`);
     const packet = JSON.parse(fs.readFileSync(outputPath));

@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
-import {postgresJsonbContentDigest as digest,canonicalAuthorityInput} from 'file:///mnt/ai_models/codex-preserved-custodial/current-source-staging-20261024/root-manager-recovery-20261027/FULL_PROGRAM_FIRST_TEST_IMPLEMENTATION_20261028/backend-audit-candidate/src/static-weekly-schedule-program.js';
-import {contentDigest} from 'file:///mnt/ai_models/codex-preserved-custodial/current-source-staging-20261024/root-manager-recovery-20261027/FULL_PROGRAM_FIRST_TEST_IMPLEMENTATION_20261028/backend-audit-candidate/src/static-weekly-schedule-model.js';
-import {prepareApprovedStaticTemplateProjection} from 'file:///mnt/ai_models/codex-preserved-custodial/current-source-staging-20261024/root-manager-recovery-20261027/FULL_PROGRAM_FIRST_TEST_IMPLEMENTATION_20261028/backend-audit-candidate/src/static-weekly-recurring-staffing-adaptation.js';
-import {mapLegacyContractorCapacitySourceData} from 'file:///mnt/ai_models/codex-preserved-custodial/current-source-staging-20261024/root-manager-recovery-20261027/FULL_PROGRAM_FIRST_TEST_IMPLEMENTATION_20261028/backend-audit-candidate/src/static-weekly-contractor-source-transition.js';
+import {postgresJsonbContentDigest as digest,canonicalAuthorityInput} from '../../src/static-weekly-schedule-program.js';
+import {contentDigest} from '../../src/static-weekly-schedule-model.js';
+import {prepareApprovedStaticTemplateProjection} from '../../src/static-weekly-recurring-staffing-adaptation.js';
+import {mapLegacyContractorCapacitySourceData} from '../../src/static-weekly-contractor-source-transition.js';
 
 const UUID=/^[a-f0-9]{8}-[a-f0-9]{4}-[1-5][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
 const date=value=>{assert.match(value,/^\d{4}-\d{2}-\d{2}$/);assert.equal(new Date(value+'T12:00:00Z').toISOString().slice(0,10),value);return value;};

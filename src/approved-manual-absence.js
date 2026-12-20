@@ -1,3 +1,4 @@
+import {createHash} from 'node:crypto';
 import {validateAcceptedSevenOnCallLunch,isAcceptedSevenOnCallLunch} from './accepted-seven-on-call-lunch.js';
 import {currentRouting} from './approved-manual-compiler-data.js';
 import assert from 'node:assert/strict';
@@ -22,7 +23,10 @@ function permitsRelief(keys,areaKey,recipient){
  return keys.has(areaKey)||keys.has(areaKey+':'+recipient);
 }
 export function readApprovedManualAbsenceObjective(){
- const objective=JSON.parse(readFileSync(new URL('../config/schedules/manual-approved-20261030/absence-objective-proposal.json',import.meta.url),'utf8'));
+ const bytes=readFileSync(new URL('../config/schedules/accepted-seven-20261115/absence-objective.json',import.meta.url));
+ assert.equal(createHash('sha256').update(bytes).digest('hex'),
+  '7206ca0624d5052c5e69c0321b4e838f49bf5d033be6e6920bc60dcdfb68f5db','Approved absence calculation changed');
+ const objective=JSON.parse(bytes);
  assert.equal(objective.approval,'OWNER_APPROVED');assert.equal(objective.ownerApproval?.confirmed,true);
  assert.equal(objective.ownerApproval.questionId,'call_97aaa12c08a84a0e8afed222696e481c');
  assert.equal(objective.ownerApproval.chatId,'01a15718-2d88-7de1-8cec-6cdc241f0151');

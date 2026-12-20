@@ -1,3 +1,5 @@
+import {openSync,closeSync,constants,fstatSync,readFileSync} from 'node:fs';
+import {readCurrentWeekSource} from './accepted-seven-manual-week.js';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {canonicalJson} from './static-weekly-schedule-model.js';
@@ -17,10 +19,51 @@ const ELIGIBILITY=['requiredQualifications','qualificationProvenance','restricti
 // publication IDs and fresh admission remain deliberately unset. This pure
 // producer cannot register sources, create receipts or call a database.
 export function prepareApprovedManualSourceDraft({week,referenceBytes}){
-  const parts=prepareApprovedManualCompilerData(week),bytes=Buffer.from(referenceBytes);
+  const bytes=Buffer.from(referenceBytes);
   assert.equal(bytes.length,week.referenceBindings.reference.bytes);
   assert.equal(createHash('sha256').update(bytes).digest('hex'),week.referenceBindings.reference.sha256,'Retained source bytes changed');
-  const reference=JSON.parse(bytes),source=reference.template.source,version=source.version||source.versions?.[0],
+  return assembleSourceDraft(week,JSON.parse(bytes));
+}
+
+// Only the accepted week supplies people, duties, hours and assignments.
+// These retained facts supply eligibility, effort budgets and travel costs.
+// Empty positions here are descriptors. The writer binds real position history.
+export function prepareCurrentManualSourceDraft(week){
+  assert.deepEqual(week,readCurrentWeekSource().week,'Exact approved week required');
+  const file=new URL('../config/schedules/accepted-seven-20261115/activation-facts.json',import.meta.url);
+  const fd=openSync(file,constants.O_RDONLY|constants.O_NOFOLLOW|constants.O_NONBLOCK);
+  let bytes;
+  try{
+    const stat=fstatSync(fd);
+    assert.ok(stat.isFile()&&stat.size===80268,'Invalid activation facts');
+    bytes=readFileSync(fd);
+  }finally{closeSync(fd);}
+  assert.equal(createHash('sha256').update(bytes).digest('hex'),
+    '75ca31bbfc51540b955f32d02c651ea6ff9ba45c32e2ff64c6f1f9433c6417ac','Activation facts changed');
+  const f=JSON.parse(bytes);
+  assert.equal(f.schema,'custodial.seven-activation-facts.v1');
+  assert.equal(f.referenceSha256,week.referenceBindings.reference.sha256);
+  assert.equal(f.manualDataDigest,week.dataDigest);
+  const people=week.referenceBindings.people,occupied=new Set(people.map(p=>p.slotId));
+  const slots=f.positions.map(id=>({id,contractorCapacity:false,incumbencies:[]}));
+  const version={
+    objective:f.objective,vacancyCapableSlotIds:f.vacancyCapableSlotIds,
+    vacantSlotIds:f.positions.filter(id=>!occupied.has(id)).sort(),
+    assignments:f.work.map(([workId,dayOfWeek,locationCodeSnapshot,start,serviceEffortMinutes,serviceEffortProvenance,key])=>
+      ({workId,dayOfWeek,locationCodeSnapshot,window:{start},serviceEffortMinutes,serviceEffortProvenance,...f.eligibility[key]})),
+    slotAvailability:f.working.map(([slotId,dayOfWeek,key])=>({slotId,dayOfWeek,status:'working',...f.skills[key]}))
+  };
+  const proximity=f.routes.map(([from,to,cost])=>({fromLocationId:f.locations[from],toLocationId:f.locations[to],...f.costs[cost]}));
+  const draft=assembleSourceDraft(week,{ownerConfig:{slots:f.people},template:{source:{version,slots,proximity}}});
+  assert.equal(draft.restrictionConflicts.length,0);
+  assert.equal(draft.sourceDraft.version.assignments.length,323);
+  assert.equal(draft.sourceDraft.version.slotAvailability.length,35);
+  assert.equal(draft.sourceDraft.proximity.length,2256);
+  return draft;
+}
+
+function assembleSourceDraft(week,reference){
+  const parts=prepareApprovedManualCompilerData(week),source=reference.template.source,version=source.version||source.versions?.[0],
     assignments=[],availability=[],budgetBindings=[],restrictionConflicts=[],restrictionClassifications=[];
   const groups=new Map();
   for(const row of parts.assignmentInputs){const key=`${row.dayOfWeek}:${row.locationCodeSnapshot}`;

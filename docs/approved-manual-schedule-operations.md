@@ -50,8 +50,7 @@ alternative helper arrangement.
 
 The precise calculation was approved in response to
 `call_97aaa12c08a84a0e8afed222696e481c`. The approval and parameters are recorded
-in `config/schedules/manual-approved-20261030/absence-objective-proposal.json`;
-the historical filename does not mean approval is still pending.
+in `config/schedules/accepted-seven-20261115/absence-objective.json`.
 
 For area `g` and available employee `i`, take the minimum GPS Haversine distance
 to one of that employee's original approved normal base groups. Multiply each

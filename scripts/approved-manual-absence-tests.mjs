@@ -10,7 +10,7 @@ import {prepareApprovedManualAbsenceDay,solveApprovedManualAbsenceAdjustment,val
 const week=readApprovedManualWeek(),draft=prepareApprovedManualSourceDraft({week,
  referenceBytes:fs.readFileSync(new URL('../'+week.referenceBindings.reference.path,import.meta.url))}),
  capacityFixtureSource=withApprovedManualFixtureCapacities(draft.sourceDraft),
- proposal=JSON.parse(fs.readFileSync(new URL('../config/schedules/manual-approved-20261030/absence-objective-proposal.json',import.meta.url))),
+ proposal=JSON.parse(fs.readFileSync(new URL('../config/schedules/accepted-seven-20261115/absence-objective.json',import.meta.url))),
  id=name=>week.referenceBindings.people.find(p=>p.approvedName.startsWith(name+' ')).employeeId,
  input=(serviceDate,names)=>prepareApprovedManualAbsenceDay({week,source:capacityFixtureSource,ownerConfig:draft.ownerConfig,
   serviceDate,absentPersonIds:names.map(id)});
@@ -20,7 +20,7 @@ const save=(name,value)=>{if(evidence)fs.writeFileSync(resolve(evidence,name),JS
 if(evidence){
  fs.mkdirSync(evidence,{mode:0o700});
  const files=['src/approved-manual-absence.js','src/approved-manual-gps.js','scripts/approved-manual-absence-tests.mjs',
-  'config/schedules/manual-approved-20261030/gps-reference-20261030.json','config/schedules/manual-approved-20261030/absence-objective-proposal.json'];
+  'config/schedules/accepted-seven-20261115/area-gps.json','config/schedules/accepted-seven-20261115/absence-objective.json'];
  save('INTENT.json',{startedAt:new Date().toISOString(),scope:'OWNER_APPROVED_FORMULA_LOCAL_DATED_DRAFTS_ONLY',
   files:files.map(path=>({path,sha256:createHash('sha256').update(fs.readFileSync(new URL('../'+path,import.meta.url))).digest('hex')})),
   productionWritten:false,publicationEligible:false,physicalAcceptance:false});

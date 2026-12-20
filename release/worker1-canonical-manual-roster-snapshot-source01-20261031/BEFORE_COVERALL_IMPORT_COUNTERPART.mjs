@@ -1,13 +1,13 @@
 // Current-date activation and original-operation CoverAll DATA only.
 import assert from 'node:assert/strict';
-import {contentDigest,snapshotContractorCapacity} from 'file:///mnt/ai_models/codex-preserved-custodial/current-source-staging-20261024/root-manager-recovery-20261027/FULL_PROGRAM_FIRST_TEST_IMPLEMENTATION_20261028/backend-audit-candidate/src/static-weekly-schedule-model.js';
-import {canonicalAuthorityInput,postgresJsonbContentDigest as digest} from 'file:///mnt/ai_models/codex-preserved-custodial/current-source-staging-20261024/root-manager-recovery-20261027/FULL_PROGRAM_FIRST_TEST_IMPLEMENTATION_20261028/backend-audit-candidate/src/static-weekly-schedule-program.js';
-import {prepareApprovedManualCapacityTransition,prepareApprovedManualRosterTransition} from 'file:///mnt/ai_models/codex-preserved-custodial/current-source-staging-20261024/root-manager-recovery-20261027/FULL_PROGRAM_FIRST_TEST_IMPLEMENTATION_20261028/backend-audit-candidate/release/worker1-canonical-manual-roster-snapshot-source01-20261031/BEFORE_ROSTER_IMPORT_COUNTERPART.mjs';
-import {prepareApprovedStaticTemplateProjection} from 'file:///mnt/ai_models/codex-preserved-custodial/current-source-staging-20261024/root-manager-recovery-20261027/FULL_PROGRAM_FIRST_TEST_IMPLEMENTATION_20261028/backend-audit-candidate/src/static-weekly-recurring-staffing-adaptation.js';
-import {applyApprovedManualCoverAllSubstitute,readApprovedManualAbsenceObjective} from 'file:///mnt/ai_models/codex-preserved-custodial/current-source-staging-20261024/root-manager-recovery-20261027/FULL_PROGRAM_FIRST_TEST_IMPLEMENTATION_20261028/backend-audit-candidate/src/approved-manual-absence.js';
-import {approvedManualStaffingWorkerInput,approvedManualPeriodStaffingFacts} from 'file:///mnt/ai_models/codex-preserved-custodial/current-source-staging-20261024/root-manager-recovery-20261027/FULL_PROGRAM_FIRST_TEST_IMPLEMENTATION_20261028/backend-audit-candidate/src/approved-manual-staffing-transport.js';
-import {captureApprovedManualPeriodWorkerInput,captureApprovedManualPeriodWorkerResult} from 'file:///mnt/ai_models/codex-preserved-custodial/current-source-staging-20261024/root-manager-recovery-20261027/FULL_PROGRAM_FIRST_TEST_IMPLEMENTATION_20261028/backend-audit-candidate/src/approved-manual-period-worker.js';
-import {approvedManualEmploymentPeriod,approvedManualEmploymentChanges} from 'file:///mnt/ai_models/codex-preserved-custodial/current-source-staging-20261024/root-manager-recovery-20261027/FULL_PROGRAM_FIRST_TEST_IMPLEMENTATION_20261028/backend-audit-candidate/src/approved-manual-employment-integration.js';
+import {contentDigest,snapshotContractorCapacity} from '../../src/static-weekly-schedule-model.js';
+import {canonicalAuthorityInput,postgresJsonbContentDigest as digest} from '../../src/static-weekly-schedule-program.js';
+import {prepareApprovedManualCapacityTransition,prepareApprovedManualRosterTransition} from './BEFORE_ROSTER_IMPORT_COUNTERPART.mjs';
+import {prepareApprovedStaticTemplateProjection} from '../../src/static-weekly-recurring-staffing-adaptation.js';
+import {applyApprovedManualCoverAllSubstitute,readApprovedManualAbsenceObjective} from '../../src/approved-manual-absence.js';
+import {approvedManualStaffingWorkerInput,approvedManualPeriodStaffingFacts} from '../../src/approved-manual-staffing-transport.js';
+import {captureApprovedManualPeriodWorkerInput,captureApprovedManualPeriodWorkerResult} from '../../src/approved-manual-period-worker.js';
+import {approvedManualEmploymentPeriod,approvedManualEmploymentChanges} from '../../src/approved-manual-employment-integration.js';
 const clone=structuredClone;
 const exact=(v,ks)=>{assert.ok(v&&typeof v==='object'&&!Array.isArray(v));assert.deepEqual(Object.keys(v).sort(),[...ks].sort());};
 const uuid=v=>{assert.equal(typeof v,'string');assert.match(v,/^[a-f0-9]{8}-[a-f0-9]{4}-[1-5][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/);return v;};

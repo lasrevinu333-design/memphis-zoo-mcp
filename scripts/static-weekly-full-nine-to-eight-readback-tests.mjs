@@ -2,8 +2,8 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { createRequire } from "node:module";
-import { adaptRegisteredRecurringSource, currentPatternFromPublishedReadback,
-  deriveRecurringStaffingPattern } from "../src/static-weekly-recurring-staffing-adaptation.js";
+import {deriveRecurringStaffingPattern} from './fixtures/historical-staffing.mjs';
+import {adaptRegisteredRecurringSource, currentPatternFromPublishedReadback} from "../src/static-weekly-recurring-staffing-adaptation.js";
 import { compileStaticWeeklySchedule, postgresJsonbContentDigest } from "../src/static-weekly-schedule-compiler.js";
 import { createStaticWeeklyLunchPreviewDocument } from "../src/static-weekly-lunch-publication.js";
 import { assertRecurringManagerDecision, assertRecurringAdmissionCandidate, createRecurringManagerDecision } from "../src/static-weekly-recurring-preview.js";

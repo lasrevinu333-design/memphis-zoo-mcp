@@ -1,0 +1,14 @@
+{
+  "state": "CONFIRMED_SOURCE_RAW_VS_DECORATED_HASH_MISMATCH_BEFORE_FIX",
+  "recordedRawFixtureNotCurrentAuthority": true,
+  "rawDigest": "1c66e9da2a76fae195b1d54d73a2b899c2b96c436902d0e140dd5d44d58c22ac",
+  "decoratedDigest": "95f15a998fbd1e5e5191a60ca6f0b606f667bbf621039617ddefe5d45675bb15",
+  "rawTransitionIdentity": "2d0371664448f7e13e640aca6f9607a3120fbf2f4b23687065b4e035446c9d42",
+  "decoratedTransitionIdentity": "469fd2b1b1723700a58a2d30afa3a01afaa985a8045cc9ed030be62682c7a3e1",
+  "actualFailureCode": "40001",
+  "actualPacketReadbackDigest": "cb042213c51528789035ec13a579f095399e95b6418a3d22b0f165562a65deb2",
+  "allOtherEvaluatedActualPacketFirstClausePredicatesMatch": true,
+  "actualFailedSQLRawRosterWasNotSaved": true,
+  "noReconstructedRandomIncumbencyUUIDOrActualRawSQLHashClaim": true,
+  "SQL": false
+}

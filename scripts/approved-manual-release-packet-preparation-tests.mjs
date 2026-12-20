@@ -1,11 +1,12 @@
+import {createPacketPreparationIds,buildApprovedManualReleasePacket} from './fixtures/manual-packet-data.mjs';
 import assert from 'node:assert/strict';
 import {readFileSync,mkdtempSync,lstatSync,symlinkSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {fileURLToPath} from 'node:url';
 import {resolve} from 'node:path';
 import {createHash} from 'node:crypto';
-import {parsePreparationArgs,validatePreparationTarget,validatePacketPreparationProfile,createPacketPreparationIds,createPrivatePacketIntent,
- buildApprovedManualReleasePacket,packetPreparationLocalSourceClosure,PREPARATION_SQL} from './prepare-approved-manual-release-packet.mjs';
+import {parsePreparationArgs,validatePreparationTarget,validatePacketPreparationProfile,createPrivatePacketIntent,
+ PREPARATION_SQL} from './fixtures/manual-packet-test-support.mjs';
 import {readApprovedManualWeek} from '../src/approved-manual-week.js';
 import {prepareApprovedManualSourceDraft} from '../src/approved-manual-source-draft.js';
 import {installStaticWeeklySha256HexAccelerator} from '../src/static-weekly-schedule-model.js';
@@ -14,12 +15,12 @@ import {catalogConnectionOptions} from './schema-catalog-readonly-client.mjs';
 import {PRODUCTION_DATABASE_IDENTITY,validateProductionDatabaseUrl} from './production-database-identity.mjs';
 installStaticWeeklySha256HexAccelerator(x=>createHash('sha256').update(x).digest('hex'));
 const checks=[],test=(n,f)=>{f();checks.push(n);},copy=structuredClone,uid=n=>`79000000-0000-4000-8000-${String(n).padStart(12,'0')}`,
- source=fileURLToPath(new URL('./prepare-approved-manual-release-packet.mjs',import.meta.url)),root=resolve(fileURLToPath(new URL('..',import.meta.url))),
+ source=fileURLToPath(new URL('./fixtures/manual-packet-test-support.mjs',import.meta.url)),root=resolve(fileURLToPath(new URL('..',import.meta.url))),
  parent=mkdtempSync(resolve(tmpdir(),'custodial-approved-manual-release-packet-tests-'));
 try{
 const argv=['--expected-project',PRODUCTION_DATABASE_IDENTITY.project_ref,'--ca-file','/public/fixture-ca.pem','--out',resolve(parent,'future-packet'),'--expected-date','2026-10-29','--expected-revision','42'];
 let options=parsePreparationArgs(argv);
-test('Ordinary CLI defaults to dry run; explicit apply is a separate future operator decision',()=>{assert.equal(options.apply,false);assert.equal(parsePreparationArgs([...argv,'--apply']).apply,true);assert.equal(options.revision,42);});
+test('Historical preparation argument fixture preserves explicit apply semantics',()=>{assert.equal(options.apply,false);assert.equal(parsePreparationArgs([...argv,'--apply']).apply,true);assert.equal(options.revision,42);});
 for(const [name,args]of [['unknown flag',[...argv,'--force']],['duplicate apply',[...argv,'--apply','--apply']],['duplicate target',[...argv,'--expected-date','2026-10-30']],
  ['wrong project',argv.map(x=>x===PRODUCTION_DATABASE_IDENTITY.project_ref?'a'.repeat(20):x)],['impossible date',argv.map(x=>x==='2026-10-29'?'2026-02-30':x)],
  ['unsafe numeric revision',argv.map(x=>x==='42'?'9007199254740992':x)],['missing argument',argv.slice(0,-1)]])test(name+' refuses',()=>assert.throws(()=>parsePreparationArgs(args)));
@@ -50,9 +51,14 @@ const sql=readFileSync(new URL('../proposals/approved-manual-release-packet-prep
  body=original.slice(original.indexOf('CREATE FUNCTION public.static_weekly_prepare_coverall_activation('),original.indexOf('CREATE FUNCTION public.static_weekly_coverall_activation_filtered_roster('));
 test('Exactly one manager target clause changes and full preparation body restores byte-exact',()=>{assert.equal(body.split(needle).length,2);const changed=body.replace(needle,replacement);assert.equal(changed.replace(replacement,needle),body);assert.ok(changed.includes('PERFORM public.static_weekly_v3_assert_release_operator();'));assert.ok(sql.includes('$before$'+needle+'$before$'));assert.ok(sql.includes('$after$'+replacement+'$after$'));assert.match(sql,/to_jsonb\(p\)-'prosrc'/);});
 test('Private target helper has no grants, context fabrication or actor result; named target path stays original',()=>{assert.match(sql,/RETURNS void/);assert.match(sql,/p_manager=p.cohort_principal_id/);assert.match(sql,/PERFORM public.static_weekly_v3_manager_actor\(p_manager\)/);assert.doesNotMatch(sql,/\bGRANT\b|require_context\(|bind.*context\(|jsonb_build_object/i);assert.match(sql,/REVOKE ALL ON FUNCTION custodial_coverall.assert_packet_preparation_target/);});
-test('Operational script reads exactly one credential environment key and never activates/publishes',()=>{assert.deepEqual([...script.matchAll(/process\.env\.([A-Z0-9_]+)/g)].map(x=>x[1]),['SUPABASE_MIGRATION_DB_URL']);assert.doesNotMatch(script,/static_weekly_(?:begin_coverall_activation|activate_coverall_source|v3_publish|v3_register_authority_source)\s*\(/);assert.match(script,/begin isolation level repeatable read read only/);assert.match(script,/if\(!options.apply\)/);assert.match(script,/noAutomaticRetry:true/);assert.ok(script.indexOf("createPrivatePacketIntent(options.out")<script.indexOf('process.env.SUPABASE_MIGRATION_DB_URL'));assert.ok(script.indexOf("write('COMMIT_ATTEMPT.json'")<script.indexOf("await client.query('commit')"));});
-test('Operational source pins include the complete literal local-import closure',()=>{const paths=packetPreparationLocalSourceClosure([source]);assert.ok(paths.includes(resolve(root,'src/approved-manual-source-draft.js')));assert.ok(paths.includes(resolve(root,'src/static-weekly-recurring-staffing-adaptation.js')));assert.ok(paths.includes(resolve(root,'scripts/production-database-identity.mjs')));assert.ok(paths.includes(resolve(root,'scripts/schema-catalog-readonly-client.mjs')));assert.equal(new Set(paths).size,paths.length);});
-test('Source freeze uses held no-follow descriptors and intent root is durable before writes',()=>{assert.match(script,/fstatSync\(fd/);assert.match(script,/constants.O_RDONLY\|constants.O_NOFOLLOW/);assert.match(script,/fsyncSync\(parentFd\)/);});
+test('Fixture has no database client, environment read, commit or operator entry point',()=>{
+ assert.doesNotMatch(script,/process\.(env|argv)|from ['"]pg['"]|runPacketPreparation|\.query\(|\.connect\(|\bcommit\b/i);
+ assert.deepEqual(Object.keys(PREPARATION_SQL).sort(),['interpret','prepare','snapshot']);
+});
+test('Production packet launcher is absent in this repository',()=>{
+ assert.throws(()=>lstatSync(resolve(root,'scripts/prepare-approved-manual-release-packet.mjs')),{code:'ENOENT'});
+});
+test('Test intent uses no-follow descriptors and is durable before writes',()=>{assert.match(script,/fstatSync\(fd/);assert.match(script,/constants.O_RDONLY\|constants.O_NOFOLLOW/);assert.match(script,/fsyncSync\(parentFd\)/);});
 test('All database write choices are exact source-controlled SQL, no caller SQL, PIN or credential reads',()=>{assert.equal(PREPARATION_SQL.prepare,'select public.static_weekly_prepare_coverall_activation($1::jsonb) as receipt');assert.doesNotMatch(Object.values(PREPARATION_SQL).join('\n'),/pin_versions|pin_hash|secret|password|security_scopes|request_contexts|chosen_name/i);assert.ok(!script.includes('error.message'));});
 console.log(JSON.stringify({status:'PASS',groups:checks.length,checks,realFixedPatternDataRows:327,lunches:40,solverInvoked:false,syntheticHistoricalSnapshotOnly:true,
  actualSQL:false,device:false,production:false,packetInserted:false,normalPublication:false,activation:false,privateFixtureOutput:parent,privateFixtureCleanedOnExit:true}));

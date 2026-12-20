@@ -14,7 +14,7 @@ import {readAcceptedSevenManualWeek} from '../src/accepted-seven-manual-week.js'
 import {prepareAcceptedSevenUpdateData} from '../src/accepted-seven-update-preparation.js';
 import {createStaticWeeklyControlPlane} from '../src/static-weekly-control-plane.js';
 import {postgresJsonbContentDigest as digest} from '../src/static-weekly-schedule-program.js';
-import {PREPARATION_SQL} from './prepare-approved-manual-release-packet.mjs';
+import {PREPARATION_SQL} from './fixtures/manual-packet-test-support.mjs';
 const B=resolve(dirname(fileURLToPath(import.meta.url)),'..');
 const sha=b=>createHash('sha256').update(b).digest('hex');
 const out=resolve(process.argv[2]??'');
