@@ -9,6 +9,7 @@ RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,publi
 DECLARE
  today date;required_end date;rev bigint;generation bigint;approved record;span record;day_state record;
  d date;next_day date;prior date;origin date;week date;lunch jsonb;facts jsonb;result jsonb;team jsonb;actual jsonb;
+ admission record;day_facts jsonb;employment jsonb:='[]';availability jsonb;scheduled_lunch jsonb;
  p uuid;v uuid;review_digest text;entry jsonb;date_rows jsonb:='[]';
 BEGIN
  PERFORM public.static_weekly_v3_assert_control_plane();
@@ -142,6 +143,9 @@ BEGIN
    AND c.state IN ('PREPARING','PREPARED','ACCEPTED'))
  THEN RETURN result||'{"state":"REVIEW","reason":"DATED_STAFFING"}'::jsonb;END IF;
  SELECT jsonb_agg(jsonb_build_array(t->>'position',t->>'id',t->>'name') ORDER BY t->>'position') INTO team FROM jsonb_array_elements(team) t;
+ availability:=approved.canonical_source#>'{version,slotAvailability}';
+ IF jsonb_typeof(availability) IS DISTINCT FROM 'array'
+ THEN RETURN result||'{"state":"REVIEW","reason":"EMPLOYMENT_UNVERIFIED"}'::jsonb;END IF;
  FOR i IN 0..6 LOOP
   d:=next_day+i;
   IF public.static_weekly_effective_version(d) IS DISTINCT FROM v OR public.static_weekly_projection_window_start(d) IS DISTINCT FROM next_day
@@ -156,11 +160,40 @@ BEGIN
   WHERE r.effective_start<=d AND (r.effective_end IS NULL OR r.effective_end>d)
    AND approved.canonical_source#>'{version,vacancyCapableSlotIds}' ? r.slot_id::text;
   IF actual IS DISTINCT FROM team THEN RETURN result||jsonb_build_object('state','REVIEW','reason','ROSTER_CHANGED','date',d);END IF;
+  -- Use the two effective employment records required by the existing
+  -- native and edited-week writers. Only a scheduled day needs a start and
+  -- lunch comparison. No personnel facts leave the database.
+  day_facts:='[]';
+  FOR admission IN
+   SELECT DISTINCT ON (a.employee_id) a.employee_id,a.employment_revision,a.request_id,
+     a.authority_revision,a.command->'fact' AS fact
+   FROM custodial_employment.admissions a WHERE a.effective_from<=d
+   ORDER BY a.employee_id,a.employment_revision DESC
+  LOOP
+   IF admission.authority_revision>rev OR jsonb_typeof(admission.fact) IS DISTINCT FROM 'object'
+   THEN RETURN result||jsonb_build_object('state','REVIEW','reason','EMPLOYMENT_UNVERIFIED','date',d);END IF;
+   SELECT jsonb_agg(h->'lunch') INTO scheduled_lunch FROM jsonb_array_elements(team) t
+    JOIN jsonb_array_elements(availability) h ON h->>'slotId'=t->>0
+    WHERE t->>1=admission.employee_id::text AND h->>'status'='working'
+     AND (h->>'dayOfWeek')::integer=extract(dow FROM d)::integer;
+   IF scheduled_lunch IS NOT NULL AND (jsonb_array_length(scheduled_lunch)<>1
+    OR jsonb_typeof(scheduled_lunch->0) IS DISTINCT FROM 'object'
+    OR (admission.fact->>'state'='ACTIVE_FOR_APPROVED_SCHEDULE' OR
+        (admission.fact->>'state'='START_DATE_CONFIRMED' AND (admission.fact->>'firstServiceDate')::date<=d)) IS NOT TRUE
+    OR (admission.fact->'approvedLunch' IS DISTINCT FROM 'null'::jsonb
+        AND admission.fact->'approvedLunch' IS DISTINCT FROM scheduled_lunch->0))
+   THEN RETURN result||jsonb_build_object('state','REVIEW','reason','EMPLOYMENT_CHANGED','date',d);END IF;
+   day_facts:=day_facts||jsonb_build_array(jsonb_build_array(admission.employee_id,admission.employment_revision,
+     admission.request_id,admission.fact));
+  END LOOP;
+  IF jsonb_array_length(day_facts)<>2
+  THEN RETURN result||jsonb_build_object('state','REVIEW','reason','EMPLOYMENT_UNVERIFIED','date',d);END IF;
+  employment:=employment||jsonb_build_array(jsonb_build_array(d,day_facts));
  END LOOP;
  entry:=result||jsonb_build_object('state','DUE','frameStart',next_day,'frameEnd',next_day+6,
   'authorityRevision',rev,'generation',generation,'bindingId',approved.operation_id,
   'sourceId',approved.source_id,'sourceDigest',approved.source_digest,'reviewDigest',review_digest);
- facts:=jsonb_build_object('calendar',entry,'roster',team,'dates',date_rows,'initial',approved.initial_receipt_digest,
+ facts:=jsonb_build_object('calendar',entry,'roster',team,'employment',employment,'dates',date_rows,'initial',approved.initial_receipt_digest,
    'activation',approved.activation_receipt_digest);
  RETURN entry||jsonb_build_object('basisDigest',public.static_weekly_digest_jsonb(facts));
 END $calendar$;
