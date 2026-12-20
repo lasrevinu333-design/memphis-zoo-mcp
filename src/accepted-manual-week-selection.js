@@ -2,24 +2,23 @@
 // New operations use the exact approved seven-person normal source. Dated
 // exceptions and actual staffing facts are applied separately after selection.
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
 import {isDeepStrictEqual} from 'node:util';
-import {readApprovedManualWeek} from './approved-manual-week.js';
-import {readAcceptedSevenManualWeek,ACCEPTED_SEVEN_DATA_DIGEST} from './accepted-seven-manual-week.js';
-import {prepareApprovedManualSourceDraft} from './approved-manual-source-draft.js';
-import {canonicalAuthorityInput,weekdayDate} from './static-weekly-schedule-program.js';
+import {canonicalJson} from './static-weekly-schedule-model.js';
+import {readCurrentWeekSource,ACCEPTED_SEVEN_DATA_DIGEST} from './accepted-seven-manual-week.js';
+import {weekdayDate} from './static-weekly-schedule-program.js';
 import {acceptedSevenOnCallLunchAuthority} from './accepted-seven-on-call-lunch.js';
-import {withAcceptedSevenTetonReminder} from './accepted-seven-teton-reminder.js';
+import {withAcceptedSevenTetonReminder,acceptedSevenTetonReminderAuthority} from './accepted-seven-teton-reminder.js';
 
-function currentManualWeek(manualDataDigest){
+function currentManualSource(manualDataDigest){
  assert.equal(manualDataDigest,ACCEPTED_SEVEN_DATA_DIGEST,'Current seven-person policy required');
- return readAcceptedSevenManualWeek(readApprovedManualWeek());
+ return readCurrentWeekSource();
 }
 
 // The compact repeat RPC returns distinct employee IDs per weekday and role.
 // A count or manifest shared with a previous roster cannot select a week.
 export function assertCurrentManualParticipants(manualDataDigest,participants){
- const week=currentManualWeek(manualDataDigest);
+ const {week}=currentManualSource(manualDataDigest);
  const ids=new Map(week.referenceBindings.people.map(p=>[p.approvedName,p.employeeId]));
  function same(actual,names){
   const expected=[...new Set(names.map(name=>ids.get(name)))].sort();
@@ -46,7 +45,7 @@ export function currentManualVersion(week,version){
 }
 
 export function readApprovedManualWeekForSource(source){
- const v=source?.version,week=currentManualWeek(v?.lunchCoveragePolicy?.sourceDigest);
+ const v=source?.version,{week,fixed,proximity}=currentManualSource(v?.lunchCoveragePolicy?.sourceDigest);
  assert.ok(!Object.hasOwn(source,'versions')&&v.status==='published'&&Array.isArray(source.slots));
  for(const id of [v.id,v.publicationId])assert.match(id,/^[a-f0-9]{8}-[a-f0-9]{4}-[1-5][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/);
  for(const d of [v.effectiveStart,source.serviceDate,...(v.effectiveEnd===null?[]:[v.effectiveEnd])]){
@@ -56,24 +55,24 @@ export function readApprovedManualWeekForSource(source){
  assert.ok(v.effectiveStart<=source.serviceDate);
  const frameEnd=new Date(Date.parse(source.serviceDate+'T12:00Z')+6*86400000).toISOString().slice(0,10);
  assert.ok(v.effectiveEnd===null||frameEnd<v.effectiveEnd,'Expired normal source');
- const referenceBytes=readFileSync(new URL('../'+week.referenceBindings.reference.path,import.meta.url));
- const {sourceDraft,restrictionConflicts}=prepareApprovedManualSourceDraft({week,referenceBytes});
- assert.equal(restrictionConflicts.length,0);
- const expected=canonicalAuthorityInput(currentManualVersion(week,sourceDraft.version),[],[],sourceDraft.proximity);
- // The publication owns its IDs, active dates and vacant positions. Match
- // the fixed part of its canonical source, including every physical member.
- for(const k of ['assignments','slotAvailability','lunchCoveragePolicy','manualGroupRatingAuthority',
-   'manualNormalRestrictionAuthority','manualAreaScopeDefinitions','manualPolicyDeltaSha256','namedAbsentSlotIds'])
-  assert.ok(isDeepStrictEqual(v[k],expected.version[k]),'Unexpected normal source '+k);
- assert.ok(isDeepStrictEqual(source.proximity,expected.proximity),'Unexpected normal travel facts');
+ // Bind every fixed field to the approved source using the same canonical
+ // representation as the compiler. Publication IDs, dates, actual occupants
+ // and vacancies are checked independently against the period below.
+ const fingerprint=value=>createHash('sha256').update(canonicalJson(value)).digest('hex');
+ for(const [key,expected] of Object.entries(fixed)){
+  const value=key==='vacancyCapableSlotIds'?[...v[key]].sort():v[key];
+  assert.equal(fingerprint(value),expected,'Unexpected normal source '+key);
+ }
+ assert.equal(fingerprint(source.proximity),proximity,'Unexpected normal travel facts');
+ assert.deepEqual(v.manualGroupRatingAuthority.acceptedSevenTetonReminder,acceptedSevenTetonReminderAuthority());
+ assert.deepEqual(v.manualGroupRatingAuthority.acceptedSevenOnCallLunch,acceptedSevenOnCallLunchAuthority());
  const slots=new Map(source.slots.map(s=>[s.id,s]));
  assert.equal(slots.size,source.slots.length,'Duplicate roster position');
  const capacity=source.slots.filter(s=>s.kind==='CONTRACTOR_CAPACITY');
  assert.ok(capacity.length===8&&capacity.every(s=>s.contractorCapacity===true&&Array.isArray(s.incumbencies)&&!s.incumbencies.length),
   'Required nonemployee capacity unavailable');
  assert.ok(Array.isArray(v.vacantSlotIds)&&Array.isArray(v.vacancyCapableSlotIds));
- assert.ok(isDeepStrictEqual([...v.vacancyCapableSlotIds].sort(),[...expected.version.vacancyCapableSlotIds].sort()));
- assert.ok(isDeepStrictEqual(source.slots.filter(s=>!s.contractorCapacity).map(s=>s.id).sort(),[...expected.version.vacancyCapableSlotIds].sort()));
+ assert.ok(isDeepStrictEqual(source.slots.filter(s=>!s.contractorCapacity).map(s=>s.id).sort(),[...v.vacancyCapableSlotIds].sort()));
  const normalSlots=new Set(week.referenceBindings.people.map(p=>p.slotId));
  const vacant=v.vacancyCapableSlotIds.filter(id=>!normalSlots.has(id));
  assert.deepEqual([...v.vacantSlotIds].sort(),vacant.sort(),'Unexpected normal vacancies');

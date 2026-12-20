@@ -94,14 +94,24 @@ try{
  assert.deepEqual(await counts(),empty);checks.push('revoked named manager cannot accept');
  await sql(`update public.ops_manager_managers set active=true where manager_id=${quote(managerId)};`);
  const env={NODE_ENV:'test',SUPABASE_URL:'https://local-date-fixture.invalid',SUPABASE_SERVICE_ROLE_KEY:'synthetic-fixture-key',OPS_MANAGER_SESSION_SECRET:'synthetic-fixture-session-secret-0123456789'};
- const principal={manager_id:managerId,display_name:'Synthetic dated manager',roles:['OPS_MANAGER'],active:true};
- const session=createOpsManagerSession({credentialId:'date-fixture',deviceId:'date-fixture',manager:principal,authMode:'trusted_device',accessLevel:'full_access',maximumAccessLevel:'full_access',env});
- const runtime=createStaticWeeklyControlPlaneRuntime({env,database:pool,controlPlane:{},supabase:{async rpc(){return {data:{mutations_paused:false,state:'READY',authority_generation:0,restore_id:null},error:null};}},trustedDeviceStore:{async find(){return {credential_id:'date-fixture',device_id:'date-fixture',manager_id:managerId,manager:principal,max_access_level:'full_access',created_at:new Date(Date.now()-60000).toISOString(),expires_at:new Date(Date.now()+60000).toISOString()};}}});
+ const principal={manager_id:managerId,display_name:'Synthetic dated manager',roles:['OPS_MANAGER'],active:true,system_key:'eric_custodial_manager',is_system_principal:false};
+ const session=createOpsManagerSession({credentialId:'96000000-0000-4000-8000-000000000010',deviceId:'date-fixture',manager:principal,authMode:'trusted_device',accessLevel:'full_access',maximumAccessLevel:'full_access',env});
+ const runtime=createStaticWeeklyControlPlaneRuntime({env,database:pool,controlPlane:{},supabase:{async rpc(name){if(name==='custodial_begin_application_mutation_lease')return {data:{mutations_paused:false,state:'READY',authority_generation:0,restore_id:null},error:null};assert.ok(['custodial_release_application_mutation_lease','custodial_heartbeat_application_mutation_lease'].includes(name));return {data:true};}},trustedDeviceStore:{async find(){return {credential_id:'96000000-0000-4000-8000-000000000010',device_id:'date-fixture',manager_id:managerId,manager:principal,max_access_level:'full_access',created_at:new Date(Date.now()-60000).toISOString(),expires_at:new Date(Date.now()+60000).toISOString()};}}});
  managerServer=await new Promise(resolve=>{const own=runtime.app.listen(0,'127.0.0.1',()=>resolve(own));});
- const managerUrl=`http://127.0.0.1:${managerServer.address().port}/static-weekly/dated-transition/preview`;
- const denied=await fetch(managerUrl,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({expected_revision:rev})});check('default SQL runtime refuses unauthenticated manager',()=>assert.equal(denied.status,401));
- const bound=await fetch(managerUrl,{method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${session.token}`},body:JSON.stringify({expected_revision:rev})});const boundBody=await bound.json();
- check('default runtime composes exact configured SQL adapter',()=>{assert.equal(bound.status,200,JSON.stringify(boundBody));assert.equal(boundBody.data.previewDigest,preview.previewDigest);assert.equal(boundBody.data.phonePdfRevision,plan.phonePdfRevision);});
+ const managerUrl=`http://127.0.0.1:${managerServer.address().port}/static-weekly/dated-transition`;
+ const statusUrl=managerUrl+'/operations/no-such-original';
+ const denied=await fetch(statusUrl);
+ check('default SQL runtime refuses unauthenticated manager',()=>assert.equal(denied.status,401));
+ const headers={'Content-Type':'application/json',Authorization:`Bearer ${session.token}`};
+ const bound=await fetch(statusUrl,{headers}),boundBody=await bound.json();
+ check('default runtime checks the exact saved operation with the SQL adapter',()=>{
+  assert.equal(bound.status,200,JSON.stringify(boundBody));
+  assert.deepEqual(boundBody.data,{state:'NOT_FOUND',phoneDeliveryState:'PENDING'});
+ });
+ for(const retired of ['preview','confirm']){
+  const response=await fetch(managerUrl+'/'+retired,{method:'POST',headers,body:JSON.stringify({expected_revision:rev})});
+  check('historical '+retired+' is unavailable',()=>assert.equal(response.status,404));
+ }
  await new Promise(resolve=>managerServer.close(resolve));managerServer=null;
  let accepted=await controller.confirm({manager,expectedRevision:rev,idempotencyKey:'sql-october-baseline',previewDigest:preview.previewDigest});
  check('after: real PostgreSQL accepts exact four-day authority',()=>{assert.equal(accepted.revision,rev+1);assert.equal(accepted.phonePdfRevision,plan.phonePdfRevision);assert.equal(accepted.affectedPhonesUpdated,false);});

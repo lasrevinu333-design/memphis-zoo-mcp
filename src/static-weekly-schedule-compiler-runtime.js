@@ -563,16 +563,6 @@ export function createStaticWeeklyCompilerRuntime({
     return enqueue(input, preparation, options);
   }
 
-  function prepareRecurringCandidate(input = {}, options = {}) {
-    return enqueue(input, null, options, "recurring-candidate");
-  }
-
-  function prepareRecurringAdmissionCandidate(input = {}, options = {}) {
-    // Private same-process call for the transaction owner. The public preview
-    // path never receives canonical source bytes or draft mutation inputs.
-    return enqueue(input, null, options, "recurring-admission-candidate");
-  }
-
   function initialize(signal = null, deadline = null) {
     // Readiness initialization is not an out-of-band profile switch while a
     // fixed request owns the child. Preserve the existing serialized custody.
@@ -611,7 +601,7 @@ export function createStaticWeeklyCompilerRuntime({
     return shutdownPromise;
   }
 
-  return { compile, compileAndPrepare, prepareRecurringCandidate, prepareRecurringAdmissionCandidate,
+  return { compile, compileAndPrepare,
     initialize, getReadiness: readiness, shutdown, terminateForTest: shutdown };
 }
 
@@ -620,8 +610,6 @@ const productionRuntime = createStaticWeeklyCompilerRuntime();
 export const compileStaticWeeklyScheduleIsolated = productionRuntime.compile;
 export const compileAndPrepareStaticWeeklyScheduleIsolated = productionRuntime.compileAndPrepare;
 export const prepareApprovedPendingStaffingWeekIsolated = (input, options) => productionRuntime.compileAndPrepare(input, {kind:'approved-pending-staffing'}, options);
-export const prepareRecurringCandidateIsolated = productionRuntime.prepareRecurringCandidate;
-export const prepareRecurringAdmissionCandidateIsolated = productionRuntime.prepareRecurringAdmissionCandidate;
 export const initializeStaticWeeklyCompiler = productionRuntime.initialize;
 export const getStaticWeeklyCompilerReadiness = productionRuntime.getReadiness;
 export const shutdownStaticWeeklyCompiler = productionRuntime.shutdown;

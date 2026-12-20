@@ -24,14 +24,6 @@ export function createDatedTransitionManagerRouter({controller,requireManagerWri
    res.status(status).json({ok:false,code});
   }
  };
- router.post('/preview',dispatch('preview',async(req,actor)=>{
-  exact(req.body,['expected_revision']);return controller.preview({manager:actor,expectedRevision:req.body.expected_revision});
- }));
- router.post('/confirm',dispatch('confirm',async(req,actor)=>{
-  exact(req.body,['expected_revision','idempotency_key','preview_digest']);
-  return controller.confirm({manager:actor,expectedRevision:req.body.expected_revision,
-   idempotencyKey:req.body.idempotency_key,previewDigest:req.body.preview_digest});
- }));
  router.get('/operations/:key',dispatch('status',async(req,actor)=>{
   if(Object.keys(req.query).length)throw Object.assign(new Error('dated_transition_request_invalid'),{code:'dated_transition_request_invalid'});
   return controller.status({manager:actor,idempotencyKey:req.params.key});

@@ -58,7 +58,8 @@ export function createOctoberDatedPostgresStore({database,plan,bindRequest=null}
   }finally{client.removeListener?.('error',onConnectionError);client.release(discardClientError||asynchronousConnectionError||undefined);}
  }};
 }
-export function createConfiguredOctoberDatedController(database,{bindRequest=null}={}){
+export function openSavedTransitionRecovery(database,{bindRequest=null}={}){
  const plan=loadPreparedOctoberDatedPlan(JSON.parse(readFileSync(new URL('../config/custodial-october-dated-plan-20261001.json',import.meta.url),'utf8')));
- return createOctoberDatedMaterializationController({plan,store:createOctoberDatedPostgresStore({database,plan,bindRequest})});
+ const saved=createOctoberDatedMaterializationController({plan,store:createOctoberDatedPostgresStore({database,plan,bindRequest})});
+ return {status:saved.status,rollback:saved.rollback};
 }

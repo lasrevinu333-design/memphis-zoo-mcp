@@ -15,7 +15,6 @@ import { hasManagerPermission, isCustodialLeadershipManagementSession } from "./
  * request session and the database re-resolves its active display name.
  */
 import { randomBytes, createHash, randomUUID } from "node:crypto";
-import { readFileSync } from "node:fs";
 import { MANAGER_OPERATION_MILLISECONDS, CLEANUP_RESERVE_MILLISECONDS,
   INITIAL_MANUAL_ACTIVATION_MILLISECONDS, initialManualActivationWorkerDeadline } from "./static-weekly-manager-operation.js";
 import { assertOwnerRecurringWorkdays } from "./static-weekly-owner-workdays.js";
@@ -29,7 +28,6 @@ import { createStaffingCandidateSet } from "./static-weekly-staffing-candidates.
 import { createStaffingPreparationMeter, enumerateStaffingServiceWindow } from "./static-weekly-staffing-preparation.js";
 import { createStaffingWeekPreviewInput } from "./static-weekly-staffing-preview.js";
 import { createVacancyManagerPreview } from "./static-weekly-vacancy-preview.js";
-import { assertRecurringManagerDecision, assertRecurringAdmissionCandidate } from "./static-weekly-recurring-preview.js";
 import { assertRecurringWeekCommitment } from "./static-weekly-recurring-week-commitment.js";
 import {createRecurringCorrectionBinding,recurringCorrectionWitness,
   requireMatchingRecurringCorrectionWitness} from './static-weekly-recurring-correction-binding.js';
@@ -46,6 +44,7 @@ import {prepareStaticWeeklySchedulingProblem} from './static-weekly-schedule-pro
 import {captureApprovedManualPeriodWorkerInput} from './approved-manual-period-worker.js';
 import {createApprovedManualCoverAllManagement,readApprovedManualCoverAllChoiceSummary} from './approved-manual-coverall-management.js';
 import {materializeApprovedManualRecurringOnCurrentTransaction,isApprovedManualPublication,approvedManualMaterializationFrame,approvedManualRecurringOperationId} from './approved-manual-recurring-transport.js';
+import {regularVacancyReview} from './regular-vacancy-review.js';
 import {readApprovedManualWeekForSource,readPublishedStaffingWeek} from './accepted-manual-week-selection.js';
 import {ACCEPTED_SEVEN_DATA_DIGEST,ACCEPTED_SEVEN_SHA256} from './accepted-seven-manual-week.js';
 import {staffingWindowFromOwnerFrames,approvedManualStaffingWorkerInput,approvedManualPendingStaffingTransport,approvedManualInitialEmploymentWorkerInput,approvedManualInitialEmploymentTransport} from './approved-manual-staffing-transport.js';
@@ -53,8 +52,6 @@ import {prepareApprovedManualCoverAllInitialOnCurrentTransaction,approvedManualC
 import {
   compileAndPrepareStaticWeeklyScheduleIsolated,
   compileStaticWeeklyScheduleIsolated,
-  prepareRecurringCandidateIsolated,
-  prepareRecurringAdmissionCandidateIsolated,
   getStaticWeeklyCompilerReadiness,
   initializeStaticWeeklyCompiler,
   shutdownStaticWeeklyCompiler,
@@ -67,8 +64,13 @@ export const STATIC_WEEKLY_DATABASE_OPERATION_STATEMENT_TIMEOUT_MS = 60_000;
 export const STATIC_WEEKLY_MANAGER_OPERATION_DEADLINE_MS = MANAGER_OPERATION_MILLISECONDS;
 export const STATIC_WEEKLY_MANAGER_CLEANUP_RESERVE_MS = CLEANUP_RESERVE_MILLISECONDS;
 const STATIC_WEEKLY_AUTHORITY_LOCK_IDENTITY = "memphis-static-weekly-authority";
-const APPROVED_FULL_NINE_IDENTITY = JSON.parse(readFileSync(new URL(
-  "../config/custodial-full-nine-family-owners-20260926.json", import.meta.url)));
+// Hashes retained solely for validation of earlier, externally supplied
+// decision evidence. There is no generator or writer for these decisions.
+const APPROVED_FULL_NINE_IDENTITY=Object.freeze({
+  baseSourceId:'a00cdf2a-0623-5e2d-bc65-338c1dd67202',
+  basePacketSha256:'2aab217b29482894b883ce36a3d7a44516d8fc4aa2b329471551b2f4c9a86981',
+  fullConfigSha256:'38704b761ff474ac6448610ba09fe7b840999352ab78e8ec15c21610dc31461a'
+});
 const APPROVED_FULL_NINE_SOURCE_ID = APPROVED_FULL_NINE_IDENTITY.baseSourceId;
 
 const text = (value) => typeof value === "string" ? value.trim() : "";
@@ -459,8 +461,7 @@ export function createStaticWeeklyControlPlane({
   database,
   compiler = compileStaticWeeklyScheduleIsolated,
   compilerPreparer = compiler === compileStaticWeeklyScheduleIsolated ? compileAndPrepareStaticWeeklyScheduleIsolated : null,
-  recurringCandidatePreparer = prepareRecurringCandidateIsolated,
-  recurringAdmissionPreparer = prepareRecurringAdmissionCandidateIsolated,
+  recurringCandidatePreparer = null,
   initializeSolver = initializeStaticWeeklyCompiler,
   getSolverReadiness = getStaticWeeklyCompilerReadiness,
   shutdownCompiler = compiler === compileStaticWeeklyScheduleIsolated ? shutdownStaticWeeklyCompiler : async () => {},
@@ -1512,7 +1513,7 @@ export function createStaticWeeklyControlPlane({
       correctionWitness:basis.correctionWitness,effectiveDate: date, expectedRevision: revision };
   }
 
-  function validateRecurringCandidate(candidate, basis, revision) {
+  function validateRecurringCandidate(candidate, basis, revision, assertRecurringManagerDecision) {
     if (candidate?.status !== "CANDIDATE_ONLY" || candidate?.compilerStatus !== "FEASIBLE"
       || candidate?.publicationAuthority !== "ACCEPTABLE" || candidate?.verifierOk !== true
       || candidate?.reviewWorkCount !== 0 || candidate?.sourceId !== basis.source.source_id
@@ -2026,13 +2027,26 @@ export function createStaticWeeklyControlPlane({
         return{...snapshot,approved_manual_schedule:approvedManualManagerView({snapshot,source:registered.compiler_input,lunchDocument:lunch,projectionAvailability,reminderItems,verifiedReminderDates})};
       });
     },
-    async getApprovedManualActivationRoster({manager}) {
+    async getApprovedManualActivationRoster({manager,effectiveStart}) {
       const actor=requireManager(manager);
+      if(effectiveStart!==undefined){
+        if(typeof effectiveStart!=='string'||effectiveStart!==effectiveStart.trim())
+          throw fail('static_weekly_control_plane_invalid_date');
+        mondayForDate(effectiveStart,'effective start'); // Validate the civil date without shifting it.
+      }
       return transaction(async client=>{
         await client.query("set local jit = off");
         await lockStaticWeeklyAuthority(client);
-        const roster=await call(client,'static_weekly_read_manual_activation_roster',[actor.managerId]),
-          choices=await call(client,'static_weekly_list_coverall_activation_choices',[actor.managerId]);
+        const roster=await call(client,'static_weekly_read_manual_activation_roster',[actor.managerId]);
+        if(effectiveStart!==undefined){
+          const parent=roster?.parentPublication;
+          if(!parent||effectiveStart<roster.serviceDate)throw fail('static_manual_period_source_changed');
+          const registered=await call(client,'static_weekly_v3_read_authority_source',[requireSourceId(parent.sourceId)]);
+          const published=await sourceFor(client,requirePublicationId(parent.publicationId),effectiveStart);
+          try{return regularVacancyReview({roster,registered,published,effectiveStart});}
+          catch{throw fail('static_manual_period_source_changed','The approved schedule or position history could not be verified. Refresh staffing.');}
+        }
+        const choices=await call(client,'static_weekly_list_coverall_activation_choices',[actor.managerId]);
         if(choices?.schema!=='custodial.approved-manual-activation-options.v2'||choices.serviceDate!==roster.serviceDate
           ||choices.authorityRevision!==roster.authorityRevision||!Array.isArray(choices.choices)
           ||choices.choices.some(c=>c.activationEligible!==true||c.serviceDate!==choices.serviceDate||c.expectedRevision!==choices.authorityRevision))
@@ -2204,6 +2218,7 @@ export function createStaticWeeklyControlPlane({
     async confirmApprovedStaticPattern(input) { return approvedStaticOperation(input,true); },
     async previewApprovedInitialBaseline(input) { return approvedInitialOperation(input,false); },
     async publishApprovedInitialBaseline(input) { return approvedInitialOperation(input,true); },
+    ...(typeof recurringCandidatePreparer==='function'?{
     async previewRecurringStaffing({ manager, effectiveStart, expectedRevision, fullNineSourceId = null,
       signal = null, deadlineAt = null }) {
       const enteredAt = performance.now();
@@ -2231,7 +2246,8 @@ export function createStaticWeeklyControlPlane({
         signal: controller.signal, deadlineMilliseconds: operationRemaining(expiresAt, controller.signal),
       });
       operationRemaining(expiresAt, controller.signal);
-      validateRecurringCandidate(candidate, basis, revision);
+      const {assertRecurringManagerDecision}=await import("./static-weekly-recurring-preview.js");
+      validateRecurringCandidate(candidate, basis, revision, assertRecurringManagerDecision);
       // Recheck after it completes; a later confirmation must do the same
       // under a serial authority lock and compare this exact digest.
       const current = await transaction(async (client) => {
@@ -2265,111 +2281,7 @@ export function createStaticWeeklyControlPlane({
         signal?.removeEventListener?.("abort", relayAbort);
       }
     },
-    async confirmRecurringStaffing({ manager, confirmationKey, effectiveStart, expectedRevision, previewDigest,
-      fullNineSourceId = null, signal = null, deadlineAt = null }) {
-      const enteredAt = performance.now();
-      const expiresAt = deadlineAt == null ? enteredAt + STATIC_WEEKLY_MANAGER_OPERATION_DEADLINE_MS
-        : Math.min(Number(deadlineAt), enteredAt + STATIC_WEEKLY_MANAGER_OPERATION_DEADLINE_MS);
-      if (!Number.isFinite(expiresAt)) throw fail("static_weekly_recurring_operation_deadline_invalid");
-      const controller = new AbortController();
-      const relayAbort = () => controller.abort(signal?.reason);
-      signal?.addEventListener?.("abort", relayAbort, { once: true });
-      if (signal?.aborted) relayAbort();
-      const timeout = setTimeout(() => controller.abort(fail("static_weekly_recurring_operation_deadline_exceeded",
-        "The recurring operation exceeded its one-minute deadline; check its exact status before retrying.")),
-      Math.max(1, expiresAt - performance.now() - STATIC_WEEKLY_MANAGER_CLEANUP_RESERVE_MS));
-      timeout.unref?.();
-      try {
-      operationRemaining(expiresAt, controller.signal);
-      const actor = requireManager(manager);
-      const key = requireUuid(confirmationKey, "recurring_confirmation_key_required");
-      const date = requireMonday(effectiveStart, "recurring effective start");
-      const revision = requireRevision(expectedRevision);
-      const expectedDigest = text(previewDigest);
-      if (!/^[a-f0-9]{64}$/.test(expectedDigest)) throw fail("static_weekly_recurring_preview_digest_required");
-      const sourceId = approvedRecurringFullSource(fullNineSourceId);
-      const confirmation = await transaction(async client => {
-        // One checked-out client owns every child and the final receipt. Never
-        // invoke the public preview/publish methods from this transaction.
-        await lockStaticWeeklyAuthority(client);
-        const parent = await call(client, "static_weekly_v13_begin_recurring_confirmation",
-          [actor.managerId, key, date, revision, expectedDigest, sourceId]);
-        // Database checks identical request/manager first. Accepted retries
-        // return BEFORE current time, revision, generation or compiler checks.
-        if (parent?.state === "ACCEPTED") return parent;
-        if (parent?.state !== "RESERVED") throw fail("static_weekly_recurring_parent_unavailable");
-        requireUuid(parent.operationId, "static_weekly_recurring_parent_unavailable");
-        const basis = await recurringBasisFor(client, { actor, date, revision, fullNineSourceId: sourceId });
-        const prepared = clone(await prepareInsideTransaction(client, () =>
-          recurringAdmissionPreparer(recurringPreparationInput(basis, date, revision), {
-            signal: controller.signal, deadlineMilliseconds: operationRemaining(expiresAt, controller.signal),
-          })));
-        try { assertRecurringAdmissionCandidate(prepared); }
-        catch (error) {
-          if(error?.code===OPENING_COVERAGE_ERROR&&sanitizeOpeningCoverageDiagnostic(error.openingCoverageDiagnostic))throw error;
-          throw fail("static_weekly_recurring_private_candidate_rejected", `The private recurring candidate is invalid: ${error.message}`);
-        }
-        const candidate = prepared.candidate;
-        validateRecurringCandidate(candidate, basis, revision);
-        basis.splashSeasonWitness = requireSeasonWitness(await call(client,
-          "static_weekly_sch022_preview_witness", [date,
-            JSON.stringify(seasonWorkFromAssignments(candidate.decision.assignments)),actor.managerId]));
-        if (recurringPreviewDigest(actor, basis, candidate) !== expectedDigest) {
-          throw fail("static_weekly_recurring_preview_changed", "The complete recurring preview changed. Preview the current plan again before confirming.");
-        }
-        const admission = await call(client, "static_weekly_v14_admit_recurring_source",
-          [actor.managerId, key, prepared.canonicalSource, candidate.candidateSourceDigest]);
-        const admittedSourceId = requireUuid(admission?.source_id, "static_weekly_recurring_source_admission_failed");
-        const draftInput = clone(prepared.canonicalSource);
-        draftInput.version.id = randomUUID();
-        draftInput.version.publicationId = randomUUID();
-        draftInput.versions = [draftInput.version];
-        delete draftInput.version;
-        const childPrefix = `recurring:${actor.managerId}:${key}`;
-        const draftInputPrepared = await prepareInsideTransaction(client, () => prepareDraft(draftInput,
-          { expectedRevision: revision, actor: { ...actor, idempotencyKey: `${childPrefix}:draft` },
-            signal: controller.signal, deadlineAt: expiresAt }));
-        const draft = await call(client, "static_weekly_v3_create_draft", [draftInputPrepared.effectiveStart,
-          draftInputPrepared.objectiveVersion, draftInputPrepared.objective, draftInputPrepared.inputProvenance,
-          draftInputPrepared.document, revision, actor.managerId, `${childPrefix}:draft`, admittedSourceId]);
-        const publication = await call(client, "static_weekly_v3_publish_draft", [
-          requireUuid(draft?.data?.version_id, "static_weekly_recurring_draft_unavailable"),
-          requireRevision(draft?.data?.draft_revision), requireRevision(draft?.revision), actor.managerId,
-          `${childPrefix}:publish`, "supersede", null]);
-        const publicationId = requirePublicationId(publication?.data?.publication_id);
-        // Our own publication is a semantic authority change. The preview was
-        // checked before writing under the common lock; bind the dependency
-        // generation AFTER this exact parent-owned publication, not its stale
-        // pre-publication value. Other writers cannot enter this transaction.
-        const publicationGeneration = await recurringGenerationFor(client);
-        await call(client, "static_weekly_v18_bind_recurring_publication",
-          [actor.managerId, key, publicationId, publicationGeneration, candidate.decision]);
-        const projection = await materializeCurrentProjection(client, { actor, publicationId, weekStart: date,
-          expectedRevision: requireRevision(publication?.revision), idempotencyKey: `${childPrefix}:projection:${date}`,
-          signal: controller.signal, deadlineAt: expiresAt });
-        const receipt = await call(client, "static_weekly_v23_finalize_recurring_confirmation", [actor.managerId, key]);
-        if (receipt?.accepted !== true || receipt.operationId !== parent.operationId
-          || receipt.managerId !== actor.managerId || receipt.confirmationKey !== key || receipt.previewDigest !== expectedDigest
-          || receipt.sourceId !== admittedSourceId || receipt.sourceDigest !== candidate.candidateSourceDigest
-          || receipt.publicationId !== publicationId || receipt.projectionId !== projection?.data?.projection_id
-          || receipt.authorityRevision !== projection?.revision || receipt.effectiveStart !== date
-          || receipt.phoneDeliveryState !== "PENDING" || receipt.affectedPhonesUpdated !== false) {
-          throw fail("static_weekly_recurring_acceptance_receipt_mismatch");
-        }
-        // Immutable original acceptance, NOT a claim about current validity or
-        // phone delivery. Later exact status/readback supplies those facts.
-        return { state: "ACCEPTED", operationId: parent.operationId, receipt };
-      }, { signal: controller.signal, deadlineAt: expiresAt });
-      if (controller.signal.aborted || performance.now() >= expiresAt) {
-        throw fail("static_weekly_recurring_confirmation_outcome_unknown",
-          "The confirmation outlived its one-minute response deadline; read its exact status before retrying.");
-      }
-      return confirmation;
-      } finally {
-        clearTimeout(timeout);
-        signal?.removeEventListener?.("abort", relayAbort);
-      }
-    },
+    }:{}),
     async getApprovedInitialConfirmationStatus(input) { return approvedConfirmationStatus('initial',input); },
     async getApprovedStaticConfirmationStatus(input) { return approvedConfirmationStatus('recurring',input); },
     async getRecurringConfirmationStatus({ manager, confirmationKey }) {

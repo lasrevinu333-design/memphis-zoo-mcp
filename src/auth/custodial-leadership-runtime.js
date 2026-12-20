@@ -28,10 +28,11 @@ function allowedPath(req){
  const p=String(req.originalUrl||req.url||'').split('?')[0];
  if((req.method==='GET'&&['/admin-api/health','/auth-api/gemini/session','/health/dependencies','/scan-api/authority-health','/status/deep'].includes(p))
   ||(req.method==='POST'&&p==='/auth-api/gemini/login'))return true;
+ if(req.method==='GET'&&/^\/admin-api\/manual-events\/operation\/[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(p))return true;
  if(/^\/analytics-api\/(cleaning-performance|inspection-coverage|inspections|session-facts|ticket-trends)(?:\/|$)/.test(p))return true;
  if(/^\/feedback-api\/(submit|original-receipt|image|acknowledge)(?:\/|$)/.test(p))return true;
  if(p==='/gemini-api'||p.startsWith('/gemini-api/'))return true;
- return ['/static-weekly','/custodial-admin-api','/admin-api/custodial','/admin-api/device-security','/admin-api/device-auth','/dashboard-api','/manager-notifications-api','/messaging-api','/schedule-api','/leadership-api/roster','/leadership-api/phone-assignments','/admin-api/places','/admin-api/manual-events','/admin-api/access/coverage','/admin-api/close-ticket'].some(k=>p===k||p.startsWith(k+'/'));
+ return ['/static-weekly','/custodial-admin-api','/admin-api/custodial','/admin-api/device-security','/admin-api/device-auth','/dashboard-api','/manager-notifications-api','/messaging-api','/schedule-api','/leadership-api/roster','/leadership-api/phone-assignments','/admin-api/places','/admin-api/access/coverage','/admin-api/close-ticket'].some(k=>p===k||p.startsWith(k+'/'));
 }
 function controlOrigin(env){
  const raw=text(env.STATIC_WEEKLY_CONTROL_PLANE_PUBLIC_URL).replace(/\/$/,'');

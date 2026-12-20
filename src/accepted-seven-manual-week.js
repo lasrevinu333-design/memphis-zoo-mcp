@@ -1,5 +1,5 @@
 // Exact accepted static DATA. No optimizer, publication, roster write or RPC.
-// The original eight-person packet remains the independent retained authority.
+// Runtime selection reads only the approved artifact, acceptance and bound facts.
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {readFileSync,lstatSync} from 'node:fs';
@@ -14,6 +14,9 @@ function read(url){const st=lstatSync(url);assert.ok(st.isFile()&&!st.isSymbolic
 export function deriveAcceptedSevenManualWeek({base,candidateBytes,acceptanceBytes}){
  const {dataDigest,...baseBody}=base;
  assert.equal(dataDigest,REFERENCE_WEEK);assert.equal(digest(baseBody),dataDigest);
+ return assemble({baseBody,dataDigest,candidateBytes,acceptanceBytes});
+}
+function assemble({baseBody,dataDigest,candidateBytes,acceptanceBytes}){
  assert.equal(sha(candidateBytes),ACCEPTED_SEVEN_SHA256,'Exact accepted seven-person artifact required');
  assert.equal(sha(acceptanceBytes),ACCEPTANCE_SHA256,'Exact retained owner acceptance required');
  const c=JSON.parse(candidateBytes),acceptance=JSON.parse(acceptanceBytes);
@@ -26,10 +29,10 @@ export function deriveAcceptedSevenManualWeek({base,candidateBytes,acceptanceByt
  assert.equal(c.schema,'custodial.seven-person-static-review.v1');
  const approvedIds=new Set(c.roster.map(row=>row.employeeId));
  assert.equal(approvedIds.size,7);
- const people=base.referenceBindings.people.filter(p=>approvedIds.has(p.employeeId));
+ const people=baseBody.referenceBindings.people.filter(p=>approvedIds.has(p.employeeId));
  assert.equal(people.length,7);
  assert.deepEqual(c.roster,people.map(p=>({name:p.approvedName,employeeId:p.employeeId,slotId:p.slotId})));
- assert.deepEqual(c.ratings,base.ratings);assert.equal(c.days.length,7);
+ assert.deepEqual(c.ratings,baseBody.ratings);assert.equal(c.days.length,7);
  const names=new Set(people.map(p=>p.approvedName)),days=structuredClone(c.days);
  for(const day of days){
   assert.ok(day.employees.every(p=>names.has(p.name)));
@@ -49,7 +52,7 @@ export function deriveAcceptedSevenManualWeek({base,candidateBytes,acceptanceByt
   for(const phase of day.phases)phase.zooWideCoverage=new Set(Object.values(phase.owners)).size===1;
  }
  assert.equal(days.reduce((n,d)=>n+d.lunches.length,0),35);
- const {bindingDigest,...binding}=structuredClone(base.referenceBindings);
+ const {bindingDigest,...binding}=structuredClone(baseBody.referenceBindings);
  binding.people=structuredClone(people);
  binding.acceptedSevenDerivation={artifactSha256:ACCEPTED_SEVEN_SHA256,retainedEightPersonBindingDigest:bindingDigest};
  const referenceBindings={...binding,bindingDigest:digest(binding)};
@@ -63,8 +66,22 @@ export function deriveAcceptedSevenManualWeek({base,candidateBytes,acceptanceByt
  const derived=digest(body);assert.equal(derived,ACCEPTED_SEVEN_DATA_DIGEST,'Exact accepted seven-person derivation required');
  return freeze({...body,dataDigest:derived});
 }
+function readApprovedArtifacts(){
+ return {candidateBytes:read(new URL('../config/schedules/accepted-seven-20261115/seven-person-static-candidate-current-review.json',import.meta.url)),
+  acceptanceBytes:read(new URL('../config/schedules/accepted-seven-20261115/OWNER_ACCEPTANCE.json',import.meta.url))};
+}
+
+// Offline reconstruction checks the original evidence. Production never opens
+// a second schedule in order to select, repeat or change the current one.
 export function readAcceptedSevenManualWeek(base){
- return deriveAcceptedSevenManualWeek({base,
-  candidateBytes:read(new URL('../config/schedules/accepted-seven-20261115/seven-person-static-candidate-current-review.json',import.meta.url)),
-  acceptanceBytes:read(new URL('../config/schedules/accepted-seven-20261115/OWNER_ACCEPTANCE.json',import.meta.url))});
+ return deriveAcceptedSevenManualWeek({base,...readApprovedArtifacts()});
+}
+export function readCurrentWeekSource(){
+ const bytes=read(new URL('../config/schedules/accepted-seven-20261115/runtime-facts.json',import.meta.url));
+ assert.equal(sha(bytes),'4cde644f56ac5d9d3b5461bdfea51f8f5f4ebe301b3841582d4c43c25299b050',
+  'Current schedule reference facts changed');
+ const {schema,common,bindings,fixed,proximity}=JSON.parse(bytes);
+ assert.equal(schema,'custodial.current-week-facts.v1');
+ const week=assemble({baseBody:{...common,referenceBindings:bindings},dataDigest:REFERENCE_WEEK,...readApprovedArtifacts()});
+ return {week,fixed,proximity};
 }

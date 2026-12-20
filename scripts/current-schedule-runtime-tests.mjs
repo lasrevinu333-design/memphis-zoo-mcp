@@ -1,0 +1,52 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {createStaticWeeklyControlPlane} from '../src/static-weekly-control-plane.js';
+import {createDatedTransitionManagerRouter} from '../src/static-weekly-dated-transition-manager-router.js';
+const read=name=>readFileSync(new URL('../src/'+name+'.js',import.meta.url),'utf8');
+const cp=createStaticWeeklyControlPlane({database:{connect(){throw Error('No SQL should be required');}}});
+try{
+ const noop=()=>{};
+ const router=createDatedTransitionManagerRouter({controller:{},requireManagerWrite:noop,namedManager:noop,respond:()=>noop});
+ const actions=router.stack.filter(l=>l.route).map(l=>l.route.path).sort();
+ assert.deepEqual(actions,['/operations/:key','/rollback'],'Only status and authorized recovery remain for historical work');
+ for(const key of ['previewRecurringStaffing','confirmRecurringStaffing'])assert.equal(typeof cp[key],'undefined',key);
+ for(const key of ['previewApprovedStaticPattern','confirmApprovedStaticPattern','getApprovedStaticConfirmationStatus','getApprovedInitialConfirmationStatus','getRecurringConfirmationStatus'])assert.equal(typeof cp[key],'function',key);
+ const worker=read('static-weekly-schedule-compiler-worker');
+ assert.doesNotMatch(worker,/custodial-six-person|fullNineTemplate|historicalRecurringTemplate|recurring-admission-candidate|adaptRegisteredRecurringSource/);
+ assert.match(worker,/prepareApprovedManualPeriodWorkerData/);
+ assert.match(worker,/prepareApprovedPendingStaffingWeekProjection/);
+ const manager=read('static-weekly-control-plane-runtime');
+ assert.doesNotMatch(manager,/createRecurringOperationRunner|full_nine_source_id|createConfiguredOctoberDatedController/);
+ assert.match(manager,/getApprovedStaticConfirmationStatus/);
+ console.log('PASS active fixed week, retained receipts, recovery only, no alternate template worker');
+}finally{await cp.close();}
+
+// Exercise a real failure response at the worker boundary. A missing helper
+// here would leave a manager waiting on a crashed or silent child.
+const {fork}=await import('node:child_process');
+const child=fork(new URL('../src/static-weekly-schedule-compiler-worker.js',import.meta.url),[],{
+ env:{...process.env,MEMPHIS_STATIC_WEEKLY_COMPILER_WORKER:'1',MEMPHIS_STATIC_WEEKLY_PREPARATION_PROFILE:'fixed-pending'},
+ execArgv:[],stdio:['ignore','ignore','inherit','ipc']});
+try{
+ const message=await new Promise((resolve,reject)=>{
+  const timer=setTimeout(()=>reject(Error('No invalid manual request response')),6000);
+  child.once('error',reject);
+  child.once('exit',()=>{clearTimeout(timer);reject(Error('Worker exited before returning its failure'));});
+  child.on('message',m=>{
+   if(m.type==='ready')child.send({type:'approved-manual-period',id:1});
+   if(m.type==='result'){clearTimeout(timer);resolve(m);}
+  });
+ });
+ assert.equal(message.id,1);
+ assert.match(message.error.message,/Invalid manual period preparation IPC data/);
+ console.log('PASS isolated worker returned the expected error');
+}finally{child.kill();}
+
+const retired=await import('../src/static-weekly-recurring-operation-child.js');
+const {createRecurringOperationRunner}=await import('../src/static-weekly-recurring-operation-runner.js');
+assert.equal('executeRecurringOperationInChild' in retired,false);
+assert.throws(()=>retired.createRecurringOperationChildProtocol({send(){},close(){}}),/executor/);
+assert.throws(()=>createRecurringOperationRunner(),/retired/);
+assert.doesNotMatch(read('static-weekly-recurring-operation-child'),/process\.on|control-plane|compiler-runtime|full_nine_source_id/);
+assert.doesNotMatch(read('static-weekly-recurring-operation-runner'),/fork\(|node:child_process/);
+console.log('PASS no child can reopen the retired scheduling path');

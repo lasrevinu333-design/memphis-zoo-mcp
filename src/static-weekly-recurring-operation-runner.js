@@ -1,5 +1,4 @@
-import { fork } from "node:child_process";
-import { runOwnedRecurringOperation } from "./static-weekly-recurring-operation-owner.js";
+// Retained for isolated verification of the earlier receipt and custody protocol.
 import { recurringOperationSourceManifest } from "./static-weekly-recurring-operation-source.js";
 import { assertClosedRecurringOperationInput, assertClosedRecurringOperationReceipt } from "./static-weekly-recurring-operation-envelope.js";
 
@@ -7,9 +6,10 @@ const CHILD_PATH = "src/static-weekly-recurring-operation-child.js";
 const childFile = new URL("./static-weekly-recurring-operation-child.js", import.meta.url);
 
 export function createRecurringOperationRunner({
-  run = runOwnedRecurringOperation,
+  run,
   sourceManifest = recurringOperationSourceManifest,
 } = {}) {
+  if (typeof run !== "function") throw new TypeError("The detached schedule generator is retired.");
   return async function runRecurring({ kind, manager, body, signal, deadlineAt, onLaunch, onCustody }) {
     const input = assertClosedRecurringOperationInput({ kind, manager: {
       manager_id: manager?.manager_id, manager_display_name: manager?.manager_display_name,
@@ -22,9 +22,7 @@ export function createRecurringOperationRunner({
     const result = await run({ childFile, childDigest: child.sha256, sourceDigest: source.digest,
       input, validateInput: assertClosedRecurringOperationInput,
       validateReceipt: receipt => assertClosedRecurringOperationReceipt(receipt, input),
-      launch: (file) => fork(file, [], { detached: true, serialization: "advanced",
-        stdio: ["ignore", "ignore", "ignore", "ipc"],
-        env: { ...process.env, STATIC_WEEKLY_RECURRING_OPERATION_CHILD: "1" } }),
+      launch(){throw new Error("The detached schedule generator is retired.");},
       signal, deadlineAt, onLaunch, onCustody });
     if (result?.groupAbsent !== true) throw Object.assign(new Error("The recurring operation group absence was not proved."),
       { code: "static_weekly_operation_reap_unproven" });

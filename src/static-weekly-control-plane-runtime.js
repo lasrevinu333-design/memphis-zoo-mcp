@@ -12,13 +12,10 @@ import { createStaticWeeklyControlPlane, createStaticWeeklyControlPlaneDatabase 
 import { beginBoundedManagerRequest } from "./static-weekly-manager-operation.js";
 import {approvedInitialRequest,approvedInitialSelectionRequest,approvedManualActivationRequest,APPROVED_INITIAL_REQUEST_ERROR} from "./static-weekly-approved-initial-request.js";
 import {isMapDashboardSession} from "./auth/map-manager-identity.js";
-import { createRecurringOperationRunner } from "./static-weekly-recurring-operation-runner.js";
-import { runRecurringWithRestoreCustody } from "./static-weekly-recurring-operation-handler.js";
 import { assertConfiguredReleaseIdentity } from "./release-manifest.js";
 import { makeRestoreMutationGate } from "./restore-mutation-gate.js";
 import { renderCoverAllPdfPair } from "./static-weekly-coverall-print.js";
 import { createDatedTransitionManagerRouter } from "./static-weekly-dated-transition-manager-router.js";
-import { createConfiguredOctoberDatedController } from "./static-weekly-dated-transition-postgres.js";
 import {OPENING_COVERAGE_ERROR,sanitizeOpeningCoverageDiagnostic} from './static-weekly-opening-coverage-report.js';
 
 const text = (value) => typeof value === "string" ? value.trim() : "";
@@ -62,8 +59,6 @@ export function createStaticWeeklyControlPlaneRuntime({
   createControlPlane = createStaticWeeklyControlPlane,
   createSupabaseClient = createClient,
   managerOperationClock = null,
-  recurringOperationRunner = createRecurringOperationRunner(),
-  recurringOperationAdmission = null,
   leadershipRuntime = null,
 } = {}) {
   const releaseIdentity = assertConfiguredReleaseIdentity();
@@ -82,8 +77,21 @@ export function createStaticWeeklyControlPlaneRuntime({
   const authorityControlPlane = controlPlane || createControlPlane({ database: authorityDatabase,leadershipRequestActorVerifier:cohortRuntime.verifyTransaction });
   const datedRequestContext=new AsyncLocalStorage();
   const bindDatedRequest=async client=>{const context=datedRequestContext.getStore();if(isCustodialLeadershipManagementSession(context?.manager)){if(typeof cohortRuntime.verifyTransaction!=='function')throw fail('custodial_transaction_actor_denied');await cohortRuntime.verifyTransaction(client,context);}};
-  const boundedController=datedTransitionController===undefined&&typeof authorityDatabase?.connect==='function'
-    ?createConfiguredOctoberDatedController(authorityDatabase,{bindRequest:bindDatedRequest}):datedTransitionController;
+  // Never prepare an expired transition during startup. Its private evidence
+  // is required only to check a saved operation or reverse it explicitly.
+  let recovery;
+  async function savedTransition(){
+    if(datedTransitionController!==undefined)return datedTransitionController;
+    if(!recovery){
+      const {openSavedTransitionRecovery:openRecovery}=await import('./static-weekly-dated-transition-postgres.js');
+      recovery=openRecovery(authorityDatabase,{bindRequest:bindDatedRequest});
+    }
+    return recovery;
+  }
+  const boundedController=datedTransitionController===null?null:{
+    async status(request){return (await savedTransition()).status(request);},
+    async rollback(request){return (await savedTransition()).rollback(request);},
+  };
   const app = express();
   app.disable("x-powered-by");
   app.set("trust proxy",1);
@@ -162,7 +170,6 @@ export function createStaticWeeklyControlPlaneRuntime({
     // transaction queue. Holding an external-child slot around that same
     // transaction can exhaust all three slots with three simultaneous callers.
     // Do not acquire a second slot or invoke the retired optimizer path.
-    if(body.full_nine_source_id!=null)throw fail('static_template_legacy_source_selector_not_supported');
     const method=kind==='preview'?'previewApprovedStaticPattern':'confirmApprovedStaticPattern';
     if(typeof authorityControlPlane[method]!=="function")throw fail('static_weekly_control_plane_busy',
       'The approved pattern authority is unavailable; no work was started.');
@@ -307,8 +314,13 @@ export function createStaticWeeklyControlPlaneRuntime({
       signal:req.staticWeeklyManagerOperation.signal,deadlineAt:req.staticWeeklyManagerOperation.deadlineAt});
   }));
   app.get("/static-weekly/manager-snapshot", requireManagerRead, namedReadManager, respond((req) => authorityControlPlane.getManagerSnapshot({ manager: manager(req), weekStart: req.query?.week_start })));
-  app.get('/static-weekly/manual-activation/roster',requireManagerWrite,namedManager,respond(req=>
-    authorityControlPlane.getApprovedManualActivationRoster({manager:manager(req)})));
+  app.get('/static-weekly/manual-activation/roster',requireManagerWrite,namedManager,respond(req=>{
+    const query=req.query;
+    if(!Object.keys(query).length)return authorityControlPlane.getApprovedManualActivationRoster({manager:manager(req)});
+    if(Object.keys(query).length!==1||typeof query.effective_start!=='string')
+      throw fail('static_weekly_manual_activation_request_invalid');
+    return authorityControlPlane.getApprovedManualActivationRoster({manager:manager(req),effectiveStart:query.effective_start});
+  }));
   for(const [action,method]of [['preview','previewApprovedManualActivation'],['confirm','activateApprovedManualSchedule']]){
     app.post(`/static-weekly/manual-activation/${action}`,requireManagerWrite,namedManager,respond(req=>{
       const input=approvedManualActivationRequest(req.body,{confirm:action==='confirm'}),operation=req.staticWeeklyManagerOperation;
@@ -338,7 +350,7 @@ export function createStaticWeeklyControlPlaneRuntime({
     }));
   }
   app.post("/static-weekly/recurring-adaptation/preview", requireManagerWrite, namedManager, respond((req) => {
-    const body=req.body,allowed=new Set(['effective_start','expected_revision','full_nine_source_id','template_id']);
+    const body=req.body,allowed=new Set(['effective_start','expected_revision','template_id']);
     if(!body||typeof body!=='object'||Array.isArray(body)||!Object.hasOwn(body,'effective_start')
       ||!Object.hasOwn(body,'expected_revision')||Object.keys(body).some(key=>!allowed.has(key)))
       throw fail('static_weekly_recurring_confirmation_request_invalid','Preview accepts only source/revision selectors, never supplied schedule, report, compiler or manager facts.');
@@ -347,7 +359,7 @@ export function createStaticWeeklyControlPlaneRuntime({
   app.post("/static-weekly/recurring-adaptation/confirm", requireManagerWrite, namedManager, respond((req) => {
     const body=req.body;
     const required=["confirmation_key","effective_start","expected_revision","preview_digest"];
-    const allowed=new Set([...required,"full_nine_source_id","template_id"]);
+    const allowed=new Set([...required,"template_id"]);
     if (!body || typeof body!=="object" || Array.isArray(body)
       || required.some(key=>!Object.hasOwn(body,key)) || Object.keys(body).some(key=>!allowed.has(key))) {
       throw fail("static_weekly_recurring_confirmation_request_invalid", "Confirmation accepts only the exact preview identity and revision; schedule facts and manager identity come from authenticated authority.");

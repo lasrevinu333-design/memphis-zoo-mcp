@@ -842,10 +842,11 @@ assert.equal(versionMismatchAuthority.mutationAttempts(), 0);
 
 const recoveryAuthority = createAuthorityDatabase({ revision: 12 });
 const recoveryControlPlane = controlPlaneFor(recoveryAuthority);
-const rebuilt = await recoveryControlPlane.rebuildCurrentProjection({ manager, weekStart: "2026-10-05", expectedRevision: 12, idempotencyKey: "rebuild-stale-projection" });
-const rebuiltRetry = await recoveryControlPlane.rebuildCurrentProjection({ manager, weekStart: "2026-10-05", expectedRevision: 12, idempotencyKey: "rebuild-stale-projection" });
-assert.equal(rebuilt.revision, 13, "rebuild-only recovery returns its final projection authority revision");
-assert.deepEqual(rebuiltRetry, rebuilt, "rebuild-only recovery retries idempotently with no staffing replay");
+// Unidentified plans must never enter a generic solver, even on retry.
+for(let i=0;i<2;i++)await assert.rejects(()=>recoveryControlPlane.rebuildCurrentProjection({ manager, weekStart: "2026-10-05", expectedRevision: 12, idempotencyKey: "rebuild-stale-projection" }),/static_manual_period_source_changed/);
+assert.equal(recoveryAuthority.commits(),0);
+assert.equal(recoveryAuthority.revision(),12);
+await import('./accepted-seven-rebuild-tests.mjs');
 assert.equal(recoveryAuthority.queries.some((entry) => /static_weekly_v3_apply_exception|static_weekly_v4_mark_employee_departed|static_weekly_v4_replace_employee/.test(entry.statement)), false, "rebuild-only recovery does not replay turnover or exceptions");
 
 const snapshotAuthority = createAuthorityDatabase({ revision: 7 });
