@@ -1,3 +1,4 @@
+import {regularHireOperations} from './regular-hire.js';
 import {matchesPublishedAssignments, matchesPublishedFrame, matchesPublishedLunch, matchesPublishedLunchWeek,
   preserveIssuedSchedule, validatePublicationWindow} from './accepted-seven-publication-coverage.js';
 import {coverAllAccessTokenHash,coverAllCanonicalBinding,scopeCanonicalCoverAllDocument} from './static-weekly-coverall-access.js';
@@ -44,6 +45,7 @@ import {prepareStaticWeeklySchedulingProblem} from './static-weekly-schedule-pro
 import {captureApprovedManualPeriodWorkerInput} from './approved-manual-period-worker.js';
 import {createApprovedManualCoverAllManagement,readApprovedManualCoverAllChoiceSummary} from './approved-manual-coverall-management.js';
 import {materializeApprovedManualRecurringOnCurrentTransaction,isApprovedManualPublication,approvedManualMaterializationFrame,approvedManualRecurringOperationId} from './approved-manual-recurring-transport.js';
+import {regularWeekOperations} from './regular-week-service.js';
 import {regularVacancyReview} from './regular-vacancy-review.js';
 import {readApprovedManualWeekForSource,readPublishedStaffingWeek} from './accepted-manual-week-selection.js';
 import {ACCEPTED_SEVEN_DATA_DIGEST,ACCEPTED_SEVEN_SHA256} from './accepted-seven-manual-week.js';
@@ -2027,6 +2029,8 @@ export function createStaticWeeklyControlPlane({
         return{...snapshot,approved_manual_schedule:approvedManualManagerView({snapshot,source:registered.compiler_input,lunchDocument:lunch,projectionAvailability,reminderItems,verifiedReminderDates})};
       });
     },
+    ...regularHireOperations({transaction,requireManager,lockStaticWeeklyAuthority,call,sourceFor}),
+    ...regularWeekOperations({transaction,requireManager,lockStaticWeeklyAuthority,call,sourceFor}),
     async getApprovedManualActivationRoster({manager,effectiveStart}) {
       const actor=requireManager(manager);
       if(effectiveStart!==undefined){
@@ -3057,6 +3061,7 @@ export function createStaticWeeklyControlPlane({
       ]));
     },
     async readOriginalStaffingOutcome({ manager, operation, idempotencyKey }) {
+      if(operation==='admit_regular_hire')return api.readRegularHireOutcome({manager,idempotencyKey});
       const actor = requireManager(manager), key = requireIdempotencyKey(idempotencyKey);
       if (!["vacate_roster_slot","fill_vacant_slot","restore_existing_employee"].includes(operation))
         throw fail("static_weekly_staffing_operation_invalid");

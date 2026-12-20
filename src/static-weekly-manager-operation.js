@@ -20,6 +20,9 @@ export function beginBoundedManagerRequest(req, res, {
   const readOnly=req.method==='GET'&&(routePath==='/static-weekly/approved-initial/selection'
     ||routePath==='/static-weekly/approved-choices'
     ||routePath==='/static-weekly/manager-snapshot'
+    ||routePath==='/static-weekly/regular-week'
+    ||routePath==='/static-weekly/regular-hires'
+    ||/^\/static-weekly\/staffing\/operations\/[^/]+$/.test(routePath)
     ||['/static-weekly/manual-activation/roster','/static-weekly/manual-activation/outcome'].includes(routePath)
     ||/^\/static-weekly\/(?:approved-initial|recurring-adaptation)\/confirmations\/[^/]+$/.test(routePath)
     ||/^\/static-weekly\/projections\/outcomes\/[^/]+$/.test(routePath)

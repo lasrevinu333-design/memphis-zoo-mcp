@@ -53,6 +53,7 @@ function reset(){
 const at=slotId=>roster.rosterSlots.find(row=>row.slotId===slotId);
 const binding=(ordinal,start,end=null)=>({personId:id(900+ordinal),incumbencyId:id(700+ordinal),displayName:'Synthetic incumbent '+ordinal,effectiveStart:start,effectiveEnd:end});
 const choices={schema:'custodial.approved-manual-activation-options.v2',serviceDate:origin,authorityRevision:41,choices:[],active:null};
+const admissions=new Map();
 const database={async connect(){return {async query(sql,args){
  calls.push(sql);
  let result;
@@ -60,6 +61,31 @@ const database={async connect(){return {async query(sql,args){
   assert.deepEqual(args,[manager.manager_id,credentialId,deviceId,'full_access','write']);
   result={manager_id:manager.manager_id,credential_id:credentialId,device_id:deviceId,owner:true};
  }else if(sql.includes('static_weekly_read_manual_activation_roster'))result=roster;
+ else if(sql.includes('static_weekly_read_regular_hire_outcome')){
+  assert.equal(args[0],manager.manager_id);
+  result=admissions.get(args[1])??null;
+ }else if(sql.includes('static_weekly_read_regular_hires')){
+  assert.equal(args[0],manager.manager_id);
+  result={schema:'custodial.regular-hires.v1',managerId:args[0],serviceDate:origin,effectiveStart:args[1],
+   publicationId:id(3),versionId:id(2),sourceId:id(1),authorityRevision:41,
+   hires:[...admissions.values()].filter(r=>r.original_request.effective_start<=args[1]).map(r=>{
+    const m=r.receipt.data;
+    return {hireId:r.command_id,employeeId:m.new_employee_id,slotId:m.slot_id,displayName:m.new_employee_name,effectiveStart:m.effective_start};
+   })};
+ }else if(sql.includes('static_weekly_regular_hire_reservations')){
+  result=[...admissions.values()].map(a=>a.original_request.slot_id);
+ }else if(sql.includes('static_weekly_admit_regular_hire')){
+  const [managerId,key,request]=args, hash='f'.repeat(64);
+  assert.equal(managerId,manager.manager_id);assert.equal(request.actor_manager_id,managerId);
+  if([...admissions.values()].some(row=>row.original_request.slot_id===request.slot_id))throw Error('Already admitted');
+  result={schema:'custodial.original-staffing-outcome.v1',state:'ACCEPTED_ORIGINAL',manager_id:managerId,
+   operation:'admit_regular_hire',idempotency_key:key,command_id:id(720+admissions.size),original_request:request,
+   original_request_digest:hash,retry_safe:false,phone_released:false,receipt:{operation:'admit_regular_hire',revision:request.expected_revision,
+    request_digest:hash,content_digest:hash,output_digest:hash,data:{source_id:request.source_id,slot_id:request.slot_id,
+     new_employee_id:id(730+admissions.size),new_employee_name:request.new_employee_name,effective_start:request.effective_start,
+     completion_mode:'awaiting_publication',original_publication_id:id(3),source_digest:hash,phone_assignment:null,schedule_changed:false}}};
+  admissions.set(key,structuredClone(result));
+ }
  else if(sql.includes('static_weekly_list_coverall_activation_choices'))result=choices;
  else if(sql.includes('static_weekly_v3_read_authority_source')){assert.deepEqual(args,[id(1)]);result=auth;}
  else if(sql.includes('static_weekly_v3_read_publication_source')){
@@ -118,6 +144,35 @@ try{
  }
  assert.equal((await get('?effective_start='+date,null)).status,401);
  await assert.rejects(cp.getApprovedManualActivationRoster({manager:{manager_id:id(51),manager_display_name:'Synthetic',read_only:true},effectiveStart:date}),e=>e.code==='static_weekly_named_manager_required');
+ // An admitted employee and the appointment are different events.
+ const admin={manager_id:manager.manager_id,manager_display_name:manager.display_name,read_only:false};
+ const b={source_id:id(1),effective_start:date,expected_revision:41,idempotency_key:'staffing-hire-'+id(650),
+   new_employee_name:'Synthetic Hire',reason:'New regular position'};
+ const admit=(slotId=ordinary[0],body=b)=>cp.admitRegularHire({manager:admin,slotId,body});
+ const read=()=>cp.readOriginalStaffingOutcome({manager:admin,operation:'admit_regular_hire',idempotencyKey:b.idempotency_key});
+ assert.equal((await cp.readRegularHires({manager:admin,effectiveStart:date})).hires.length,0);
+ await assert.rejects(admit(at(week.referenceBindings.people[0].slotId).slotId));
+ await assert.rejects(admit(fixture.slots.find(s=>s.contractorCapacity).id));
+ await assert.rejects(admit(ordinary[0],{...b,expected_revision:40}));
+ await assert.rejects(admit(ordinary[0],{...b,employee_id:id(9)}));
+ at(ordinary[0]).incumbencies.push(binding(1,'2027-03-01'));
+ await assert.rejects(admit());
+ assert.equal(admissions.size,0);reset();
+ const result=await admit();
+ assert.deepEqual(await read(),result);
+ assert.deepEqual(await admit(),result);
+ await assert.rejects(admit(ordinary[0],{...b,reason:'Changed'}));
+ await assert.rejects(admit(ordinary[0],{...b,idempotency_key:'staffing-hire-'+id(668)}));
+ assert.equal(admissions.size,1);
+ const second=await admit(ordinary[1],{...b,new_employee_name:'Second Employee',idempotency_key:'staffing-hire-'+id(651)});
+ assert.notEqual(result.command_id,second.command_id);
+ assert.equal((await cp.readRegularHires({manager:admin,effectiveStart:date})).hires.length,2);
+ assert.equal((await cp.readRegularHires({manager:admin,effectiveStart:origin})).hires.length,0);
+ assert.deepEqual(roster,original);
+ const reservations=await cp.readRegularHires({manager:admin,effectiveStart:origin,includeFuture:true});
+ assert.deepEqual(reservations.reservedSlotIds,ordinary);assert.deepEqual(reservations.hires,[]);
+ roster.authorityRevision=80;assert.deepEqual(await read(),result);reset();
+ console.log('PASS both hires, schedule unchanged, late recovery, eligibility date, stale source, future occupant and duplicate guards');
  revoked=true;assert.equal((await request()).status,401);
  assert.deepEqual(roster,original);
  console.log('PASS legacy response, 2 dated vacancies, 8 conflict boundaries, 12 invalid source/history checks, 5 request errors and 3 denied reads');

@@ -313,6 +313,13 @@ export function createStaticWeeklyControlPlaneRuntime({
     return authorityControlPlane.getApprovedInitialSelection({manager:manager(req),weekStart:input.weekStart,
       signal:req.staticWeeklyManagerOperation.signal,deadlineAt:req.staticWeeklyManagerOperation.deadlineAt});
   }));
+  app.get('/static-weekly/regular-week',requireManagerWrite,namedManager,respond(req=>{
+    if(Object.keys(req.query).length!==1||typeof req.query.effective_start!=='string')
+      throw fail('static_weekly_control_plane_invalid_date','Select the date your changes should begin.');
+    return authorityControlPlane.readRegularWeek({manager:manager(req),effectiveStart:req.query.effective_start});
+  }));
+  app.post('/static-weekly/regular-week/review',requireManagerWrite,namedManager,respond(req=>
+    authorityControlPlane.checkRegularWeek({manager:manager(req),request:req.body})));
   app.get("/static-weekly/manager-snapshot", requireManagerRead, namedReadManager, respond((req) => authorityControlPlane.getManagerSnapshot({ manager: manager(req), weekStart: req.query?.week_start })));
   app.get('/static-weekly/manual-activation/roster',requireManagerWrite,namedManager,respond(req=>{
     const query=req.query;
@@ -559,6 +566,17 @@ app.post("/static-weekly/contractor-capacity", requireManagerCoverAll, namedSche
       throw fail("static_weekly_staffing_source_request_invalid","Exact source, date and revision are required.");
     return authorityControlPlane.getRosterSourceDetails({manager:manager(req),sourceId:q.source_id,
       effectiveStart:q.effective_start,expectedRevision:Number(q.expected_revision)});
+  }));
+  app.get('/static-weekly/regular-hires',requireManagerWrite,namedManager,respond(req=>{
+    const includeFuture=req.query.include_future==='1';
+    if(Object.keys(req.query).length!==(includeFuture?2:1)||typeof req.query.effective_start!=='string')
+      throw fail('static_weekly_manual_activation_request_invalid');
+    return authorityControlPlane.readRegularHires({manager:manager(req),effectiveStart:req.query.effective_start,includeFuture});
+  }));
+  app.post('/static-weekly/roster/vacant-slots/:slotId/hire',requireManagerWrite,namedManager,respond(req=>{
+    if(!req.restoreMutationLease?.signal||!req.staticWeeklyManagerOperation||Object.keys(req.query).length)
+      throw fail('static_weekly_manual_activation_request_invalid');
+    return authorityControlPlane.admitRegularHire({manager:manager(req),slotId:req.params.slotId,body:req.body});
   }));
   app.get("/static-weekly/staffing/operations/:idempotencyKey", requireManagerWrite, namedManager, respond(req =>
     authorityControlPlane.readOriginalStaffingOutcome({manager:manager(req),operation:req.query.operation,
