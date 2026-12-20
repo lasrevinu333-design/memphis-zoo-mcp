@@ -1,28 +1,15 @@
+import {currentSevenPeriod} from './fixtures/current-seven-period.mjs';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {installStaticWeeklySha256HexAccelerator} from '../src/static-weekly-schedule-model.js';
-import {canonicalAuthorityInput,postgresJsonbContentDigest as digest} from '../src/static-weekly-schedule-program.js';
+import {postgresJsonbContentDigest as digest} from '../src/static-weekly-schedule-program.js';
 import {approvedManualRecurringOperationId,approvedManualRecurringWorkerInput,approvedManualRecurringTransport,
  materializeApprovedManualRecurringOnCurrentTransaction,isApprovedManualPublication,approvedManualMaterializationFrame} from '../src/approved-manual-recurring-transport.js';
 import {prepareApprovedManualPeriodWorkerData} from '../src/approved-manual-period-worker.js';
 import {readOwnerConfirmedEmploymentAdmissionData,prepareApprovedManualEmploymentAdmission} from '../src/approved-manual-employment-admission.js';
-import {readApprovedManualWeek} from '../src/approved-manual-week.js';
-import {prepareApprovedManualSourceDraft} from '../src/approved-manual-source-draft.js';
-import {withApprovedManualFixtureCapacities} from './fixtures/approved-manual-capacity-source.mjs';
 installStaticWeeklySha256HexAccelerator(x=>createHash('sha256').update(x).digest('hex'));
-import {readAcceptedSevenManualWeek} from '../src/accepted-seven-manual-week.js';
-import {currentManualVersion} from '../src/accepted-manual-week-selection.js';
-const formerWeek=readApprovedManualWeek(),week=readAcceptedSevenManualWeek(formerWeek),
- draft=prepareApprovedManualSourceDraft({week,referenceBytes:readFileSync(new URL('../'+week.referenceBindings.reference.path,import.meta.url))}),
- fixtureSource=withApprovedManualFixtureCapacities(draft.sourceDraft),frameStart='2027-01-04';
-const retainedPeople=new Set(week.referenceBindings.people.map(person=>person.employeeId));
-const vacantSlots=formerWeek.referenceBindings.people.filter(person=>!retainedPeople.has(person.employeeId)).map(person=>person.slotId);
-assert.equal(vacantSlots.length,1);
-fixtureSource.slots.find(slot=>slot.id===vacantSlots[0]).incumbencies=[];
-fixtureSource.version.vacantSlotIds=[...new Set([...fixtureSource.version.vacantSlotIds,...vacantSlots])].sort();
-const source=canonicalAuthorityInput(currentManualVersion(week,fixtureSource.version),fixtureSource.slots,[],fixtureSource.proximity,frameStart);
-Object.assign(source.version,{id:'00000000-0000-4000-8000-000000001001',publicationId:'00000000-0000-4000-8000-000000001002',status:'published',effectiveStart:source.serviceDate});
+const frameStart='2027-01-04',{week,draft,source}=currentSevenPeriod(frameStart);
 const checks=[],test=async(n,f)=>{await f();checks.push(n);},clone=structuredClone,
  fixture={source,ownerConfig:{...draft.ownerConfig,effectiveDate:frameStart}},
  uid=n=>`79000000-0000-4000-8000-${String(n).padStart(12,'0')}`,actor={managerId:uid(1),managerName:'OWNED_SYNTHETIC_PROTOCOL_FIXTURE'},

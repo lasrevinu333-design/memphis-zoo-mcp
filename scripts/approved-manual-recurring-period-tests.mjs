@@ -1,3 +1,4 @@
+import {currentSevenPeriod} from './fixtures/current-seven-period.mjs';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
@@ -5,43 +6,13 @@ import {installStaticWeeklySha256HexAccelerator,canonicalJson} from '../src/stat
 import {postgresJsonbContentDigest as digest} from '../src/static-weekly-schedule-program.js';
 import {approvedManualRecurringFrame,repeatApprovedManualNormalRows,prepareApprovedManualRecurringPeriod} from '../src/approved-manual-recurring-period.js';
 import {readOwnerConfirmedEmploymentAdmissionData,prepareApprovedManualEmploymentAdmission} from '../src/approved-manual-employment-admission.js';
-import { readApprovedManualWeek } from '../src/approved-manual-week.js';
-import { readAcceptedSevenManualWeek } from '../src/accepted-seven-manual-week.js';
-import { prepareApprovedManualSourceDraft } from '../src/approved-manual-source-draft.js';
-import { withApprovedManualFixtureCapacities } from './fixtures/approved-manual-capacity-source.mjs';
 import { prepareApprovedStaticTemplateProjection } from '../src/static-weekly-recurring-staffing-adaptation.js';
-import { canonicalAuthorityInput } from '../src/static-weekly-schedule-program.js';
 import { contentDigest } from '../src/static-weekly-schedule-model.js';
-import { withAcceptedSevenTetonReminder } from '../src/accepted-seven-teton-reminder.js';
-import { acceptedSevenOnCallLunchAuthority } from '../src/accepted-seven-on-call-lunch.js';
-function currentManualVersion(week, version) {
-  Object.assign(version.manualGroupRatingAuthority, {
-    acceptedCandidateSha256:week.acceptedStaticPattern.artifactSha256,
-    acceptedManualDataDigest:week.dataDigest, acceptedSevenOnCallLunch:acceptedSevenOnCallLunchAuthority()
-  });
-  return withAcceptedSevenTetonReminder({week,version});
-}
-
 // Exercise the actual current normal rows, including every shift and lunch.
 // This synthetic service date is only the origin for the repeat test.
 function normalWeek(serviceDate) {
-  const retained = readApprovedManualWeek();
-  const week = readAcceptedSevenManualWeek(retained);
-  const referenceBytes = readFileSync(new URL('../' + week.referenceBindings.reference.path, import.meta.url));
-  const draft = prepareApprovedManualSourceDraft({ week, referenceBytes });
-  const raw = withApprovedManualFixtureCapacities(draft.sourceDraft);
-  const acceptedSlots = new Set(week.referenceBindings.people.map(person => person.slotId));
-  const removed = retained.referenceBindings.people.find(person => !acceptedSlots.has(person.slotId));
-  raw.slots.find(slot => slot.id === removed.slotId).incumbencies = [];
-  raw.version.vacantSlotIds = [...new Set([...raw.version.vacantSlotIds, removed.slotId])].sort();
-  const version = {
-    ...currentManualVersion(week, raw.version),
-    id: '00000000-0000-4000-8000-000000009101',
-    publicationId: '00000000-0000-4000-8000-000000009102',
-    status: 'published',
-    effectiveStart: serviceDate,
-  };
-  const source = canonicalAuthorityInput(version, raw.slots, [], raw.proximity, serviceDate);
+  const {week,draft,source,people}=currentSevenPeriod(serviceDate);
+  const acceptedSlots=new Set(people.keys());
   const ownerConfig = { ...draft.ownerConfig, effectiveDate: serviceDate };
   const templateId = 'accepted-seven-repeat-fixture';
   const roleSlotIds = [...acceptedSlots].sort();

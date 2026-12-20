@@ -43,7 +43,7 @@ function fixture(count,edit=()=>{}){
  return {packet,source,versionId,publicationId,sourceId,before};
 }
 
-import {approvedManualUncoveredWindows} from '../src/approved-manual-coverage-display.js';
+import {approvedManualUncoveredWindows,withApprovedManualStaffingCoverage} from '../src/approved-manual-coverage-display.js';
 import {isDeepStrictEqual as same} from 'node:util';
 const find=name=>week.referenceBindings.people.find(p=>p.approvedName.startsWith(name+' ')).employeeId;
 const absent=(employeeId,index)=>({employeeId,absenceId:id(70+index)});
@@ -139,6 +139,22 @@ for(const [one,two,recipient,start] of [['Kathy','Alijah','Derrick','11:00'],['D
  }else{
   const rows=frame.envelope.assignments.filter(a=>a.service_date===thu&&a.work_snapshot.locationCodeSnapshot==='HERPETARIUM');
   assert.ok(rows.length&&rows.every(a=>a.status==='open'));
+  // Herpetarium remains required through the regular close, including
+  // the hours after the restricted employee's shift. Preserve other work.
+  const {envelope:e}=frame;
+  const prepared={state:'PREPARED',preview:{weeks:[{publicationId:base.publicationId,versionId:base.versionId,
+   week_start:weekStart,week_end:weekEnd,compilerVersion:'regular-week-v1',
+   sourceDigest:e.authority.inputDigest,assignments:e.assignments}]}};
+  const read=()=>withApprovedManualStaffingCoverage(prepared,async(pub,start)=>{
+   assert.equal(pub,base.publicationId);assert.equal(start,weekStart);
+   return {publication_id:pub,version_id:base.versionId,compiler_input:structuredClone(base.source)};
+  });
+  const preview=await read(),gaps=preview.preview.weeks[0].prearrivalUnowned;
+  assert.deepEqual(gaps.filter(g=>g.serviceDate===thu&&g.area==='Herpetarium'),
+   [{serviceDate:thu,area:'Herpetarium',start:'07:00',end:'16:00'}]);
+  assert.ok(e.assignments.some(a=>a.service_date===thu&&a.status==='assigned'));
+  assert.deepEqual(await read(),preview);
+  console.log('PASS Manager Thursday Herpetarium 07:00-16:00 uncovered with remaining work assigned');
  }
 }
 for(const changes of [change('2026-12-20',[find('Xavier')]),change(thu,[find('Xavier')]),change(thu,[find('Alijah'),find('Derrick'),find('Kathy')])])

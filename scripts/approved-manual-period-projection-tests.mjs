@@ -30,31 +30,37 @@ const run=period=>prepareApprovedManualPeriodProjection({week,source,ownerConfig
  before=digest({week,source,draft,normal,adjusted,withThird,extended});
 save('FIXTURE.json',{week,source,ownerConfig:draft.ownerConfig,normal,adjusted,withThird,extended,accepted:{normal:acceptedFor(normal),adjusted:acceptedFor(adjusted),withThird:acceptedFor(withThird),extended:acceptedFor(extended)}});
 const nativeNormal=run(normal);save('NORMAL_NATIVE.json',nativeNormal);
-assert.equal(nativeNormal.projectionAssignments.length,327);assert.equal(nativeNormal.lunchDocument.loans.length,40);
+assert.equal(nativeNormal.projectionAssignments.length,323);assert.equal(nativeNormal.lunchDocument.loans.length,35);
 for(const loan of nativeNormal.lunchDocument.loans)assert.equal(loan.status,'PLANNED');
 const nativeAbsence=run(adjusted);save('TWO_ABSENCE_NATIVE.json',nativeAbsence);
-const unchanged=rows=>rows.filter(r=>r.service_date!=='2026-11-03');
+const unchanged=rows=>rows.filter(r=>r.service_date!=='2026-12-15');
 assert.deepEqual(unchanged(nativeAbsence.projectionAssignments),unchanged(nativeNormal.projectionAssignments));
 for(const b of nativeAbsence.authority.groupDayBudgets)assert.equal(b.sourceBudget,b.datedBudget);
-assert.equal(nativeAbsence.lunchDocument.loans.length,38);
+assert.equal(nativeAbsence.lunchDocument.loans.length,33);
 const priorProjection={projectionId:'00000000-0000-4000-8000-000000001003',publicationId:source.version.publicationId,versionId:source.version.id,
  frameStart:normal.frameStart,frameEnd:normal.frameEnd,lunchDocument:nativeNormal.lunchDocument},
  retained=prepareApprovedManualPeriodProjection({week,source,ownerConfig:draft.ownerConfig,period:adjusted,
   acceptedExceptions:acceptedFor(adjusted),priorProjection});
 for(const field of ['loans','responsibilities','notification_intents'])assert.deepEqual(
  unchanged(retained.lunchDocument[field]),unchanged(nativeNormal.lunchDocument[field]),'Unchanged days retain actual lunch/notification member identities');
-assert.ok(retained.authority.lunchIdentityRetention.loans.length>=34);
+const unchangedLoans=unchanged(nativeNormal.lunchDocument.loans);
+assert.equal(unchangedLoans.length,29);
+assert.ok(retained.authority.lunchIdentityRetention.loans.length>=unchangedLoans.length);
 assert.equal(retained.authority.datedDayBases.length,1);
 const wrongPrior=structuredClone(priorProjection);wrongPrior.publicationId='00000000-0000-4000-8000-000000001088';
 assert.throws(()=>prepareApprovedManualPeriodProjection({week,source,ownerConfig:draft.ownerConfig,period:adjusted,priorProjection:wrongPrior}));
 save('UNCHANGED_LUNCH_IDENTITIES_NATIVE.json',retained);
 const nativeThird=run(withThird);save('THIRD_COVERALL_NATIVE.json',nativeThird);
-assert.equal(nativeThird.lunchDocument.loans.length,38);
-for(const r of nativeThird.projectionAssignments.filter(r=>r.owner_kind==='CONTRACTOR_CAPACITY')){
+assert.equal(nativeThird.lunchDocument.loans.length,33);
+const replacementRows=nativeThird.projectionAssignments.filter(r=>r.owner_kind==='CONTRACTOR_CAPACITY');
+assert.ok(replacementRows.length>0);
+for(const r of replacementRows){
+ assert.equal(r.service_date,'2026-12-15');
+ assert.equal(r.owner_slot_id,withThird.days.find(d=>d.kind==='COVERALL').overlay.substitute.slotId);
  assert.equal(r.owner_person_id,null);assert.equal(r.capacity_id,r.owner_slot_id);
 }
 const nativeLate=run(extended);save('LATE_COVERALL_NATIVE.json',nativeLate);
-const last=nativeLate.projectionAssignments.filter(r=>r.service_date==='2026-11-03'&&r.work_snapshot.window.end==='18:00');
+const last=nativeLate.projectionAssignments.filter(r=>r.service_date==='2026-12-15'&&r.work_snapshot.window.end==='18:00');
 assert.equal(new Set(last.map(r=>r.work_snapshot.locationCodeSnapshot)).size,23);
 assert.ok(last.every(r=>r.owner_kind==='CONTRACTOR_CAPACITY'&&r.owner_person_id===null));
 assert.ok(nativeLate.authority.projectionAvailability.every(a=>a.ownerKind==='CONTRACTOR_CAPACITY'||a.shift?.end!=='18:00'));
@@ -64,7 +70,7 @@ const projectionId='00000000-0000-4000-8000-000000001003',view=approvedManualMan
  projectionAvailability:nativeLate.authority.projectionAvailability,
  lunchDocument:{...nativeLate.lunchDocument,projection_id:projectionId,persistence_status:'PERSISTED'}});
 for(const day of view.days)for(const phase of day.phases)if(phase.completeSiteCoverageRequired)assert.equal(phase.totalPoints,136);
-const closing=view.days.find(d=>d.serviceDate==='2026-11-03').phases.find(p=>p.start<='17:00'&&p.end>'17:00');
+const closing=view.days.find(d=>d.serviceDate==='2026-12-15').phases.find(p=>p.start<='17:00'&&p.end>'17:00');
 assert.equal(closing.zooWideCoverage,true);assert.equal(closing.owners.length,1);
 assert.equal(closing.owners[0].ownerKind,'CONTRACTOR_CAPACITY');assert.equal(closing.owners[0].personId,null);
 assert.equal(closing.owners[0].groups.length,23);save('TYPED_CAPACITY_MANAGER_VIEW_DATA.json',view);
@@ -74,6 +80,6 @@ const wrong=structuredClone(source);wrong.version.assignments[0].includedLocatio
 assert.throws(()=>prepareApprovedManualPeriodProjection({week,source:wrong,ownerConfig:draft.ownerConfig,period:adjusted}));
 assert.equal(digest({week,source,draft,normal,adjusted,withThird,extended}),before);
 const result={status:'PASS',scope:'Native DATA preparation with maintained exact hard-constraint witness and native full-hour lunch derivation; no SQL, deployment or real manager claim',
- normalRows:327,normalLunches:40,adjustedLunches:38,unaffectedSixDaysExact:true,unchangedLunchAndNotificationIdentitiesRetained:true,combinedGroupDayBudgetsConserved:true,
+ normalRows:323,normalLunches:35,adjustedLunches:33,unaffectedSixDaysExact:true,unchangedLunchAndNotificationIdentitiesRetained:true,combinedGroupDayBudgetsConserved:true,
  typedFixtureCapacityHasNoEmployeeIdentity:true,all23GroupsThroughConfirmed18:true,baselineAndAcceptedPlansUnchanged:true,
  productionWritten:false};save('RESULT.json',result);console.log(JSON.stringify(result));
