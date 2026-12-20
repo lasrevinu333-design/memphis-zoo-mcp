@@ -1320,31 +1320,72 @@ if(process.argv.includes('--staffing-readers-only')){
 const start=performance.now(),deadlineAt=start+60_000,clone=structuredClone,initialMode=process.argv.includes('--initial');
 installStaticWeeklySha256HexAccelerator(x=>createHash('sha256').update(x).digest('hex'));
 const consumerBytes=readFileSync(new URL('./fixtures/approved-schedule-web-consumer-7ddd.js',import.meta.url));
-assert.equal(createHash('sha256').update(consumerBytes).digest('hex'),'fa9064b80f703fc77c989c27e16e10ebf5e0fa77c6194801233b4947484dab80','exact current web consumer, not an accepting stand-in');
+assert.equal(createHash('sha256').update(consumerBytes).digest('hex'),'fa9064b80f703fc77c989c27e16e10ebf5e0fa77c6194801233b4947484dab80','exact pinned web consumer compatibility fixture');
 const webContext={};runInNewContext(consumerBytes.toString(),webContext);
 const webConsumer=webContext.MemphisApprovedSchedule;
-// This historical six-person contract retains its original owner config;
-// current staffing changes must not silently redefine its fixture.
-const configBytes=readFileSync(new URL('./fixtures/approved-initial-six-owner-40da.json',import.meta.url));
-assert.equal(createHash('sha256').update(configBytes).digest('hex'),'40da4e1d4cce52b2361b5403b7e5e4477ca00def0fd3649a1d76dacb48422f30');
-const ownerConfig=JSON.parse(configBytes),packet=loadSixPersonAbsenceSource(),currentSource=packet.compilerInput;
-assert.equal(packet.fixtureSha256,'882e5895d60338313b08f28ec327f2087468261749cdbac5dc7d78ac22e20469');
-assert.equal(postgresJsonbContentDigest(currentSource),'ac98f94d0c28a9cd493898bef2463059ef59a80bfcac1f8d0a455ddf6901571a');
-const removed=new Set(currentSource.slots.filter(s=>s.contractorCapacity).map(s=>s.id));
-assert.equal(currentSource.version.assignments.filter(r=>removed.has(r.ownerSlotId)).length,0);
-if(!initialMode){
- currentSource.slots=currentSource.slots.filter(s=>!removed.has(s.id));
- currentSource.version.slotAvailability=currentSource.version.slotAvailability.filter(r=>!removed.has(r.slotId));
- for(const key of ['namedAbsentSlotIds','vacancyCapableSlotIds','vacantSlotIds'])currentSource.version[key]=(currentSource.version[key]||[]).filter(id=>!removed.has(id));
+// The current seven-person normal week alone supplies successful previews.
+// These local synthetic identities and dates never register a source.
+const {readCurrentWeekSource}=await import('../src/accepted-seven-manual-week.js');
+const {currentManualVersion,readApprovedManualWeekForSource}=await import('../src/accepted-manual-week-selection.js');
+const {prepareApprovedManualSourceDraft}=await import('../src/approved-manual-source-draft.js');
+const {withApprovedManualFixtureCapacities}=await import('./fixtures/approved-manual-capacity-source.mjs');
+const {canonicalAuthorityInput}=await import('../src/static-weekly-schedule-program.js');
+const {prepareApprovedStaticTemplateProjection}=await import('../src/static-weekly-recurring-staffing-adaptation.js');
+const {week}=readCurrentWeekSource(),serviceDate='2026-12-28';
+const referenceBytes=readFileSync(new URL('../'+week.referenceBindings.reference.path,import.meta.url));
+const draft=prepareApprovedManualSourceDraft({week,referenceBytes});
+assert.deepEqual(draft.restrictionConflicts,[]);
+const raw=withApprovedManualFixtureCapacities(draft.sourceDraft);
+const roleSlotIds=week.referenceBindings.people.map(person=>person.slotId).sort();
+assert.equal(roleSlotIds.length,7);
+for(const slot of raw.slots)if(!slot.contractorCapacity&&!roleSlotIds.includes(slot.id)){
+ slot.incumbencies=[];
+ if(!raw.version.vacantSlotIds.includes(slot.id))raw.version.vacantSlotIds.push(slot.id);
 }
-const templateId='owner-corrected-six',roleSlotIds=Object.values(ownerConfig.slots).filter(s=>!s.vacancy).map(s=>s.slotId).sort();
-const templates=[{templateId,staffingCount:6,source:clone(currentSource),roleSlotIds}],admittedBindings=[{
- schema:'custodial.approved-static-template-binding.v1',templateId,staffingCount:6,
+const version={...currentManualVersion(week,raw.version),status:'published',effectiveStart:serviceDate,
+ id:'77000000-0000-4000-b000-000000000001',publicationId:'81000000-0000-4000-8000-000000000001'};
+const sourceId='77000000-0000-4000-b000-000000000003';
+const currentSource=canonicalAuthorityInput(version,raw.slots,[],raw.proximity,serviceDate);
+assert.equal(readApprovedManualWeekForSource(currentSource).dataDigest,week.dataDigest);
+const ownerConfig={...draft.ownerConfig,effectiveDate:serviceDate},templateId='accepted-seven-control-plane-fixture';
+const templates=[{templateId,staffingCount:7,source:clone(currentSource),roleSlotIds}],admittedBindings=[{
+ schema:'custodial.approved-static-template-binding.v1',templateId,staffingCount:7,
  sourceDigest:contentDigest(currentSource),roleSlotIdsDigest:contentDigest(roleSlotIds),
- patternAuthority:'OWNER_APPROVED_OPERATIONAL_PATTERN',artifactSha256:createHash('sha256').update(configBytes).digest('hex'),
+ patternAuthority:'OWNER_APPROVED_OPERATIONAL_PATTERN',artifactSha256:week.acceptedStaticPattern.artifactSha256,
  ownerConfigDigest:contentDigest(ownerConfig),patternPublicationStatus:'UNPUBLISHED_LOCAL_CANDIDATE'}];
+// Keep the original adapter evidence separate from admission to the current control plane.
+const historicalPacket=(()=>{
+ // This historical six-person contract retains its original owner config;
+ // current staffing changes must not silently redefine its fixture.
+ const configBytes=readFileSync(new URL('./fixtures/approved-initial-six-owner-40da.json',import.meta.url));
+ assert.equal(createHash('sha256').update(configBytes).digest('hex'),'40da4e1d4cce52b2361b5403b7e5e4477ca00def0fd3649a1d76dacb48422f30');
+ const ownerConfig=JSON.parse(configBytes),packet=loadSixPersonAbsenceSource(),currentSource=packet.compilerInput;
+ assert.equal(packet.fixtureSha256,'882e5895d60338313b08f28ec327f2087468261749cdbac5dc7d78ac22e20469');
+ assert.equal(postgresJsonbContentDigest(currentSource),'ac98f94d0c28a9cd493898bef2463059ef59a80bfcac1f8d0a455ddf6901571a');
+ assert.throws(()=>readApprovedManualWeekForSource(currentSource),/Current seven-person policy required/);
+ const removed=new Set(currentSource.slots.filter(s=>s.contractorCapacity).map(s=>s.id));
+ assert.equal(currentSource.version.assignments.filter(r=>removed.has(r.ownerSlotId)).length,0);
+ if(initialMode){
+  const templateId='owner-corrected-six',roleSlotIds=Object.values(ownerConfig.slots).filter(s=>!s.vacancy).map(s=>s.slotId).sort();
+  const templates=[{templateId,staffingCount:6,source:clone(currentSource),roleSlotIds}],admittedBindings=[{
+   schema:'custodial.approved-static-template-binding.v1',templateId,staffingCount:6,
+   sourceDigest:contentDigest(currentSource),roleSlotIdsDigest:contentDigest(roleSlotIds),
+   patternAuthority:'OWNER_APPROVED_OPERATIONAL_PATTERN',artifactSha256:createHash('sha256').update(configBytes).digest('hex'),
+   ownerConfigDigest:contentDigest(ownerConfig),patternPublicationStatus:'UNPUBLISHED_LOCAL_CANDIDATE'}];
+  const historical=prepareApprovedStaticTemplateProjection({templates,admittedBindings,currentSource,currentOwnerConfig:ownerConfig,
+   selection:{schema:'custodial.static-template-selection.v1',kind:'INITIAL_BASELINE',templateId,serviceDate:currentSource.serviceDate,
+    availablePersonIds:Object.values(ownerConfig.slots).filter(s=>!s.vacancy).map(s=>s.personId)}});
+  assert.equal(historical.initialBaseline.document.assignments.length,323);
+  assert.equal(historical.shiftEndDerivation.parentChains.length,323);
+  assert.equal(historical.initialBaseline.projection.assignments.length,494);
+  assert.equal(historical.projectionAssignments.length,494);
+  assert.equal(historical.projectionAvailability.filter(a=>a.status==='working'&&a.incumbentPersonId).length,30);
+  assert.equal(historical.lunchDocument.loans.length,30);
+ }
+ return packet;
+})();
 const inputsDigest=postgresJsonbContentDigest({templates,admittedBindings,ownerConfig});
-const admittedInitial=initialMode?(await import('../src/static-weekly-recurring-staffing-adaptation.js')).prepareApprovedStaticTemplateProjection({
+const admittedInitial=initialMode?prepareApprovedStaticTemplateProjection({
  templates,admittedBindings,currentSource,currentOwnerConfig:ownerConfig,
  selection:{schema:'custodial.static-template-selection.v1',kind:'INITIAL_BASELINE',templateId,serviceDate:currentSource.serviceDate,
   availablePersonIds:Object.values(ownerConfig.slots).filter(s=>!s.vacancy).map(s=>s.personId)}}):null;
@@ -1357,7 +1398,7 @@ const publication='81000000-0000-4000-8000-000000000001',newPublication='8100000
 const actor={manager_id:'fixture-named-manager',manager_display_name:'Fixture Manager',auth_mode:'trusted_device'};
 let revision=4,accepted=null,saved=null,lunch=null,basisMutator=x=>x,readbackBad=false,releases=0;
 let transactionSnapshot=null;
-const sourceId=loadSixPersonAbsenceSource().sourceId;
+let manualParent=false;
 const calls=[];
 class Client extends EventEmitter {
  async query(sql,args=[]){
@@ -1372,7 +1413,22 @@ class Client extends EventEmitter {
   else if(sql.includes('static_weekly_v3_read_manager_snapshot'))result={authority_revision:revision,
     current_publication:{publication_id:accepted?newPublication:publication},projection_status:accepted?'current':'missing',
     latest_projection:accepted?{projection_id:readbackBad?'wrong':projection}:null};
-  else if(sql.includes('static_weekly_v3_read_authority_source'))result={source_id:args[0],compiler_input:clone(currentSource),exceptions:[]};
+  else if(sql.includes('static_weekly_read_manual_activation_roster')){
+    const parent=manualParent?currentSource:historicalPacket.compilerInput;
+    result={schema:'custodial.manual-live-roster-readback.v1',serviceDate,authorityRevision:revision,
+      parentPublication:{publicationId:parent.version.publicationId,versionId:parent.version.id,
+       sourceId:manualParent?sourceId:historicalPacket.sourceId}};
+  }else if(sql.includes('static_weekly_v3_read_publication_source')){
+    const parent=manualParent?currentSource:historicalPacket.compilerInput;
+    assert.deepEqual(args,[parent.version.publicationId,serviceDate]);
+    result={publication_id:parent.version.publicationId,version_id:parent.version.id,authority_revision:revision,
+      source_id:manualParent?sourceId:historicalPacket.sourceId,compiler_input:clone(parent)};
+  }
+  else if(sql.includes('static_weekly_v3_read_authority_source')){
+    const prior=args[0]===historicalPacket.sourceId;
+    assert.ok(prior||args[0]===sourceId);
+    result={source_id:args[0],compiler_input:clone(prior?historicalPacket.compilerInput:currentSource),exceptions:[]};
+  }
   else if(sql.includes('static_weekly_read_approved_initial_basis'))result=basisMutator({schema:'custodial.approved-static-initial-basis.v1',
     sourceId:args[1],serviceDate:args[2],authorityRevision:revision,generation:2,
     currentSource:clone(currentSource),currentSourceDigest:postgresJsonbContentDigest(currentSource),
@@ -1394,22 +1450,33 @@ class Client extends EventEmitter {
     if(initialMode){assert.equal(args[1],sourceId);assert.equal(envelope.feasibility.currentSourceDigest,postgresJsonbContentDigest(currentSource));
       assert.deepEqual(envelope.feasibility.candidateSource,currentSource);
       assert.equal(envelope.feasibility.initialBaseline.document.assignments.length,323);
-      assert.equal(envelope.feasibility.initialBaseline.projection.assignments.length,494);
+      assert.equal(envelope.feasibility.initialBaseline.projection.assignments.length,323);
       assert.equal(envelope.feasibility.initialBaseline.document.authority.schema,'custodial.approved-static-authority.v1');
       assert.equal(Object.hasOwn(envelope.feasibility.initialBaseline.document.authority,'optimizerResult'),false);
-      assert.ok(envelope.feasibility.shiftEndDerivation.parentChains.length===323);
       const working=envelope.feasibility.projectionAvailability.filter(a=>a.status==='working'&&a.incumbentPersonId);
       const employees=new Set(Object.values(ownerConfig.slots).filter(s=>!s.vacancy).map(s=>s.personId));
-      assert.equal(working.length,30);
+      assert.equal(working.length,35);
       assert.ok(working.every(a=>employees.has(a.incumbentPersonId)));
     }else assert.equal(args[7],envelope.previewDigest);
     assert.equal(envelope.feasibility.optimized,false);
-    assert.equal(envelope.feasibility.projectionAssignments.length,494);
+    assert.equal(envelope.feasibility.projectionAssignments.length,323);
+    assert.equal(envelope.feasibility.shiftEndDerivation,null);
+    const active=envelope.feasibility.projectionAvailability.filter(a=>a.status==='working'&&a.incumbentPersonId);
+    assert.deepEqual([1,2,3,4,5,6,0].map(day=>active.filter(a=>a.dayOfWeek===day).length),[6,6,5,4,5,5,4]);
+    const employees=new Set(week.referenceBindings.people.map(p=>p.employeeId));
+    assert.deepEqual(new Set(active.map(a=>a.incumbentPersonId)),employees);
+    const loans=envelope.feasibility.lunchDocument.loans;
+    assert.equal(loans.length,35);
+    assert.deepEqual(loans.map(l=>[l.day_of_week,l.normal_owner_person_id]).sort(),
+      active.map(a=>[a.dayOfWeek,a.incumbentPersonId]).sort());
+    const minutes=time=>Number(time.slice(0,2))*60+Number(time.slice(3,5));
+    for(const loan of loans)assert.equal(minutes(loan.coverage_end)-minutes(loan.coverage_start),60);
+    assert.equal(envelope.feasibility.lunchDocument.responsibilities.length,161);
     assert.equal(envelope.feasibility.lunchDocument.responsibilities.some(r=>r.creates_deep_clean!==false),false);
     revision++;lunch=envelope.feasibility.lunchDocument;
     accepted={ok:true,persistence_status:'PERSISTED',publication_id:newPublication,projection_id:projection,
       authority_revision:revision,source_id:sourceId,feasibility_digest:envelope.feasibility.digest,lunch_document_identity:lunch.document_identity};
-    saved={request:envelope.request,receipt:{schema:'custodial.approved-static-confirmation.v1',status:'PERSISTED_CURRENT',
+    saved={request:envelope.request,receipt:{schema:initialMode?'custodial.approved-static-initial-confirmation.v1':'custodial.approved-static-confirmation.v1',status:'PERSISTED_CURRENT',
       ...accepted,revision,previewDigest:envelope.previewDigest,solverInvoked:false}};result=accepted;
   } else if(sql.includes('static_weekly_v8_read_lunch_document'))result={persistence_status:'PERSISTED',projection_id:projection,document_identity:lunch.document_identity};
   else if(sql.includes('static_weekly_v21_reconcile_dependency_changes'))result={authorityRevision:revision,processedChangeCount:0,
@@ -1421,12 +1488,13 @@ class Client extends EventEmitter {
 const database={connect:async()=>new Client()},cp=createStaticWeeklyControlPlane({database,
  compiler:()=>{throw Error('FORBIDDEN_SOLVER');},compilerPreparer:()=>{throw Error('FORBIDDEN_SOLVER');},shutdownCompiler:async()=>{}});
 let checks=0;const check=(name,fn)=>{fn();checks++;console.log('PASS',name);};
-const input={manager:actor,serviceDate:'2026-10-05',expectedRevision:4,deadlineAt};
+const input={manager:actor,serviceDate,expectedRevision:4,deadlineAt};
 try {
  if(process.argv.includes('--approved-basis-catalog-only')){
   assert.notEqual(catalogDigest,inputsDigest,'The actual SQL compact release-entry fingerprint is not the returned-input fingerprint');
   const preview=await cp.previewApprovedStaticPattern(input);
   assert.equal(preview.schema,'custodial.approved-static-preview.v1');assert.equal(preview.solverInvoked,false);
+  assert.equal(preview.assignments.length,323);assert.equal(preview.lunch.loans.length,35);
   assert.equal(preview.published,false);assert.equal(accepted,null);assert.equal(saved,null);checks++;
   for(const mutate of [x=>({...x,templateCatalogDigest:'0'.repeat(64)}),x=>({...x,templateInputsDigest:'0'.repeat(64)}),
    x=>({...x,templateCatalogEntries:[]}),x=>({...x,templateCatalogEntries:x.templateCatalogEntries.map(e=>({...e,templateId:'foreign'}))}),
@@ -1456,11 +1524,18 @@ try {
     assert.equal(/grant\s+(select|insert|update|delete|all)\s+on\s+table/i.test(sql),false);
     assert.equal(/grant\s+execute[^;]*\bto\s+(anon|authenticated|service_role)\b/i.test(sql),false);
   });
-  const initial={manager:actor,sourceId,effectiveStart:'2026-10-05',templateId,expectedRevision:4,deadlineAt};
-  await assert.rejects(cp.createInitialDraft({...initial,idempotencyKey:'original-initial-must-not-solve'}),/FORBIDDEN_SOLVER/);checks++;
+  const initial={manager:actor,sourceId,effectiveStart:serviceDate,templateId,expectedRevision:4,deadlineAt};
+  await assert.rejects(cp.createInitialDraft({...initial,sourceId:historicalPacket.sourceId,
+    effectiveStart:historicalPacket.compilerInput.serviceDate,idempotencyKey:'original-initial-must-not-solve'}),/FORBIDDEN_SOLVER/);checks++;
+  await assert.rejects(cp.createInitialDraft({...initial,idempotencyKey:'manual-initial-must-not-solve'}),
+    {code:'static_manual_period_source_changed'});checks++;
   await assert.rejects(cp.previewApprovedInitialBaseline({...initial,manager:{...actor,read_only:true}}),{code:'static_weekly_named_manager_required'});checks++;
+  manualParent=true;
+  await assert.rejects(cp.previewApprovedInitialBaseline(initial),{code:'static_template_initial_source_invalid'});checks++;
+  assert.equal(calls.some(c=>c.sql.includes('static_weekly_read_approved_initial_basis')),false);
+  manualParent=false;
   await assert.rejects(cp.previewApprovedInitialBaseline({...initial,expectedRevision:3}),{code:'static_template_revision_changed'});checks++;
-  await assert.rejects(cp.previewApprovedInitialBaseline({...initial,effectiveStart:'2026-09-28'}),{code:'static_template_initial_source_invalid'});checks++;
+  await assert.rejects(cp.previewApprovedInitialBaseline({...initial,effectiveStart:'2026-12-21'}),{code:'static_template_initial_source_invalid'});checks++;
   basisMutator=x=>({...x,currentSourceDigest:'0'.repeat(64)});
   await assert.rejects(cp.previewApprovedInitialBaseline(initial),{code:'static_template_trusted_basis_invalid'});checks++;
   basisMutator=x=>({...x,currentSource:{...x.currentSource,exceptions:[{}]}});
@@ -1469,22 +1544,22 @@ try {
   await assert.rejects(cp.previewApprovedInitialBaseline(initial),{code:'static_template_trusted_basis_invalid'});checks++;
   basisMutator=x=>x;
   const preview=await cp.previewApprovedInitialBaseline(initial);
-  check('actual initial preview passes unchanged exact web validator',()=>{
+  check('actual initial preview passes the pinned web validator',()=>{
     const checked=webConsumer.validatePreview('initial',preview,{source_id:sourceId,effective_start:initial.effectiveStart,template_id:templateId,expected_revision:4},null);
     assert.equal(checked.previewDigest,preview.previewDigest);
   });
-  check('exact untrimmed current-six initial preview retains323 including complete source, derives494/lunch30 without solver',()=>{
+  check('approved seven-person initial preview retains 323 duties, 35 lunches and all capacities without solver',()=>{
     assert.equal(calls.some(c=>c.sql.includes('static_weekly_v3_read_manager_snapshot')),false,
       'source-specific initial preview must not borrow the ambiguous unbound snapshot');
     assert.equal(preview.status,'PREVIEW_ONLY');assert.equal(preview.mapping.unchanged,true);
-    assert.equal(preview.assignments.length,494);assert.equal(preview.lunch.loans.length,30);
-    assert.equal(currentSource.version.assignments.length,323);assert.equal(currentSource.slots.filter(s=>s.contractorCapacity).length,removed.size);
+    assert.equal(preview.assignments.length,323);assert.equal(preview.lunch.loans.length,35);
+    assert.equal(currentSource.version.assignments.length,323);assert.equal(currentSource.slots.filter(s=>s.contractorCapacity).length,8);
     assert.equal(revision,4);assert.equal(preview.solverInvoked,false);
     const employees=new Set(Object.values(ownerConfig.slots).filter(s=>!s.vacancy).map(s=>s.personId));
     assert.equal(preview.lunch.loans.every(l=>employees.has(l.normal_owner_person_id)),true);
     assert.equal(preview.lunch.responsibilities.every(r=>employees.has(r.coverer_person_id)&&r.creates_deep_clean===false),true);
   });
-  const confirmation={...initial,previewDigest:preview.previewDigest,idempotencyKey:'fixture-initial-approved-six'};
+  const confirmation={...initial,previewDigest:preview.previewDigest,idempotencyKey:'fixture-initial-approved-seven'};
   readbackBad=true;
   await assert.rejects(cp.publishApprovedInitialBaseline({...confirmation,idempotencyKey:'fixture-readback-mismatch'}),{code:'static_template_current_readback_mismatch'});checks++;
   check('missing/mismatched authoritative readback rolls back fake initial write without commit',()=>{
@@ -1517,14 +1592,14 @@ try {
  await assert.rejects(cp.previewApprovedStaticPattern(input),{code:'static_template_trusted_basis_invalid'});checks++;
  basisMutator=x=>x;
  const preview=await cp.previewApprovedStaticPattern(input);
- check('actual recurring preview passes unchanged exact web validator',()=>{
+ check('actual recurring preview passes the pinned web validator',()=>{
   const checked=webConsumer.validatePreview('recurring',preview,{effective_start:input.serviceDate,expected_revision:4},{current_publication:{publication_id:publication}});
   assert.equal(checked.previewDigest,preview.previewDigest);
   assert.throws(()=>webConsumer.validatePreview('recurring',{...preview,lunch:{lunches:[]}},{effective_start:input.serviceDate,expected_revision:4},{current_publication:{publication_id:publication}}),/incomplete or mismatched/);
  });
- check('actual six manager preview returns fixed unchanged323/complete494 plus lunch without compiler',()=>{
-  assert.equal(preview.status,'PREVIEW_ONLY');assert.equal(preview.mapping.unchanged,true);assert.equal(preview.assignments.length,494);
-  assert.equal(preview.lunch.loans.length,30);assert.ok(preview.lunch.responsibilities.length>0);assert.equal(preview.solverInvoked,false);assert.equal(revision,4);
+ check('seven-person manager preview preserves 323 duties and 35 lunches without compiler',()=>{
+  assert.equal(preview.status,'PREVIEW_ONLY');assert.equal(preview.mapping.unchanged,true);assert.equal(preview.assignments.length,323);
+  assert.equal(preview.lunch.loans.length,35);assert.equal(preview.lunch.responsibilities.length,161);assert.equal(preview.solverInvoked,false);assert.equal(revision,4);
   check('private preview carries the same bounded availability and hard-constraint view consumed by the scheduler',()=>{
    assert.equal(preview.constraintView.schema,'custodial.approved-static-constraint-view.v1');
    assert.equal(preview.constraintView.contract,'FIXED_APPROVED_PATTERN_COMPLETE_HARD_CONSTRAINTS_NOT_OPTIMALITY');
@@ -1539,7 +1614,7 @@ try {
  const writesBefore=calls.filter(c=>c.sql.includes('static_weekly_materialize_approved_template')).length;
  await assert.rejects(cp.confirmApprovedStaticPattern({...input,previewDigest:'0'.repeat(64),idempotencyKey:'stale-preview-fixture'}),{code:'static_template_preview_changed'});checks++;
  check('changed preview digest never reaches typed writer',()=>assert.equal(calls.filter(c=>c.sql.includes('static_weekly_materialize_approved_template')).length,writesBefore));
- const confirmation={...input,previewDigest:preview.previewDigest,idempotencyKey:'fixture-static-six-confirm'};
+ const confirmation={...input,previewDigest:preview.previewDigest,idempotencyKey:'fixture-static-seven-confirm'};
  const result=await cp.confirmApprovedStaticPattern(confirmation);
  check('fake transport confirms same actor/CAS typed write then exact current projection and persisted lunch readback',()=>{
   assert.equal(result.status,'PERSISTED_CURRENT');assert.equal(result.revision,5);assert.equal(result.projection_id,projection);
@@ -1557,7 +1632,7 @@ try {
  check('all checked out fake clients are released',()=>assert.ok(releases>=7));
  }
  console.log(JSON.stringify({status:'PASS',checks,elapsedMilliseconds:performance.now()-start,
-  actualArtifactPatternRows:323,actualDerivedProjectionRows:494,solver:false,sqlExecuted:false,production:false,
+  actualArtifactPatternRows:323,actualDerivedProjectionRows:323,staffingCount:7,lunchCount:35,solver:false,sqlExecuted:false,production:false,
   scope:initialMode?'EXACT_UNTRIMMED_SOURCE_INITIAL_STATIC_BASELINE_FAKE_TRANSACTION_NOT_SQL_ACCEPTANCE':
     'ACTUAL_SOURCE_STATIC_FEASIBILITY_AND_FAKE_MANAGER_TRANSACTION_CONTRACT_NOT_SQL_ACCEPTANCE'}));
 } finally {await cp.close();}
