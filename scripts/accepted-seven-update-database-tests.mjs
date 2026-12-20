@@ -9,8 +9,7 @@ import {execFileSync} from 'node:child_process';
 import pg from '../node_modules/pg/lib/index.js';
 import {consumeCurrentQualifiedSqlFixture} from './current-qualified-sql-ci-fixture.mjs';
 import {deriveAcceptedSevenCurrentWeekParent} from './accepted-seven-current-week-source.mjs';
-import {readApprovedManualWeek} from '../src/approved-manual-week.js';
-import {readAcceptedSevenManualWeek} from '../src/accepted-seven-manual-week.js';
+import {readCurrentWeekSource} from '../src/accepted-seven-manual-week.js';
 import {prepareAcceptedSevenUpdateData} from '../src/accepted-seven-update-preparation.js';
 import {createStaticWeeklyControlPlane} from '../src/static-weekly-control-plane.js';
 import {postgresJsonbContentDigest as digest} from '../src/static-weekly-schedule-program.js';
@@ -173,9 +172,9 @@ const fixtureRoot=B;
     const snapshot=(await query(PREPARATION_SQL.snapshot)).rows[0].snapshot;
     assert.equal(snapshot.serviceDate,at);assert.equal(snapshot.rosterSlots.length,30);
     const currentSourceRecord=(await query('select source_id::text,canonical_source,source_digest from public.static_weekly_authority_source_documents where source_id=$1',[snapshot.parentPublication.sourceId])).rows[0];
-    const week=readAcceptedSevenManualWeek(readApprovedManualWeek());
+    const {week}=readCurrentWeekSource();
     const ids={packetId:randomUUID(),operationId:randomUUID(),sourceId:randomUUID(),versionId:randomUUID(),templatePublicationId:randomUUID()};
-    const data=prepareAcceptedSevenUpdateData({week,referenceBytes:fs.readFileSync(resolve(B,week.referenceBindings.reference.path)),
+    const data=prepareAcceptedSevenUpdateData({week,
      currentSourceRecord,snapshot,...ids,managerId:manager.manager_id,templateId:'isolated-seven-'+ids.sourceId});
     assert.equal(data.profile.assignments,323);assert.equal(data.profile.lunches,35);
     save('SEVEN_DATA_BEFORE_WRITE.json',data);

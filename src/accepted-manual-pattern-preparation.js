@@ -1,26 +1,30 @@
+import {createHash} from 'node:crypto';
 import {currentProximity} from './approved-manual-compiler-data.js';
 // Fixed accepted-pattern DATA for a normal native source/template update.
 // No first-enrollment capacity mapping, new capacity identities or optimizer.
 import assert from 'node:assert/strict';
 import {postgresJsonbContentDigest as digest,canonicalAuthorityInput} from './static-weekly-schedule-program.js';
 import {contentDigest} from './static-weekly-schedule-model.js';
-import {prepareApprovedManualSourceDraft} from './approved-manual-source-draft.js';
+import {prepareCurrentManualSourceDraft} from './approved-manual-source-draft.js';
 import {prepareApprovedManualRosterTransition} from './approved-manual-roster-transition.js';
 import {prepareApprovedStaticTemplateProjection} from './static-weekly-recurring-staffing-adaptation.js';
 import {acceptedManualPatternProfile} from './accepted-manual-pattern-profiles.js';
-import {acceptedSevenOnCallLunchAuthority} from './accepted-seven-on-call-lunch.js';
-import {withAcceptedSevenTetonReminder} from './accepted-seven-teton-reminder.js';
+import {currentManualVersion} from './accepted-manual-week-selection.js';
+import {ACCEPTED_SEVEN_DATA_DIGEST} from './accepted-seven-manual-week.js';
 const clone=structuredClone;
 const uuid=v=>assert.match(v,/^[a-f0-9]{8}-[a-f0-9]{4}-[1-5][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/);
 export function prepareAcceptedManualPatternSourceData({week,referenceBytes,currentSourceRecord,snapshot,
  sourceId,versionId,templatePublicationId,templateId}){
+ assert.equal(week.dataDigest,ACCEPTED_SEVEN_DATA_DIGEST,'Current seven-person pattern required');
+ // An offline comparison may supply the original evidence. It cannot select a schedule.
+ if(referenceBytes!==undefined)assert.equal(createHash('sha256').update(referenceBytes).digest('hex'),week.referenceBindings.reference.sha256);
  const profile=acceptedManualPatternProfile(week.dataDigest);
  for(const v of [sourceId,versionId,templatePublicationId])uuid(v);
  assert.ok(typeof templateId==='string'&&templateId.length>0&&templateId.length<=128);
  assert.equal(snapshot.parentPublication.sourceId,currentSourceRecord.source_id);
  assert.equal(digest(currentSourceRecord.canonical_source),currentSourceRecord.source_digest);
  const current=currentSourceRecord.canonical_source,
-  draft=prepareApprovedManualSourceDraft({week,referenceBytes}),raw=clone(draft.sourceDraft);
+  draft=prepareCurrentManualSourceDraft(week),raw=clone(draft.sourceDraft);
  assert.equal(week.referenceBindings.people.length,profile.staff);
  assert.equal(raw.version.assignments.length,profile.assignments);
  assert.equal(raw.version.slotAvailability.length,profile.lunches);
@@ -40,10 +44,7 @@ export function prepareAcceptedManualPatternSourceData({week,referenceBytes,curr
  raw.slots=clone(current.slots);
  assert.deepEqual([...raw.version.vacancyCapableSlotIds].sort(),[...current.version.vacancyCapableSlotIds].sort());
  raw.version.vacantSlotIds=clone(current.version.vacantSlotIds);
- raw.version.manualGroupRatingAuthority.acceptedCandidateSha256=week.acceptedStaticPattern.artifactSha256;
- raw.version.manualGroupRatingAuthority.acceptedManualDataDigest=week.dataDigest;
- raw.version.manualGroupRatingAuthority.acceptedSevenOnCallLunch=acceptedSevenOnCallLunchAuthority();
- raw.version=withAcceptedSevenTetonReminder({week,version:raw.version});
+ raw.version=currentManualVersion(week,raw.version);
  const {sourceDraftDigest,...body}=draft,hydrated={...body,sourceDraft:raw,
   existingCapacityHydration:{sourceId:currentSourceRecord.source_id,sourceDigest:currentSourceRecord.source_digest,
    capacitySlotIds:typed.map(s=>s.id).sort(),newPositionsCreated:0}};
@@ -60,7 +61,7 @@ export function prepareAcceptedManualPatternSourceData({week,referenceBytes,curr
  assert.ok(proposed.version.vacantSlotIds.every(id=>proposed.version.vacancyCapableSlotIds.includes(id)));
  const source=canonicalAuthorityInput(proposed.version,proposed.slots,[],proposed.proximity,at),
   roleSlotIds=week.referenceBindings.people.map(p=>p.slotId).sort(),
-  artifactSha256=week.acceptedStaticPattern?.artifactSha256??week.zipSha256,
+  artifactSha256=week.acceptedStaticPattern.artifactSha256,
   template={templateId,staffingCount:profile.staff,source,roleSlotIds},
   binding={schema:'custodial.approved-static-template-binding.v1',templateId,staffingCount:profile.staff,
    sourceDigest:contentDigest(source),roleSlotIdsDigest:contentDigest(roleSlotIds),

@@ -50,13 +50,14 @@ export function prepareApprovedManualRosterTransition({week,draft,snapshot,effec
  const {sourceDraftDigest,...draftBody}=draft;assert.equal(digest(draftBody),sourceDraftDigest);
  assert.equal(draft.manualDataDigest,week.dataDigest);assert.equal(week.activation.ownerApproved,true);
  assert.ok(Array.isArray(snapshot.rosterSlots)&&Array.isArray(snapshot.employees));
- const slots=new Map(),employees=new Map();
+ const slots=new Map(),employees=new Map(),incumbencyIds=new Set();
  for(const slot of snapshot.rosterSlots){
   assert.match(slot.slotId,UUID);assert.ok(!slots.has(slot.slotId));assert.ok(slot.label&&slot.slotCode);
   assert.ok(Array.isArray(slot.incumbencies));
-  const ids=new Set();
   for(const row of slot.incumbencies){
-   assert.match(row.incumbencyId,UUID);assert.match(row.personId,UUID);assert.ok(!ids.has(row.incumbencyId));ids.add(row.incumbencyId);
+   assert.match(row.incumbencyId,UUID);assert.match(row.personId,UUID);
+   assert.ok(!incumbencyIds.has(row.incumbencyId),'Roster incumbency ID must be unique across all positions');
+   incumbencyIds.add(row.incumbencyId);
    assert.ok(row.displayName);date(row.effectiveStart);if(row.effectiveEnd!==null)assert.ok(date(row.effectiveEnd)>row.effectiveStart);
   }
   const sorted=[...slot.incumbencies].sort((a,b)=>a.effectiveStart.localeCompare(b.effectiveStart));
