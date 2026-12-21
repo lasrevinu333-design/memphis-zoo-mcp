@@ -135,7 +135,7 @@
       {
         "path": ".github/workflows/backup-source-contracts.yml",
         "mode": "100644",
-        "object_id": "1dd2cd18dd576c7bd0aafc84007454d26f4ad465"
+        "object_id": "a3dc3747d7aa3eab2f720588474707b85eb51180"
       },
       {
         "path": ".github/workflows/build52-production-migration-apply.yml",
@@ -685,7 +685,7 @@
       {
         "path": "docs/regular-week-review.md",
         "mode": "100644",
-        "object_id": "eed9dcfe843df67c9f706971423d78d79f113ccf"
+        "object_id": "1fc9e4ab57bb647d948ca7b486efdae328d87be4"
       },
       {
         "path": "docs/reminder-aware-location-policy.md",
@@ -4158,6 +4158,11 @@
         "object_id": "e1f2e84fa51129c12b72430e7bcd5e66c1c8b1e8"
       },
       {
+        "path": "release/viewer-prospective-version.json",
+        "mode": "100644",
+        "object_id": "a2b09c829b5c283016995ba0ba41259592306ba0"
+      },
+      {
         "path": "release/worker1-canonical-manual-roster-snapshot-source01-20261031/BEFORE_COVERALL_IMPORT_COUNTERPART.mjs",
         "mode": "100644",
         "object_id": "276783aa4b728cc9955985521d3d99429f655bd0"
@@ -4575,7 +4580,7 @@
       {
         "path": "scripts/backup-contract-ci-wiring-tests.mjs",
         "mode": "100644",
-        "object_id": "d7c98a189e9e5bd49ac4cda907b58c8b8a2845fc"
+        "object_id": "71e1ae1bddbd5ec7ce92ba23bdf408ca8c636c11"
       },
       {
         "path": "scripts/backup-launcher-source-binding-tests.mjs",
@@ -7595,7 +7600,7 @@
       {
         "path": "scripts/fixtures/unified-backup-ci-source-successor.mjs",
         "mode": "100644",
-        "object_id": "0f7aaa76b9fe9c5cb1a582fc0f5dd71f58d5e670"
+        "object_id": "dd916716e74ade2eaa023eaca8396bd3a6a9912d"
       },
       {
         "path": "scripts/fixtures/unified-backup-rehearsal-successors.json",
@@ -9970,7 +9975,7 @@
       {
         "path": "scripts/regular-week-plan.mjs",
         "mode": "100644",
-        "object_id": "785e7670e919a98b8421814e04c3b035e4e842a2"
+        "object_id": "57d9a2b86bdebd52e63ce201cedbbd7f2089dc25"
       },
       {
         "path": "scripts/regular-week-preservation-tests.mjs",
@@ -10580,7 +10585,7 @@
       {
         "path": "scripts/scheduler-post438-transaction.mjs",
         "mode": "100644",
-        "object_id": "c5b723fbd671f7f6a467262fadc40d68dbb172af"
+        "object_id": "40e67bff739270a6b20d7b3e65a6bd9a46f61652"
       },
       {
         "path": "scripts/scheduler-reported-boundaries-tests.mjs",
@@ -11955,12 +11960,22 @@
       {
         "path": "scripts/verify-viewer-cleaning-counts.py",
         "mode": "100644",
-        "object_id": "acf13f1f93cb70ca55e2e74dbe9b13ac3a13ad49"
+        "object_id": "5b82b34524d83fc4f80eb1bf65037a01cd4bb544"
       },
       {
         "path": "scripts/verify-work-gps-readers.py",
         "mode": "100644",
         "object_id": "4102ecc328ac6ff2b42deb7585e649da9b3ea78e"
+      },
+      {
+        "path": "scripts/viewer-plan-tests.mjs",
+        "mode": "100644",
+        "object_id": "36bab79bdd98abdcb29188517644476ecaca5336"
+      },
+      {
+        "path": "scripts/viewer-plan.mjs",
+        "mode": "100644",
+        "object_id": "8a8021bf3cd962be7e2fff7804a1ab826a8e458f"
       },
       {
         "path": "scripts/visitor-attendance-boundary-tests.mjs",
@@ -16148,7 +16163,7 @@
         "object_id": "301b988bbb50ead2ae1ca6fada6147d07ba82f35"
       }
     ],
-    "authority_path_count": 3204,
+    "authority_path_count": 3207,
     "migration_path_count": 325,
     "generated_evidence_excluded_path": "release/integrated-backend-authority-evidence.json",
     "binding": "The executable cutover gate verifies one external Ed25519-signed release attestation, deterministically enumerates every tracked entry in its exact backend tree, rejects non-regular or symlink authority entries and forbidden index flags, compares every worktree byte sequence and mode with its exact tree blob and mode, and separately verifies this generated evidence file against the signed digest and exact tree blob."

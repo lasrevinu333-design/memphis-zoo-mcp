@@ -20,7 +20,7 @@ test('aggregate requires all seven offline suites with no failure masking',()=>{
 const scheduleChecks=[
  'scheduler-post438-source','scheduler-post438-package','scheduler-post438-plan','scheduler-post438-transaction',
  'regular-week-review-inventory','regular-week-fence','regular-week-preservation',
- 'regular-week-recovery-review','regular-week-plan'
+ 'regular-week-recovery-review','regular-week-plan','viewer-plan'
 ];
 const scheduleCommand=['node --test --test-concurrency=2',...scheduleChecks.map(n=>'scripts/'+n+'-tests.mjs')]
  .join(' \\\n            ');

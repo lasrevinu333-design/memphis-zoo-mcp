@@ -77,6 +77,14 @@ export function beforeCrossSpawnUpdate(source, name) {
 }
 export function historicalInput(path,source){
  // Only the exact offline workflow can be compared with the earlier backup contract.
+ if(path==='.github/workflows/backup-source-contracts.yml' && sha(source)==='a43350f89cfe29a5175b519046a0a3e8450d904a701b386bdba60bf19a3281b1'){
+  // Only this exact successor can be compared with the earlier nine-suite job.
+  const end=source.indexOf('            scripts/regular-week-plan-tests.mjs');
+  assert.ok(end>0);
+  source=source.slice(0,end).replace('Check proposed Scheduler, Manager and Viewer changes without applying SQL',
+    'Check proposed Scheduler and Manager changes without applying SQL')+'            scripts/regular-week-plan-tests.mjs\n';
+  assert.equal(sha(source),'4299f6efe4173f91892b2fd91f2f03d52a85f6f520748fd07de3f41fa5089c0a');
+ }
  if(path==='.github/workflows/backup-source-contracts.yml' &&
     sha(source)==='4299f6efe4173f91892b2fd91f2f03d52a85f6f520748fd07de3f41fa5089c0a'){
   const prior=source.slice(0,source.indexOf('      - name: Check proposed Scheduler and Manager changes without applying SQL'))

@@ -79,6 +79,12 @@ function frame(unit,entry){
 }
 export function prepareRegularWeekPlan(){
   assert.equal(arguments.length,0);
+  return projectRegularWeekTarget().bytes;
+}
+// Reuse the same verified projections in later offline reviews. The returned
+// rows describe a proposed target and cannot establish what is installed.
+export function projectRegularWeekTarget(){
+  assert.equal(arguments.length,0);
   const allocation=read('release/regular-week-prospective-versions.json');
   assert.equal(sha(allocation),allocationHash,'Unreviewed regular week versions');
   const manifest=JSON.parse(allocation),review=reviewWeekBoundaries();
@@ -126,7 +132,7 @@ export function prepareRegularWeekPlan(){
     transaction:{authorityBeforeBegin,isolation,ledgerWithinTransaction,captureSettings},
     preservation,recovery,pending,
   };
-  return Buffer.from(JSON.stringify(plan)+'\n');
+  return {bytes:Buffer.from(JSON.stringify(plan)+'\n'),rows,bindings};
 }
 export function readRegularWeekPlan(bytes){
   assert.ok(Buffer.isBuffer(bytes)&&bytes.length>0&&bytes.length<5*1024*1024,'Invalid week plan');

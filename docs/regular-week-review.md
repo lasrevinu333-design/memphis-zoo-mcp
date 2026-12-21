@@ -112,6 +112,37 @@ bindings, then exercise dated reads and retries. They never open an
 operational database or load a backup. The scope excludes the installed
 migration ledger, the populated recovery test and notification delivery.
 
+## Viewer totals after the Manager changes
+
+The Viewer proposal follows the 482-entry Manager result. It would add one
+entry for a total of 483. It does not change the 437-entry backup declaration,
+the 438 foundation selection, the 24 Scheduler changes or the 20 Manager
+changes. The proposed sequence does not establish the current database state.
+
+Run `node scripts/viewer-plan.mjs` in the Database checkout to inspect the
+reviewed versions and hashes. Only `proposals/viewer-cleaning-counts.review.sql`
+is proposed for the forward change. Its matching inverse is a recovery input
+and must never be run as the next forward step. The existing public function
+keeps its owner and permissions. The change counts actual cleanings and
+excludes checks. A form awaiting submission no longer increases the active
+count. Incomplete evidence makes totals unavailable.
+
+The offline workflow runs `node --test scripts/viewer-plan-tests.mjs` with
+the other source checks. Run `python3 scripts/verify-viewer-cleaning-counts.py`
+separately with the pinned PostgreSQL image already present. It creates a
+temporary database with synthetic records and no network. It checks both
+the standalone change with its inverse and the packaged statements with
+transaction rollback. It never loads a backup.
+
+After an uncertain reply, compare the complete ordered ledger and its
+source bindings with `compareViewerLedger(bytes,rows,bindings)`. A match
+establishes metadata agreement only. A missing entry or a digest mismatch
+requires investigation. No automatic retry or publication is authorized
+by these checks. Before acceptance, verify the installed function, owner,
+permissions and recovery evidence on the qualified target. Confirm the
+same service-day totals through the hosted Viewer and the API after a
+real cleaning, a check-only visit and a delayed synchronization.
+
 ## Recovery and delivery
 
 Account for the additional tables in the private custodial_coverall schema,

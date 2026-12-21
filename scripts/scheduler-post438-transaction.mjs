@@ -37,6 +37,11 @@ export async function bindRegularWeekTransaction(bytes){
  return bindValidated(bytes,readRegularWeekPlan(bytes));
 }
 
+export async function bindViewerTransaction(bytes){
+ const {readViewerPlan}=await import('./viewer-plan.mjs');
+ return bindValidated(bytes,readViewerPlan(bytes));
+}
+
 function bindValidated(bytes,plan){
  assert.equal(plan.transaction.authorityBeforeBegin,locks.at(-1));
  assert.ok(plan.transaction.ledgerWithinTransaction&&plan.transaction.isolation==='serializable');

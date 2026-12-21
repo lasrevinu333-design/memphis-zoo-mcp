@@ -1,0 +1,16 @@
+{
+  "schema": "custodial.viewer.prospective-version.v1",
+  "scope": "separate_ordered_candidate_only",
+  "executionAuthorized": false,
+  "predecessorSha256": "9f864b1b7780563c04bdcdeaea3804a7089adddf9ed10f59b9aea8e146ec4705",
+  "createdUtc": "2026-12-21T05:33:49.625Z",
+  "version": "20261221053349",
+  "forward": {
+    "source": "proposals/viewer-cleaning-counts.review.sql",
+    "sha256": "816caff4ebe9b79d08e94ed6d3534fbf274305fa667654c04059cd799f5f496c"
+  },
+  "recoveryOnly": {
+    "source": "proposals/viewer-cleaning-counts-inverse.review.sql",
+    "sha256": "dc7121a31a4c5ce7a2ab82908e7fcec1d91447bc1913c84b8f73c87a31d3ab85"
+  }
+}

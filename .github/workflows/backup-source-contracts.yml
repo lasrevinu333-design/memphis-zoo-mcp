@@ -47,7 +47,7 @@ jobs:
         run: npm run test:backup-source-contracts
       - name: Validate CI source contracts
         run: npm run test:ci-workflows
-      - name: Check proposed Scheduler and Manager changes without applying SQL
+      - name: Check proposed Scheduler, Manager and Viewer changes without applying SQL
         run: |
           node --test --test-concurrency=2 \
             scripts/scheduler-post438-source-tests.mjs \
@@ -58,4 +58,5 @@ jobs:
             scripts/regular-week-fence-tests.mjs \
             scripts/regular-week-preservation-tests.mjs \
             scripts/regular-week-recovery-review-tests.mjs \
-            scripts/regular-week-plan-tests.mjs
+            scripts/regular-week-plan-tests.mjs \
+            scripts/viewer-plan-tests.mjs
