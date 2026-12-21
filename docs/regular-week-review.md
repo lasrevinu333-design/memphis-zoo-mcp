@@ -230,12 +230,27 @@ must return its initial outcome without advancing the revision. A changed
 request using the same key must fail. The Manager comparison checks the
 exact dated gaps against the reviewed week, including opening hours.
 
-The proposed planner reads the exact text columns for the original
-publication, each week and each continuation before requesting inserts.
-It verifies the end and close of all three input streams, including empty
-files. It uses the existing read for cyclic foreign keys and preserves
-the original bytes for database comparison. An empty set of tables
-remains valid when the catalog and the three statement guards match.
+The proposed planner reads the original Manager confirmation, native
+publication, weeks and continuation receipts before requesting inserts.
+It checks completion and closure of all four streams, including empty
+files. It verifies the deferred link from admission to confirmation and
+the other three foreign keys. All four tables require their original
+ALWAYS statement guards. Empty files still require a matching catalog.
+
+Each native publication requires exactly one matching approval. Compare
+the original PostgreSQL text of the request and the admitted body without
+parsing and reformatting those bytes. The review keeps a fingerprint for
+text comparison and compares the two stored database digests separately.
+It preserves original rows for the database to validate. The manager,
+publication key, version, source, review identity, start and end dates must
+agree with the original receipt. An older appointment record without a
+native week cannot authorize a current publication.
+
+The original receipt must advance the revision used for the draft. Each
+extension must advance the last issued revision for that publication.
+Dated edits can consume intermediate revisions. A later Manager request
+does not change the original approver. Automatic extensions retain that
+approver separately from the calendar actor.
 
 Within each publication, the first and last approved dates determine the
 original weeks. Those weeks cannot claim a continuation. Later weeks must
@@ -248,8 +263,9 @@ manager. File order and receipt UUID order do not determine the schedule.
 The planner tests use synthetic streams and simulated database responses.
 They include two publications on the same dates and an omitted middle week
 with its receipt. The five-week PostgreSQL fixture also passes the actual
-text columns from each snapshot through the same history checks. The
-Viewer tests reconstruct both preceding pairs of Manager and Viewer plans
+text columns from each snapshot through the same history checks. Ten
+additional cases per roster change an approval or repeat a revision. The
+Viewer tests reconstruct three preceding pairs of Manager and Viewer plans
 and compare their full hashes.
 
 The original signed catalog and external comparison remain necessary.

@@ -13,7 +13,7 @@ import {compileTeton438CompletionAuthority} from './immutable-current429-check-e
 const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
 const serialize=value=>JSON.stringify(value,null,2)+'\n';
 const inventoryPin='5ec43164e2a11919369209fa924fde8270c8f7cefa01eab697f5ff1cb901cbb6';
-const consumerPins=['d3091675885a12a1442504ca0f15ffb9d19df9b09b93643af3cb61eef8b0db23','9cf4a0c07794a1af15ecd0b6c5e947db546fa200a353bafa0a4df1f419e36c76'];
+const consumerPins=['d3091675885a12a1442504ca0f15ffb9d19df9b09b93643af3cb61eef8b0db23','2245f8188e0176f16ecf79ee2138c0a70380f29bb99b08f3961e2bd2dce1fc80'];
 const programPins=[
  ['current','182e83ddb0565c4637dc039cae1ae64187b189cf2962c6e5afffff0d1d16476b','e624acd39fa6297742d139c57b35f61b7189eefdb86e69b3b9b5dfd2f42bd88a'],
  ['recurring','45dc2e07168d8fbaa8b58fc8077148465888251919660c1af4e3c2154bfbcfc9','32857abdd37d99a3d72104967b3a006c2aa2bd2a927246be16d8a99d6438409a'],
@@ -44,15 +44,18 @@ const dependencyCheck=`  const schema='custodial_coverall',frame='regular_week_n
   // Check the declared references before using row activity to choose an order.
   // A missing reference must never be mistaken for one with no matching rows.
   const admission='regular_week_native_admissions',admissionKey=JSON.stringify([schema,admission]);
-  const publication=[admissionKey,frameKey,receiptKey];
+  const confirmation='regular_week_confirmations',confirmationKey=JSON.stringify([schema,confirmation]);
+  const publication=[confirmationKey,admissionKey,frameKey,receiptKey];
   if(publication.some(key=>originals.has(key))){
     if(publication.some(key=>!originals.has(key)||!relations.has(key)
       ||originals.get(key).data_encoding!==postgresTextColumnsLineEncoding))fail();
     const pair=[['publication_id','publication_id','uuid','uuid'],['frame_start','frame_start','date','date']];
+    requireReference(admissionKey,confirmation,true,pair.slice(0,1));
     requireReference(frameKey,admission,false,pair.slice(0,1));
     requireReference(receiptKey,frame,false,pair);
     requireReference(frameKey,receipt,true,[...pair,
       ['continuation_manager_id','manager_id','uuid','uuid'],['continuation_key','idempotency_key','text','text']]);
+    if(BigInt(originals.get(admissionKey).row_count)>BigInt(originals.get(confirmationKey).row_count))fail();
     if(originals.get(frameKey).row_count!=='0'&&originals.get(admissionKey).row_count==='0')fail();
     if(originals.get(receiptKey).row_count!=='0'&&originals.get(frameKey).row_count==='0')fail();
   }
@@ -62,11 +65,11 @@ const pairOrder=`      members.sort();
         members.reverse(); // Frame is the SQL anchor. Both INSERTs stay in one statement.
       }else if(members.length>1&&!allowed.some(keys=>isDeepStrictEqual(keys,members)))fail();`;
 const setAnchor='  const setTables=new Set(),setCandidates=ordered.filter(table=>';
-const requireGuards=`  // The original publication and both week tables require their ALWAYS
+const requireGuards=`  // The confirmation, publication and both week tables require their ALWAYS
   // guards even for an empty file. Do not give ordinary rows batching permission.
-  const requiredFences=new Set(['regular_week_native_admissions','regular_week_native_frames','regular_week_continuations']
+  const requiredFences=new Set(['regular_week_confirmations','regular_week_native_admissions','regular_week_native_frames','regular_week_continuations']
     .map(name=>identity('custodial_coverall',name)).filter(key=>originals.has(key)));
-  if(requiredFences.size&&(!typedCurrent||requiredFences.size!==3||[...requiredFences].some(key=>selfTables.has(key))))fail();
+  if(requiredFences.size&&(!typedCurrent||requiredFences.size!==4||[...requiredFences].some(key=>selfTables.has(key))))fail();
 `;
 // Compare identifiers from already decoded PostgreSQL text columns. Keep only
 // link fields across batches. Never normalize or serialize a DATA row for SQL.
@@ -91,18 +94,44 @@ export function createWeekHistoryReview(){
     if(!v||typeof v!=='object'||Array.isArray(v))refuse();
     return v;
   }
+  // Both jsonb columns were written from p_body. Compare the exact exported
+  // text as well as the two stored database digests without retaining a full
+  // approval or serializing a parsed object. This is a local equality check.
+  const textIdentity=text=>createHash('sha256').update(text,'utf8').digest('hex');
+  const seenConfirmations=new Set(),approvalKeys=new Set();
   function observe(name,row){
     const pub=row.publication_id;
     if(!uuid(pub))refuse();
+    if(name==='regular_week_confirmations'){
+      once(seenConfirmations,pub);
+      const result=document(row.receipt_json);
+      // A previous appointment can retain a pre-native confirmation. It
+      // cannot stand in for an approval of a native week, in either order.
+      if(result.schema!=='custodial.regular-week-receipt.v1')return;
+      const key=row.idempotency_key;
+      if(!uuid(row.manager_id)||result.managerId!==row.manager_id||result.publicationId!==pub
+        ||!uuid(result.versionId)||!uuid(result.sourceId)||!digest(result.reviewedDigest)
+        ||typeof key!=='string'||!/^regular-week-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(key)
+        ||result.key!==key||!Number.isSafeInteger(result.authorityRevision)||result.authorityRevision<=0
+        ||typeof row.request_json!=='string'||!digest(row.request_digest))refuse();
+      once(approvalKeys,row.manager_id+'/'+key);
+      if(!publications.has(pub))publications.set(pub,{weeks:new Map(),receipts:new Map()});
+      publications.get(pub).approval={start:day(result.effectiveStart),end:day(result.publishedThrough),
+        manager:row.manager_id,version:result.versionId,source:result.sourceId,review:result.reviewedDigest,
+        revision:result.authorityRevision,digest:row.request_digest,body:textIdentity(row.request_json)};
+      return;
+    }
     if(!publications.has(pub))publications.set(pub,{weeks:new Map(),receipts:new Map()});
     const history=publications.get(pub);
     if(name==='regular_week_native_admissions'){
       const body=document(row.body);
       const start=day(body.request?.effectiveStart),end=day(body.request?.binding?.publishedThrough);
+      const basis=body.request?.binding?.authorityRevision;
+      if(!Number.isSafeInteger(basis)||basis<0||!digest(row.body_digest))refuse();
       if(history.origin||body.schema!=='custodial.regular-week-publication.v1'||end<start||(end-start+1)%7
         ||!uuid(row.manager_id)||!uuid(row.version_id)||!uuid(row.source_id)
         ||!digest(row.source_digest)||!digest(body.reviewedDigest))refuse();
-      history.origin={start,end,manager:row.manager_id,version:row.version_id,source:row.source_id,
+      history.origin={start,end,basis,digest:row.body_digest,body:textIdentity(row.body),manager:row.manager_id,version:row.version_id,source:row.source_id,
         sourceDigest:row.source_digest,review:body.reviewedDigest};
       return;
     }
@@ -146,20 +175,28 @@ export function createWeekHistoryReview(){
       ||!uuid(row.credential_id)||typeof row.device_id!=='string'
       ||actor!==owner||actor!==reference.managerId||actor!==result.managerId||!/^regular-week-next-[0-9a-f]{64}$/.test(key))refuse();
     once(operations,row.operation_id);once(projections,row.projection_id);once(requests,actor+'/'+key);
-    history.receipts.set(date,{actor,key,calendar,owner,version:result.versionId,source:result.sourceId,
+    history.receipts.set(date,{actor,key,calendar,owner,revision:result.authorityRevision,version:result.versionId,source:result.sourceId,
       review:result.reviewedDigest,sourceDigest:reference.sourceDigest});
   }
   function finish(){
-    for(const {origin,weeks,receipts} of publications.values()){
-      if(!origin||weeks.size!==(origin.end-origin.start+1)/7+receipts.size)refuse();
+    for(const {approval,origin,weeks,receipts} of publications.values()){
+      if(!origin||!approval||approval.revision<=origin.basis
+        ||['start','end','manager','version','source','review','digest','body'].some(key=>approval[key]!==origin[key])
+        ||weeks.size!==(origin.end-origin.start+1)/7+receipts.size)refuse();
+      let revision=approval.revision;
       // Neither a receipt UUID nor the order of input files defines a date.
       for(let i=0;i<weeks.size;i++){
         const date=origin.start+i*7,link=weeks.get(date),receipt=receipts.get(date);
         if(date<=origin.end){
           if(link!==null||receipt)refuse();
-        }else if(!link||!receipt||receipt.actor!==link.actor||receipt.key!==link.key
+          continue;
+        }
+        if(!link||!receipt||receipt.actor!==link.actor||receipt.key!==link.key
           ||receipt.source!==origin.source||receipt.version!==origin.version||receipt.review!==origin.review
-          ||receipt.sourceDigest!==origin.sourceDigest||(receipt.calendar&&receipt.owner!==origin.manager))refuse();
+          ||receipt.sourceDigest!==origin.sourceDigest||(receipt.calendar&&receipt.owner!==origin.manager)
+          ||receipt.revision<=revision)refuse();
+        // Dated edits can use intermediate revisions. Only compare in week order.
+        revision=receipt.revision;
       }
     }
   }
@@ -174,7 +211,7 @@ const queryAnchor='      const result=await sql(statement,[rows,...foreignKeys.m
 const plannerAnchor='  const candidates=new Map(),inactive=new Set();';
 const incoming='    const observed=await inactiveOriginalForeignKeys(verifiedArchive,original,originals.get(child),fks,sql,assertContext);';
 const plannerHistory=plannerAnchor+String.raw`
-  const weekTables=['regular_week_native_admissions','regular_week_native_frames','regular_week_continuations']
+  const weekTables=['regular_week_confirmations','regular_week_native_admissions','regular_week_native_frames','regular_week_continuations']
     .map(name=>identity('custodial_coverall',name));
   let history=null;
   if(weekTables.some(key=>originals.has(key))){

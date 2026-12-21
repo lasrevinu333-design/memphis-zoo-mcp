@@ -15,7 +15,7 @@ import {splitSchemaStatements} from './isolated-event-owner-schema.mjs';
 
 const sha=value=>createHash('sha256').update(value).digest('hex');
 const allocationHash='bba04ccbd0162ce71b0bd2dc919cbb293c933d7e550b59c9e9add3236b01bc39';
-const recoveryHash='943506e1bdc33ed317a01d085a9e94a12de13bb5610df0988db38c242857e1d1';
+const recoveryHash='585787d511e54188f679cfe3bcb2afe2742bcb5b987d134e7b97340b4aaf0d82';
 const dataHash='c6d55613a8ee50c2601f229956af150c3a6dab910bfad55311070c279b341c6b';
 function read(name){
   const fd=openSync(new URL('../'+name,import.meta.url),constants.O_RDONLY|constants.O_NOFOLLOW|constants.O_NONBLOCK);

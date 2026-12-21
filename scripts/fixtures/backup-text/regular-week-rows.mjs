@@ -65,11 +65,12 @@ function verify(t,rows,reference){
 
 // Read the same native text fields as the proposed ordinary-table planner.
 // The test deliberately supplies receipts first and out of date order.
-function checkRecovery(admissions,frames,receipts){
+function checkRecovery(confirmations,admissions,frames,receipts){
  const history=createWeekHistoryReview();
  for(const row of receipts.toReversed())history.observe(tables[5].table_name,row);
  for(const row of frames.toReversed())history.observe(tables[4].table_name,row);
  for(const row of admissions)history.observe(tables[3].table_name,row);
+ for(const row of confirmations)history.observe(tables[2].table_name,row);
  history.finish();
 }
 
@@ -105,7 +106,7 @@ function checkSnapshot(people,input,weeks){
  assert.ok(binding.regular_week_publication_id===pub);
  for(const record of [...confirmations,...receipts])assert.ok(typeof record.empty_delivery_dates==='string');
  checkHistory(frames,receipts,pub,confirmed.manager_id,weeks);
- checkRecovery([admission],frames,receipts);
+ checkRecovery(confirmations,[admission],frames,receipts);
  if(receipts.length){
   const lostNull=JSON.stringify({...receipts[0],device_id:'null'});
   assert.throws(()=>verify(tables[5],[lostNull,...input[5].rows.slice(1).map(r=>r.raw)],input[5]));
@@ -162,7 +163,7 @@ function check(people,series){
  const input=readFileSync(0,'utf8').trim().split('\n').map(l=>JSON.parse(l));
  const phases=series?[2,3,5]:[3];
  assert.equal(input.length,tables.length*phases.length);
- let earlier=null,last,rejected=0,truncated=0;
+ let earlier=null,last,rejected=0,truncated=0,approvalFailures=0;
  for(const [i,weeks] of phases.entries()){
   last=checkSnapshot(people,input.slice(i*tables.length,(i+1)*tables.length),weeks);
   if(earlier)unchanged(earlier,last.verified);
@@ -192,10 +193,40 @@ function check(people,series){
    const [f,r]=structuredClone([frames,receipts]);
    change(f,r);
    assert.throws(()=>checkHistory(f,r,pub,manager,5));
-   assert.throws(()=>checkRecovery(verified[3],f,r),/Inconsistent regular week history/);
+   assert.throws(()=>checkRecovery(verified[2],verified[3],f,r),/Inconsistent regular week history/);
    rejected++;
   }
   assert.equal(rejected,10);
+  // Keep the real order, PostgreSQL text and original counts. Change just
+  // one approval link or one revision pair in a separate in-memory copy.
+  const revise=(row,name,fields)=>{
+   row[name]=JSON.stringify({...JSON.parse(row[name]),...fields});
+  };
+  for(const change of [
+   c=>{c.manager_id=c.credential_id;},
+   c=>{c.idempotency_key+='-different';},
+   c=>{c.request_json+=' ';},
+   c=>{c.request_digest=c.receipt_digest;},
+   c=>revise(c,'receipt_json',{publishedThrough:plus(frames[0].frame_start,6)}),
+   c=>revise(c,'receipt_json',{managerId:c.credential_id}),
+   c=>revise(c,'receipt_json',{versionId:c.publication_id}),
+   c=>revise(c,'receipt_json',{sourceId:c.publication_id}),
+   (c,a)=>{a.body_digest=c.receipt_digest;},
+   (c,a,r)=>{
+    const [first,next]=r.toSorted((x,y)=>x.frame_start.localeCompare(y.frame_start));
+    const revision=JSON.parse(first.receipt_json).authorityRevision;
+    revise(next,'reference_json',{authorityRevision:revision-1});
+    revise(next,'receipt_json',{authorityRevision:revision});
+   }
+  ]){
+   const [c,a,f,r]=structuredClone(verified.slice(2,6));
+   const approval=c.find(row=>row.publication_id===pub);
+   assert.ok(approval);
+   change(approval,a[0],r);
+   assert.throws(()=>checkRecovery(c,a,f,r),/Inconsistent regular week history/);
+   approvalFailures++;
+  }
+  assert.equal(approvalFailures,10);
   // A valid shorter sequence is indistinguishable from a lost tail without
   // the independent per-table counts from the original five-week snapshot.
   const snapshot=input.slice(-tables.length);
@@ -204,7 +235,7 @@ function check(people,series){
    const r=receipts.filter(row=>dates.has(row.frame_start));
    assert.equal(r.length,receipts.length-missing);
    checkHistory(f,r,pub,manager,5-missing);
-   checkRecovery(verified[3],f,r);
+   checkRecovery(verified[2],verified[3],f,r);
    for(const index of [4,5]){
     const ref=snapshot[index];
     const rows=ref.rows.map(row=>row.raw).filter(raw=>dates.has(JSON.parse(raw).frame_start));
@@ -220,6 +251,7 @@ function check(people,series){
  console.log(`PASS ${people} employees, 7 tables, 83 columns, ${last.rows} rows, typed values, byte equality and damaged copies rejected`);
  if(series){
   console.log('PASS proposed recovery checks at weeks 2, 3 and 5, rejected histories',rejected);
+  console.log('PASS original approvals and ascending revisions, rejected changes',approvalFailures);
   console.log('PASS original counts rejected shortened histories',truncated);
   console.log('PASS earlier records preserved, unordered receipts accepted, changed lunch rejected separately');
  }
