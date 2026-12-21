@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {checkRollbackCases,fixtureRecords,checkRecordCases} from './fixtures/release-rollback-cases.mjs';
+import {checkRollbackCases,fixtureState,checkRecordCases} from './fixtures/release-rollback-cases.mjs';
 import {checkLedgerCases} from './fixtures/release-ledger-cases.mjs';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
@@ -73,7 +73,7 @@ function fixture(fault){
     async context(){return {backend:99,transaction:'112',currentRole:'postgres',
       sessionRole:fault==='role'&&step===20?'changed':'postgres',isolation:'serializable'};},
     async ledger(){return fault==='stale'?rows.slice(0,-1):rows;},
-    async scheduleRecords(){return fixtureRecords(rows.length);},
+    async scheduleRecords(){return fixtureState(rows.length);},
     async settings(stmt){assert.equal(stmt,previous.transaction.captureSettings);return {...settings};},
     async body(body){
       const u=plan.pending[step],unit=reviewed.steps[step++];

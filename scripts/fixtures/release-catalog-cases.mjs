@@ -1,0 +1,130 @@
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import {readFileSync} from 'node:fs';
+import {APPLICATION_PRIVATE_SCHEMAS,SCHEMA_CATALOG_NAMES} from '../schema-fingerprint-catalog.mjs';
+
+const read=f=>readFileSync(new URL('../../'+f,import.meta.url),'utf8');
+const routines=JSON.parse(read('scripts/schedule-stage-routines.json'));
+const viewer=read('proposals/viewer-cleaning-counts.review.sql').split('$ddl$')[1];
+const oldViewer=read('proposals/viewer-cleaning-counts-inverse.review.sql').split('$ddl$')[1];
+const manager='static_weekly_control_plane';
+const owner='migration_owner';
+const coverall='custodial_coverall';
+const guards={
+  dated_staffing_baselines:'immutable',dated_staffing_lunch_proofs:'immutable',absence_alert_observations:'immutable',
+  regular_hires:'regular_hire_immutable',regular_hire_placements:'regular_placement_immutable',
+  regular_week_confirmations:'regular_week_immutable',regular_week_continuations:'regular_week_continuation_immutable',
+  regular_week_native_admissions:'regular_week_native_immutable',regular_week_native_frames:'regular_week_native_immutable'
+};
+export function fixtureCatalog(count,records){
+  const c=Object.fromEntries(SCHEMA_CATALOG_NAMES.map(n=>[n,[]]));
+  c.private_schema_owners=APPLICATION_PRIVATE_SCHEMAS.map(schema_name=>({schema_name,owner_name:owner}));
+  c.recovery_schema_owners=[{schema_name:'custodial_recovery',owner_name:owner}];
+  for(const {name,fields} of records){
+    const [schema_name,table_name]=name.split('.'),t={schema_name,table_name};
+    c.tables.push({...t,owner_name:owner,rls_enabled:true,rls_forced:false,relation_kind:'r'});
+    for(const [column_name,data_type] of fields)c.columns.push({...t,column_name,data_type,not_null:false,default_expression:null});
+    if(table_name==='manual_application_bindings'){
+      c.constraints.push({...t,constraint_name:'manual_application_bindings_origin_check',constraint_type:'c',
+        validated:true,definition:count>=482?'CHECK (origin IN (MANUAL_INITIAL, REGULAR_WEEK) AND regular_week_publication_id IS NULL)':'CHECK (origin = MANUAL_INITIAL)'});
+      if(count>=482)c.constraints.push({...t,constraint_name:'manual_application_bindings_regular_week_publication_id_fkey',
+        constraint_type:'f',validated:true,definition:'FOREIGN KEY (regular_week_publication_id) REFERENCES custodial_coverall.regular_week_native_admissions(publication_id)'});
+    }
+    if(!guards[table_name])continue;
+    c.constraints.push({...t,constraint_name:table_name+'_pkey',constraint_type:'p',validated:true});
+    c.indexes.push({...t,index_name:table_name+'_pkey',is_primary:true,is_unique:true,backs_constraint:true});
+    c.table_grants.push({...t,grantee:'postgres',grantor:owner,privilege_type:'SELECT',is_grantable:false});
+    const guard=guards[table_name];
+    const fence=table_name==='dated_staffing_lunch_proofs'?'restore_fence':'custodial_disaster_restore_mutation_fence';
+    for(const [trigger_name,events,action] of [[guard,'DELETE OR UPDATE','ROW EXECUTE FUNCTION static_weekly_reject_update_delete()'],
+      [fence,'INSERT OR DELETE OR UPDATE OR TRUNCATE','STATEMENT EXECUTE FUNCTION custodial_dr.guard_application_mutation()']])
+      c.triggers.push({...t,trigger_name,enabled:'A',definition:'CREATE TRIGGER '+trigger_name+' BEFORE '+events+' ON '+name+' FOR EACH '+action});
+  }
+  if(count>=462)for(const [table_name,which] of [['weekly_schedule_exception_commands','exception'],['weekly_schedule_compiled_projections','projection']])
+    c.constraints.push({schema_name:'public',table_name,constraint_name:'weekly_schedule_'+which+'_no_retired_rebalance',
+      constraint_type:'c',definition:'CHECK (fixture) NOT VALID',validated:false});
+  c.functions.push({schema_name:'public',function_name:'public_viewer_dashboard_snapshot',identity_arguments:'',
+    definition:count===483?viewer:oldViewer,owner_name:owner});
+  c.routine_grants.push({schema_name:'public',function_name:'public_viewer_dashboard_snapshot',identity_arguments:'',
+    privilege_type:'EXECUTE',grantee:'fixture_viewer',grantor:owner,is_grantable:false});
+  for(const end of [462,482])if(count>=end)for(const [name,identity_arguments] of Object.entries(routines[end])){
+    const [schema_name,function_name]=name.split('.'),id={schema_name,function_name,identity_arguments};
+    c.functions.push({...id,owner_name:owner,definition:'fixture '+name,comment:null});
+    c.routine_grants.push({...id,privilege_type:'EXECUTE',grantee:schema_name==='public'?manager:owner,grantor:owner,is_grantable:false});
+  }
+  return c;
+}
+
+export function checkCatalogCases(label,bound,fixture){
+  const cases=[
+    ['source','incomplete catalog',c=>{delete c.schema_grants;}],
+    ['target','changed grant',c=>{c.routine_grants[0].grantee='PUBLIC';}],
+    ['target','unexpected policy',c=>c.policies.push({policy_name:'extra'})],
+    ['rollback','changed role',c=>c.role_memberships.push({role_name:'other'})],
+    ['interrupted','changed definition',c=>{c.functions[0].definition+=' ';}]
+  ];
+  if(label==='Viewer')cases.push(['target','different Viewer computation',c=>{c.functions[0].definition+=' ';}]);
+  else{
+    const name=label==='Scheduler'?'dated_staffing_lunch_proofs':'regular_week_native_frames';
+    const fn=label==='Scheduler'?'assert_dated_staffing_lunch':'static_weekly_publish_regular_week';
+    cases.push(['target','absent routine',c=>{c.functions=c.functions.filter(r=>r.function_name!==fn);}],
+      ['target','missing permission',c=>{c.routine_grants=c.routine_grants.filter(r=>r.function_name!==fn);}],
+      ['target','wrong signature',c=>{for(const rows of [c.functions,c.routine_grants])rows.find(r=>r.function_name===fn).identity_arguments='';}],
+      ['target','disabled guard',c=>{c.triggers.find(r=>r.table_name===name).enabled='O';}],
+      ['target','unrestricted table',c=>{c.tables.find(r=>r.table_name===name).rls_enabled=false;}],
+      ['target','direct access',c=>{c.table_grants.find(r=>r.table_name===name).grantee=manager;}]);
+  }
+  for(const [phase,desc,mutate] of cases)test(label+' catalog refuses '+desc+' at '+phase,async()=>{
+    const {owner}=fixture(),read=owner.scheduleRecords,rollback=owner.rollback,body=owner.body;
+    let seen=0,rolled=false,unlocks=0,discard=0,started=false;
+    owner.scheduleRecords=async()=>{
+      const state=await read();
+      if(rolled?['rollback','interrupted'].includes(phase):phase===(seen++?'target':'source'))mutate(state.catalog);
+      return state;
+    };
+    owner.body=async(...args)=>{started=true;if(phase==='interrupted')throw Error('partial body');return body(...args);};
+    owner.rollback=async()=>{await rollback();rolled=true;};
+    owner.releaseSessionLock=async()=>{unlocks++;return true;};
+    owner.discard=async()=>{discard++;};
+    await assert.rejects(bound.checkIsolated(owner),/schedule catalog/i);
+    assert.equal(started,phase!=='source');assert.equal(rolled,true);
+    const unsafe=['rollback','interrupted'].includes(phase);
+    assert.equal(unlocks,unsafe?0:4);assert.equal(discard,unsafe?1:0);
+  });
+}
+
+// Check the inventory independently of the generated catalog fixtures. Two
+// functions are stored in a reviewed JSON block and five inherit signatures
+// from pre-existing writers. None of the SQL is executed here.
+export function checkRoutineInventory(plans){
+  const original=JSON.parse(read('supabase/canonical/schema-fingerprint-input.json')).functions;
+  for(const {plan} of plans.slice(0,2)){
+    const end=plan.expected_target_ledger_count;
+    let sql=plan.pending.map(u=>u.body).join('\n');
+    if(end===462){
+      const embedded=JSON.parse(sql.split('$target_defs$')[1]).filter(r=>r.new);
+      assert.equal(embedded.length,2);
+      for(const r of embedded)sql+='\n'+r.definition;
+    }
+    const seen={};
+    for(const [,name,args] of sql.matchAll(/^\s*create function\s+([\w.]+)\s*\(([^)]*)\)/gmi)){
+      assert.ok(!Object.hasOwn(seen,name));
+      seen[name]=args.trim().replace(/\s+/g,' ').replace(/,\s*/g,', ').replaceAll('timestamptz','timestamp with time zone');
+    }
+    const copies=end===462?[
+      ['assert_dated_staffing_baseline','static_weekly_manual_assert_recurring_projection'],
+      ['assert_dated_staffing_lunch','static_weekly_manual_assert_native_lunch']
+    ]:['create_draft','publish_draft','materialize_projection'].map(key=>['regular_week_'+key,'static_weekly_approved_initial_'+key]);
+    for(const [helper,parent] of copies){
+      const rows=original.filter(r=>r.schema_name==='public'&&r.function_name===parent);
+      assert.equal(rows.length,1);
+      seen['custodial_coverall.'+helper]=rows[0].identity_arguments;
+    }
+    assert.deepEqual(seen,routines[end]);
+    const publicNames=Object.keys(seen).filter(n=>n.startsWith('public.')).sort();
+    const granted=[...sql.matchAll(/^\s*grant execute on function\s+([^;]+?)\s+to static_weekly_control_plane;/gmi)]
+      .flatMap(([,list])=>[...list.matchAll(/(public\.\w+)\(/g)].map(m=>m[1])).sort();
+    assert.equal(publicNames.length,end===462?0:18);
+    assert.deepEqual(granted,publicNames);
+  }
+}

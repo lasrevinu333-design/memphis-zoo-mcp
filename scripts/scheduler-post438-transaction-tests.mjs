@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {checkRollbackCases,fixtureRecords,checkRecordCases} from './fixtures/release-rollback-cases.mjs';
+import {checkRollbackCases,fixtureState,checkRecordCases} from './fixtures/release-rollback-cases.mjs';
 import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {compileSchedulerPackage} from './scheduler-post438-package.mjs';
@@ -29,7 +29,7 @@ function fixture(opts={}){
  async context(){return {currentRole:'postgres',sessionRole:'postgres',isolation:'serializable',backend:27,
   transaction:'37914',...opts.context?.(current)};},
  async ledger(){if(pending===null)return structuredClone(committed);return opts.ledger?.(structuredClone(pending),current)??structuredClone(pending);},
- async scheduleRecords(){return fixtureRecords(pending?.length??before.length);},
+ async scheduleRecords(){return fixtureState(pending?.length??before.length);},
  async settings(sql){assert.equal(sql,p.transaction.captureSettings);return {...local};},
  async body(sql){
    const u=p.pending[current++];

@@ -1,3 +1,4 @@
+import {fixtureCatalog,checkCatalogCases} from './release-catalog-cases.mjs';
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {regularWeekDataTables} from '../regular-week-preservation.mjs';
@@ -30,6 +31,11 @@ export function fixtureRecords(count){
     for(const [name,shape] of dated)add('custodial_coverall.'+name,shape.split(' ').map(c=>c.replace('timestamptz','timestamp with time zone').split(':')));
   }
   return snapshot;
+}
+
+export function fixtureState(count){
+  const records=fixtureRecords(count);
+  return {records,catalog:fixtureCatalog(count,records)};
 }
 
 export function checkRollbackCases(label,bound,fixture){
@@ -96,6 +102,7 @@ export function checkRollbackCases(label,bound,fixture){
 }
 
 export function checkRecordCases(label,bound,fixture){
+  checkCatalogCases(label,bound,fixture);
   for(const phase of ['target','rollback','interrupted']){
     test(label+' rejects a changed lunch with the same row count at '+phase,async()=>{
       const {owner}=fixture(),read=owner.scheduleRecords;
@@ -106,10 +113,10 @@ export function checkRecordCases(label,bound,fixture){
       owner.discard=async()=>{discard++;};
       if(phase==='interrupted')owner.body=async()=>{throw Error('partial body');};
       owner.scheduleRecords=async()=>{
-        const rows=await read();reads++;
+        const state=await read(),rows=state.records;reads++;
         if(phase==='target'?(!rolled&&reads===2):rolled)
           rows.find(row=>row.name==='public.weekly_schedule_lunch_documents').digest='2'.repeat(64);
-        return rows;
+        return state;
       };
       await assert.rejects(bound.checkIsolated(owner),/Schedule records changed/);
       assert.equal(rolled,true);
@@ -121,7 +128,11 @@ export function checkRecordCases(label,bound,fixture){
   test(label+' requires CoverAll handout links before checking any change',async()=>{
     const {owner}=fixture(),read=owner.scheduleRecords;
     let bodies=0;
-    owner.scheduleRecords=async()=>(await read()).filter(row=>row.name!=='public.static_weekly_coverall_access_links');
+    owner.scheduleRecords=async()=>{
+      const state=await read();
+      state.records=state.records.filter(row=>row.name!=='public.static_weekly_coverall_access_links');
+      return state;
+    };
     owner.body=async()=>{bodies++;throw Error('unexpected body');};
     await assert.rejects(bound.checkIsolated(owner),/Missing schedule table static_weekly_coverall_access_links/);
     assert.equal(bodies,0);
@@ -129,7 +140,11 @@ export function checkRecordCases(label,bound,fixture){
   test(label+' refuses an incomplete employee comparison before the first unit',async()=>{
     const {owner}=fixture(),read=owner.scheduleRecords;
     let bodies=0;
-    owner.scheduleRecords=async()=>(await read()).filter(row=>row.name!=='public.employees');
+    owner.scheduleRecords=async()=>{
+      const state=await read();
+      state.records=state.records.filter(row=>row.name!=='public.employees');
+      return state;
+    };
     owner.body=async()=>{bodies++;throw Error('unexpected body');};
     await assert.rejects(bound.checkIsolated(owner),/Missing schedule table/);
     assert.equal(bodies,0);
@@ -138,13 +153,13 @@ export function checkRecordCases(label,bound,fixture){
     const {owner}=fixture(),read=owner.scheduleRecords;
     let first,reads=0;
     owner.scheduleRecords=async()=>{
-      const observed=await read();
+      const state=await read(),observed=state.records;
       if(++reads===1)first=observed.find(t=>t.name==='public.weekly_schedule_projection_assignments');
       if(reads===2){
         first.fields[0][0]='changed';
         observed.find(t=>t.name===first.name).fields=first.fields;
       }
-      return observed;
+      return state;
     };
     await assert.rejects(bound.checkIsolated(owner),/Schedule records changed/);
   });
@@ -152,13 +167,13 @@ export function checkRecordCases(label,bound,fixture){
     const {owner}=fixture(),read=owner.scheduleRecords;
     let reads=0;
     owner.scheduleRecords=async()=>{
-      const rows=await read();
+      const state=await read(),rows=state.records;
       if(++reads===2){
         if(label==='Manager')rows.find(r=>r.name.endsWith('.manual_application_bindings')).unlinked=false;
         else if(label==='Scheduler')rows.find(r=>r.name.endsWith('.dated_staffing_baselines')).fields.pop();
         else rows.find(r=>r.name.endsWith('.regular_hires')).fields.pop();
       }
-      return rows;
+      return state;
     };
     await assert.rejects(bound.checkIsolated(owner),/unexpectedly linked|Unexpected (Scheduler|Manager) table/);
   });
@@ -166,7 +181,11 @@ export function checkRecordCases(label,bound,fixture){
     for(const name of ['weekly_roster_slots','weekly_roster_slot_incumbencies','weekly_roster_slot_incumbency_closures',
       'weekly_roster_slot_staffing_states']){
       const {owner}=fixture(),read=owner.scheduleRecords;
-      owner.scheduleRecords=async()=>(await read()).filter(r=>r.name!=='public.'+name);
+      owner.scheduleRecords=async()=>{
+        const state=await read();
+        state.records=state.records.filter(r=>r.name!=='public.'+name);
+        return state;
+      };
       await assert.rejects(bound.checkIsolated(owner),/Missing schedule table/);
     }
   });

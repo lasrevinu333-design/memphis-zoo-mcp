@@ -90,13 +90,32 @@ A missing access link table fails the check before the first change.
 The reader uses the backup writer’s text encoding for every column. It compares the
 column layout, row count and a digest of the sorted row hashes. Physical
 row order can change. Duplicates, nulls and empty strings remain distinct.
-The result contains only the number of original tables compared.
+The record summary contains only the number of original tables compared.
 
 Scheduler must add three empty tables. Manager must add six empty tables
 and append an empty regular-week publication reference to each existing
 manual binding. Viewer must preserve the entire checked set. An unexpected
 change fails the check even when the migration history is correct.
 
-These comparisons protect the schedule subset. The full catalog, other
-application records, recovery and installed workflow require separate
+### Catalog checks in the same snapshot
+
+Each observation includes the canonical schema catalog. The record and
+catalog readers use the same transaction. After rollback, the owner checks
+the original catalog fingerprint again before releasing any lock. An
+uncertain result discards the session, including after an interrupted unit.
+The result exposes only section counts and fingerprints for the source
+and target catalogs.
+
+Scheduler adds 31 private routines. Manager adds 30 private routines and
+18 service entry points. Check their signatures, owners and execution
+permissions, including the helpers generated from earlier definitions.
+Each of the nine new tables requires row security, a primary key, two
+always-enabled triggers and owner-only access. Compare the existing grants
+and original objects across each change. Viewer can replace only its
+dashboard function and must match both reviewed definition digests.
+
+These checks cover the schedule records and selected structural changes.
+They do not independently certify every new routine body, index or check
+expression. The exact target catalog still needs independent qualification.
+Other application records, recovery and installed operation require separate
 evidence. The production operator still selects only the foundation.

@@ -1,4 +1,5 @@
-import {fixtureRecords} from './release-rollback-cases.mjs';
+import {checkRoutineInventory} from './release-catalog-cases.mjs';
+import {fixtureState} from './release-rollback-cases.mjs';
 // Independent, synthetic observations. Nothing here reads a hosted database,
 // opens a backup, executes a SQL body or creates an installed-source copy.
 import assert from 'node:assert/strict';
@@ -53,7 +54,7 @@ function ownerFixture(plan,observation,called){
     async beginSerializable(){events.push('begin');},
     async context(){return {...context};},
     async ledger(){return ledger;},
-    async scheduleRecords(){return fixtureRecords(ledger.length);},
+    async scheduleRecords(){return fixtureState(ledger.length);},
     async settings(){return {...settings};},
     async body(text){
       const u=plan.pending[step++];
@@ -92,6 +93,9 @@ export function checkFollowOnPackage(){
     }
     return state;
   }
+  test('all added signatures and service grants agree with the selected originals',()=>{
+    checkRoutineInventory(fixture().pkg.plans);
+  });
   test('the package pins the clean checkout and only the three unmodified follow-on plans',()=>{
     const {reader,bytes,pkg}=fixture();
     assert.equal(reader.summary.packageSha256,sha(bytes));
@@ -112,6 +116,12 @@ export function checkFollowOnPackage(){
       assert.deepEqual(called,[...originals,...originals]);
       assert.equal(answer.units,end-start);assert.equal(answer.verifiedSources,start-230);
       assert.ok(answer.scheduleTablesCompared>0);
+      const {sourceCatalog:a,targetCatalog:b}=answer;
+      assert.match(a.fingerprint,/^[a-f0-9]{64}$/);assert.match(b.fingerprint,/^[a-f0-9]{64}$/);
+      assert.notEqual(a.fingerprint,b.fingerprint);
+      assert.equal(b.counts.functions-a.counts.functions,[31,48,0][index]);
+      assert.equal(b.counts.routine_grants-a.counts.routine_grants,[31,48,0][index]);
+      assert.doesNotMatch(JSON.stringify(answer),/definition|fixture_viewer|CREATE OR REPLACE|schema_name/);
       assert.equal(answer.executionAuthorized,false);assert.equal(answer.rollbackVerified,true);
       assert.equal(answer.stage,stage);assert.equal(answer.packageSha256,reader.summary.packageSha256);
       assert.deepEqual(events,[...Array(4).fill('lock'),'begin',...Array(end-start).fill('body'),'rollback',...Array(4).fill('unlock')]);

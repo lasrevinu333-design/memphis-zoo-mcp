@@ -8,6 +8,8 @@ import {readSchedulerPlan} from './scheduler-post438-plan.mjs';
 import {ledgerMetadataDigest} from './backup-ledger-binding-v2.mjs';
 import {NATIVE_TEXT_PRESERVATION_SETTINGS} from './isolated-release-data-preservation.mjs';
 import {scheduleSnapshot,compareScheduleRecords,readScheduleRecords} from './schedule-stage-records.mjs';
+import {scheduleCatalog,compareScheduleCatalog} from './schedule-stage-catalog.mjs';
+import {captureCatalogFromSnapshot} from './schema-catalog-readonly-client.mjs';
 
 const locks=['memphis-zoo-release-migration-plan','memphis-zoo-application-mutation-admission',
  'memphis-zoo-application-mutation-fence','memphis-static-weekly-authority'];
@@ -53,7 +55,8 @@ function bindValidated(bytes,plan){
  const source=plan.source_ledger_count,target=plan.expected_target_ledger_count;
  async function observe(owner,expected){
   assert.ok(typeof owner.scheduleRecords==='function','Schedule record reader required');
-  return scheduleSnapshot(await owner.scheduleRecords(source,expected),source,expected);
+  const {records,catalog}=await owner.scheduleRecords(source,expected);
+  return {data:scheduleSnapshot(records,source,expected),catalog:scheduleCatalog(catalog,expected,records)};
  }
  async function visit(owner,proof){
   const context=checkIdentity(await owner.context());
@@ -84,10 +87,13 @@ function bindValidated(bytes,plan){
   checkLedger(await owner.ledger(),plan.expected_target_ledger_count,plan.expected_target_ledger_sha256);
   await sameSession();
   assert.deepEqual(checkSettings(await owner.settings(capture)),baseline);
-  compareScheduleRecords(proof.records,await observe(owner,target));
+  const observed=await observe(owner,target);
+  compareScheduleRecords(proof.records.data,observed.data);
+  compareScheduleCatalog(proof.records.catalog,observed.catalog,plan);
   await sameSession();
   return {units:plan.pending.length,restored,planHash,targetMetadata:plan.expected_target_ledger_sha256,
-    scheduleTablesCompared:proof.records.size};
+    scheduleTablesCompared:proof.records.data.size,
+    sourceCatalog:proof.records.catalog.summary,targetCatalog:observed.catalog.summary};
  }
  // A command tag alone does not establish the outcome of the original
  // transaction. Keep every session lock through the independent readback,
@@ -101,7 +107,12 @@ function bindValidated(bytes,plan){
   if(!baseline)return; // Invalid predecessor or settings, before any body.
   checkLedger(await owner.ledger(),plan.source_ledger_count,plan.source_ledger_sha256);
   assert.deepEqual(checkSettings(await owner.settings(capture)),baseline,'Rollback settings changed');
-  if(records)compareScheduleRecords(records,await observe(owner,source));
+  if(records){
+   const original=await observe(owner,source);
+   compareScheduleRecords(records.data,original.data);
+   assert.equal(original.catalog.summary.fingerprint,records.catalog.summary.fingerprint,
+    'Schedule catalog changed after rollback');
+  }
  }
  async function checkIsolated(owner){
   let discard=true;
@@ -196,13 +207,16 @@ function isolatedOwner(client,transport){
     assert.equal((await query('begin isolation level repeatable read read only')).command,'BEGIN');
     assert.equal(client.getTransactionStatus(),'T');
    }
-   const result=await readScheduleRecords(query,source,target);
+   const records=await readScheduleRecords(query,source,target);
+   // Both readers use the transaction's row_security=off setting. The
+   // catalog reader restores search_path before returning.
+   const catalog=await captureCatalogFromSnapshot({query});
    assert.equal(client.getTransactionStatus(),'T','Schedule snapshot changed');
    if(state==='I'){
     assert.equal((await query('rollback')).command,'ROLLBACK');
     assert.equal(client.getTransactionStatus(),'I','Schedule snapshot still open');
    }
-   return result;
+   return {records,catalog};
   },
   async body(sql){
    const result=await query(sql);
