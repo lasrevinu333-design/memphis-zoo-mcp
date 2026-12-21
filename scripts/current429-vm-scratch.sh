@@ -49,47 +49,130 @@ CHECK
 
 require_current429_clean_runner() {
   local pending
-  require_current429_retention "$2" || return 1
+  require_current429_retention "$2" || {
+    echo 'Cannot verify retained evidence. Check the protected read-only mount before reuse.' >&2
+    return 1
+  }
   pending="$(find "${1:?}" -mindepth 1 -maxdepth 1 -name '.signed-current429.*' -print -quit)" || return 1
   test -z "$pending" || { echo 'Parked or incomplete rehearsal on runner. Reconcile before reuse.' >&2; return 1; }
   pending="$(find "${2:?}" -mindepth 1 -maxdepth 1 -name 'custodial-rehearsal-*' -print -quit)" || return 1
   test -z "$pending" || { echo 'Existing encrypted rehearsal mapper. Reconcile before reuse.' >&2; return 1; }
 }
 
-open_current429_vm_scratch() {
-  local available
-  test "${RUNNER_ENVIRONMENT:-}" = self-hosted &&
-    test "${RUNNER_NAME:-}" = custodial-foundation-zorin &&
-    test "${GITHUB_RUN_ATTEMPT:-}" = 1 &&
-    [[ "${GITHUB_RUN_ID:-}" =~ ^[1-9][0-9]*$ ]] ||
-    { echo 'Unexpected dedicated runner or run identity.' >&2; return 1; }
-  test "$(findmnt -n -o TARGET -T /mnt/actions-runner)" = /mnt &&
-    test "$(findmnt -n -o SOURCE -T /mnt/actions-runner)" = /dev/vdb1 &&
-    test "$(stat -c %d /mnt/actions-runner)" != "$(stat -c %d /)" ||
-    { echo 'Runner workspace is not on the dedicated secondary disk.' >&2; return 1; }
-  require_current429_clean_runner /mnt/actions-runner /dev/mapper || return 1
-  available="$(df -B1 --output=avail /mnt/actions-runner | tail -n 1)"
-  if ! test "$available" -ge 68719476736; then
-    printf 'Insufficient VM scratch space: %s bytes available, 68719476736 required.\n' "$available" >&2
+require_current429_runner_identity() {
+  if [[ ${RUNNER_ENVIRONMENT:-} != self-hosted || ${RUNNER_NAME:-} != custodial-foundation-zorin ||
+        ${GITHUB_RUN_ATTEMPT:-} != 1 || ! ${GITHUB_RUN_ID:-} =~ ^[1-9][0-9]*$ ]]; then
+    echo 'Unexpected dedicated runner or run identity.' >&2
     return 1
   fi
-  test -z "$(swapon --noheadings --show=TYPE)" ||
-    { echo 'The rehearsal VM has active swap.' >&2; return 1; }
-  test "$(docker info --format '{{.DockerRootDir}}')" = /mnt/docker ||
-    { echo 'Docker is unavailable or its data directory differs from /mnt/docker.' >&2; return 1; }
-  containerd config dump | grep -Fx "root = '/var/lib/containerd'" >/dev/null ||
-    { echo 'The containerd data directory differs from the expected root.' >&2; return 1; }
-  local running
-  running="$(docker ps -q)" || { echo 'Cannot inventory running containers.' >&2; return 1; }
-  test -z "$running" ||
-    { echo 'The VM has a running container. Scratch cannot replace its engine mounts.' >&2; return 1; }
+}
+
+require_current429_secondary_source() {
+  local source
+  if ! source="$(findmnt -n -o SOURCE -T /mnt/actions-runner)" || [[ "$source" != /dev/vdb1 ]]; then
+    echo 'Could not verify the dedicated runner disk.' >&2
+    return 1
+  fi
+}
+
+require_current429_docker_root() {
+  local root
+  if ! root="$(docker info --format '{{.DockerRootDir}}')" || [[ "$root" != /mnt/docker ]]; then
+    echo 'Docker is unavailable or its data directory differs from /mnt/docker.' >&2
+    return 1
+  fi
+}
+
+require_current429_idle_runner() {
+  local unit running
+  require_current429_clean_runner /mnt/actions-runner /dev/mapper || return 1
   require_current429_unmounted /mnt/docker || return 1
   require_current429_unmounted /var/lib/containerd || return 1
-  local unit
   for unit in docker.service docker.socket containerd.service; do
     systemctl is-active --quiet "$unit" ||
       { printf 'VM service %s is inactive.\n' "$unit" >&2; return 1; }
   done
+  require_current429_docker_root || return 1
+  running="$(docker ps -q)" || { echo 'Cannot inventory running containers.' >&2; return 1; }
+  test -z "$running" ||
+    { echo 'The VM has a running container. Scratch cannot replace its engine mounts.' >&2; return 1; }
+}
+
+# Check command status separately from output. A failed probe can print a
+# plausible value or no value at all. Neither establishes a safe workspace.
+require_current429_scratch_storage() {
+  local target workspace root usage available swap config refused=0
+  require_current429_secondary_source || return 1
+  if ! target="$(findmnt -n -o TARGET -T /mnt/actions-runner)" || [[ "$target" != /mnt ]] ||
+     ! workspace="$(stat -c %d /mnt/actions-runner)" || ! root="$(stat -c %d /)" ||
+     [[ ! "$workspace" =~ ^[0-9]+$ || ! "$root" =~ ^[0-9]+$ || "$workspace" == "$root" ]]; then
+    echo 'Runner workspace is not verified on the dedicated secondary disk.' >&2
+    return 1
+  fi
+  require_current429_idle_runner || refused=1
+  if ! usage="$(LC_ALL=C df -B1 --output=avail /mnt/actions-runner)" ||
+     [[ ! "$usage" =~ ^[[:blank:]]*Avail[[:blank:]]*$'\n'[[:blank:]]*([0-9]+)$ ]]; then
+    echo 'Cannot measure VM scratch space.' >&2
+    refused=1
+  else
+    available="${BASH_REMATCH[1]}"
+    if ! test "$available" -ge 68719476736; then
+      printf 'Insufficient VM scratch space: %s bytes available, 68719476736 required.\n' "$available" >&2
+      refused=1
+    fi
+  fi
+  if ! swap="$(swapon --noheadings --show=TYPE)"; then
+    echo 'Cannot verify VM swap state.' >&2
+    refused=1
+  elif [[ -n "$swap" ]]; then
+    echo 'The rehearsal VM has active swap.' >&2
+    refused=1
+  fi
+  if ! config="$(containerd config dump)" || ! grep -Fx "root = '/var/lib/containerd'" >/dev/null <<<"$config"; then
+    echo 'Cannot verify the expected containerd data directory.' >&2
+    refused=1
+  fi
+  return "$refused"
+}
+
+# Pre-download only. A capacity failure must not mask a retained workspace,
+# or change the meaning of the independent post-cleanup check.
+verify_current429_vm_ready() {
+  local refused=0
+  require_current429_runner_identity || return 1
+  require_current429_scratch_storage || refused=1
+  if ! node --input-type=module <<'NODE'
+import {requirePinnedPgRestoreMemory} from './scripts/run-official-local-storage-rehearsal.mjs';
+requirePinnedPgRestoreMemory('immutable-private-fresh-postgres', observed => {
+  if (!observed.floor_met) console.error(JSON.stringify(observed));
+});
+NODE
+  then
+    echo 'Cannot confirm sufficient VM memory for the Storage verifier.' >&2
+    refused=1
+  fi
+  return "$refused"
+}
+
+require_current429_bound_storage() {
+  local all work docker_device containerd_device workspace
+  require_current429_docker_root || return 1
+  if ! all="$(docker ps -aq)" || [[ -n "$all" ]]; then
+    echo 'Could not confirm an empty Docker inventory on scratch.' >&2
+    return 1
+  fi
+  if ! work="$(stat -c %d "$vm_mount/work")" || ! docker_device="$(stat -c %d /mnt/docker)" ||
+     ! containerd_device="$(stat -c %d /var/lib/containerd)" || ! workspace="$(stat -c %d /mnt/actions-runner)" ||
+     [[ ! "$work" =~ ^[0-9]+$ || ! "$workspace" =~ ^[0-9]+$ || "$work" == "$workspace" ||
+        "$work" != "$docker_device" || "$work" != "$containerd_device" ]]; then
+    echo 'Could not verify both engine directories on isolated scratch.' >&2
+    return 1
+  fi
+}
+
+open_current429_vm_scratch() {
+  require_current429_runner_identity || return 1
+  require_current429_scratch_storage || return 1
   ulimit -c 0
 
   vm_scratch="$(mktemp -d /mnt/actions-runner/.signed-current429."$GITHUB_RUN_ID".XXXXXXXX)"
@@ -116,11 +199,7 @@ open_current429_vm_scratch() {
   sudo -n mount --bind "$vm_mount/containerd" /var/lib/containerd
   vm_containerd_bound=true
   sudo -n systemctl start containerd.service docker.socket docker.service
-  test "$(docker info --format '{{.DockerRootDir}}')" = /mnt/docker
-  test -z "$(docker ps -aq)"
-  test "$(stat -c %d "$vm_mount/work")" = "$(stat -c %d /mnt/docker)"
-  test "$(stat -c %d "$vm_mount/work")" = "$(stat -c %d /var/lib/containerd)"
-  test "$(stat -c %d "$vm_mount/work")" != "$(stat -c %d /mnt/actions-runner)"
+  require_current429_bound_storage || return 1
   export RUNNER_TEMP="$vm_mount/work" TMPDIR="$vm_mount/process-tmp"
 }
 
@@ -152,26 +231,14 @@ close_current429_vm_scratch() {
     sudo -n systemctl start containerd.service docker.socket docker.service || return 1
     require_current429_unmounted /mnt/docker || return 1
     require_current429_unmounted /var/lib/containerd || return 1
-    test "$(docker info --format '{{.DockerRootDir}}')" = /mnt/docker || return 1
+    require_current429_docker_root || return 1
   fi
 }
 
 # Also called by a separate workflow step if the main shell is interrupted.
 # Never delete an interrupted import or close a key based on a path alone.
 verify_current429_vm_restored() {
-  local unit all
-  test "${RUNNER_ENVIRONMENT:-}" = self-hosted &&
-    test "${RUNNER_NAME:-}" = custodial-foundation-zorin &&
-    test "${GITHUB_RUN_ATTEMPT:-}" = 1 &&
-    [[ "${GITHUB_RUN_ID:-}" =~ ^[1-9][0-9]*$ ]] || return 1
-  test "$(findmnt -n -o SOURCE -T /mnt/actions-runner)" = /dev/vdb1 || return 1
-  require_current429_clean_runner /mnt/actions-runner /dev/mapper || return 1
-  require_current429_unmounted /mnt/docker || return 1
-  require_current429_unmounted /var/lib/containerd || return 1
-  for unit in docker.service docker.socket containerd.service; do
-    systemctl is-active --quiet "$unit" || return 1
-  done
-  test "$(docker info --format '{{.DockerRootDir}}')" = /mnt/docker || return 1
-  all="$(docker ps -q)" || return 1
-  test -z "$all"
+  require_current429_runner_identity || return 1
+  require_current429_secondary_source || return 1
+  require_current429_idle_runner
 }

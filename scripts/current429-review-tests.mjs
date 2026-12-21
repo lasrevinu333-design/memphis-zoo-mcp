@@ -172,3 +172,102 @@ test('a mapper with an archive-looking name alone is never a retained volume',t=
  const path=join(base,'custodial-retained-48992642681');writeFileSync(path,'');
  assert.equal(spawnSync('bash',['-c','source scripts/current429-vm-scratch.sh; require_current429_clean_runner "$1" "$1"','test',base]).status,1);
 });
+
+// Run only the read-only portion of the real shell. Exclude the entire setup
+// and cleanup bodies, even if a fixture or a future guard behaves incorrectly.
+const vmScript=readFileSync('scripts/current429-vm-scratch.sh','utf8');
+const boundary=vmScript.indexOf('  ulimit -c 0\n');
+assert.ok(boundary>vmScript.indexOf('\nopen_current429_vm_scratch() {') && boundary<vmScript.indexOf('vm_scratch="$(mktemp'));
+const restored=vmScript.indexOf('\nverify_current429_vm_restored() {');
+assert.ok(restored>boundary);
+const readOnlyVm=vmScript.slice(0,boundary)+'  return 86\n}\n'+vmScript.slice(restored);
+function vmProbe(mode,entry='open_current429_vm_scratch') {
+  const doubles=`
+    RUNNER_ENVIRONMENT=self-hosted RUNNER_NAME=custodial-foundation-zorin GITHUB_RUN_ATTEMPT=1 GITHUB_RUN_ID=123
+    mode=$1
+    if [[ $mode == identity ]]; then GITHUB_RUN_ATTEMPT=2; fi
+    findmnt() {
+      if [[ $3 == TARGET ]]; then echo /mnt; else echo /dev/vdb1; fi
+      [[ $mode != findmnt ]]
+    }
+    stat() {
+      if [[ $3 != / && $3 != /mnt/actions-runner ]]; then
+        if [[ $mode == wrong_mount && $3 == /var/lib/containerd ]]; then echo 22; else echo 33; fi
+        [[ $mode != partial_mount ]]
+        return
+      fi
+      if [[ $3 == / ]]; then
+        [[ $mode != root ]] || return 1
+        echo 11
+      else
+        [[ $mode != disk ]] || return 1
+        if [[ $mode == same ]]; then echo 11; else echo 22; fi
+      fi
+    }
+    require_current429_retention() { [[ $mode != retained && $mode != combined ]]; }
+    find() { [[ $mode != unreadable ]]; }
+    df() {
+      echo '      Avail'
+      case $mode in
+        low|combined) echo 68719476735 ;;
+        malformed) echo unknown ;;
+        partial) echo 68719476736; return 1 ;;
+        *) echo 68719476736 ;;
+      esac
+    }
+    swapon() {
+      if [[ $mode == swap ]]; then echo partition; fi
+      [[ $mode != unknown_swap ]]
+    }
+    docker() {
+      if [[ $1 == info ]]; then echo /mnt/docker; [[ $mode != docker_root ]]; return; fi
+      if [[ $mode == busy ]]; then echo fixture; fi
+      [[ $mode != unknown_ps ]]
+    }
+    containerd() { echo "root = '/var/lib/containerd'"; [[ $mode != config ]]; }
+    mountpoint() { if [[ $mode == bound ]]; then return 0; fi; return 32; }
+    systemctl() { [[ $mode != stopped ]]; }
+    vm_mount=/fixture
+    node() { [[ $mode != memory && $mode != combined ]]; }
+  `;
+  return spawnSync('bash',['-uc',readOnlyVm+doubles+'\n'+entry,'fixture',mode],
+    {encoding:'utf8',env:{PATH:'/usr/bin:/bin'},timeout:3000});
+}
+test('healthy runner reaches the scratch boundary and unhealthy state refuses setup',()=>{
+  assert.equal(vmProbe('healthy').status,86);
+  for(const mode of ['identity','same','retained','unreadable','low','malformed','swap','busy','unknown_ps','bound','stopped']){
+    assert.equal(vmProbe(mode).status,1,mode);
+  }
+});
+for(const mode of ['unknown_swap','disk','root','findmnt','partial','config','docker_root']){
+  test('scratch setup refuses an inconclusive probe for '+mode,()=>{
+    assert.equal(vmProbe(mode).status,1);
+  });
+}
+test('dedicated runner checks resources before download and retains separate cleanup checks',()=>{
+  const workflow=readFileSync('.github/workflows/production-backup-teton438-rehearsal.yml','utf8');
+  assert.match(workflow,/verify_current429_vm_ready\n[\s\S]*?requirePinnedPgRestoreMemory\('immutable-private-fresh-postgres'[\s\S]*?actions\/download-artifact@[\s\S]*?open_current429_vm_scratch[\s\S]*?if ! verify_current429_vm_restored; then/);
+  assert.match(vmScript,/requirePinnedPgRestoreMemory\('immutable-private-fresh-postgres'/);
+  const check=mode=>vmProbe(mode,'verify_current429_vm_ready');
+  assert.equal(check('healthy').status,0);
+  for(const mode of ['identity','memory','retained','disk','low','unknown_swap','stopped','busy','config','bound']){
+    assert.equal(check(mode).status,1,mode);
+  }
+  const result=check('combined');
+  assert.equal(result.status,1);
+  assert.match(result.stderr,/retained evidence/i);
+  assert.match(result.stderr,/memory/i);
+  assert.match(result.stderr,/scratch space/i);
+  for(const mode of ['memory','low']){
+    assert.equal(vmProbe(mode,'verify_current429_vm_restored').status,0,mode);
+  }
+});
+
+test('verify both engine mounts and all containers before exposing scratch to the worker',()=>{
+  const check=mode=>vmProbe(mode,'require_current429_bound_storage');
+  assert.equal(check('healthy').status,0);
+  for(const mode of ['unknown_ps','busy','docker_root','disk','partial_mount','wrong_mount']){
+    assert.equal(check(mode).status,1,mode);
+  }
+  assert.match(vmScript,/sudo -n systemctl start containerd.service docker.socket docker.service\n  require_current429_bound_storage \|\| return 1\n  export RUNNER_TEMP=/);
+});

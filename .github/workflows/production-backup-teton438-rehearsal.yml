@@ -111,11 +111,11 @@ jobs:
           node-version: '22.23.4'
           cache: npm
       - run: npm ci --ignore-scripts
-      - name: Refuse a parked or incomplete rehearsal before downloading data
+      - name: Verify dedicated disk, retained evidence and capacity before downloading data
         if: inputs.use_secondary_drive_vm
         run: |
           source scripts/current429-vm-scratch.sh
-          verify_current429_vm_restored
+          verify_current429_vm_ready
       - name: Check isolated private rehearsal contracts
         run: |
           node --test scripts/current429-review-tests.mjs
