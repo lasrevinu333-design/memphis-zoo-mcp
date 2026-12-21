@@ -232,8 +232,14 @@ exact dated gaps against the reviewed week, including opening hours.
 
 The separate recovery planner tests use synthetic streams and simulated
 database responses. They cover an empty receipt file, five frames with
-three receipts in reverse order and mismatched row counts. The active
-importer remains unchanged. Full backup recovery still needs qualification.
+three receipts in reverse order and mismatched row counts. The proposed
+planner checks the link to the original publication and both references
+between weeks and receipts even when there is no receipt yet. It requires
+the three original statement guards before staging any rows. A completely
+empty set of tables remains valid when its catalog matches. The Viewer
+tests reconstruct the previous Manager and Viewer plans and compare their
+full hashes. The active importer remains unchanged. Full backup recovery
+still needs qualification.
 
 For a future qualified backup, compare the original same-snapshot namespace
 and private relation census with the complete signed DATA catalog using

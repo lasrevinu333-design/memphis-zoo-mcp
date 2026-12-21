@@ -685,7 +685,7 @@
       {
         "path": "docs/regular-week-review.md",
         "mode": "100644",
-        "object_id": "e822d505361bcade871dc768c9d6c8c4b154a348"
+        "object_id": "e23cdf7078f6dc21a85f713f563694945d2fa6d6"
       },
       {
         "path": "docs/reminder-aware-location-policy.md",
@@ -4160,7 +4160,7 @@
       {
         "path": "release/viewer-prospective-version.json",
         "mode": "100644",
-        "object_id": "a2b09c829b5c283016995ba0ba41259592306ba0"
+        "object_id": "7986d0d1f0b0f9bb77e1cc64ac1cac41d0b41bf0"
       },
       {
         "path": "release/worker1-canonical-manual-roster-snapshot-source01-20261031/BEFORE_COVERALL_IMPORT_COUNTERPART.mjs",
@@ -9975,7 +9975,7 @@
       {
         "path": "scripts/regular-week-plan.mjs",
         "mode": "100644",
-        "object_id": "57d9a2b86bdebd52e63ce201cedbbd7f2089dc25"
+        "object_id": "343079b21680f3e82742fb7379319bfbec1ebf09"
       },
       {
         "path": "scripts/regular-week-preservation-tests.mjs",
@@ -9990,12 +9990,12 @@
       {
         "path": "scripts/regular-week-recovery-review-tests.mjs",
         "mode": "100644",
-        "object_id": "1e5910669bdcd2bfbfc7239bebabb09e33dd4ccb"
+        "object_id": "c649ce9b6fef8b8d495f7f88e2cf840d03eb9f45"
       },
       {
         "path": "scripts/regular-week-recovery-review.mjs",
         "mode": "100644",
-        "object_id": "02ef8336a67aed2d0c6d156d0548e0314db7e716"
+        "object_id": "adf0ab47a18fbcfa1630caec2386ffb4b31168b1"
       },
       {
         "path": "scripts/regular-week-review-inventory-tests.mjs",
@@ -11975,12 +11975,12 @@
       {
         "path": "scripts/viewer-plan-tests.mjs",
         "mode": "100644",
-        "object_id": "36bab79bdd98abdcb29188517644476ecaca5336"
+        "object_id": "b76e121d36cacdd060c8f4a49c33034fddc204d2"
       },
       {
         "path": "scripts/viewer-plan.mjs",
         "mode": "100644",
-        "object_id": "8a8021bf3cd962be7e2fff7804a1ab826a8e458f"
+        "object_id": "d45dfd3b6f4bd84dac50eaeda438cee77e96958d"
       },
       {
         "path": "scripts/visitor-attendance-boundary-tests.mjs",

@@ -120,7 +120,7 @@ function fixture(options={}){
  const guard={oid:'501',name:'custodial_disaster_restore_mutation_fence',function_oid:'500',type:62,enabled:'A',internal:false,
   argument_count:0,arguments_hex:'',when_expression:null,columns:'',constraint_oid:'0',deferrable:false,
   initially_deferred:false,parent_oid:'0',old_table:null,new_table:null};
- const profiles=[frame,receipt].map((table_name,i)=>({schema_name:schema,table_name,relation_oid:ids[table_name],
+ const profiles=[frame,receipt,admission].map((table_name,i)=>({schema_name:schema,table_name,relation_oid:ids[table_name],
   guard_oid:'500',insert_triggers:[{...guard,oid:String(501+i)}]}));
  options.modify?.({tables,edges,profiles});
  const opens=new Map();
@@ -239,6 +239,55 @@ test('inactive reverse keys retain ordinary single-table routing',async()=>{
  assert.equal(f.calls.length,3);
  assert.ok(f.calls.every(c=>c.statement.includes('insert_immutable_ordinary_row(')));
 });
+// The catalog must prove the publication links even before a later week exists.
+// Otherwise a missing edge can look like an inactive cycle and take the ordinary path.
+for(const calendarCount of [0,3]){
+ const weeks=calendarCount+2;
+ test(weeks+' weeks require the original publication and both receipt references',async()=>{
+  for(const modify of [
+   ({edges})=>edges[frame].pop(),
+   ({edges})=>edges[frame].shift(),
+   ({edges})=>edges[receipt].pop(),
+   ({edges})=>edges[frame].push({...edges[frame][1],constraint_oid:'76'}),
+   ({edges})=>edges[frame][1].deferrable=true,
+   ({edges})=>edges[frame][1].columns[0].name='continuation_manager_id',
+   ({edges})=>edges[receipt][0].columns.pop(),
+   ({edges})=>edges[frame][0].initially_deferred=false,
+   ({tables})=>tables.find(t=>t.table_name===admission).row_count='0',
+   ({tables,edges})=>{edges[frame].pop();tables.splice(tables.findIndex(t=>t.table_name===admission),1);},
+  ]){
+   const f=fixture({calendarCount,modify});
+   await assert.rejects(f.plan(),/refused/,String(modify));
+   assert.deepEqual(f.calls,[]);
+  }
+ });
+ test(weeks+' weeks require all three statement guards before any staging',async()=>{
+  for(const name of [admission,frame,receipt]){
+   for(const change of [p=>p.insert_triggers=[],p=>p.insert_triggers[0].enabled='O',
+    p=>p.insert_triggers[0].function_oid='601',p=>p.guard_oid='0']){
+    const f=fixture({calendarCount,modify({profiles}){change(profiles.find(p=>p.table_name===name));}});
+    await assert.rejects(f.plan(),/refused/,name);
+    assert.deepEqual(f.calls,[]);
+   }
+  }
+ });
+}
+test('receipts cannot survive without their weeks',async()=>{
+ const f=fixture({calendarCount:3,modify({tables}){
+  tables.find(t=>t.table_name===frame).row_count='0';
+ }});
+ f.raw[frame].length=0;
+ await assert.rejects(f.plan(),/refused/);
+ assert.deepEqual(f.calls,[]);
+});
+test('empty regular-week tables need their catalog but never request a write',async()=>{
+ const f=fixture({calendarCount:0,modify({tables}){for(const t of tables)t.row_count='0';}});
+ for(const name of [admission,frame,receipt])f.raw[name].length=0;
+ const order=await f.plan();
+ assert.deepEqual([...order].sort(),[admission,frame,receipt].sort());
+ for(const name of order)assert.equal(await f.consume(name),0);
+ assert.deepEqual(f.calls,[]);
+});
 test('guard loss, timing changes, wrong owners and renamed references stop before staging',async()=>{
  for(const modify of [
   ({edges})=>edges[frame][0].initially_deferred=false,
@@ -255,7 +304,7 @@ test('guard loss, timing changes, wrong owners and renamed references stop befor
   ({profiles})=>profiles[1].insert_triggers[0].function_oid='600',
   ({profiles})=>profiles[1].insert_triggers.push(profiles[1].insert_triggers[0]),
   ({profiles})=>profiles[1].guard_oid='0',
-  ({profiles})=>profiles.pop(),
+  ({profiles})=>profiles.splice(1,1),
  ]){const f=fixture({modify});await assert.rejects(f.plan(),/refused/);assert.equal(f.calls.length,0);}
  const foreign=fixture({actor:'other'});await assert.rejects(foreign.plan(),/refused/);
 });

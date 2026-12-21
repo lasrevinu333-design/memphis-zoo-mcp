@@ -13,7 +13,7 @@ import {compileTeton438CompletionAuthority} from './immutable-current429-check-e
 const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
 const serialize=value=>JSON.stringify(value,null,2)+'\n';
 const inventoryPin='5ec43164e2a11919369209fa924fde8270c8f7cefa01eab697f5ff1cb901cbb6';
-const consumerPins=['d3091675885a12a1442504ca0f15ffb9d19df9b09b93643af3cb61eef8b0db23','3470e261ada91532b7fce4cad2d9e0b513f9de161bd1b6fe3dae9792e920f2d0'];
+const consumerPins=['d3091675885a12a1442504ca0f15ffb9d19df9b09b93643af3cb61eef8b0db23','eac5dcebb063ce58ceffa9f576fe8e29eeb16e865f1c5e20c3711562ac5a2cbd'];
 const programPins=[
  ['current','182e83ddb0565c4637dc039cae1ae64187b189cf2962c6e5afffff0d1d16476b','e624acd39fa6297742d139c57b35f61b7189eefdb86e69b3b9b5dfd2f42bd88a'],
  ['recurring','45dc2e07168d8fbaa8b58fc8077148465888251919660c1af4e3c2154bfbcfc9','32857abdd37d99a3d72104967b3a006c2aa2bd2a927246be16d8a99d6438409a'],
@@ -41,21 +41,32 @@ const dependencyCheck=`  const schema='custodial_coverall',frame='regular_week_n
       ||fk.columns.some(c=>c.generated!==''||c.identity!==''||c.parent_generated!==''||c.parent_identity!=='')
       ||!isDeepStrictEqual(fk.columns.map(c=>[c.name,c.parent_name,c.data_type,c.parent_data_type]),fields))fail();
   }
+  // Check the declared references before using row activity to choose an order.
+  // A missing reference must never be mistaken for one with no matching rows.
+  const admission='regular_week_native_admissions',admissionKey=JSON.stringify([schema,admission]);
+  const publication=[admissionKey,frameKey,receiptKey];
+  if(publication.some(key=>originals.has(key))){
+    if(publication.some(key=>!originals.has(key)||!relations.has(key)
+      ||originals.get(key).data_encoding!==postgresTextColumnsLineEncoding))fail();
+    const pair=[['publication_id','publication_id','uuid','uuid'],['frame_start','frame_start','date','date']];
+    requireReference(frameKey,admission,false,pair.slice(0,1));
+    requireReference(receiptKey,frame,false,pair);
+    requireReference(frameKey,receipt,true,[...pair,
+      ['continuation_manager_id','manager_id','uuid','uuid'],['continuation_key','idempotency_key','text','text']]);
+    if(originals.get(frameKey).row_count!=='0'&&originals.get(admissionKey).row_count==='0')fail();
+    if(originals.get(receiptKey).row_count!=='0'&&originals.get(frameKey).row_count==='0')fail();
+  }
 `;
 const pairOrder=`      members.sort();
       if(isDeepStrictEqual(members,[receiptKey,frameKey])){
-        const pair=[['publication_id','publication_id','uuid','uuid'],['frame_start','frame_start','date','date']];
-        requireReference(receiptKey,frame,false,pair);
-        requireReference(frameKey,receipt,true,[...pair,
-          ['continuation_manager_id','manager_id','uuid','uuid'],['continuation_key','idempotency_key','text','text']]);
         members.reverse(); // Frame is the SQL anchor. Both INSERTs stay in one statement.
       }else if(members.length>1&&!allowed.some(keys=>isDeepStrictEqual(keys,members)))fail();`;
 const setAnchor='  const setTables=new Set(),setCandidates=ordered.filter(table=>';
-const requireGuards=`  // Even a one-row continuation must have its exact ENABLE ALWAYS fence.
-  // Reuse the locked INSERT-trigger inventory. Ordinary batching keeps its old rules.
-  const requiredFences=new Set(['regular_week_native_frames','regular_week_continuations']
-    .map(name=>identity('custodial_coverall',name)).filter(key=>cohortGroups.has(key)));
-  if(requiredFences.size&&(!typedCurrent||requiredFences.size!==2||[...requiredFences].some(key=>selfTables.has(key))))fail();
+const requireGuards=`  // The original publication and both week tables require their ALWAYS
+  // guards even for an empty file. Do not give ordinary rows batching permission.
+  const requiredFences=new Set(['regular_week_native_admissions','regular_week_native_frames','regular_week_continuations']
+    .map(name=>identity('custodial_coverall',name)).filter(key=>originals.has(key)));
+  if(requiredFences.size&&(!typedCurrent||requiredFences.size!==3||[...requiredFences].some(key=>selfTables.has(key))))fail();
 `;
 const consumerEdits=[
  ['// Collapse only two fixed active original SCCs.', '// Collapse only three fixed active original SCCs.'],

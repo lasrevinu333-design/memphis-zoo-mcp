@@ -8,7 +8,7 @@ import {projectRegularWeekTarget} from './regular-week-plan.mjs';
 import {splitSchemaStatements} from './isolated-event-owner-schema.mjs';
 
 const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
-const allocation='12254ef9be1e5fba3783ea33a9a94846280272793b6695292ea6b0bbd3d9bb89';
+const allocation='a004fd10638487543190b17acf23f095dd835eff0525f7aabe2b76c46ec70dce';
 const url=path=>new URL('../'+path,import.meta.url);
 const unitName='viewer_cleaning_counts';
 const sourceList=['viewer-cleaning-counts-inverse.review.sql','viewer-cleaning-counts.review.sql'];
