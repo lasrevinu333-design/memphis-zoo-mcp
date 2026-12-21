@@ -685,7 +685,7 @@
       {
         "path": "docs/regular-week-review.md",
         "mode": "100644",
-        "object_id": "dae677897eece9b0e2a4ce9358578d170b210447"
+        "object_id": "afc07c9fdb86620b29d89df1f89028bb381b2f9d"
       },
       {
         "path": "docs/reminder-aware-location-policy.md",
@@ -6955,7 +6955,7 @@
       {
         "path": "scripts/fixtures/release-selection-cases.mjs",
         "mode": "100644",
-        "object_id": "563074ee5531b03b63d00dad721293d0dacdd2eb"
+        "object_id": "7e8aac0d2471120d69e171b281fae610db4026d0"
       },
       {
         "path": "scripts/fixtures/reminder-timing-source-successor.json",
@@ -10090,7 +10090,7 @@
       {
         "path": "scripts/release-boundaries.mjs",
         "mode": "100644",
-        "object_id": "f2f27f3674510a9014e96192f83d42820c59a833"
+        "object_id": "ad33bd8e7917745a0822e925dfb0fce543974ba5"
       },
       {
         "path": "scripts/release-canary-recovery-database-tests.mjs",
@@ -10280,7 +10280,12 @@
       {
         "path": "scripts/release-selection-file.mjs",
         "mode": "100644",
-        "object_id": "0be682fb6170dee6690e42ff6724aa6624210a0d"
+        "object_id": "70b7a5a73ba0835ce91b47e1124f71b3fd851af6"
+      },
+      {
+        "path": "scripts/release-source-retention.mjs",
+        "mode": "100644",
+        "object_id": "151429bd45dbfa2849b4adf52f9fd8c24c8f58f1"
       },
       {
         "path": "scripts/render-october-candidate-pdfs.mjs",
@@ -16198,7 +16203,7 @@
         "object_id": "301b988bbb50ead2ae1ca6fada6147d07ba82f35"
       }
     ],
-    "authority_path_count": 3214,
+    "authority_path_count": 3215,
     "migration_path_count": 325,
     "generated_evidence_excluded_path": "release/integrated-backend-authority-evidence.json",
     "binding": "The executable cutover gate verifies one external Ed25519-signed release attestation, deterministically enumerates every tracked entry in its exact backend tree, rejects non-regular or symlink authority entries and forbidden index flags, compares every worktree byte sequence and mode with its exact tree blob and mode, and separately verifies this generated evidence file against the signed digest and exact tree blob."

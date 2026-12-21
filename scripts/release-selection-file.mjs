@@ -30,7 +30,7 @@ export function verifiedSelectionIdentity(){
   return before;
 }
 
-function privatePath(file){
+export function privateSelectionPath(file){
   const path=resolve(file),parent=dirname(path);
   assert.ok(!path.startsWith(root)&&path+sep!==root,'Choose a destination outside the checkout');
   for(let p=parent;;p=dirname(p)){
@@ -44,7 +44,7 @@ function privatePath(file){
 
 const identity=s=>[s.dev,s.ino,s.mode,s.nlink,s.uid,s.size,s.mtimeNs,s.ctimeNs];
 export function readSelectionFile(file){
-  const path=privatePath(file);
+  const path=privateSelectionPath(file);
   const fd=openSync(path,constants.O_RDONLY|constants.O_NOFOLLOW|constants.O_NONBLOCK);
   try{
     const s=fstatSync(fd,{bigint:true});
@@ -60,7 +60,7 @@ export function readSelectionFile(file){
 
 export function saveSelectionFile(file,bytes){
   assert.ok(Buffer.isBuffer(bytes)&&bytes.length>0&&bytes.length<=limit);
-  const path=privatePath(file);
+  const path=privateSelectionPath(file);
   const temp=mkdtempSync(join(dirname(path),'.schedule-review-'));
   try{
     const staged=join(temp,'selection');

@@ -13,6 +13,7 @@ import {prepareRegularWeekPlan} from './regular-week-plan.mjs';
 import {projectViewerTarget} from './viewer-plan.mjs';
 import {readSelectionFile,saveSelectionFile,selectionIdentity,verifiedSelectionIdentity}
   from './release-selection-file.mjs';
+import {recheckRetention,stageRetention} from './release-source-retention.mjs';
 import {bindSchedulerTransaction,bindRegularWeekTransaction,bindViewerTransaction}
   from './scheduler-post438-transaction.mjs';
 
@@ -122,32 +123,43 @@ export function openFollowOnPackage(bytes){
   assert.ok(original.equals(bytes),'Schedule release package mismatch');
   const binders=new Map([['Scheduler',bindSchedulerTransaction],['Manager',bindRegularWeekTransaction],
     ['Viewer',bindViewerTransaction]]);
+  function stageTransition(stage){
+    const index=summary.stages.findIndex(s=>s.stage===stage);
+    assert.ok(index>0,'Unknown retention stage');
+    const previous=summary.stages[index-1],target=summary.stages[index];
+    return {previous,target,priorRows:rows.slice(0,previous.entries),priorBindings:bindings.slice(0,previous.sources),
+      targetRows:rows.slice(0,target.entries),targetBindings:bindings.slice(0,target.sources)};
+  }
+  function checkPredecessor(observed,{priorRows,priorBindings}){
+    recheckRetention(observed);
+    assert.ok(observed&&Array.isArray(observed.rows)&&Array.isArray(observed.bindings)
+      &&typeof observed.readSource==='function','Complete captured predecessor required');
+    assert.ok(isDeepStrictEqual(observed.rows,priorRows),'Wrong starting ledger. Reconcile before retrying');
+    assert.ok(isDeepStrictEqual(observed.bindings,priorBindings),'Wrong starting source records');
+  }
+  function readPredecessor(observed,transition,keep=false){
+    checkPredecessor(observed,transition);
+    const originals=[];
+    for(const source of transition.priorBindings){
+      const data=observed.readSource(source.source_file,source.source_location);
+      assert.ok(Buffer.isBuffer(data)&&sha(data)===source.sql_sha256,'Captured original SQL mismatch');
+      if(keep)originals.push(Buffer.from(data));
+    }
+    checkPredecessor(observed,transition);
+    return originals;
+  }
   async function run(method,stage,observed,owner){
     const index=plans.findIndex(([name])=>name===stage);
     assert.ok(index>=0&&binders.has(stage),'Expected Scheduler, Manager or Viewer');
-    const previous=summary.stages[index+1],target=summary.stages[index+2];
-    assert.ok(observed&&Array.isArray(observed.rows)&&Array.isArray(observed.bindings)
-      &&typeof observed.readSource==='function','Complete captured predecessor required');
-    const expectedRows=rows.slice(0,previous.entries);
-    const expectedSources=bindings.slice(0,previous.sources);
-    function checkPredecessor(){
-      assert.ok(isDeepStrictEqual(observed.rows,expectedRows),'Wrong starting ledger. Reconcile before retrying');
-      assert.ok(isDeepStrictEqual(observed.bindings,expectedSources),'Wrong starting source records');
-    }
-    checkPredecessor();
+    const transition=stageTransition(stage);
+    const {previous,target}=transition;
+    checkPredecessor(observed,transition);
     const bound=await binders.get(stage)(plans[index][1]);
     assert.deepEqual(verifiedSelectionIdentity(),summary.candidate,'Stale release candidate');
     // Manager and Viewer load their own reviewed modules asynchronously.
     // The caller may have changed observations before those promises settled.
     // Keep the final comparisons and file reads synchronous up to owner entry.
-    checkPredecessor();
-    for(const source of expectedSources){
-      // Use only known filenames. Read actual prior originals from the
-      // independent capture, never the proposed SQL as a missing-file fallback.
-      const data=observed.readSource(source.source_file,source.source_location);
-      assert.ok(Buffer.isBuffer(data)&&sha(data)===source.sql_sha256,'Captured original SQL mismatch');
-    }
-    checkPredecessor();
+    readPredecessor(observed,transition);
     const result=await bound[method](owner);
     assert.ok(result.result==='ROLLED_BACK'&&result.rollbackVerified===true&&result.executionAuthorized===false);
     assert.equal(result.planHash,target.planSha256);
@@ -155,6 +167,7 @@ export function openFollowOnPackage(bytes){
     return {...result,stage,packageSha256:summary.packageSha256,verifiedSources:previous.sources};
   }
   return Object.freeze({summary:structuredClone(summary),
+    ...stageRetention(summary,stageTransition,readPredecessor),
     checkIsolated:(stage,observed,owner)=>run('checkIsolated',stage,observed,owner),
     checkLocalClient:(stage,observed,client)=>run('checkLocalClient',stage,observed,client)});
 }

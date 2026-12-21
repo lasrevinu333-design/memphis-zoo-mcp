@@ -224,6 +224,36 @@ to the next stage. The full signed backup, original catalog and data,
 physical target, authority and release checks remain independently required.
 
 
+## Preserve originals from a verified capture
+
+Use a fresh private directory outside the checkout for each stage. The
+opened package accepts `Foundation`, `Scheduler`, `Manager` and `Viewer` for
+retention. The first predecessor has 437 entries and 207 original files.
+Keep the first 230 historical entries in order with their observed hashes.
+Never create files to fill that historical gap.
+
+After the independent owner has verified the captured database, call
+`captureStageLedger(stage, ledger)` on the opened package with the full
+ordered version, name and statements rows from the same snapshot. It
+returns the complete hashed `rows` and only the new raw rows in `additions`.
+The original SQL must include the recorded outer transaction. Keep both
+the input and the result private. An independently verified capture in
+this compact form can also be supplied directly.
+
+Call `saveRetainedStage(stage, previous, capture, directory)` with the
+verified predecessor observation and that result. It checks all previous
+originals, writes the complete set in an exclusive directory and adds
+`capture.json` last. Leave any interrupted directory alone. Start again
+in a new directory after reconciling the capture. Reopen the saved result
+with `readRetainedStage(stage, directory)` to obtain the observation for
+a subsequent check. Both calls verify every original. The last capture
+has 483 entries and 253 originals. No additional stage follows Viewer.
+
+A byte match proves consistency with the selected revision. The source of
+the observation, the signed archive, the actual installation and recovery
+still need separate evidence. This operation leaves the active backup
+declaration and the installed-source directory untouched.
+
 ## Recovery and delivery
 
 Account for the additional tables in the private custodial_coverall schema,

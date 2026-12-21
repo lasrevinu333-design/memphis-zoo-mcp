@@ -3,10 +3,11 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {createHash} from 'node:crypto';
-import {chmodSync,linkSync,mkdtempSync,readFileSync,rmSync,statSync,symlinkSync} from 'node:fs';
+import {existsSync,writeFileSync,chmodSync,linkSync,mkdtempSync,readFileSync,rmSync,statSync,symlinkSync} from 'node:fs';
 import {join} from 'node:path';
 import {tmpdir} from 'node:os';
 import {prepareFollowOnPackage,openFollowOnPackage} from '../release-boundaries.mjs';
+import {stageRetention} from '../release-source-retention.mjs';
 import {readSelectionFile,saveSelectionFile} from '../release-selection-file.mjs';
 import {readCurrent437TetonPlan} from '../current437-teton-forward-source.mjs';
 
@@ -166,5 +167,118 @@ export function checkFollowOnPackage(){
       linkSync(file,file+'.link');assert.throws(()=>readSelectionFile(file));
       chmodSync(dir,0o755);assert.throws(()=>saveSelectionFile(file+'.public',bytes));
     }finally{rmSync(dir,{recursive:true,force:true});}
+  });
+  function targetCapture(start,end){
+    const {observation}=fixture().capture(end);
+    const additions=observation.bindings.slice(start-230).map(b=>({
+      version:b.ledger_version,name:b.ledger_name,
+      statements:[observation.readSource(b.source_file,b.source_location).toString('utf8')]}));
+    return {rows:observation.rows,additions};
+  }
+  test('retention reopens all four separate captures with the full ordered originals on disk',()=>{
+    const {reader,capture}=fixture();
+    const root=mkdtempSync(join(tmpdir(),'retention-'));
+    try{
+      let previous=capture(437).observation;
+      for(const {stage,entries,sources} of reader.summary.stages.slice(1)){
+        const dir=join(root,stage);
+        const captured=targetCapture(previous.rows.length,entries);
+        const expected=capture(entries).observation;
+        reader.saveRetainedStage(stage,previous,captured,dir);
+        const opened=reader.readRetainedStage(stage,dir);
+        assert.deepEqual(opened.rows,expected.rows);
+        assert.deepEqual(opened.bindings,expected.bindings);
+        assert.equal(opened.bindings.length,sources);
+        assert.equal(statSync(dir).mode&0o777,0o700);
+        const marker=JSON.parse(readSelectionFile(join(dir,'capture.json')));
+        for(const key of ['executionAuthorized','production_mutation_authorized','recoveryQualified'])assert.equal(marker[key],false);
+        assert.equal(marker.packageSha256,reader.summary.packageSha256);
+        for(const {source_file:file,source_location:location} of opened.bindings){
+          assert.equal(statSync(join(dir,file)).mode&0o777,0o600);
+          assert.ok(opened.readSource(file,location).equals(expected.readSource(file,location)));
+        }
+        assert.throws(()=>opened.readSource(opened.bindings[0].source_file,'proposal'),/Unknown/);
+        assert.throws(()=>opened.readSource('../other','retained_installed'),/Unknown/);
+        previous=opened;
+      }
+      assert.equal(previous.rows.length,483);
+      assert.equal(previous.bindings.length,253);
+    }finally{rmSync(root,{recursive:true,force:true});}
+  });
+  test('retention checks raw ledger rows in order and rejects invented historical statements',()=>{
+    const {reader}=fixture(),{rows,additions}=targetCapture(437,438);
+    const raw=rows.slice(0,437).map(({version,name})=>({version,name,statements:['synthetic']}));
+    raw.push(...additions);
+    assert.throws(()=>reader.captureStageLedger('Foundation',raw),/ledger mismatch/);
+    assert.throws(()=>reader.captureStageLedger('Foundation',raw.slice(1)),/Complete/);
+    assert.throws(()=>reader.captureStageLedger('Unknown',raw),/Unknown/);
+    for(const bad of [{extra:true},{statements:[]},{statements:['first','second']},{statements:[null]},{statements:['\ud800']}]){
+      assert.throws(()=>reader.captureStageLedger('Foundation',[{...raw[0],...bad},...raw.slice(1)]),/Unexpected|Invalid/);
+    }
+    // A small synthetic history exercises the complete raw-reader case without
+    // inventing the 230 historical originals absent from the active declaration.
+    const sample=raw.slice(-2),targetRows=sample.map(({version,name,statements})=>({version,name,statement_sha256:statements.map(sha)}));
+    const small=stageRetention({},()=>({previous:{entries:1},target:{entries:2},targetRows}));
+    const normalized=small.captureStageLedger('sample',sample);
+    assert.deepEqual(normalized,{rows:targetRows,additions});
+    assert.throws(()=>small.captureStageLedger('sample',sample.reverse()),/ledger mismatch/);
+    sample[0].statements[0]='changed';
+    assert.equal(normalized.additions[0].statements[0],readCurrent437TetonPlan().pending[0].sql);
+  });
+  test('retention refuses partial, reordered, stale, body-only or mutated inputs before writing',()=>{
+    const {reader,capture}=fixture(),dir=mkdtempSync(join(tmpdir(),'retention-')),path=join(dir,'capture');
+    const {observation:previous,called}=capture(438);
+    const save=(c,p=previous)=>reader.saveRetainedStage('Scheduler',p,c,path);
+    try{
+      for(const change of [c=>c.rows.reverse(),c=>c.rows.pop(),c=>c.rows[0].statement_sha256[0]=sha('wrong'),
+        c=>c.additions.reverse(),c=>c.additions.pop(),c=>c.additions[1]=c.additions[0],
+        c=>c.additions[0].statements[0]=fixture().pkg.plans[0].plan.pending[0].body,
+        c=>c.additions[0].name+='x',c=>c.additions[0].statements.push('extra')]){
+        const input=targetCapture(438,462);change(input);assert.throws(()=>save(input),/Captured|Exactly|Unexpected/);
+      }
+      assert.equal(called.length,0);
+      const input=targetCapture(438,462);
+      assert.throws(()=>save(input,capture(437).observation),/starting ledger/);
+      assert.throws(()=>save(input,{...previous,readSource:()=>null}),/original SQL/);
+      assert.throws(()=>save(input,{...previous,readSource:(...args)=>{
+        input.additions[0].statements[0]='changed';return previous.readSource(...args);
+      }}),/target changed/);
+      assert.equal(existsSync(path),false);
+    }finally{rmSync(dir,{recursive:true,force:true});}
+  });
+  test('retention rejects incomplete or changed captures before handing off a connection',async()=>{
+    const {reader,capture}=fixture(),root=mkdtempSync(join(tmpdir(),'retention-')),dir=join(root,'capture');
+    const previous=capture(437).observation,input=targetCapture(437,438);
+    const save=()=>reader.saveRetainedStage('Foundation',previous,input,dir);
+    const reopen=()=>reader.readRetainedStage('Foundation',dir);
+    let accesses=0;
+    const owner={async acquireSessionLock(){accesses++;throw Error('Unexpected owner access');},async discard(){}};
+    try{
+      const opened=save();
+      const marker=join(dir,'capture.json'),bytes=readSelectionFile(marker);
+      const file=join(dir,opened.bindings.at(-1).source_file),original=readSelectionFile(file);
+      assert.throws(save,{code:'EEXIST'});
+      assert.ok(readSelectionFile(marker).equals(bytes));
+      assert.throws(()=>reader.readRetainedStage('Scheduler',dir),/unexpected source/);
+      const extra=join(dir,'extra');
+      writeFileSync(extra,'x');assert.throws(reopen,/unexpected source/);rmSync(extra);
+      chmodSync(file,0o644);assert.throws(reopen,/private/);chmodSync(file,0o600);
+      linkSync(file,join(root,'alias'));assert.throws(reopen,/private/);rmSync(join(root,'alias'));
+      rmSync(file);assert.throws(reopen,/unexpected source/);
+      symlinkSync(marker,file);assert.throws(reopen);rmSync(file);
+      writeFileSync(file,'changed',{mode:0o600});
+      assert.throws(reopen,/SQL changed/);
+      await assert.rejects(reader.checkIsolated('Scheduler',opened,owner),/SQL changed/);
+      writeFileSync(file,original);
+      const forged=JSON.parse(bytes);forged.candidate.commit='0'.repeat(40);
+      writeFileSync(marker,JSON.stringify(forged)+'\n');
+      assert.throws(reopen,/Wrong release capture/);
+      writeFileSync(marker,bytes);
+      const running=reader.checkIsolated('Scheduler',reopen(),owner);
+      rmSync(marker);
+      await assert.rejects(running,/unexpected source/);
+      assert.throws(reopen,/unexpected source/);
+      assert.equal(accesses,0);
+    }finally{rmSync(root,{recursive:true,force:true});}
   });
 }
