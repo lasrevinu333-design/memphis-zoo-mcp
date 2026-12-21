@@ -1333,6 +1333,16 @@
         "object_id": "453dac0f417aa9973163f5b5210d0faa270926ee"
       },
       {
+        "path": "proposals/viewer-cleaning-counts-inverse.review.sql",
+        "mode": "100644",
+        "object_id": "20175e00708ea8bb684c182321c0313df87fe7e2"
+      },
+      {
+        "path": "proposals/viewer-cleaning-counts.review.sql",
+        "mode": "100644",
+        "object_id": "00191a18db982b395e90cb87b3de398cbb58dbe8"
+      },
+      {
         "path": "release/backup-installed-source-basecamp426-provenance.json",
         "mode": "100644",
         "object_id": "36139703688bad92cbb7fa42e256a4be76a1c1cc"
@@ -5250,7 +5260,7 @@
       {
         "path": "scripts/dashboard-reader-compatibility-tests.mjs",
         "mode": "100644",
-        "object_id": "bdfa0c530f2efa2021ee043038475654d06e5fe1"
+        "object_id": "813a8dd11f2835463d3c82818084a669e53dbb03"
       },
       {
         "path": "scripts/dashboard-reader-isolated-database-tests.py",
@@ -11943,6 +11953,11 @@
         "object_id": "fe4f0da4048c62c8e6530689510ef5f1b750b391"
       },
       {
+        "path": "scripts/verify-viewer-cleaning-counts.py",
+        "mode": "100644",
+        "object_id": "acf13f1f93cb70ca55e2e74dbe9b13ac3a13ad49"
+      },
+      {
         "path": "scripts/verify-work-gps-readers.py",
         "mode": "100644",
         "object_id": "4102ecc328ac6ff2b42deb7585e649da9b3ea78e"
@@ -16133,7 +16148,7 @@
         "object_id": "301b988bbb50ead2ae1ca6fada6147d07ba82f35"
       }
     ],
-    "authority_path_count": 3201,
+    "authority_path_count": 3204,
     "migration_path_count": 325,
     "generated_evidence_excluded_path": "release/integrated-backend-authority-evidence.json",
     "binding": "The executable cutover gate verifies one external Ed25519-signed release attestation, deterministically enumerates every tracked entry in its exact backend tree, rejects non-regular or symlink authority entries and forbidden index flags, compares every worktree byte sequence and mode with its exact tree blob and mode, and separately verifies this generated evidence file against the signed digest and exact tree blob."

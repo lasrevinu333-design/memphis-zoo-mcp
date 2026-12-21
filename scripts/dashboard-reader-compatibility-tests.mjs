@@ -1,3 +1,5 @@
+import {readDatabaseInventory} from './fixtures/database-checkout-sources.mjs';
+import {refs as retired} from './current428-archive.mjs';
 import {withCurrentMigrationSourceFixture} from './fixtures/current-migration-source-fixtures.mjs';
 import {fileURLToPath} from 'node:url';
 import assert from 'node:assert/strict';
@@ -61,16 +63,23 @@ for(const item of manifest.observed_live_forward_sources){
  assert.equal(createHash('sha256').update(read(item.path)).digest('hex'),item.sha256,'live forward SQL bytes must stay immutable');
  assert.ok(!canonicalMigrations.includes(item.path.split('/').at(-1)),'old-predecessor repairs must stay outside canonical discovery');
 }
-// The Database checkout contains 311 historical migrations and 17 separately
-// retained SQL sources. Only the historical test directory matches that plan.
+// Verify all source digests, including the three historical fixtures. Only
+// the 311 selected files may enter the historical Dashboard test directory.
 const root=fileURLToPath(url('.'));
-assert.equal(canonicalMigrations.filter(n=>n.endsWith('.sql')).length,328);
+const inventory=readDatabaseInventory().map(([name])=>name);
+const active=canonicalMigrations.filter(name=>name.endsWith('.sql')).sort();
+const archived=inventory.filter(name=>!active.includes(name));
+assert.equal(inventory.length,328);
+assert.equal(active.length,325);
+assert.deepEqual(archived,retired.map(item=>item.file));
 assert.throws(()=>readMigrationReplayPlan(root),{
  code:'migration_replay_order_invalid',message:'The replay manifest omits or adds a migration.'
 });
 const replay=await withCurrentMigrationSourceFixture(root,311,async fixture=>readMigrationReplayPlan(fixture));
 // The fixture verifies all source names and digests before selecting the historical plan.
-const retained=canonicalMigrations.filter(name=>name.endsWith('.sql')&&!replay.files.includes(name));
+assert.ok(replay.files.every(name=>active.includes(name)));
+const retained=inventory.filter(name=>!replay.files.includes(name));
+assert.equal(retained.filter(name=>active.includes(name)).length,14);
 assert.equal(retained.length,17);
 // Retain the original Dashboard checkpoint inside the longer historical plan.
 const replayText=read('supabase/canonical/migration-replay-order.json');
@@ -156,4 +165,4 @@ for (const mutate of [c => { c.release_id = 'old'; }, c => { c.version = 'old'; 
 assert.throws(() => check(canary, { read_authority_ready: false }));
 assert.throws(() => check(canary, {}));
 assert.throws(() => check(canary, { ...health, backend_commit_sha: 'b'.repeat(40) }));
-console.log(JSON.stringify({ status: 'PASS', historical_replay_files: 311, separately_retained_files: retained.length, combined_source_replay_refused: true, installation_authorized: false, source_slice_exact: true, full_predecessor_view_columns: 38, direct_columns_complete: true, release_rejection_cases: 14, canonical289_declared_and_prior288_preserved: true, live_database_executed: false }));
+console.log(JSON.stringify({ status: 'PASS', historical_replay_files: 311, active_directory_files: active.length, archived_files: archived.length, separately_retained_files: retained.length, combined_source_replay_refused: true, installation_authorized: false, source_slice_exact: true, full_predecessor_view_columns: 38, direct_columns_complete: true, release_rejection_cases: 14, canonical289_declared_and_prior288_preserved: true, live_database_executed: false }));
