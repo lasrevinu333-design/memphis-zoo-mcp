@@ -6,6 +6,8 @@ on:
       - 'scripts/**'
       - 'release/**'
       - 'supabase/**'
+      - 'proposals/**'
+      - 'docs/regular-week-review.md'
       - 'package*.json'
       - '.github/workflows/**'
   push:
@@ -14,6 +16,8 @@ on:
       - 'scripts/**'
       - 'release/**'
       - 'supabase/**'
+      - 'proposals/**'
+      - 'docs/regular-week-review.md'
       - 'package*.json'
       - '.github/workflows/**'
 
@@ -43,3 +47,15 @@ jobs:
         run: npm run test:backup-source-contracts
       - name: Validate CI source contracts
         run: npm run test:ci-workflows
+      - name: Check proposed Scheduler and Manager changes without applying SQL
+        run: |
+          node --test --test-concurrency=2 \
+            scripts/scheduler-post438-source-tests.mjs \
+            scripts/scheduler-post438-package-tests.mjs \
+            scripts/scheduler-post438-plan-tests.mjs \
+            scripts/scheduler-post438-transaction-tests.mjs \
+            scripts/regular-week-review-inventory-tests.mjs \
+            scripts/regular-week-fence-tests.mjs \
+            scripts/regular-week-preservation-tests.mjs \
+            scripts/regular-week-recovery-review-tests.mjs \
+            scripts/regular-week-plan-tests.mjs

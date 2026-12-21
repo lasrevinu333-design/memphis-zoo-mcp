@@ -17,16 +17,27 @@ test('aggregate requires all seven offline suites with no failure masking',()=>{
  for(const [name,command]of Object.entries(commands))assert.equal(pkg.scripts[name],command);
  assert.equal(pkg.scripts['test:backup-source-contracts'],['test:backup-ci-wiring',...Object.keys(commands).filter(k=>k!=='test:backup-ci-wiring')].map(k=>'npm run --silent '+k).join(' && '));
 });
+const scheduleChecks=[
+ 'scheduler-post438-source','scheduler-post438-package','scheduler-post438-plan','scheduler-post438-transaction',
+ 'regular-week-review-inventory','regular-week-fence','regular-week-preservation',
+ 'regular-week-recovery-review','regular-week-plan'
+];
+const scheduleCommand=['node --test --test-concurrency=2',...scheduleChecks.map(n=>'scripts/'+n+'-tests.mjs')]
+ .join(' \\\n            ');
 test('source workflow runs on PR and main pushes covering every contract dependency',()=>{
  assert.match(workflow,/on:\n  pull_request:\n    paths:/);assert.match(workflow,/  push:\n    branches: \[main\]\n    paths:/);
- for(const path of ['scripts/**','release/**','supabase/**','package*.json','.github/workflows/**'])assert.equal(workflow.split("- '"+path+"'").length-1,2);
+ const paths=['scripts/**','release/**','supabase/**','proposals/**','docs/regular-week-review.md','package*.json','.github/workflows/**'];
+ const sections=[...workflow.matchAll(/^    paths:\n((?:      - '[^'\n]+'\n)+)/gm)];
+ assert.equal(sections.length,2);
+ for(const [,section] of sections)assert.deepEqual(section.trimEnd().split('\n'),paths.map(p=>"      - '"+p+"'"));
+ assert.ok(workflow.endsWith('        run: |\n          '+scheduleCommand+'\n'));
  assert.match(workflow,/run: npm run test:backup-source-contracts\n/);assert.match(workflow,/run: npm run test:ci-workflows\n/);
 });
 test('offline job has no production credentials, database, dispatch, deploy, or artifact access',()=>{
  assert.match(workflow,/permissions:\n  contents: read\n/);assert.match(workflow,/persist-credentials: false/);
  assert.doesNotMatch(workflow,/secrets\.|vars\.|pull_request_target|workflow_dispatch|workflow_call|environment:|continue-on-error|actions: (read|write)|contents: write|id-token:|upload-artifact|download-artifact|backup:production|restore:|DATABASE_URL|SUPABASE|\bgh\s|\bdocker\s/);
  const runs=[...workflow.matchAll(/^        run: (.+)$/gm)].map(x=>x[1]);
- assert.deepEqual(runs,['npm ci --ignore-scripts --no-audit --no-fund','python3 --version && openssl version','npm run test:backup-source-contracts','npm run test:ci-workflows']);
+ assert.deepEqual(runs,['npm ci --ignore-scripts --no-audit --no-fund','python3 --version && openssl version','npm run test:backup-source-contracts','npm run test:ci-workflows','|']);
  assert.match(workflow,/timeout-minutes: 10/);
 });
 test('source selects only reviewed active v2 and preserves inactive candidate and historical v1',()=>{
