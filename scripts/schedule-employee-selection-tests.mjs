@@ -9,7 +9,7 @@ const active={device_active:true,employee_active:true,canonical_device_id:'STAFF
 const serviceDate='2027-02-15';
 const published={service_date:serviceDate,governed:true,projection_status:'current',version_id:id(3),
   publication_id:id(4),projection_id:id(5)};
-async function run({route,after={},before={},lookup,selector,fail=false}) {
+async function run({route,after={},before={},lookup,selector,fail=false,relief,recurring=false}) {
  const app=express();
  const reads=[];
  let selected=false;
@@ -18,6 +18,10 @@ async function run({route,after={},before={},lookup,selector,fail=false}) {
  const day={...published,projection_authority_revision:19,source:'static_weekly_projection',ok:true,employee_id:id(2),employee_name:'Fixture Employee',
    employee:{id:id(2),display_name:'Fixture Employee'},shift:{active:true,start:'08:00',end:'16:00'},
    current_items:[item],all_items:[item],items:[item]};
+ if(relief){
+   day.all_items=relief;
+   day.current_items=day.items=relief.slice(0,1);
+ }
  const manager=(_req,_res,next)=>next();
  const device=(req,_res,next)=>{
    req.memphisDevice={...active};req.memphisDeviceCredential={credential_id:id(6),device_id:id(1)};next();
@@ -49,7 +53,14 @@ async function run({route,after={},before={},lookup,selector,fail=false}) {
    }
    return [];
   },
-  runRpc:async()=>({schema:'static-weekly.device-schedule-delivery.v1',mode:'LEGACY_REGISTERED',datedApplication:null}),
+  runRpc:async()=>{
+   const schema='static-weekly.device-schedule-delivery.v1';
+   if(!recurring)return {schema,mode:'LEGACY_REGISTERED',datedApplication:null};
+   const view={...published,schema:'static-weekly.recurring-render-view.v1',employee_id:id(2),
+     employee_name:day.employee_name,full_day:true,shift:day.shift,raw_items:day.all_items};
+   return {schema,mode:'RECURRING_SCHEDULE',delivery:{intentId:id(19),applicationStatus:'PENDING',view,
+     target:{targetType:'SCHEDULE',publicationId:id(4),projectionId:id(5),serviceDate,employeeId:id(2),authorityRevision:19}}};
+  },
   requireDeviceAccess:device,requireOpsManagerAuth:manager,requireAdminApiAuth:manager,
   appVersion:'test',releaseId:'test',contractVersion:'schedule.v2'
  }));
@@ -124,5 +135,41 @@ for (const route of ['employees','employee-aliases']){
      assert.equal(result.status,200,result.body);assert.deepEqual(JSON.parse(result.body).data,input);
      assert.equal(result.cache,'private, no-store');
    }
+ });
+}
+
+// A relief assignment belongs to the coverer, even when the underlying
+// occurrence names the regular owner. Keep every split interval intact.
+for(const [route,recurring] of [['my-day-summary',true],['my-day-summary',false],['work-status',false],['my-schedule',false]]){
+ const label=route+(recurring?' recurring':' published');
+ const select=relief=>run({route,recurring,relief,selector:route==='work-status'?{employee_id:id(2)}:undefined});
+ const first={...published,group_code:'TEST',group_name:'Test Relief',location_group_id:id(9),
+  coverage_purpose:'lunch_coverage',status:'ASSIGNED',loan_id:'a'.repeat(64),
+  assigned_employee_id:id(8),normal_owner_person_id:id(8),coverer_person_id:id(2),
+  coverage_start:'11:45:00',coverage_end:'12:10:00'};
+ const second={...first,coverage_start:'12:10 PM',coverage_end:'12:45 PM'};
+ test(label+' preserves both intervals of a split lunch for the covering employee',async()=>{
+   const result=await select([first,second]);
+   assert.equal(result.status,200,result.body.slice(0,120));
+   assert.match(result.body,/Test Relief/);
+   if(route!=='my-schedule'){
+    const items=JSON.parse(result.body).data.raw_items;
+    assert.deepEqual(items.map(x=>[x.coverer_person_id,x.coverage_start,x.coverage_end]),
+      [first,second].map(x=>[x.coverer_person_id,x.coverage_start,x.coverage_end]));
+   }
+ });
+ test(label+' never sends a partial week when a relief row cannot appear on the phone',async()=>{
+   const accepted=[];
+   for(const patch of [{loan_id:undefined},{loan_id:'bad'},{loan_id:[first.loan_id]},
+     {coverer_person_id:null},{coverer_person_id:id(8)},{service_date:undefined},{projection_id:null},
+     {coverage_start:undefined},{coverage_end:undefined},{coverage_end:'12:62'},{coverage_end:'12:10'},
+     {coverage_end:'11:45'},{coverage_purpose:undefined,purpose:'lunch_coverage',loan_id:''}]){
+    const result=await select([first,{...second,...patch}]);
+    if(result.status!==503){accepted.push(Object.keys(patch).join('+'));continue;}
+    assert.doesNotMatch(result.body,/Fixture Employee|Test Relief|c0000000-/);
+    if(route!=='my-schedule')assert.equal(JSON.parse(result.body).code,'weekly_schedule_read_invalid');
+   }
+   assert.deepEqual(accepted,[]);
+   assert.equal((await select([first,second])).status,200);
  });
 }

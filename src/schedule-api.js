@@ -378,21 +378,33 @@ export function createScheduleRouter({
     if (rawSegments) return segments;
     return { service_date: serviceDate, roster, groups: groupScheduleRows(segments) };
   }
-  // Published shifts use either a 24-hour clock or a civil display time.
+  // Published work uses either a 24-hour clock or a civil display time.
+  function scheduleSeconds(value) {
+    const match = /^(\d{1,2}):([0-5]\d)(?::([0-5]\d))?\s*(AM|PM)?$/i.exec(String(value ?? '').trim());
+    if (!match) return null;
+    const hour = Number(match[1]), meridian = match[4]?.toUpperCase();
+    if (meridian ? hour < 1 || hour > 12 : hour > 23) return null;
+    const h = meridian ? hour % 12 + (meridian === 'PM' ? 12 : 0) : hour;
+    return h * 3600 + Number(match[2]) * 60 + Number(match[3] || 0);
+  }
+
   // A day off requires explicit evidence and no assigned work.
   function validEmployeeShift(shift, rows) {
     if (!Array.isArray(rows)) return false;
     if (shift === null || shift?.active === false) return rows.length === 0;
-    const seconds = value => {
-      const match = /^(\d{1,2}):([0-5]\d)(?::([0-5]\d))?\s*(AM|PM)?$/i.exec(String(value ?? '').trim());
-      if (!match) return null;
-      const hour = Number(match[1]), meridian = match[4]?.toUpperCase();
-      if (meridian ? hour < 1 || hour > 12 : hour > 23) return null;
-      const h = meridian ? hour % 12 + (meridian === 'PM' ? 12 : 0) : hour;
-      return h * 3600 + Number(match[2]) * 60 + Number(match[3] || 0);
-    };
-    const start = seconds(shift?.shift_start ?? shift?.start), end = seconds(shift?.shift_end ?? shift?.end);
+    const start = scheduleSeconds(shift?.shift_start ?? shift?.start), end = scheduleSeconds(shift?.shift_end ?? shift?.end);
     return start !== null && end !== null && start < end;
+  }
+
+  // The phone filters relief by its loan, covering employee, day, projection
+  // and time window. Never report success with a duty it would silently drop.
+  function validPublishedRelief(item, day, serviceDate, employeeId) {
+    const start = scheduleSeconds(item.coverage_start), end = scheduleSeconds(item.coverage_end);
+    return typeof item.loan_id === 'string' && SHA256_HEX.test(item.loan_id)
+      && item.coverer_person_id === employeeId && item.service_date === serviceDate
+      && Boolean(day.projection_id) && item.projection_id === day.projection_id
+      && typeof item.coverage_start === 'string' && typeof item.coverage_end === 'string'
+      && start !== null && end !== null && start < end;
   }
 
   // A current envelope does not make another date's work current. Keep
@@ -406,7 +418,7 @@ export function createScheduleRouter({
           || item.projection_id != null && item.projection_id !== day.projection_id
           || item.publication_id != null && item.publication_id !== day.publication_id
           || (String(item.coverage_purpose || item.purpose).trim().toLowerCase() === 'lunch_coverage'
-            ? item.coverer_person_id != null && item.coverer_person_id !== employeeId
+            ? !validPublishedRelief(item, day, serviceDate, employeeId)
             : item.assigned_employee_id != null && item.assigned_employee_id !== employeeId))) {
       throw Object.assign(new Error('The employee assignments changed during this read. Refresh the current schedule.'),
         {status: 503, code: 'weekly_schedule_read_invalid'});
