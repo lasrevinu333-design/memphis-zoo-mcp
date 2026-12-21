@@ -32,6 +32,7 @@ function employeeDay(projectionStatus = "current") {
     governed: true,
     source: "static_weekly_projection",
     projection_status: projectionStatus,
+    projection_authority_revision: 19,
     publication_id: "70000000-0000-4000-8000-000000000009",
     projection_id: "71000000-0000-4000-8000-000000000009",
     service_date: serviceDate,
@@ -82,11 +83,18 @@ async function withServer(app, test) {
   finally { await new Promise((resolve) => server.close(resolve)); }
 }
 
+function currentPublication() {
+  const day = employeeDay();
+  return [{ service_date: serviceDate, governed: true, projection_status: "current",
+    publication_id: day.publication_id, projection_id: day.projection_id, projection_authority_revision: "19" }];
+}
+
 const currentCalls = [];
 await withServer(buildApp(async (sql) => {
   currentCalls.push(sql);
   if (sql.includes("static_weekly_v5_read_employee_day")&&!sql.includes("static_weekly_v27_read_home_time_facts")) return [{ data: employeeDay() }];
   if (sql.includes("static_weekly_v27_read_home_time_facts")) return [{...homeTimes().roster,service_date:homeTimes().service_date,facts:homeTimes()}];
+  if (sql.includes("static_weekly_v6_schedule_authority_state")) return currentPublication();
   throw new Error(`legacy schedule read was reached: ${sql}`);
 }), async (origin) => {
   const summary = await fetch(`${origin}/schedule-api/my-day-summary?employee_id=${employeeId}&service_date=${serviceDate}`);
@@ -111,7 +119,8 @@ await withServer(buildApp(async (sql) => {
   assert.match(page, /Teton Restroom<small>02:00 PM – 03:00 PM<\/small>/);
   assert.doesNotMatch(page, /08:00 AM – 03:00 PM/);
 });
-assert.equal(currentCalls.every((sql) => sql.includes("static_weekly_v5_read_employee_day") || sql.includes("static_weekly_v27_read_home_time_facts")), true, "governed dates read only canonical published authority, not the legacy scheduler");
+assert.equal(currentCalls.every((sql) => sql.includes("static_weekly_v5_read_employee_day") || sql.includes("static_weekly_v27_read_home_time_facts")
+  || sql.includes("static_weekly_v6_schedule_authority_state")), true, "governed dates read only canonical published authority, not the legacy scheduler");
 assert.equal(currentCalls.some(sql=>/static_weekly_(?:digest|compiler_exception_set|accepted_exception_set)/.test(sql)),false,
   "Home route must not invoke owner-only digest or exception functions through the dedicated reader");
 
@@ -150,6 +159,7 @@ await withServer(buildApp(async (sql) => {
     assert.match(sql,new RegExp(employeeId));assert.doesNotMatch(sql,new RegExp(conflictingEmployeeId));
     return [{...homeTimes().roster,service_date:homeTimes().service_date,facts:homeTimes()}];
   }
+  if (sql.includes("static_weekly_v6_schedule_authority_state")) return currentPublication();
   throw new Error(`unexpected authenticated employee-day query: ${sql}`);
 }, (req, _res, next) => {
   authenticatedDeviceMiddlewareCalls += 1;
@@ -469,3 +479,86 @@ console.log("STATIC_WEEKLY_EMPLOYEE_DAY_ROUTE_PASS");
   }
   console.log('PASS owner bound to the same service date, schedule and requested location');
 }
+
+// An employee day and its time/coverage facts are separate requests. None
+// of the three responses may offer a superseded publication as current.
+for (const route of ["my-day-summary", "my-schedule", "work-status"]) {
+  const date = "2027-01-01";
+  const old = { ...employeeDay(), service_date: date, projection_authority_revision: 19 };
+  const replacement = { ...old, publication_id: "70000000-0000-4000-8000-000000000010",
+    projection_id: "71000000-0000-4000-8000-000000000010", projection_authority_revision: 20 };
+  const orders = [];
+  let current = old, change = replacement, override;
+  await withServer(buildApp(async sql => {
+    if (sql.includes("static_weekly_v6_read_roster")) {
+      orders.push("coverage");
+      return [];
+    }
+    if (sql.includes("static_weekly_v27_read_home_time_facts")) {
+      orders.push("time");
+      if (change) current = change;
+      return [];
+    }
+    if (sql.includes("static_weekly_v5_read_employee_day")) {
+      orders.push("day");
+      const items = current.all_items.map(row => ({...row, service_date: date,
+        group_name: current === old ? "Earlier Restroom" : "Replacement Restroom"}));
+      return [{data: {...current, all_items: items, current_items: [], items: []}}];
+    }
+    if (sql.includes("static_weekly_v6_schedule_authority_state")) {
+      orders.push("verify");
+      assert.ok(sql.includes("'" + date + "'::date"));
+      const row = { service_date: date, governed: true, projection_status: "current",
+        publication_id: current.publication_id, projection_id: current.projection_id,
+        projection_authority_revision: String(current.projection_authority_revision) };
+      return override ? override(row) : [row];
+    }
+    throw new Error("Unexpected daily schedule read");
+  }), async origin => {
+    async function request(status) {
+      orders.length = 0;
+      const result = await fetch(`${origin}/schedule-api/${route}?employee_id=${employeeId}&service_date=${date}`);
+      const body = await result.text();
+      assert.equal(result.status, status, route + " must return " + status + " for the observed publication");
+      assert.equal(result.headers.get("cache-control"), "private, no-store");
+      if (status === 503) {
+        assert.doesNotMatch(body, /Earlier Restroom|Replacement Restroom|Taylor New|internal error/);
+        if (route !== "my-schedule") assert.equal(JSON.parse(body).code, "weekly_schedule_read_invalid");
+      }
+      return body;
+    }
+    await request(503);
+    assert.equal(orders.at(-1), "verify");
+    assert.equal(orders.filter(name => name === "verify").length, 1);
+    change = null;
+    const corrected = await request(200);
+    if (route !== "my-schedule") assert.equal(JSON.parse(corrected).data.publication_id, replacement.publication_id);
+    else assert.match(corrected, /Replacement Restroom/);
+    for (override of [() => [], row => [row, row], row => [{...row, governed: false}],
+      row => [{...row, service_date: "2026-12-31"}], row => [{...row, projection_status: "stale_staffing_change"}],
+      row => [{...row, publication_id: old.publication_id}], row => [{...row, projection_id: old.projection_id}],
+      row => [{...row, projection_authority_revision: "21"}], () => { throw new Error("internal error"); }]) {
+      await request(503);
+    }
+    override = undefined;
+    // The dated v3 reader omits the older ok flag, including on an off day.
+    current = {...replacement, contract_version: "static-weekly-employee-day.v3",
+      authority_scope: "dated_transition", authority_revision: 20,
+      shift: null, phase: "off_day", schedule_status: "off", all_items: []};
+    delete current.projection_authority_revision;
+    delete current.ok;
+    override = row => [{...row, projection_authority_revision: "20"}];
+    await request(200);
+    current = {...current, shift: replacement.shift, phase: "assigned_areas",
+      schedule_status: "scheduled", all_items: replacement.all_items};
+    await request(200);
+    if (route === "my-schedule") {
+      current.ok = false;
+      await request(404);
+      delete current.ok;
+    }
+    override = row => [{...row, projection_authority_revision: "21"}];
+    await request(503);
+  });
+}
+console.log("EMPLOYEE_DAY_PUBLICATION_CHANGE_AND_RECOVERY_PASS 3");

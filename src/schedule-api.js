@@ -413,6 +413,38 @@ export function createScheduleRouter({
     }
   }
 
+  // A manager can publish a replacement during the independent time and
+  // coverage reads. Recheck the exact day before releasing employee data.
+  async function verifyEmployeePublication(serviceDate, data) {
+    let rows;
+    try {
+      rows = await runReadOnlySql(`
+        select service_date::text, governed, projection_status, publication_id,
+          projection_id, projection_authority_revision::text
+        from public.static_weekly_v6_schedule_authority_state('${esc(serviceDate)}'::date)
+      `);
+    } catch (cause) {
+      const error = new Error("The current published schedule could not be verified. Refresh the current schedule.", { cause });
+      error.status = 503;
+      error.code = "weekly_schedule_read_invalid";
+      throw error;
+    }
+    const authority = Array.isArray(rows) && rows.length === 1 ? rows[0] : null;
+    const revision = data.authority_scope === "dated_transition"
+      ? data.authority_revision : data.projection_authority_revision;
+    if (!Number.isSafeInteger(revision) || revision < 1
+      || (data.projection_authority_revision != null && data.projection_authority_revision !== revision)
+      || authority?.governed !== true || authority.service_date !== serviceDate
+      || authority.projection_status !== "current" || authority.publication_id !== data.publication_id
+      || authority.projection_id !== data.projection_id
+      || authority.projection_authority_revision !== String(revision)) {
+      const error = new Error("The published schedule changed during this read. Refresh the current schedule.");
+      error.status = 503;
+      error.code = "weekly_schedule_read_invalid";
+      throw error;
+    }
+  }
+
   async function loadStaticWeeklyEmployeeDay(serviceDate, employeeId, atSql) {
     let rows;
     try {
@@ -2099,7 +2131,9 @@ export function createScheduleRouter({
         resolvedEmployeeId,
         optionalTimestampLiteral(req.query.as_of || req.query.at),
       );
-      if (!data) {
+      if (data) {
+        await verifyEmployeePublication(serviceDate, data);
+      } else {
         const rows = await runReadOnlySql(`
           select public.sch_get_employee_work_status(
             '${esc(serviceDate)}'::date,
@@ -2228,7 +2262,6 @@ export function createScheduleRouter({
       const delivery = assignment ? await readScheduleDelivery({ serviceDate, assignment,
         credentialId: req.memphisDeviceCredential?.credential_id }) : null;
       const verify = scheduleAssignmentCheck(req.memphisDevice, assignment, getAssignedEmployeeForDevice);
-      const verifyRecurringAuthority = delivery?.mode === "RECURRING_SCHEDULE" && delivery.authorityOrigin != null;
       let data;
       let coverageRead;
       if (delivery?.mode === "RECURRING_TERMINAL") {
@@ -2249,7 +2282,7 @@ export function createScheduleRouter({
         const homeFactsRead = readHomeTimeFacts({ day: view, employeeId: resolvedEmployeeId, runReadOnlySql });
         // Both optional reads are bound to the validated view. The fresh
         // authority read below must still run after both have settled.
-        if (verifyRecurringAuthority) coverageRead = readZooWideCoverage({ day: view, runReadOnlySql });
+        if (delivery.authorityOrigin != null) coverageRead = readZooWideCoverage({ day: view, runReadOnlySql });
         data = { ...view, governed: true, source: "static_weekly_projection",
           projection_authority_revision: target.authorityRevision, home_facts: await homeFactsRead };
       } else if (delivery?.mode === "UNAVAILABLE") {
@@ -2295,34 +2328,8 @@ export function createScheduleRouter({
         && datedApplication.authority_revision === data.projection_authority_revision
         && (data.lunch_document_identity == null || datedApplication.lunch_document_identity === data.lunch_document_identity)
         ? datedApplication : null;
-      if (verifyRecurringAuthority) {
-        // A manager can publish a successor while this response gathers its
-        // time and coverage facts. Verify the exact dated view before release.
-        let rows;
-        try {
-          rows = await runReadOnlySql(`
-            select service_date::text, governed, projection_status, publication_id,
-              projection_id, projection_authority_revision::text
-            from public.static_weekly_v6_schedule_authority_state('${esc(serviceDate)}'::date)
-          `);
-        } catch (cause) {
-          const error = new Error("The current published schedule could not be verified. Refresh the current schedule.", { cause });
-          error.status = 503;
-          error.code = "weekly_schedule_read_invalid";
-          throw error;
-        }
-        const authority = Array.isArray(rows) && rows.length === 1 ? rows[0] : null;
-        const revision = data.projection_authority_revision;
-        if (!Number.isSafeInteger(revision) || revision < 1
-          || authority?.governed !== true || authority.service_date !== serviceDate
-          || authority.projection_status !== "current" || authority.publication_id !== data.publication_id
-          || authority.projection_id !== data.projection_id
-          || authority.projection_authority_revision !== String(revision)) {
-          const error = new Error("The published schedule changed during this read. Refresh the current schedule.");
-          error.status = 503;
-          error.code = "weekly_schedule_read_invalid";
-          throw error;
-        }
+      if (data?.governed === true && data.projection_status === "current") {
+        await verifyEmployeePublication(serviceDate, data);
       }
       // Supplementary work and publication reads can span a handset transfer.
       if (verify) await verify();
@@ -2508,7 +2515,15 @@ export function createScheduleRouter({
       const { employeeId, assignment } = await resolveEmployeeIdFromRequest(req);
       const verify = scheduleAssignmentCheck(req.memphisDevice, assignment, getAssignedEmployeeForDevice);
       let data = await loadStaticWeeklyEmployeeDay(serviceDate, employeeId, atSql);
-      if (!data) {
+      if (data) {
+        await verifyEmployeePublication(serviceDate, data);
+        // The dated v3 employee reader has no ok field. Only a verified
+        // current page can supply it here. Preserve any explicit failure.
+        if (data.authority_scope === "dated_transition"
+          && data.contract_version === "static-weekly-employee-day.v3" && !Object.hasOwn(data, "ok")) {
+          data = { ...data, ok: true };
+        }
+      } else {
         const [pageRows, fullDayItems] = await Promise.all([
           runReadOnlySql(`
             select public.sch_employee_my_schedule_page(

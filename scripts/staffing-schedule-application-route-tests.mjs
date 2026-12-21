@@ -30,6 +30,8 @@ const read=async(sql)=>{
   }
   if(sql.includes('static_weekly_v5_read_employee_day')){dayReads++;return [{data:day}];}
   if(sql.includes('static_weekly_v6_read_roster'))return [{facts:{employee_active:true,roster:null,exceptions:[]}}];
+  if(sql.includes('static_weekly_v6_schedule_authority_state'))return [{service_date:date,governed:true,
+   projection_status:'current',publication_id:publication,projection_id:projection,projection_authority_revision:'19'}];
   throw new Error(`unexpected SQL ${sql}`);
 };
 const runRpc=async(name,args)=>{

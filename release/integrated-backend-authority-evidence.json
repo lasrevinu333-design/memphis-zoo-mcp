@@ -10540,7 +10540,7 @@
       {
         "path": "scripts/schedule-employee-selection-tests.mjs",
         "mode": "100644",
-        "object_id": "c51c5ed8616bea6b9d390cfbf19c3d3a9dc4546e"
+        "object_id": "793a9e4450fc284c61709d908a53de9feb2e7f43"
       },
       {
         "path": "scripts/schedule-fixed-week-route-tests.mjs",
@@ -10980,7 +10980,7 @@
       {
         "path": "scripts/staffing-schedule-application-route-tests.mjs",
         "mode": "100644",
-        "object_id": "5e9f2aeedbc68bc1dac79a2024335aecd9009051"
+        "object_id": "c09d0806965ead006dee03e4f1c18d73829362b1"
       },
       {
         "path": "scripts/staffing-week-preview-tests.mjs",
@@ -11140,7 +11140,7 @@
       {
         "path": "scripts/static-weekly-employee-day-route-tests.mjs",
         "mode": "100644",
-        "object_id": "f25d740b24928e09fcf11f3f634c2ce62acc46a6"
+        "object_id": "f5382596d39978936d805621def8a68b7594f6ba"
       },
       {
         "path": "scripts/static-weekly-existing-employee-restore-database-tests.mjs",
@@ -13575,7 +13575,7 @@
       {
         "path": "src/schedule-api.js",
         "mode": "100644",
-        "object_id": "ddae9cc2efa87a356df12db1192e52462d1fb8cb"
+        "object_id": "101544771222e6e0aa26d69ce596683b12deb8a6"
       },
       {
         "path": "src/schedule-component-weight-authority.js",

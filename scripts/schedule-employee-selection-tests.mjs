@@ -15,7 +15,7 @@ async function run({route,after={},before={},lookup,selector,fail=false}) {
  let selected=false;
  const item={...published,assigned_employee_id:id(2),group_code:'AREA',group_name:'Fixture Area',
    location_group_id:id(9),status:'ASSIGNED',coverage_purpose:'area_owner',coverage_start:'09:00',coverage_end:'12:00'};
- const day={...published,source:'static_weekly_projection',ok:true,employee_id:id(2),employee_name:'Fixture Employee',
+ const day={...published,projection_authority_revision:19,source:'static_weekly_projection',ok:true,employee_id:id(2),employee_name:'Fixture Employee',
    employee:{id:id(2),display_name:'Fixture Employee'},shift:{active:true,start:'08:00',end:'16:00'},
    current_items:[item],all_items:[item],items:[item]};
  const manager=(_req,_res,next)=>next();
@@ -31,6 +31,10 @@ async function run({route,after={},before={},lookup,selector,fail=false}) {
    }
    if(sql.includes('static_weekly_v27_read_home_time_facts'))return [];
    if(sql.includes('static_weekly_v6_schedule_authority_state')){
+     if(sql.includes('projection_authority_revision::text')){
+       reads.push('publication');
+       return [{...published,projection_authority_revision:'19'}];
+     }
      selected=true; reads.push('day');
      return [{...published,authority_source:'static_weekly_projection',day_segments:[item]}];
    }
@@ -60,7 +64,7 @@ for(const route of ['my-day','my-day-summary','my-schedule']){
  test(route+' rechecks the same physical phone and employee after reading the publication',async()=>{
   const ok=await run({route,after:{assignment_epoch:'7'}});
   assert.equal(ok.status,200,ok.body.slice(0,180));assert.match(ok.body,/Fixture Employee/);
-  assert.deepEqual(ok.reads,['initial','day','final']);assert.equal(ok.cache,'private, no-store');
+  assert.deepEqual(ok.reads,route==='my-day'?['initial','day','final']:['initial','day','publication','final']);assert.equal(ok.cache,'private, no-store');
  });
  test(route+' discards results after a mid-read assignment change, including a return to the same employee',async()=>{
   for(const after of [{assigned_employee_id:id(7),assignment_epoch:8},{assignment_epoch:9},{employee_active:false},
@@ -91,7 +95,7 @@ for(const route of ['my-day-summary','work-status','my-schedule']){
    for(const selector of [{employee_name:'Lee'},{employee_code:'EMP1'},{employee_id:id(2),employee_name:'Lee'}]){
      const ok=await run({route,selector,lookup});
      assert.equal(ok.status,200,ok.body.slice(0,150));assert.match(ok.body,/Fixture Employee/);
-     assert.deepEqual(ok.reads,selector.employee_id?['day']:['directory','day']);
+     assert.deepEqual(ok.reads,selector.employee_id?['day','publication']:['directory','day','publication']);
    }
    for(const [input,status] of [[null,503],[[],404],[[{}],503],[[{employee_id:'not-a-real-id'}],503],['truncated',503]]){
      const miss=await run({route,selector:{employee_name:'Lee'},lookup:input});
