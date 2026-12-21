@@ -121,6 +121,15 @@ the regular week. A regular week must reference its own publication and
 retain the original projection. The delivery reference must point to a
 native admission. Preserve earlier manual records without that reference.
 
+For the nine new tables, compare the nine primary keys and ten unique
+constraints with their PostgreSQL 17 indexes. Check the column order and
+require each key column to be non-null. The frame key includes the
+publication and the Monday date so that one publication can cover several
+weeks. Check the links in both directions. The frame can be written before
+its continuation in the same transaction. Its three continuation fields
+must be either all absent or all present. The reference back to the
+continuation must remain deferred until the transaction checks it.
+
 These checks cover the schedule records and selected structural changes.
 They do not independently certify every new routine body, index or check
 expression. The exact target catalog still needs independent qualification.

@@ -36,8 +36,36 @@ export function fixtureCatalog(count,records){
         constraint_type:'f',validated:true,definition:'FOREIGN KEY (regular_week_publication_id) REFERENCES custodial_coverall.regular_week_native_admissions(publication_id)'});
     }
     if(!guards[table_name])continue;
-    c.constraints.push({...t,constraint_name:table_name+'_pkey',constraint_type:'p',validated:true});
-    c.indexes.push({...t,index_name:table_name+'_pkey',is_primary:true,is_unique:true,backs_constraint:true});
+    // PostgreSQL reports one index for each primary or unique constraint.
+    const keys={
+      dated_staffing_baselines:['operation_id'],dated_staffing_lunch_proofs:['projection_id'],
+      absence_alert_observations:['service_date, authority_revision'],
+      regular_hires:['hire_id','employee_id','actor_id, idempotency_key'],
+      regular_hire_placements:['hire_id','incumbency_id'],
+      regular_week_confirmations:['publication_id','manager_id, idempotency_key'],
+      regular_week_native_admissions:['publication_id','source_id','version_id'],
+      regular_week_native_frames:['publication_id, frame_start'],
+      regular_week_continuations:['operation_id','projection_id','publication_id, frame_start',
+        'manager_id, idempotency_key','publication_id, frame_start, manager_id, idempotency_key']
+    }[table_name];
+    for(const [i,cols] of keys.entries()){
+      const key=table_name+(i?'_unique_'+i:'_pkey');
+      c.constraints.push({...t,constraint_name:key,constraint_type:i?'u':'p',validated:true,
+        definition:(i?'UNIQUE':'PRIMARY KEY')+' ('+cols+')'});
+      c.indexes.push({...t,index_name:key,is_primary:!i,is_unique:true,backs_constraint:true,
+        definition:'CREATE UNIQUE INDEX '+key+' ON '+name+' USING btree ('+cols+')'});
+      for(const column of cols.split(', '))c.columns.find(r=>r.table_name===table_name&&r.column_name===column).not_null=true;
+    }
+    if(table_name==='regular_week_continuations')
+      c.constraints.push({...t,constraint_name:'fixture_frame',constraint_type:'f',validated:true,
+        definition:'FOREIGN KEY (publication_id, frame_start) REFERENCES custodial_coverall.regular_week_native_frames(publication_id, frame_start)'});
+    if(table_name==='regular_week_native_frames'){
+      c.constraints.push({...t,constraint_name:'fixture_continuation',constraint_type:'f',validated:true,
+        definition:'FOREIGN KEY (publication_id, frame_start, continuation_manager_id, continuation_key) REFERENCES '+
+          'custodial_coverall.regular_week_continuations(publication_id, frame_start, manager_id, idempotency_key) DEFERRABLE INITIALLY DEFERRED'},
+        {...t,constraint_name:'fixture_tuple',constraint_type:'c',validated:true,
+         definition:'CHECK (num_nonnulls(continuation_manager_id, continuation_key, continuation_xid) = ANY (ARRAY[0, 3]))'});
+    }
     c.table_grants.push({...t,grantee:'postgres',grantor:owner,privilege_type:'SELECT',is_grantable:false});
     const guard=guards[table_name];
     const fence=table_name==='dated_staffing_lunch_proofs'?'restore_fence':'custodial_disaster_restore_mutation_fence';
@@ -102,6 +130,51 @@ export function checkCatalogCases(label,bound,fixture){
       [phase,'missing projection match',changeRule(origin,' AND initial_projection_id = original_projection_id','')],
       [phase,'wrong activation proof',changeRule(origin,'activation_receipt_digest IS NULL','activation_receipt_digest IS NOT NULL')],
       [phase,'missing publication foreign key',c=>{c.constraints=c.constraints.filter(r=>r.constraint_type!=='f');}]);
+  }
+  function removeKey(table,cols){
+    return c=>{
+      const key=c.constraints.find(r=>r.table_name===table&&r.definition==='UNIQUE ('+cols+')');
+      assert.ok(key);
+      c.constraints=c.constraints.filter(r=>r!==key);
+      c.indexes=c.indexes.filter(r=>r.index_name!==key.constraint_name);
+    };
+  }
+  function shrinkPrimary(table,first){
+    return c=>{
+      const key=c.constraints.find(r=>r.table_name===table&&r.constraint_type==='p');
+      key.definition='PRIMARY KEY ('+first+')';
+      const index=c.indexes.find(r=>r.index_name===key.constraint_name);
+      index.definition=index.definition.replace(/btree .+$/,'btree ('+first+')');
+    };
+  }
+  cases.push([when,'one absence revision per day',shrinkPrimary('absence_alert_observations','service_date')],
+    [when,'wrong lunch index columns',c=>{
+      const row=c.indexes.find(r=>r.table_name==='dated_staffing_lunch_proofs');
+      row.definition=row.definition.replace('projection_id','document_identity');
+    }],
+    [when,'unbound staffing index',c=>{c.indexes.find(r=>r.table_name==='dated_staffing_baselines').index_name='other';}]);
+  if(label!=='Scheduler'){
+    const phase=label==='Manager'?'target':'source';
+    cases.push([phase,'one week per publication',shrinkPrimary('regular_week_native_frames','publication_id')],
+      [phase,'multiple hires for one employee',removeKey('regular_hires','employee_id')],
+      [phase,'duplicate hire saves',removeKey('regular_hires','actor_id, idempotency_key')],
+      [phase,'duplicate placements',removeKey('regular_hire_placements','incumbency_id')],
+      [phase,'duplicate confirmations',removeKey('regular_week_confirmations','manager_id, idempotency_key')],
+      [phase,'duplicate versions',removeKey('regular_week_native_admissions','version_id')],
+      [phase,'duplicate sources',removeKey('regular_week_native_admissions','source_id')],
+      [phase,'duplicate weekly continuations',removeKey('regular_week_continuations','publication_id, frame_start')],
+      [phase,'duplicate continuation saves',removeKey('regular_week_continuations','manager_id, idempotency_key')],
+      [phase,'duplicate projections',removeKey('regular_week_continuations','projection_id')],
+      [phase,'missing continuation identity',removeKey('regular_week_continuations','publication_id, frame_start, manager_id, idempotency_key')],
+      [phase,'nullable hire identity',c=>{c.columns.find(r=>r.table_name==='regular_hires'&&r.column_name==='employee_id').not_null=false;}],
+      [phase,'extra unique publication index',c=>{
+        const row=c.indexes.find(r=>r.table_name==='regular_week_native_frames');
+        c.indexes.push({...row,is_primary:false,backs_constraint:false,index_name:'extra',
+          definition:'CREATE UNIQUE INDEX extra ON custodial_coverall.regular_week_native_frames USING btree (publication_id)'});
+      }],
+      [phase,'immediate continuation reference',changeRule('fixture_continuation',' DEFERRABLE INITIALLY DEFERRED','')],
+      [phase,'mismatched continuation week',changeRule('fixture_frame','frame_start','recorded_at')],
+      [phase,'partially filled continuation',changeRule('fixture_tuple','0, 3','0, 1, 3')]);
   }
   for(const [phase,desc,mutate] of cases)test(label+' catalog refuses '+desc+' at '+phase,async()=>{
     const {owner}=fixture(),read=owner.scheduleRecords,rollback=owner.rollback,body=owner.body;

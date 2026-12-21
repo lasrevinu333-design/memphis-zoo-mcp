@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {isDeepStrictEqual as equal} from 'node:util';
+import {regularWeekDataTables} from './regular-week-preservation.mjs';
 import {SCHEMA_CATALOG_NAMES,fingerprintSchemaCatalog} from './schema-fingerprint-catalog.mjs';
 
 const sections=[...SCHEMA_CATALOG_NAMES,'private_schema_owners','recovery_schema_owners'].sort();
@@ -52,6 +53,59 @@ function checkScheduleRules(c,count){
   requireRule(binding,linkName,link,'f',true,count>=482);
 }
 
+// The Manager backup inventory already defines the ordered primary keys.
+// In particular, publication_id alone would prevent a second service week.
+const primaryKeys=new Map([
+  ['dated_staffing_baselines',['operation_id']],
+  ['dated_staffing_lunch_proofs',['projection_id']],
+  ['absence_alert_observations',['service_date','authority_revision']],
+  ...regularWeekDataTables().map(t=>[t.table_name,t.primary_key])
+]);
+const uniqueKeys={
+  regular_hires:[['employee_id'],['actor_id','idempotency_key']],
+  regular_hire_placements:[['incumbency_id']],
+  regular_week_confirmations:[['manager_id','idempotency_key']],
+  regular_week_native_admissions:[['version_id'],['source_id']],
+  regular_week_continuations:[['projection_id'],['publication_id','frame_start'],['manager_id','idempotency_key'],
+    ['publication_id','frame_start','manager_id','idempotency_key']]
+};
+
+function checkKeys(c,name,match){
+  const primary=primaryKeys.get(name);
+  check(primary?.length,'missing primary key specification');
+  const expected=[primary,...(uniqueKeys[name]??[])];
+  const constraints=c.constraints.filter(match);
+  const keys=constraints.filter(r=>['p','u'].includes(r.constraint_type));
+  const indexes=c.indexes.filter(match);
+  check(keys.length===expected.length&&indexes.length===expected.length,'unexpected schedule keys');
+  const columns=c.columns.filter(match);
+  for(const [i,fields] of expected.entries()){
+    const cols='('+fields.join(', ')+')';
+    const found=keys.filter(r=>r.constraint_type===(i?'u':'p')&&r.validated===true&&
+      r.definition===(i?'UNIQUE ':'PRIMARY KEY ')+cols);
+    check(found.length===1&&fields.every(f=>columns.some(r=>r.column_name===f&&r.not_null===true)),
+      'wrong or nullable schedule key');
+    // PostgreSQL may shorten generated names. Bind each observed constraint
+    // to its own index using the returned name, then compare ordered columns.
+    const key=found[0].constraint_name;
+    const matches=indexes.filter(r=>r.index_name===key);
+    check(matches.length===1&&matches[0].is_primary===(i===0)&&matches[0].is_unique===true&&
+      matches[0].backs_constraint===true&&matches[0].definition==='CREATE UNIQUE INDEX '+key+
+        ' ON custodial_coverall.'+name+' USING btree '+cols,'wrong schedule key index');
+  }
+  function requireLink(type,definition){
+    check(constraints.filter(r=>r.constraint_type===type&&r.validated===true&&r.definition===definition).length===1,
+      'wrong continuation rule');
+  }
+  if(name==='regular_week_native_frames'){
+    requireLink('f','FOREIGN KEY (publication_id, frame_start, continuation_manager_id, continuation_key) REFERENCES '+
+      'custodial_coverall.regular_week_continuations(publication_id, frame_start, manager_id, idempotency_key) DEFERRABLE INITIALLY DEFERRED');
+    requireLink('c','CHECK (num_nonnulls(continuation_manager_id, continuation_key, continuation_xid) = ANY (ARRAY[0, 3]))');
+  }
+  if(name==='regular_week_continuations')
+    requireLink('f','FOREIGN KEY (publication_id, frame_start) REFERENCES custodial_coverall.regular_week_native_frames(publication_id, frame_start)');
+}
+
 function checkTable(c,name,immutable,records){
   const table='custodial_coverall.'+name;
   const match=r=>tableOf(r)===table;
@@ -63,8 +117,7 @@ function checkTable(c,name,immutable,records){
   const grants=c.table_grants.filter(match);
   check(grants.length>0&&grants.every(r=>['postgres','supabase_admin'].includes(r.grantee)&&r.grantor===owner),
     'unexpected direct table access');
-  check(c.constraints.some(r=>match(r)&&r.constraint_type==='p'&&r.validated===true)&&
-    c.indexes.some(r=>match(r)&&r.is_primary&&r.is_unique&&r.backs_constraint),'missing primary key');
+  checkKeys(c,name,match);
   const fence=name==='dated_staffing_lunch_proofs'?'restore_fence':'custodial_disaster_restore_mutation_fence';
   const triggers=c.triggers.filter(match);
   check(triggers.length===2,'missing protection');
