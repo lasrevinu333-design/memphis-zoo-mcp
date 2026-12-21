@@ -1,3 +1,4 @@
+import {checkScheduleClock} from './teton438-calendar.mjs';
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import {readFileSync} from 'node:fs';
@@ -87,7 +88,7 @@ export function verifyCurrent429Result({receipt, candidate, tree, runId, inspect
   assert.deepEqual(capture.target.current_chicago_week_coverage,schedule);
   assert.equal(schedule.working_coverage,true,'Usable signed Chicago week required');
   assert.equal(Object.hasOwn(capture,'inspection_successor'),inspectSuccessor,'Rehearsal receipt must match the requested scope');
-  assert.match(result.completed_at,/^\d{4}-\d\d-\d\dT/);
+  checkScheduleClock(result);
   return result;
 }
 

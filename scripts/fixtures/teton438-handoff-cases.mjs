@@ -96,6 +96,10 @@ export async function syntheticHandoff(sample,inspect){
     assert.equal(packet.archive.apply_receipt_sha256,hash(files[log]));
     if(inspect)return await inspect({input,directory,packet});
     for(const change of [
+      p=>p.rehearsal.jobs.jobs[0].started_at=time('05'),
+      p=>p.rehearsal.jobs.jobs[0].completed_at=time('09'),
+      p=>p.rehearsal.jobs.jobs[0].completed_at=time('14'),
+      p=>delete p.rehearsal.jobs.jobs[0].started_at,
       p=>{p.apply.jobs.jobs[2].started_at='2026-12-26T10:01:00Z';p.apply.jobs.jobs[2].completed_at='2026-12-26T10:03:00Z';},
       p=>p.apply.approvals[0].comment+='x',p=>p.rehearsal.jobs.jobs[1].run_attempt++,
       p=>p.apply.run.conclusion='failure',p=>p.apply.jobs.jobs[2].started_at=time('14'),

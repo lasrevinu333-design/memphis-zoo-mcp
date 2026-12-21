@@ -568,6 +568,22 @@ and `apply` members. Each has `run`, `jobs` (attempt 1), and `artifacts`
 from that run. Include the complete protected environment review array as
 `apply.approvals`. Use complete responses without omitted pages.
 
+The seven employee-day records for the restored week carry one UTC
+transaction timestamp. The calendar uses the Memphis civil date when the
+transaction began. A later completion, including one after midnight or
+04:00, does not change the dates that were actually checked. Verification
+compares that time with the result and the existing secondary VM job limit.
+The release review and the offline handoff also compare the original job
+and signing times. Keep earlier records without the timestamp as historical
+evidence. Never add a timestamp to an old record.
+
+A readable week can still belong to an earlier publication. Before starting
+a long run, check the current civil week through Sunday and any dates the
+run could cross. Separately check the operational day that starts at 04:00.
+A missing projection needs reconciliation. It does not establish an off
+day or an approved gap. After publication compare each dated shift, lunch,
+assignment, handoff and uncovered interval with the approved revision.
+
 Run `node scripts/teton438-handoff.mjs INPUT EXPORT` in Database. Use the
 reported SHA-256 from the reviewer independently in API and Scheduler with
 `node scripts/prepare-teton438-binding.mjs EXPORT SHA256 OUTPUT`. Choose a

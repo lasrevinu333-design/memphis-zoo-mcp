@@ -138,7 +138,8 @@ export const currentWeekReadbackSql = `with week as (
  union all
  (select * from employee_items except all select * from authority_items)
 )
-select d.today::text,d.service_date::text,d.governed,d.projection_status,2::int coverage_version,
+select to_char(transaction_timestamp() at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as transaction_at,
+       d.today::text,d.service_date::text,d.governed,d.projection_status,2::int coverage_version,
        count(e.employee_id)::int roster_employees,
        count(e.employee_id) filter(where e.is_current)::int current_employees,
        (select count(*)::int from authority_items i where i.service_date=d.service_date and i.responsibility_id='') normal_assignments,

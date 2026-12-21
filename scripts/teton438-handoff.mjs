@@ -1,3 +1,4 @@
+import {checkScheduleJobs} from './teton438-calendar.mjs';
 // Read-only reconciliation of original, independently authenticated GitHub
 // responses and downloads. No credential, remote call, activation or signing.
 import assert from 'node:assert/strict';
@@ -84,10 +85,8 @@ export function readFoundationHandoff(input,candidate,foundation){
     const proof=envelope.attestation;
     assert.ok(typeof envelope.key_id==='string'&&envelope.key_id.length>0);
     assert.equal(proof.result_sha256,hash(stableJson(result)));
-    assert.equal(proof.result_completed_at,result.completed_at);
-    const attested=when(proof.attested_at);
-    assert.ok(when(sign.started_at)-1000<attested&&attested<when(sign.completed_at)+1000&&
-      when(sign.completed_at)<=started&&started<=when(installation.completed_at));
+    checkScheduleJobs(result,rehearsal.jobs,proof);
+    assert.ok(when(sign.completed_at)<=started&&started<=when(installation.completed_at));
     const digest=hash(original);
     checkProductionReview(apply.approvals,runId,candidate.commit,digest,{origin:originId});
     const capture=result.teton438_target_capture;

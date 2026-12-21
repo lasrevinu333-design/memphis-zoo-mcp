@@ -13,7 +13,10 @@ const env={CURRENT429_SCOPE:'backup_only',CURRENT429_ORIGIN_ID:'',GITHUB_ACTIONS
   GITHUB_ACTOR_ID:'274282025', GITHUB_TRIGGERING_ACTOR:login, GITHUB_RUN_ID:run, GITHUB_SHA:sha,
   GITHUB_REF:ref, GITHUB_WORKFLOW_REF:repo+'/.github/workflows/production-backup-teton438-rehearsal.yml@'+ref,
   GITHUB_RUN_ATTEMPT:'1', CURRENT429_EXPECTED_CANDIDATE:sha, CURRENT429_PRODUCTION_APPLY:'true', GH_TOKEN:'fixture'};
-const receipt='synthetic receipt\n', digest=createHash('sha256').update(receipt).digest('hex');
+const instant=Date.now(),at=ms=>new Date(instant-ms).toISOString();
+const day=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Chicago',year:'numeric',month:'2-digit',day:'2-digit'}).format(instant-5000);
+const receipt=JSON.stringify({completed_at:at(4000),teton438_target_capture:{target:{
+ current_chicago_week:Array.from({length:7},()=>({today:day,transaction_at:at(5000)}))}}})+'\n', digest=createHash('sha256').update(receipt).digest('hex');
 const valid={state:'approved', user:{login,id:274282025,type:'User'},
   environments:[{id:30536069148,name:'custodial-production'}],comment:'apply '+run+' '+sha+' '+digest};
 import {checkRun,checkEnvelope,checkOrigin} from './teton438-promotion.mjs';
@@ -24,11 +27,12 @@ const description={id:Number(origin),repository:{full_name:repo,id:1211694350},h
   event:'workflow_dispatch',path:'.github/workflows/production-backup-teton438-rehearsal.yml',run_attempt:1,status:'completed',conclusion:'success'};
 function jobs(id,promote=false){
  return {total_count:3,jobs:['rehearse','sign_current429_vm','apply_current429'].map((name,i)=>({
-   name,run_id:Number(id),head_sha:sha,status:'completed',conclusion:((i===2)===promote)?'success':'skipped',steps:[]}))};
+   name,run_id:Number(id),head_sha:sha,run_attempt:1,
+   started_at:at([7000,3000,900][i]),completed_at:at([3500,1000,500][i]),status:'completed',conclusion:((i===2)===promote)?'success':'skipped',steps:[]}))};
 }
 const envelope={format:'memphis-zoo-release-migration-rehearsal-attestation.v1',algorithm:'hmac-sha256',signature:'c'.repeat(64),
  attestation:{workflow_ref:env.GITHUB_WORKFLOW_REF,repository:repo,receipt_sha256:digest,workflow_sha:sha,run_id:origin,
- run_attempt:'1',backup_run_id:'49631473940',result_completed_at:new Date(Date.now()-2000).toISOString(),attested_at:new Date(Date.now()-1000).toISOString()}};
+ run_attempt:'1',backup_run_id:'49631473940',result_completed_at:at(4000),attested_at:at(2000)}};
 const cleanup={encrypted_scratch_closed:true,runner_restored:true};
 test('separate completed jobs and original receipt, never a rerun, failed, ambiguous or mixed pair',()=>{
  checkOrigin(origin,run);checkRun(description,jobs(origin),origin,sha,'rehearsal');
@@ -54,13 +58,18 @@ test('owner review binds both distinct jobs, signed bytes, artifact, branch and 
  const vars={...env,CURRENT429_SIGNED_REHEARSAL_DIR:folder,CURRENT429_SCOPE:'teton_weekly',CURRENT429_ORIGIN_ID:origin};
  const artifact={name:'production-backup-migration-rehearsal-'+origin,id:77,expired:false,digest:'sha256:'+'c'.repeat(64),workflow_run:{id:Number(origin),head_sha:sha}};
  const review={...valid,comment:['apply',run,origin,sha,digest].join(' ')};
- const fake=(rev=review,a=artifact,head=sha)=>async url=>{
+ const fake=(rev=review,a=artifact,head=sha,set=jobs(origin))=>async url=>{
   if(url.endsWith('/'+run+'/approvals'))return Response.json([rev]);
   if(url.endsWith('/git/ref/heads/'+description.head_branch))return Response.json({object:{sha:head}});
   assert.ok(url.includes('/runs/'+origin));
-  return Response.json(url.includes('/jobs?')?jobs(origin):url.includes('/artifacts?')?{total_count:1,artifacts:[a]}:description);
+  return Response.json(url.includes('/jobs?')?set:url.includes('/artifacts?')?{total_count:1,artifacts:[a]}:description);
  };
  assert.equal((await requireProductionReview(receipt,vars,fake())).original.artifact,'77');
+ for(const edit of [j=>j[0].started_at=at(3100),j=>j[0].completed_at=at(6200),
+    j=>j[1].started_at=at(4600),j=>j[1].completed_at=at(3200),j=>j[0].run_attempt=2]){
+   const copy=jobs(origin);edit(copy.jobs);
+   await assert.rejects(requireProductionReview(receipt,vars,fake(review,artifact,sha,copy)));
+ }
  for(const patch of [{CURRENT429_SCOPE:'backup_only'},{CURRENT429_SCOPE:'inspection_release'},{CURRENT429_ORIGIN_ID:''},
     {CURRENT429_ORIGIN_ID:run},{GITHUB_RUN_ATTEMPT:'2'},{GITHUB_TRIGGERING_ACTOR:'other'},
     {GITHUB_REF:'refs/heads/main'},{CURRENT429_PRODUCTION_APPLY:'false'}])

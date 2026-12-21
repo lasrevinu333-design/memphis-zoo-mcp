@@ -55,7 +55,7 @@ test('exact archived import program enforces fresh digest and all original scope
   assert.throws(()=>officialStorageForArchive(release.archiveDigest,'immutable-private-fresh-postgres',[{id:1,name:'fixture',hash:'0'}]));
 });
 function sampleResult(summarizeCurrentWeekCoverage){
- const week=Array.from({length:7},(_,i)=>({today:'2026-12-09',service_date:'2026-12-'+String(7+i).padStart(2,'0'),
+ const week=Array.from({length:7},(_,i)=>({today:'2026-12-26',transaction_at:'2026-12-26T08:04:00.000Z',service_date:'2026-12-'+String(21+i).padStart(2,'0'),
    governed:true,projection_status:'current',roster_employees:2,current_employees:2,normal_assignments:3,
    assignment_differences:0,employees_missing_assignments:0,lunch_coverage_current:true,employee_days_sha256:'a'.repeat(64),
    reader_execute:true,coverage_version:2,capacity_rows:0,invalid_capacity_rows:0,explicit_off_day:false}));
@@ -67,7 +67,7 @@ function sampleResult(summarizeCurrentWeekCoverage){
  const counts={...sourceCounts,functions:8,routine_grants:8};
  const result={source_commit:candidate,source_tree:tree,qualification_run_id:runId,backup_run_id:release.runId,archive_digest:release.archiveDigest,
    ok:true,scope:'backup_only',provider_verified:true,isolated_reconciliation_observed:true,cleanup_checked:true,
-   completed_at:'2026-12-10T12:00:00Z',disposable_database_restore_outcome:'RESULT_RETURNED',production_restore_performed:false,
+   completed_at:'2026-12-26T08:10:00.000Z',disposable_database_restore_outcome:'RESULT_RETURNED',production_restore_performed:false,
    scratch:{layout:'owned_local_volume',volume_removed:true,samples:2,minimum_bytes:12*1024**3,minimum_inodes:64*1024,admission:phase,minimum:phase,final:phase},
    current428_baseline:{scope:'original_owner_paused_restore_readback',archive_digest:release.archiveDigest,ledger_count:437,ledger_head:release.sourceHead,restored_recipes:52,registry_rows:7820,forwards_applied:false,reconciliation_required:true,open_discrepancies:[],application_data_tables:99,application_data_sha256:'c'.repeat(64)},
    teton438_target_capture:{scope:'isolated_teton438_rollback_target',archive_digest:release.archiveDigest,candidate_commit:candidate,candidate_tree:tree,
@@ -81,6 +81,56 @@ test('foundation archives must agree on the reviewed job, approval, transaction,
  const {summarizeCurrentWeekCoverage}=await import('./capture-teton438.mjs');
  const {syntheticHandoff}=await import('./fixtures/teton438-handoff-cases.mjs');
  await syntheticHandoff(sampleResult(summarizeCurrentWeekCoverage));
+});
+test('December 26 cannot borrow December 9 coverage even when all employee rows agree',async()=>{
+ const {summarizeCurrentWeekCoverage}=await import('./capture-teton438.mjs');
+ const {syntheticHandoff}=await import('./fixtures/teton438-handoff-cases.mjs');
+ const sample=sampleResult(summarizeCurrentWeekCoverage);
+ const target=sample.teton438_target_capture.target;
+ target.current_chicago_week.forEach((r,i)=>Object.assign(r,{today:'2026-12-09',
+   service_date:'2026-12-'+String(7+i).padStart(2,'0'),transaction_at:'2026-12-09T14:00:00.000Z'}));
+ target.current_chicago_week_coverage=summarizeCurrentWeekCoverage(target.current_chicago_week,{requireVersion2:true});
+ assert.ok(target.current_chicago_week_coverage.working_coverage);
+ await assert.rejects(syntheticHandoff(sample,()=>{}),/transaction outside rehearsal/i);
+});
+test('the week follows one database transaction across Memphis midnight and the service-day change',async()=>{
+ const {summarizeCurrentWeekCoverage}=await import('./capture-teton438.mjs');
+ const sample=sampleResult(summarizeCurrentWeekCoverage);
+ const {source_commit:candidate,source_tree:tree,qualification_run_id:runId}=sample;
+ const verifyAt=(iso,done=sample.completed_at,edit=()=>{})=>{
+   const record=structuredClone(sample),days=record.teton438_target_capture.target.current_chicago_week;
+   for(const day of days)day.transaction_at=iso;
+   edit(days);
+   record.completed_at=done;
+   return verify({receipt:JSON.stringify(record),candidate,tree,runId});
+ };
+ assert.ok(verifyAt('2026-12-26T06:00:00.000Z'));
+ assert.ok(verifyAt('2026-12-26T09:59:59.999Z','2026-12-26T10:00:00.005Z'));
+ assert.ok(verifyAt('2026-12-27T05:59:59.999Z','2026-12-27T06:00:01.000Z'));
+ for(const bad of [undefined,null,'2026-12-26T08:04:00','2026-12-26T08:10:00.001Z',
+    '2026-12-26T05:59:59.999Z','2026-12-25T23:59:59.000Z','2026-12-26T24:00:00.000Z'])
+   assert.throws(()=>verifyAt(bad));
+ assert.throws(()=>verifyAt('2026-12-26T08:00:00.000Z',undefined,rows=>rows[3].transaction_at='2026-12-26T08:00:00.001Z'));
+ assert.throws(()=>verifyAt('2026-12-26T08:00:00.000Z','2026-12-27T03:00:00.001Z'));
+});
+test('Memphis civil dates use the original transaction across both daylight saving changes',async()=>{
+ const {checkScheduleClock}=await import('./teton438-calendar.mjs');
+ const {currentWeekReadbackSql}=await import('./capture-teton438.mjs');
+ assert.match(currentWeekReadbackSql,/to_char\(transaction_timestamp\(\) at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'\) as transaction_at/);
+ assert.match(readFileSync(new URL('../.github/workflows/production-backup-teton438-rehearsal.yml',import.meta.url),'utf8'),
+   /timeout-minutes: .*inputs\.use_secondary_drive_vm && 1140 /);
+ for(const [transaction_at,today] of [
+   ['2027-03-14T05:59:59.999Z','2027-03-13'],['2027-03-14T06:00:00.000Z','2027-03-14'],
+   ['2027-03-14T07:59:59.999Z','2027-03-14'],['2027-03-14T08:00:00.000Z','2027-03-14'],
+   ['2027-11-07T04:59:59.999Z','2027-11-06'],['2027-11-07T05:00:00.000Z','2027-11-07'],
+   ['2027-11-07T06:30:00.000Z','2027-11-07'],['2027-11-07T07:30:00.000Z','2027-11-07']]){
+    const current_chicago_week=Array.from({length:7},()=>({transaction_at,today}));
+    const record={completed_at:new Date(Date.parse(transaction_at)+2000).toISOString(),
+      teton438_target_capture:{target:{current_chicago_week}}};
+    assert.equal(checkScheduleClock(record).observed,Date.parse(transaction_at));
+    current_chicago_week[6].today='2001-01-01';
+    assert.throws(()=>checkScheduleClock(record));
+ }
 });
 test('hosted verifier accepts only matching, complete Teton VM evidence; signing and apply stay closed to a unit receipt',async()=>{
  const {summarizeCurrentWeekCoverage}=await import('./capture-teton438.mjs');

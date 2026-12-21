@@ -1,3 +1,5 @@
+import {parseJsonValueStream} from './json-value-stream.mjs';
+import {checkScheduleJobs} from './teton438-calendar.mjs';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
@@ -70,6 +72,7 @@ export async function requireOrigin(receipt,env=process.env,request=fetch){
      get(prefix+'/artifacts?per_page=100'),get('git/ref/heads/'+branch)]);
   assert.equal(ref.object.sha,candidate,'Hosted candidate moved');
   checkRun(run,jobs,origin,candidate,'rehearsal');
+  checkScheduleJobs(parseJsonValueStream(receipt,'438 rehearsal receipt').at(-1),jobs,envelope.attestation);
   assert.equal(artifacts.total_count,artifacts.artifacts.length);
   const rows=artifacts.artifacts.filter(a=>a.name==='production-backup-migration-rehearsal-'+origin);
   assert.equal(rows.length,1);
