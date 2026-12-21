@@ -69,10 +69,18 @@ const reconciliationSql = `select current_database() db, current_user actor, ses
 // The role catalog deliberately denies SET ROLE to the migration owner for
 // the application reader. Observe its existing EXECUTE grants alongside the
 // actual security-definer results. Only counts, statuses and hashes leave SQL.
+// Match the employee reader's accepted 24-hour and civil times. PostgreSQL
+// alone also accepts values such as 24:00 or fractional seconds that the
+// phone cannot display. Keep malformed entries in the comparison as NULL.
+const reliefTime=key=>`case when jsonb_typeof(item->'${key}')='string'
+    and btrim(item->>'${key}') ~* '^(([01]?[0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9])?|(0?[1-9]|1[0-2]):[0-5][0-9](:[0-5][0-9])?[[:space:]]*(am|pm))$'
+    then (item->>'${key}')::time end`;
+
 // Only these two fixed, database-relative expressions can select dates.
 // The observation timestamp always identifies the original transaction.
 const weekReadbackSql = at => `with week as (
- select (${at} at time zone 'America/Chicago')::date today,
+ select (${at} at time zone 'America/Chicago') as local_clock,
+        (${at} at time zone 'America/Chicago')::date today,
         date_trunc('week',${at} at time zone 'America/Chicago')::date monday
 ), days as (
  select today,monday+i service_date from week cross join generate_series(0,6) i
@@ -98,22 +106,44 @@ const weekReadbackSql = at => `with week as (
         and e.payload->>'publication_id'=d.publication_id::text and e.payload->>'projection_id'=d.projection_id::text is_current
  from employee_days e join authority_days d using(service_date)
 ), employee_items as materialized (
- select e.service_date,e.employee_id::text employee_id,
-        item->>'occurrence_id' occurrence_id,
-        case when item->>'source_type'='static_weekly_lunch_coverage' then item->>'responsibility_id' else '' end responsibility_id,
-        (item->>'coverage_start')::time coverage_start,(item->>'coverage_end')::time coverage_end
+ select e.service_date,e.employee_id::text employee_id,item->>'occurrence_id' occurrence_id,
+        ''::text responsibility_id,(item->>'coverage_start')::time coverage_start,
+        (item->>'coverage_end')::time coverage_end,null::text loan_id,false current_only,true bound
  from employee_facts e cross join lateral jsonb_array_elements(
   case when jsonb_typeof(e.payload->'all_items')='array' then e.payload->'all_items' else '[]'::jsonb end
  ) item
- where e.is_current and item->>'status'='ASSIGNED'
-   and item->>'source_type' in ('static_weekly_projection','static_weekly_lunch_coverage')
+ where e.is_current and item->>'status'='ASSIGNED' and item->>'source_type'='static_weekly_projection'
+ union all
+ -- The loan belongs to the covering employee, which can differ from the
+ -- normal owner. Check the complete day and the active subset separately.
+ select e.service_date,e.employee_id::text,item->>'occurrence_id',item->>'responsibility_id',
+        times.starts,times.ends,
+        item->>'loan_id',v.current_only,
+        (item->>'source_type'='static_weekly_lunch_coverage' and item->>'status'='ASSIGNED'
+         and purpose.value='lunch_coverage' and jsonb_typeof(item->'loan_id')='string'
+         and item->>'loan_id' ~ '^[a-f0-9]{64}$'
+         and nullif(item->>'responsibility_id','') is not null
+         and nullif(item->>'occurrence_id','') is not null
+         and times.starts<times.ends
+         and item->>'coverer_person_id'=e.employee_id::text
+         and item->>'service_date'=e.service_date::text
+         and item->>'projection_id'=e.payload->>'projection_id'
+         and coalesce(item->>'publication_id',e.payload->>'publication_id')=e.payload->>'publication_id'
+         and coalesce(item->>'projection_status','current')='current') is true
+ from employee_facts e
+ cross join lateral (values(false,e.payload->'all_items'),
+       (true,coalesce(nullif(e.payload->'current_items','null'::jsonb),e.payload->'items'))) v(current_only,items)
+ cross join lateral jsonb_array_elements(case when jsonb_typeof(v.items)='array' then v.items else '[]'::jsonb end) item
+ cross join lateral (select lower(btrim(coalesce(nullif(item->>'coverage_purpose',''),item->>'purpose'))) as value) purpose
+ cross join lateral (values(${reliefTime('coverage_start')},${reliefTime('coverage_end')})) times(starts,ends)
+ where e.is_current and (item->>'source_type'='static_weekly_lunch_coverage' or purpose.value='lunch_coverage')
 ), normal_segments as materialized (
  select d.service_date,s.assigned_employee_id,s.segment_id,s.coverage_start,s.coverage_end,
         s.owner_type,s.status,s.source_type from current_days d
  cross join lateral public.static_weekly_v6_read_schedule_segments(d.service_date) s
  where s.projection_id=d.projection_id
 ), accepted_lunch as materialized (
- select d.service_date,l.coverer_id,l.coverer_name,l.responsibility_id,l.normal_occurrence_id,
+ select d.service_date,l.coverer_id,l.coverer_name,l.loan_id,l.responsibility_id,l.normal_occurrence_id,
         l.coverage_start,l.coverage_end from current_days d
  cross join lateral public.static_weekly_v8_read_lunch_segments(d.service_date) l
  where l.projection_id=d.projection_id
@@ -131,11 +161,18 @@ const weekReadbackSql = at => `with week as (
  from nonemployee_lunch group by service_date
 ), authority_items as materialized (
  select s.service_date,s.assigned_employee_id::text employee_id,s.segment_id::text occurrence_id,''::text responsibility_id,
-        s.coverage_start::time coverage_start,s.coverage_end::time coverage_end
+        s.coverage_start::time coverage_start,s.coverage_end::time coverage_end,
+        null::text loan_id,false current_only,true bound
  from normal_segments s where s.owner_type='EMPLOYEE' and s.status='ASSIGNED' and s.source_type='static_weekly_projection'
  union all
- select l.service_date,l.coverer_id::text,l.normal_occurrence_id::text,l.responsibility_id,l.coverage_start,l.coverage_end
- from accepted_lunch l where l.coverer_id is not null
+ select l.service_date,l.coverer_id::text,l.normal_occurrence_id::text,l.responsibility_id,
+        l.coverage_start,l.coverage_end,l.loan_id,v.current_only,true
+ from accepted_lunch l cross join week w cross join (values(false),(true)) v(current_only)
+ -- Keep even malformed authority rows on the full-day side. Discarding
+ -- them could hide a missing employee assignment.
+ where l.coverer_id is not null
+   and (not v.current_only or (l.service_date=w.local_clock::date
+      and l.coverage_start<=w.local_clock::time and w.local_clock::time<l.coverage_end))
 ), assignment_differences as (
  (select * from authority_items except all select * from employee_items)
  union all

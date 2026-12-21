@@ -685,7 +685,7 @@
       {
         "path": "docs/regular-week-review.md",
         "mode": "100644",
-        "object_id": "ea0671d2213caec625059d13d757e8699a123218"
+        "object_id": "1bd9b9ecbf6fe7e5aa247041111ac8e825a88515"
       },
       {
         "path": "docs/reminder-aware-location-policy.md",
@@ -4715,7 +4715,7 @@
       {
         "path": "scripts/capture-teton438.mjs",
         "mode": "100644",
-        "object_id": "883a48f5f1d1f0ec0d6f2422533b5d20990b1fa5"
+        "object_id": "def2cc6b76ea4284b46a61ebcb61ea38b0828af2"
       },
       {
         "path": "scripts/ci-fresh-only-replay.mjs",
@@ -11920,7 +11920,7 @@
       {
         "path": "scripts/teton438-release-tests.mjs",
         "mode": "100644",
-        "object_id": "5af9442a4a23bbbaeaf3851b87711d0326cedf93"
+        "object_id": "d3d81157a8cfbad1f9ad2c8c598088dcf48f0d50"
       },
       {
         "path": "scripts/teton438-release.mjs",

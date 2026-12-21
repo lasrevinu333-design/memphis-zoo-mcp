@@ -243,6 +243,58 @@ function frozenScheduleFixture(at,{missingWeek=false,missingDay=false,foreignClo
  return {calls,query};
 }
 
+test('both release windows compare each delivered relief loan with the correct employee and projection',async()=>{
+ const {currentWeekReadbackSql,readApplyEndWeek}=await import('./capture-teton438.mjs');
+ const f=frozenScheduleFixture('2026-12-28T05:45:00.000Z');
+ let after;
+ await readApplyEndWeek(text=>{after=text;return f.query(text);});
+ for(const text of [currentWeekReadbackSql,after]){
+  assert.match(text,/l\.loan_id/);
+  assert.ok(text.includes("item->>'coverer_person_id'=e.employee_id::text"));
+  assert.ok(text.includes("item->>'service_date'=e.service_date::text"));
+  assert.ok(text.includes("item->>'projection_id'=e.payload->>'projection_id'"));
+  assert.ok(text.includes("item->>'loan_id' ~ '^[a-f0-9]{64}$'"));
+  assert.match(text,/authority_items except all select \* from employee_items/i);
+  assert.match(text,/employee_items except all select \* from authority_items/i);
+  assert.doesNotMatch(text.slice(text.lastIndexOf('select to_char(transaction_timestamp()')),/\bloan_id\b|\bcoverer_person_id\b/);
+ }
+});
+
+test('the current relief subset follows the same Memphis clock and exact handoff as the employee reader',async()=>{
+ const {currentWeekReadbackSql,readApplyEndWeek,applyEndSql}=await import('./capture-teton438.mjs');
+ const f=frozenScheduleFixture('2026-12-28T05:45:00.000Z');
+ let after;
+ await readApplyEndWeek(text=>{after=text;return f.query(text);});
+ for(const [text,at] of [[currentWeekReadbackSql,'transaction_timestamp()'],[after,applyEndSql]]){
+  assert.ok(text.includes("e.payload->'current_items'")&&text.includes("e.payload->'items'"));
+  assert.ok(text.includes("("+at+" at time zone 'America/Chicago') as local_clock"));
+  assert.ok(text.includes("l.service_date=w.local_clock::date"));
+  assert.ok(text.includes('l.coverage_start<=w.local_clock::time')&&text.includes('w.local_clock::time<l.coverage_end'));
+ }
+});
+
+test('invalid intervals stay in the full comparison even when the employee copy omits them',async()=>{
+ const {currentWeekReadbackSql:text}=await import('./capture-teton438.mjs');
+ assert.ok(text.includes('times.starts<times.ends'));
+ assert.ok(text.includes("nullif(item->>'responsibility_id','') is not null"));
+ assert.ok(text.includes("nullif(item->>'occurrence_id','') is not null"));
+ assert.match(text,/where l\.coverer_id is not null\s+and \(not v\.current_only or/);
+});
+
+test('an employee delivery difference stops the current or upcoming week check before publication',async()=>{
+ const {readFrozenApplySchedule}=await import('./apply-teton438-plan.mjs');
+ for(const next of [false,true]){
+  const f=frozenScheduleFixture('2026-12-28T05:45:00.000Z');
+  await assert.rejects(readFrozenApplySchedule(async text=>{
+   const result=await f.query(text);
+   if(result.rowCount===7&&text.includes("interval '15 minutes'")===next)
+    result.rows[6].assignment_differences=2;
+   return result;
+  }),/Employee calendar unavailable before apply/);
+  assert.deepEqual(f.calls,next?['week','day','next week']:['week']);
+ }
+});
+
 test('Sunday apply refuses a missing January 1 or a mixed read before starting the plan',async()=>{
  const {readFrozenApplySchedule}=await import('./apply-teton438-plan.mjs');
  for(const opts of [{missingWeek:true},{foreignClock:true}]){

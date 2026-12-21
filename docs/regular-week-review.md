@@ -593,6 +593,17 @@ checks the current schedule. If a required date is unavailable, the job stops
 before applying the plan. Check the dated schedule and original job result
 before any further action.
 
+The release check compares the full day of employee lunch relief with
+the published loans. It also compares the relief due at the snapshot time
+with the employee reader's current list. Coverage starts at the first
+posted second and excludes the end time. At a handoff the next assignment
+takes effect. Check the loan, responsibility, occurrence, covering employee,
+date, projection and interval. The regular owner can be someone else.
+
+A missing assigned interval is a delivery failure. A manager-approved gap
+creates no assignment to send. Registered contractor coverage is checked
+separately. The release receipt contains aggregate results only.
+
 A missing projection needs reconciliation. It does not establish an off
 day or an approved gap. After publication compare each dated shift, lunch,
 assignment, handoff and uncovered interval with the approved revision.
