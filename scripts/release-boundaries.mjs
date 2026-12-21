@@ -7,6 +7,8 @@ import {isDeepStrictEqual} from 'node:util';
 import {ledgerMetadataDigest,sourceBindingsDigest} from './backup-ledger-binding-v2.mjs';
 import {readCurrent437TetonPlan,witnessedPins} from './current437-teton-forward-source.mjs';
 import {release} from './teton438-release.mjs';
+import {checkTeton438Outcome} from './teton438-outcome.mjs';
+import {stableJsonFileSha256} from './disaster-recovery-crypto.mjs';
 import {compileSchedulerPackage} from './scheduler-post438-package.mjs';
 import {prepareSchedulerPlan} from './scheduler-post438-plan.mjs';
 import {prepareRegularWeekPlan} from './regular-week-plan.mjs';
@@ -166,8 +168,18 @@ export function openFollowOnPackage(bytes){
     assert.equal(result.targetMetadata,target.ledgerSha256);
     return {...result,stage,packageSha256:summary.packageSha256,verifiedSources:previous.sources};
   }
+  const retention=stageRetention(summary,stageTransition,readPredecessor);
+  function retainVerifiedFoundation({evidence,previous,ledger,directory}){
+    // The full ledger is independently collected after the workflow. A
+    // projected history or a matching count cannot replace these bytes.
+    const capture=retention.captureStageLedger('Foundation',ledger);
+    assert.equal(stableJsonFileSha256(ledger.slice(0,release.sourceCount)),release.sourceLedgerSha256);
+    assert.equal(stableJsonFileSha256(ledger),evidence.target.ledger_sha256);
+    checkTeton438Outcome(evidence,summary.candidate,ledgerMetadataDigest(capture.rows));
+    return retention.saveRetainedStage('Foundation',previous,capture,directory);
+  }
   return Object.freeze({summary:structuredClone(summary),
-    ...stageRetention(summary,stageTransition,readPredecessor),
+    ...retention,retainVerifiedFoundation,
     checkIsolated:(stage,observed,owner)=>run('checkIsolated',stage,observed,owner),
     checkLocalClient:(stage,observed,client)=>run('checkLocalClient',stage,observed,client)});
 }

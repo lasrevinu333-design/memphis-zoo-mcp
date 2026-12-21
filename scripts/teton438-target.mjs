@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
+import {SCHEMA_CATALOG_NAMES} from './schema-fingerprint-catalog.mjs';
 import {readCurrent429Registry} from './current429-forward-readback.mjs';
 import {readInspectionRestoreInventory} from './manager-inspection-rollback-readback.mjs';
 import {stableJsonFileSha256} from './disaster-recovery-crypto.mjs';
@@ -10,6 +11,32 @@ const sha = value => createHash('sha256').update(value).digest('hex');
 const expected = JSON.parse(readFileSync(new URL('./teton438-pg17-catalog.json', import.meta.url)));
 const names = new Set(expected.after.functions.map(row => row.function_name));
 const scoped = row => row.schema_name === 'custodial_coverall' && names.has(row.function_name);
+
+// The 437 snapshot includes recovery and all three application namespaces.
+// Keep counts separate from the full catalog comparison and fingerprint.
+export function catalogCounts(catalog){
+  return Object.fromEntries(Object.entries(catalog).map(([name,rows])=>{
+    assert.ok(Array.isArray(rows),'Expected catalog row array');
+    return [name,rows.length];
+  }));
+}
+
+export function assertTeton438Counts(before,after){
+  const keys=[...SCHEMA_CATALOG_NAMES,'recovery_schema_owners','private_schema_owners'].sort();
+  for(const counts of [before,after]){
+    assert.ok(counts&&Object.getPrototypeOf(counts)===Object.prototype,'Missing 438 catalog counts');
+    assert.deepEqual(Object.keys(counts).sort(),keys,'Incomplete 438 catalog counts');
+    assert.ok(keys.every(k=>Number.isSafeInteger(counts[k])&&counts[k]>=0),'Invalid 438 catalog count');
+    assert.equal(counts.recovery_schema_owners,1);
+    assert.equal(counts.private_schema_owners,3);
+    assert.ok(counts.tables>0&&counts.columns>0&&counts.functions>0&&counts.routine_grants>0);
+  }
+  // Pre-existing grants on reconcile_manual_application_date are preserved.
+  // Only grants for the three added routines change the total.
+  const delta=Object.fromEntries(['functions','routine_grants'].map(k=>
+    [k,expected.after[k].length-expected.before[k].length]));
+  for(const k of keys)assert.equal(after[k],before[k]+(delta[k]??0),'Unexpected 438 change in '+k);
+}
 
 export function assertTeton438Catalog(before, after) {
   assert.deepEqual(Object.keys(after).sort(), Object.keys(before).sort());

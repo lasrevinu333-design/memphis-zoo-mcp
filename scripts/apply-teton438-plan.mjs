@@ -6,21 +6,19 @@ import {execFileSync} from 'node:child_process';
 import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import pg from 'pg';
-import {writePrivateReceipt,withConnectionDeadline,watchMigrationTransport,prepareOriginalMigrationReceipt,submitOriginalMigrationCommit,observeUnacknowledgedMigration} from './original-release-migration-commit.mjs';
+import {readOriginalMigrationCommitStatus,writePrivateReceipt,withConnectionDeadline,watchMigrationTransport,prepareOriginalMigrationReceipt,submitOriginalMigrationCommit,observeUnacknowledgedMigration} from './original-release-migration-commit.mjs';
 import {stableJson,stableJsonFileSha256,requireSigningKey,verifyBinding,releaseMigrationRehearsalAttestationBinding} from './disaster-recovery-crypto.mjs';
 import {validateProductionDatabaseUrl,assertProductionDatabaseIdentity} from './production-database-identity.mjs';
-import {captureCatalogFromSnapshot,CATALOG_RENDERING_SEARCH_PATH} from './schema-catalog-readonly-client.mjs';
+import {captureCatalogFromSnapshot} from './schema-catalog-readonly-client.mjs';
 import {fingerprintSchemaCatalog} from './schema-fingerprint-catalog.mjs';
 import {ledgerMetadataDigest} from './backup-ledger-binding-v2.mjs';
 import {NATIVE_TEXT_PRESERVATION_SETTINGS} from './isolated-release-data-preservation.mjs';
 import {release as current429} from './teton438-release.mjs';
-import {readCurrent437TetonPlan,readVerifiedCurrent437TetonForwardQualificationSource} from './current437-teton-forward-source.mjs';
-import {assertManagerRegistry,assertTeton438Catalog,readTeton438Registry,executeTeton438Plan} from './teton438-target.mjs';
+import {readCurrent437TetonPlan,assertCurrent438TetonAppend} from './current437-teton-forward-source.mjs';
+import {catalogCounts,assertManagerRegistry,assertTeton438Catalog,readTeton438Registry,executeTeton438Plan} from './teton438-target.mjs';
 
-import {assertCurrent429CatalogDelta,readCurrent429Registry} from './current429-forward-readback.mjs';
-import {inspectionStages,readInspectionRestoreInventory} from './manager-inspection-rollback-readback.mjs';
-import {checkInspectionReleaseObjects,checkInsightsCatalogDelta} from './inspection-release-readback.mjs';
-import {readCurrentWeek,restoreCurrent429ProofBudgets} from './current428-rollback-target.mjs';
+import {readCurrentWeek} from './capture-teton438.mjs';
+import {acknowledgedCommit,recordTeton438Readback} from './teton438-outcome.mjs';
 import {verifyCurrent429Result} from './verify-teton438-rehearsal.mjs';
 
 const sha=value=>createHash('sha256').update(value).digest('hex');
@@ -73,7 +71,7 @@ function verifyTarget(snapshot, target, plan){
   assert.equal(snapshot.ledger.at(-1)?.version,plan.expected_target_ledger_head);
   assert.equal(snapshot.ledgerHash,target.ledger_sha256);
   assert.equal(snapshot.catalogHash,target.catalog.fingerprint);
-  assert.deepEqual(Object.fromEntries(Object.entries(snapshot.catalog).map(([name,rows])=>[name,rows.length])),target.catalog.counts);
+  assert.deepEqual(catalogCounts(snapshot.catalog),target.catalog.counts);
 }
 
 // Session locks precede BEGIN so the snapshot cannot miss a lease that
@@ -121,7 +119,7 @@ export async function commitPreparedCurrent429({db,attempt,directory,createObser
 
 async function apply(){
   let stage='authorization',db,transaction=false,committed=false,commitRequested=false,readback=null,originalClosed=false;
-  let commitXid=null,locksReleased=false,targetVerified=false;
+  let commitXid=null,locksReleased=false,targetVerified=false,liveness;
   const started=performance.now();
   let stageStarted=started;
   const enter=next=>{stage=next;stageStarted=performance.now();};
@@ -177,7 +175,7 @@ async function apply(){
     assert.ok(tables.rowCount>0);
     await query('lock table supabase_migrations.schema_migrations in access exclusive mode');
     // Freeze direct public writes and DDL while allowing ordinary Schedule
-    // and other readers. None of the four reviewed bodies changes a public
+    // and other readers. The foundation migration does not change a public
     // table. The exact catalog delta and private registry proof below enforce
     // that scope independently of the rehearsal.
     await query(`lock table ${tables.rows.map(row=>row.name).join(',')} in share mode`);
@@ -198,6 +196,7 @@ async function apply(){
     assert.equal(before.ledgerHash,current429.sourceLedgerSha256);
     assert.equal(ledgerMetadataDigest(before.ledger.map(row=>({...row,statement_sha256:row.statements.map(sha)}))),current429.sourceTupleSha256);
     assert.equal(before.catalogHash,current429.sourceCatalog);
+    assert.deepEqual(catalogCounts(before.catalog),target.source_catalog_counts,'Signed starting catalog counts differ');
     const registryBefore=await readTeton438Registry(query);
     assert.equal(registryBefore.all_sha256,target.registry_sha256);
     assert.equal(registryBefore.event_guard_sha256,target.event_guard_sha256);
@@ -210,7 +209,7 @@ async function apply(){
     enter('verify_target_before_commit');
     const after=await readSnapshot(query,db);
     verifyTarget(after,target,plan);
-    assert.deepEqual(after.ledger.slice(0,current429.sourceCount),before.ledger);
+    assertCurrent438TetonAppend(before.ledger,after.ledger);
     assertTeton438Catalog(before.catalog,after.catalog);
     const registryAfter=await readTeton438Registry(query);
     assertManagerRegistry(registryBefore,registryAfter);
@@ -249,8 +248,7 @@ async function apply(){
     committed=true;
     transaction=false;
     enter('persist_commit_acknowledgement');
-    const acknowledged={...attempt,phase:'COMMIT_ACKNOWLEDGED',outcome:'COMMITTED',production_committed:true,
-      application_locks_release_verified:false,production_target_verified:false};
+    const acknowledged=acknowledgedCommit(attempt);
     writePrivateReceipt(directory,'current429-production-migration-commit-acknowledged.json',acknowledged);
     console.error(JSON.stringify(acknowledged));
     enter('release_application_mutation_locks');
@@ -262,36 +260,51 @@ async function apply(){
     await readbackQuery('begin isolation level repeatable read read only');
     transaction=true;
     await configureSnapshot(readbackQuery);
-    verifyTarget(await readSnapshot(readbackQuery,{query:readbackQuery}),target,plan);
+    readback=await readOriginalMigrationCommitStatus(readbackQuery,xid);
+    assert.equal(readback,'COMMITTED','Original transaction not confirmed');
+    const installed=await readSnapshot(readbackQuery,{query:readbackQuery});
+    verifyTarget(installed,target,plan);
+    assertCurrent438TetonAppend(before.ledger,installed.ledger);
     assert.deepEqual(await readTeton438Registry(readbackQuery),registryAfter);
     const schedule=await readScheduleDay(readbackQuery);
     const week=await readCurrentWeek(readbackQuery,{requireVersion2:true});
     assert.equal(week.coverage.working_coverage,true,'Production Chicago week unavailable on commit readback');
-    await readbackQuery('rollback');
+    assert.equal((await readbackQuery('rollback')).command,'ROLLBACK');
     transaction=false;
     targetVerified=true;
-    enter('probe_application_http_liveness');
-    const response=await fetch('https://memphis-zoo-mcp.onrender.com/schedule-api/health',{redirect:'error',signal:AbortSignal.timeout(15000)});
-    const healthy=response.ok&&(await response.json()).ok===true;
-    console.log(JSON.stringify({ok:healthy,production_committed:true,production_target_verified:targetVerified,application_locks_release_verified:locksReleased,postgres_transaction_id:xid,
-      run_id:process.env.GITHUB_RUN_ID,run_attempt:process.env.GITHUB_RUN_ATTEMPT,
-      candidate_commit:candidate,candidate_tree:tree,verified_rehearsal_receipt_sha256:sha(rehearsalReceipt),
-      rehearsal_run_id:origin,rehearsal_artifact_id:review.original?.artifact??null,
-      backup_run_id:current429.runId,archive_digest:current429.archiveDigest,plan_sha256:plan.plan_sha256,
-      target_ledger_count:target.ledger_count,target_ledger_head:target.ledger_head,
-      target_catalog_fingerprint:target.catalog.fingerprint,target_catalog_counts:target.catalog.counts,
-      target_ledger_sha256:target.ledger_sha256,
-      target_ledger_metadata_sha256:ledgerMetadataDigest(after.ledger.map(row=>({...row,statement_sha256:row.statements.map(sha)}))),
-      rollback_verified_in_rehearsal:true,
-      sql_operational_day_0400_chicago:schedule,sql_employee_week_civil_chicago:week.coverage,
-      schedule_api_liveness:{http_status:response.status,ok:healthy},protected_phone_schedule:'NOT_PROBED',
-      elapsed_ms:Math.round(performance.now()-started)}));
-    if(!healthy)process.exitCode=1;
+    enter('persist_database_readback');
+    const receipt=await recordTeton438Readback({
+      directory,attempt,target,observed:{
+        original_transaction_readback:readback,application_locks_release_verified:locksReleased,
+        production_target_verified:targetVerified,
+        target_ledger_metadata_sha256:ledgerMetadataDigest(installed.ledger.map(row=>({
+          version:row.version,name:row.name,statement_sha256:row.statements.map(sha)}))),
+        sql_operational_day_0400_chicago:schedule,sql_employee_week_civil_chicago:week.coverage,
+      },
+      async probe(){
+        enter('probe_application_http_liveness');
+        liveness={http_status:null,ok:null};
+        const response=await fetch('https://memphis-zoo-mcp.onrender.com/schedule-api/health',
+          {redirect:'error',signal:AbortSignal.timeout(15000)});
+        liveness.http_status=response.status;
+        liveness.ok=response.ok?(await response.json().catch(()=>null))?.ok??null:false;
+        if(typeof liveness.ok!=='boolean')liveness.ok=null;
+        if(liveness.ok)enter('persist_verified_readback');
+        return liveness;
+      },
+      elapsed:()=>Math.round(performance.now()-started),
+    });
+    const {project_ref,...publicReceipt}=receipt;
+    console.log(JSON.stringify(publicReceipt));
   }catch(error){
-    if(transaction&&!commitRequested)await db.query('rollback').catch(()=>{});
+    // After acknowledgement the only open transaction can be the separate
+    // read-only snapshot. Never submit anything on an uncertain COMMIT.
+    if(transaction&&(!commitRequested||committed))
+      await withConnectionDeadline(db,()=>db.query('rollback'),10000,watchMigrationTransport(db)).catch(()=>{});
     console.error(JSON.stringify({ok:false,stage,production_committed:committed||readback==='COMMITTED'?true:readback==='ROLLED_BACK'||!commitRequested?false:null,
       ...(commitRequested?{original_transaction_readback:readback,postgres_transaction_id:commitXid,retry_safe:false,
         application_locks_release_verified:locksReleased,production_target_verified:targetVerified}:{}),
+      ...(liveness?{schedule_api_liveness:liveness}:{}),
       stage_elapsed_ms:Math.round(performance.now()-stageStarted),elapsed_ms:Math.round(performance.now()-started),
       sqlstate:/^[0-9A-Z]{5}$/.test(error?.code??'')?error.code:null}));
     process.exitCode=1;

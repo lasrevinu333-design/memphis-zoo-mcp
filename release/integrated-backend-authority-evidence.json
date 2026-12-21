@@ -685,7 +685,7 @@
       {
         "path": "docs/regular-week-review.md",
         "mode": "100644",
-        "object_id": "afc07c9fdb86620b29d89df1f89028bb381b2f9d"
+        "object_id": "1e3491880799a726c55d67b58b0ea5f7384e94de"
       },
       {
         "path": "docs/reminder-aware-location-policy.md",
@@ -4330,7 +4330,7 @@
       {
         "path": "scripts/apply-teton438-plan.mjs",
         "mode": "100644",
-        "object_id": "32de807e70f3d67e9ef9d9c36a76f2e40c9d5f30"
+        "object_id": "198f074fa13ed01c207958940281c6eee3723db6"
       },
       {
         "path": "scripts/approved-initial-current-predecessor-tests.mjs",
@@ -4715,7 +4715,7 @@
       {
         "path": "scripts/capture-teton438.mjs",
         "mode": "100644",
-        "object_id": "5306cb461a4e0ee82abbffc1edcd7f284602ac3f"
+        "object_id": "34ec5cb08ed9bbf509aaf67e48d34bcfe996f94a"
       },
       {
         "path": "scripts/ci-fresh-only-replay.mjs",
@@ -6955,7 +6955,7 @@
       {
         "path": "scripts/fixtures/release-selection-cases.mjs",
         "mode": "100644",
-        "object_id": "7e8aac0d2471120d69e171b281fae610db4026d0"
+        "object_id": "55a63861940ec231f82693f9eb3f921ec475b2f8"
       },
       {
         "path": "scripts/fixtures/reminder-timing-source-successor.json",
@@ -10090,7 +10090,7 @@
       {
         "path": "scripts/release-boundaries.mjs",
         "mode": "100644",
-        "object_id": "ad33bd8e7917745a0822e925dfb0fce543974ba5"
+        "object_id": "b3592df47035cd5d0a407d763fcf0abfe8b26eb7"
       },
       {
         "path": "scripts/release-canary-recovery-database-tests.mjs",
@@ -11853,6 +11853,11 @@
         "object_id": "cbd856d475ab9d6b23594ab475271f26b417040a"
       },
       {
+        "path": "scripts/teton438-outcome.mjs",
+        "mode": "100644",
+        "object_id": "61fce4a33c8f6c3d2de13a9bde479ec100dd72d2"
+      },
+      {
         "path": "scripts/teton438-pg17-catalog.json",
         "mode": "100644",
         "object_id": "9270ff9420650475b7f305d2df42a85b880afbce"
@@ -11875,7 +11880,7 @@
       {
         "path": "scripts/teton438-release-tests.mjs",
         "mode": "100644",
-        "object_id": "eacc5b35416bbca70b97262ca43cd6e521237e7f"
+        "object_id": "67c84431a25fe804bc9ed3e0bb8df3c969f97bc9"
       },
       {
         "path": "scripts/teton438-release.mjs",
@@ -11885,7 +11890,7 @@
       {
         "path": "scripts/teton438-review-tests.mjs",
         "mode": "100644",
-        "object_id": "d738b204e1c9a8620f758c446b44da398c37e74d"
+        "object_id": "a0b159c3323a258ad94c82267bfc5ecee70b5d9c"
       },
       {
         "path": "scripts/teton438-review.mjs",
@@ -11900,7 +11905,7 @@
       {
         "path": "scripts/teton438-target.mjs",
         "mode": "100644",
-        "object_id": "0aae8837abb4d163f1bfd9292f0884630cfae5a4"
+        "object_id": "18553f31108f3adbf61cb3d8101f7a643735d925"
       },
       {
         "path": "scripts/thursday-notification-presentation-tests.mjs",
@@ -11995,7 +12000,7 @@
       {
         "path": "scripts/verify-teton438-rehearsal.mjs",
         "mode": "100644",
-        "object_id": "fe4f0da4048c62c8e6530689510ef5f1b750b391"
+        "object_id": "113606f12d99fdbb69d38a5d5cc735e23ea1381c"
       },
       {
         "path": "scripts/verify-viewer-cleaning-counts.py",
@@ -16203,7 +16208,7 @@
         "object_id": "301b988bbb50ead2ae1ca6fada6147d07ba82f35"
       }
     ],
-    "authority_path_count": 3215,
+    "authority_path_count": 3216,
     "migration_path_count": 325,
     "generated_evidence_excluded_path": "release/integrated-backend-authority-evidence.json",
     "binding": "The executable cutover gate verifies one external Ed25519-signed release attestation, deterministically enumerates every tracked entry in its exact backend tree, rejects non-regular or symlink authority entries and forbidden index flags, compares every worktree byte sequence and mode with its exact tree blob and mode, and separately verifies this generated evidence file against the signed digest and exact tree blob."

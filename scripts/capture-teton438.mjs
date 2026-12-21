@@ -2,17 +2,15 @@ import assert from 'node:assert/strict';
 import pg from 'pg';
 import { stableJsonFileSha256 } from './disaster-recovery-crypto.mjs';
 import { NATIVE_TEXT_PRESERVATION_SETTINGS } from './isolated-release-data-preservation.mjs';
-import { CATALOG_RENDERING_SEARCH_PATH, captureCatalogFromSnapshot } from './schema-catalog-readonly-client.mjs';
+import { captureCatalogFromSnapshot } from './schema-catalog-readonly-client.mjs';
 import { fingerprintSchemaCatalog } from './schema-fingerprint-catalog.mjs';
 import { readCurrent428PreservedRows, readCurrent428RecoveryDefinitions } from './teton438-readback.mjs';
 import {release as current429} from './teton438-release.mjs';
-import {readCurrent437TetonPlan,readVerifiedCurrent437TetonForwardQualificationSource} from './current437-teton-forward-source.mjs';
-import {assertManagerRegistry,assertTeton438Catalog,readTeton438Registry,executeTeton438Plan} from './teton438-target.mjs';
+import {readVerifiedCurrent437TetonForwardQualificationSource} from './current437-teton-forward-source.mjs';
+import {catalogCounts,assertTeton438Counts,assertManagerRegistry,assertTeton438Catalog,readTeton438Registry,executeTeton438Plan} from './teton438-target.mjs';
 
-import { assertCurrent429CatalogDelta, readCurrent429Registry } from './current429-forward-readback.mjs';
 import { assertVerifiedImmutableBootstrapSource } from './immutable-private-source-bootstrap.mjs';
 
-import {inspectionStages,measureInspectionReplayManifest,readInspectionRestoreInventory,verifyInspectionRollbackCapture} from './manager-inspection-rollback-readback.mjs';
 
 const { Client } = pg;
 const nativeQuery = Client.prototype.query;
@@ -21,12 +19,10 @@ const uuid = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/;
 const inventory = 'public.custodial_release_authority_restore_inventory';
 const guard = 'trg_custodial_release_authority_restore_inventory_immutable';
 const ledgerSql = 'select version::text,name::text,statements from supabase_migrations.schema_migrations order by version';
-import {checkInspectionReleaseObjects,checkInsightsCatalogDelta,verifyInspectionReleaseTarget} from './inspection-release-readback.mjs';
 
 const stages = new Set([
   'SIGNED_RECONCILIATION', 'RESTORED_BASELINE', 'NORMALIZE_REGISTRY', 'VERIFY_NORMALIZED_CATALOG',
   'APPLY_FORWARD', 'VERIFY_CURRENT_WEEK', 'VERIFY_TARGET', 'ROLLBACK_READBACK',
-  'INSPECTIONS_FORWARD','INSPECTIONS_TARGET','INSPECTIONS_ROLLBACK',
 ]);
 
 export function current428CaptureRefusal(error) {
@@ -236,8 +232,7 @@ export async function captureCurrent428RollbackTarget({client, archive, bootstra
   assert.equal(process.env.REHEARSAL_SCOPE, 'backup_only');
   const database = 'mz_schema_rebuild_' + process.env.GITHUB_RUN_ID;
   const source = readVerifiedCurrent437TetonForwardQualificationSource(archive);
-  const is429=source.archive_digest===current429.archiveDigest;
-  assert.ok(is429);
+  assert.equal(source.archive_digest,current429.archiveDigest);
   assert.equal(process.env.PRIVATE_REHEARSAL_SECONDARY_VM,'true');
   assert.equal(process.env.PRIVATE_CURRENT429_FORWARD_CAPTURE,'true');
   assert.equal(process.env.TETON438_CAPTURE,'true');
@@ -291,7 +286,7 @@ export async function captureCurrent428RollbackTarget({client, archive, bootstra
     return {
       fingerprint: fingerprintSchemaCatalog(snapshot).fingerprint,
       ...(includeSnapshot?{snapshot}:{}),
-      counts: Object.fromEntries(Object.entries(snapshot).map(([name, rows]) => [name, rows.length])),
+      counts: catalogCounts(snapshot),
     };
   };
   const recovery = state => readCurrent428RecoveryDefinitions({client, archive, bootstrapSource, state});
@@ -299,7 +294,7 @@ export async function captureCurrent428RollbackTarget({client, archive, bootstra
   await verifyTarget();
   verifyClient();
   assert.equal(client._txStatus, 'I', 'The owning runner must supply an idle native session');
-  let initial, target, inspectionSuccessor, failure, version = null, rollbackVerified = false;
+  let initial, target, failure, version = null, rollbackVerified = false;
   let stage = 'SIGNED_RECONCILIATION';
   try {
     await query('begin isolation level serializable');
@@ -327,21 +322,20 @@ export async function captureCurrent428RollbackTarget({client, archive, bootstra
     const normal = await recovery('original');
     assert.deepEqual(normal, initial.recovery, 'Normalization must preserve native routine attributes and registry cardinality');
     stage = 'VERIFY_NORMALIZED_CATALOG';
-    const normalized=await catalog(is429);
+    const normalized=await catalog(true);
     assert.equal(normalized.fingerprint, source.source_catalog_fingerprint, 'Normalized source must equal the signed native catalog');
     assert.deepEqual(await data(), initial.data);
     source.assertCurrent();
     stage = 'VERIFY_CURRENT_WEEK';
-    const weekBefore = await readCurrentWeek(query,{requireVersion2:is429});
-    if(is429)assert.equal(weekBefore.coverage.working_coverage,true,'The restored current week must be usable before qualification');
+    const weekBefore = await readCurrentWeek(query,{requireVersion2:true});
+    assert.equal(weekBefore.coverage.working_coverage,true,'The restored current week must be usable before qualification');
     const registryBefore=await readTeton438Registry(query);
 
     stage = 'APPLY_FORWARD';
     version=source.pending[0].version;
     await executeTeton438Plan(query,source,'isolated-forward-target-capture');
-    // The first 429 migration sets a transaction-local rendering path. Reapply
-    // the original row reader's required settings before comparing any data.
-    if(is429)await context();
+    // Restore the original rendering context before comparing preserved rows.
+    await context();
     stage = 'VERIFY_TARGET';
     version = null;
     const afterLedger = (await query(ledgerSql)).rows;
@@ -354,18 +348,18 @@ export async function captureCurrent428RollbackTarget({client, archive, bootstra
     assert.deepEqual(await data(), initial.data, 'Forward migration changed original application rows');
     await readReconciliation();
     stage = 'VERIFY_CURRENT_WEEK';
-    const weekAfter = await readCurrentWeek(query,{requireVersion2:is429});
+    const weekAfter = await readCurrentWeek(query,{requireVersion2:true});
     assert.deepEqual(weekAfter, weekBefore, 'Forward definitions changed an existing current-week employee read');
-    const catalogAfter=await catalog(is429);
-    if(is429){
-      assertTeton438Catalog(normalized.snapshot,catalogAfter.snapshot);
-      assertManagerRegistry(registryBefore,await readTeton438Registry(query));
-    }
+    const catalogAfter=await catalog(true);
+    assertTeton438Catalog(normalized.snapshot,catalogAfter.snapshot);
+    assertTeton438Counts(normalized.counts,catalogAfter.counts);
+    assertManagerRegistry(registryBefore,await readTeton438Registry(query));
     delete catalogAfter.snapshot;
     target = {
-      ...(is429?{checked_routine_and_grant_delta:true,recovery_inventory_exact:true,event_guards_preserved:true,
-        teton_delta_verified:true,registry_sha256:registryBefore.all_sha256,event_guard_sha256:registryBefore.event_guard_sha256}:{}),
-      catalog: catalogAfter,
+      checked_routine_and_grant_delta:true,recovery_inventory_exact:true,event_guards_preserved:true,
+      teton_delta_verified:true,registry_sha256:registryBefore.all_sha256,event_guard_sha256:registryBefore.event_guard_sha256,
+      source_catalog_counts:normalized.counts,
+      catalog:catalogAfter,
       ledger_count: afterLedger.length,
       ledger_head: afterLedger.at(-1).version,
       ledger_sha256: stableJsonFileSha256(afterLedger),
@@ -384,7 +378,7 @@ export async function captureCurrent428RollbackTarget({client, archive, bootstra
       await query('begin isolation level serializable read only');
       await context();
       // ROLLBACK discarded the previous transaction's local proof limits.
-      if(is429 && process.env.PRIVATE_REHEARSAL_SECONDARY_VM==='true') await restoreCurrent429ProofBudgets(query);
+      await restoreCurrent429ProofBudgets(query);
       await readReconciliation();
       const rows = (await query(ledgerSql)).rows;
       assert.equal(stableJsonFileSha256(rows), source.source_ledger_file_sha256);

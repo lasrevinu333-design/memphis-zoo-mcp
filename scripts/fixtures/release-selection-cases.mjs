@@ -210,6 +210,8 @@ export function checkFollowOnPackage(){
     const raw=rows.slice(0,437).map(({version,name})=>({version,name,statements:['synthetic']}));
     raw.push(...additions);
     assert.throws(()=>reader.captureStageLedger('Foundation',raw),/ledger mismatch/);
+    assert.throws(()=>reader.retainVerifiedFoundation({ledger:raw}),/ledger mismatch/);
+    assert.throws(()=>reader.retainVerifiedFoundation({ledger:rows}),/Unexpected captured ledger row/);
     assert.throws(()=>reader.captureStageLedger('Foundation',raw.slice(1)),/Complete/);
     assert.throws(()=>reader.captureStageLedger('Unknown',raw),/Unknown/);
     for(const bad of [{extra:true},{statements:[]},{statements:['first','second']},{statements:[null]},{statements:['\ud800']}]){

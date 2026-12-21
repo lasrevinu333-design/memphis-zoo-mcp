@@ -254,6 +254,48 @@ the observation, the signed archive, the actual installation and recovery
 still need separate evidence. This operation leaves the active backup
 declaration and the installed-source directory untouched.
 
+## Confirm the foundation before retaining it
+
+The foundation capture records the normalized source catalog counts and
+the measured target counts. The verifier requires the complete inventory,
+including schema ownership. Only functions and routine grants increase,
+by three each. The apply job checks the original counts against its locked
+source before executing the reviewed change. It verifies the complete
+catalog and history before commit and again in a fresh read-only snapshot.
+
+The existing apply artifact includes files named
+`current429-production-migration-commit-*.json`. Keep the entire original
+artifact private. Follow the evidence for the same transaction in order.
+
+| File ending | Proof recorded |
+| --- | --- |
+| `attempt.json` | The exact transaction was prepared for commit. Its outcome is unknown. |
+| `acknowledged.json` | The server acknowledged the commit. The fresh database check remains outstanding. |
+| `readback.json` | The original transaction committed. Application locks were released and the fresh database, operational day and remaining civil week passed. |
+| `verified.json` | The database checks passed and the schedule API returned a successful HTTP response with its health flag set. |
+| `health-unverified.json` | The database passed but API health failed or could not be established. No response leaves the HTTP status unknown. |
+| `unknown.json` | The commit reply was lost. Reconcile the original transaction, even if the observer saw a commit. |
+
+Never retry from a failed job or an incomplete artifact. A failed API probe
+can follow a successful commit. Preserve the readback for reconciliation.
+These records do not establish phone delivery or the correct staffing plan.
+
+After independently authenticating the original GitHub runs, approval,
+signed rehearsal and apply artifact, use the opened package's
+`retainVerifiedFoundation({evidence, previous, ledger, directory})`. Supply
+the verified 437 predecessor, the full fresh ordered 438 ledger and a new
+private destination. The evidence object holds the private apply artifact
+directory, the completed apply run and jobs responses, the string runId,
+the original rehearsal run ID as origin, its string artifactId, its receipt
+digest as receiptSha256 and its independently verified target. Use a
+private copy with owner-only directories and files. Preserve original
+bytes and filenames. Missing or conflicting records stop the handoff.
+
+The reader compares the run, revision, transaction, signed target and
+ledger before saving. It cannot authenticate downloaded files on its own.
+The returned observation supports the isolated Scheduler check only.
+Production release authority and backup qualification remain separate.
+
 ## Recovery and delivery
 
 Account for the additional tables in the private custodial_coverall schema,

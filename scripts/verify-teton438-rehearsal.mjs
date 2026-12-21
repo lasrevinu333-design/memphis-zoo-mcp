@@ -4,24 +4,18 @@ import {readFileSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {parseJsonValueStream} from './json-value-stream.mjs';
-import {summarizeCurrentWeekCoverage} from './current428-rollback-target.mjs';
+import {summarizeCurrentWeekCoverage} from './capture-teton438.mjs';
 import {release as current429} from './teton438-release.mjs';
-import {readCurrent437TetonPlan,readVerifiedCurrent437TetonForwardQualificationSource} from './current437-teton-forward-source.mjs';
-import {assertManagerRegistry,assertTeton438Catalog,readTeton438Registry,executeTeton438Plan} from './teton438-target.mjs';
-
-
-import {readInspectionReleasePlan} from './current429-forward-qualification-source.mjs';
-import {verifyInspectionReleaseTarget} from './inspection-release-readback.mjs';
-import {verifyInspectionRollbackCapture} from './manager-inspection-rollback-readback.mjs';
+import {readCurrent437TetonPlan} from './current437-teton-forward-source.mjs';
+import {assertTeton438Counts} from './teton438-target.mjs';
 
 const hash=/^[a-f0-9]{64}$/;
 const commit=/^[a-f0-9]{40}$/;
 
 export function verifyCurrent429Result({receipt, candidate, tree, runId, inspectSuccessor=false, integrated=false}) {
-  const result=parseJsonValueStream(receipt,'429 rehearsal receipt').at(-1);
+  const result=parseJsonValueStream(receipt,'438 rehearsal receipt').at(-1);
   assert.ok(!integrated && !inspectSuccessor);
   const plan=readCurrent437TetonPlan();
-  assert.ok(!(integrated&&inspectSuccessor));
   assert.match(candidate,commit);
   assert.equal(result?.source_commit,candidate);
   assert.match(tree,commit,'A verified candidate Git tree is required');
@@ -78,6 +72,8 @@ export function verifyCurrent429Result({receipt, candidate, tree, runId, inspect
   assert.equal(capture.target.teton_delta_verified,true);
   assert.match(capture.target.registry_sha256,hash);
   assert.equal(capture.production_written,false);
+  assert.equal(capture.runtime_admission,false);
+  assertTeton438Counts(capture.target.source_catalog_counts,capture.target.catalog.counts);
   assert.equal(capture.target.checked_routine_and_grant_delta,true);
   assert.equal(capture.target.recovery_inventory_exact,true);
   assert.equal(capture.target.event_guards_preserved,true);
@@ -91,8 +87,6 @@ export function verifyCurrent429Result({receipt, candidate, tree, runId, inspect
   assert.deepEqual(capture.target.current_chicago_week_coverage,schedule);
   assert.equal(schedule.working_coverage,true,'Usable signed Chicago week required');
   assert.equal(Object.hasOwn(capture,'inspection_successor'),inspectSuccessor,'Rehearsal receipt must match the requested scope');
-  if(integrated)verifyInspectionReleaseTarget(capture.target);
-  if(inspectSuccessor)verifyInspectionRollbackCapture(capture);
   assert.match(result.completed_at,/^\d{4}-\d\d-\d\dT/);
   return result;
 }

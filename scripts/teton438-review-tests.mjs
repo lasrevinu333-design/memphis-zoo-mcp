@@ -1,8 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {spawnSync} from 'node:child_process';
-import {mkdtempSync,mkdirSync,readFileSync,rmSync,symlinkSync} from 'node:fs';
+import {mkdtempSync,readFileSync,rmSync,existsSync,statSync,writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {requireProductionReview} from './teton438-review.mjs';
@@ -17,7 +16,6 @@ const env={CURRENT429_SCOPE:'backup_only',CURRENT429_ORIGIN_ID:'',GITHUB_ACTIONS
 const receipt='synthetic receipt\n', digest=createHash('sha256').update(receipt).digest('hex');
 const valid={state:'approved', user:{login,id:274282025,type:'User'},
   environments:[{id:30536069148,name:'custodial-production'}],comment:'apply '+run+' '+sha+' '+digest};
-import {writeFileSync} from 'node:fs';
 import {checkRun,checkEnvelope,checkOrigin} from './teton438-promotion.mjs';
 const origin='99999999998';
 const principal={id:274282025,login};
@@ -71,4 +69,112 @@ test('owner review binds both distinct jobs, signed bytes, artifact, branch and 
  for(const req of [fake(valid),fake({...review,environments:[{id:1,name:'custodial-production'}]}),
   fake(review,{...artifact,expired:true}),fake(review,{...artifact,workflow_run:{id:Number(run),head_sha:sha}}),fake(review,artifact,'0'.repeat(40))])
   await assert.rejects(requireProductionReview(receipt,vars,req));
+});
+
+import {prepareOriginalMigrationReceipt,writePrivateReceipt} from './original-release-migration-commit.mjs';
+import {acknowledgedCommit,recordTeton438Readback,checkTeton438Outcome} from './teton438-outcome.mjs';
+import {readCurrent437TetonPlan} from './current437-teton-forward-source.mjs';
+import {SCHEMA_CATALOG_NAMES} from './schema-fingerprint-catalog.mjs';
+import {release} from './teton438-release.mjs';
+
+function syntheticApply(t){
+  const directory=mkdtempSync(join(tmpdir(),'foundation-apply-'));
+  t.after(()=>rmSync(directory,{recursive:true,force:true}));
+  const file=name=>join(directory,'current429-production-migration-commit-'+name+'.json');
+  const candidate={commit:sha,tree:'c'.repeat(40)};
+  const sourceCounts={...Object.fromEntries(SCHEMA_CATALOG_NAMES.map(k=>[k,7])),
+    recovery_schema_owners:1,private_schema_owners:3,sequence_grants:0};
+  const plan=readCurrent437TetonPlan(),target={source_catalog_counts:sourceCounts,
+    catalog:{fingerprint:'c'.repeat(64),counts:{...sourceCounts,functions:10,routine_grants:10}},
+    ledger_sha256:'a'.repeat(64),ledger_count:438,ledger_head:plan.expected_target_ledger_head};
+  const attempt={schema:'custodial.current429-original-migration-commit.v1',postgres_transaction_id:'98765',
+    project_ref:release.projectRef,candidate_commit:sha,candidate_tree:candidate.tree,run_id:run,run_attempt:'1',
+    verified_rehearsal_receipt_sha256:digest,rehearsal_run_id:origin,rehearsal_artifact_id:'77',
+    backup_run_id:release.runId,archive_digest:release.archiveDigest,plan_sha256:plan.plan_sha256,
+    source_catalog_fingerprint:release.sourceCatalog,source_ledger_sha256:release.sourceLedgerSha256,
+    target_catalog_fingerprint:target.catalog.fingerprint,target_ledger_sha256:target.ledger_sha256,
+    outcome:'UNKNOWN',retry_safe:false};
+  const metadata='4'.repeat(64);
+  const observed={original_transaction_readback:'COMMITTED',application_locks_release_verified:true,
+    production_target_verified:true,target_ledger_metadata_sha256:metadata,
+    sql_operational_day_0400_chicago:{service_date:'2026-12-25',status:'current',roster_rows:5,published:true,projection_bound:true},
+    sql_employee_week_civil_chicago:{today:'2026-12-26',dates_checked:['2026-12-26','2026-12-27'],
+      dates_missing_coverage:[],working_coverage:true,coverage_version:2,explicit_off_days:[]}};
+  const evidence={directory,run:{...description,id:Number(run)},jobs:jobs(run,true),runId:run,
+    origin,artifactId:'77',receiptSha256:digest,target};
+  prepareOriginalMigrationReceipt(attempt,directory);
+  writePrivateReceipt(directory,'current429-production-migration-commit-acknowledged.json',acknowledgedCommit(attempt));
+  return {file,observed,evidence,attempt,candidate,
+    finish:(probe=async()=>({ok:true,http_status:200}))=>recordTeton438Readback({
+      directory,attempt,target,observed,probe,elapsed:()=>701}),
+    check:(hash=metadata)=>checkTeton438Outcome(evidence,candidate,hash)};
+}
+
+test('a verified foundation readback requires the original transaction, dates, workflow and all four records',async t=>{
+  const {file,finish,check,evidence}=syntheticApply(t);
+  assert.throws(()=>check(),/Incomplete/);
+  const result=await finish(async()=>{
+    assert.ok(existsSync(file('readback')));
+    assert.ok(!existsSync(file('verified')));
+    assert.throws(()=>check(),/Incomplete/);
+    return {ok:true,http_status:200};
+  });
+  assert.equal(result.protected_phone_schedule,'NOT_PROBED');
+  assert.equal(result.retry_safe,false);
+  assert.deepEqual(check(),{status:'MATCHED',executionAuthorized:false,retry_safe:false});
+  for(const key of ['attempt','acknowledged','readback','verified'])assert.equal(statSync(file(key)).mode&0o777,0o600);
+  await assert.rejects(finish(),{code:'EEXIST'});
+  assert.throws(()=>check('7'.repeat(64)),/history mismatch/);
+  for(const [key,value] of [['origin','1'],['artifactId','88'],['receiptSha256','1'.repeat(64)],
+    ['runId',origin],['run',{...evidence.run,conclusion:'failure'}],['jobs',jobs(run)]]){
+    const before=evidence[key];evidence[key]=value;assert.throws(()=>check());evidence[key]=before;
+  }
+  for(const [part,change] of [
+    ['attempt',a=>a.retry_safe=true],['attempt',a=>a.outcome='COMMITTED'],['attempt',a=>a.plan_sha256='e'.repeat(64)],
+    ['acknowledged',a=>a.postgres_transaction_id='98764'],['acknowledged',a=>a.production_target_verified=true],
+    ['readback',a=>a.original_transaction_readback='UNRESOLVED'],['readback',a=>a.target_catalog_counts.tables++],
+    ['verified',a=>a.schedule_api_liveness.ok=false],['verified',a=>a.ok=false],
+    ['verified',a=>a.sql_employee_week_civil_chicago.dates_checked.pop()],['verified',a=>a.candidate_tree='0'.repeat(40)]]){
+    const path=file(part),bytes=readFileSync(path),obj=JSON.parse(bytes);
+    change(obj);writeFileSync(path,JSON.stringify(obj,null,2)+'\n');
+    assert.throws(()=>check());writeFileSync(path,bytes);
+  }
+  assert.equal(check().status,'MATCHED');
+  writeFileSync(file('unknown'),'{}');
+  assert.throws(()=>check(),/conflicting/);
+});
+
+test('a failed HTTP probe preserves database evidence without writing a final receipt',async t=>{
+  for(const [code,probe,known=false] of [[null,async()=>{throw Error('timeout');},null],[200,async()=>({ok:false,http_status:200})],
+    [200,async()=>({ok:null,http_status:200}),null],
+    [503,async()=>({ok:true,http_status:503})],[200,async()=>({ok:true,http_status:200,extra:true})]]){
+    const {file,finish,check}=syntheticApply(t);
+    await assert.rejects(finish(probe));
+    const readback=JSON.parse(readFileSync(file('readback')));
+    assert.equal(readback.phase,'DATABASE_VERIFIED');
+    assert.equal(readback.retry_safe,false);
+    const failure=JSON.parse(readFileSync(file('health-unverified')));
+    assert.equal(failure.ok,false);
+    assert.equal(failure.schedule_api_liveness.http_status,code);
+    assert.equal(failure.schedule_api_liveness.ok,known);
+    assert.equal(failure.phase,'HEALTH_UNVERIFIED');
+    assert.equal(failure.retry_safe,false);
+    assert.equal(existsSync(file('verified')),false);
+    assert.throws(()=>check(),/Incomplete/);
+  }
+});
+
+test('stale and partial schedule proofs, failed unlock and uncertain commit stop before a health request',async t=>{
+  for(const change of [o=>o.original_transaction_readback='UNRESOLVED',o=>o.original_transaction_readback='ROLLED_BACK',
+    o=>o.application_locks_release_verified=false,o=>o.production_target_verified=false,
+    o=>o.sql_operational_day_0400_chicago.published=false,o=>o.sql_operational_day_0400_chicago.service_date='2026-12-24',
+    o=>o.sql_employee_week_civil_chicago.dates_checked.reverse(),o=>o.sql_employee_week_civil_chicago.dates_missing_coverage.push('2026-12-26'),
+    o=>o.sql_employee_week_civil_chicago.explicit_off_days.push('2026-12-28')]){
+    const {file,finish,observed}=syntheticApply(t);change(observed);
+    let probes=0;
+    await assert.rejects(finish(async()=>{probes++;return {ok:true,http_status:200};}));
+    assert.equal(probes,0);
+    assert.equal(existsSync(file('readback')),false);
+    assert.equal(existsSync(file('verified')),false);
+  }
 });

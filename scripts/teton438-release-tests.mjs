@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {release} from './teton438-release.mjs';
 import {assertTeton438Catalog,checkTeton438Target} from './teton438-target.mjs';
+import {SCHEMA_CATALOG_NAMES} from './schema-fingerprint-catalog.mjs';
 import {readCurrent437TetonPlan} from './current437-teton-forward-source.mjs';
 import {verifyCurrent429Result as verify} from './verify-teton438-rehearsal.mjs';
 import {compileCurrent429RecurringReceiptSource,hasCurrent429ReceiptSource} from './immutable-current429-recurring-receipt-source.mjs';
@@ -54,7 +55,7 @@ test('exact archived import program enforces fresh digest and all original scope
   assert.throws(()=>officialStorageForArchive(release.archiveDigest,'immutable-private-fresh-postgres',[{id:1,name:'fixture',hash:'0'}]));
 });
 test('hosted verifier accepts only matching, complete Teton VM evidence; signing and apply stay closed to a unit receipt',async()=>{
- const {summarizeCurrentWeekCoverage}=await import('./current428-rollback-target.mjs');
+ const {summarizeCurrentWeekCoverage}=await import('./capture-teton438.mjs');
  const {verifySignedCurrent429Receipt:verifyEnvelope,beginCurrent429ApplyTransaction:begin,releaseCurrent429ApplicationLocks:unlock}=await import('./apply-teton438-plan.mjs');
  const week=Array.from({length:7},(_,i)=>({today:'2026-12-09',service_date:'2026-12-'+String(7+i).padStart(2,'0'),
    governed:true,projection_status:'current',roster_employees:2,current_employees:2,normal_assignments:3,
@@ -63,18 +64,33 @@ test('hosted verifier accepts only matching, complete Teton VM evidence; signing
  const cap={filesystem_type:'ext4',free_bytes:14*1024**3,free_inodes:80000};const phase={pgdata:cap,wal:cap};
  const candidate='a'.repeat(40),tree='b'.repeat(40),runId='123';
  const plan=readCurrent437TetonPlan();
+ const sourceCounts={...Object.fromEntries(SCHEMA_CATALOG_NAMES.map(k=>[k,5])),
+   sequence_grants:0,tables:99,recovery_schema_owners:1,private_schema_owners:3};
+ const counts={...sourceCounts,functions:8,routine_grants:8};
  const result={source_commit:candidate,source_tree:tree,qualification_run_id:runId,backup_run_id:release.runId,archive_digest:release.archiveDigest,
    ok:true,scope:'backup_only',provider_verified:true,isolated_reconciliation_observed:true,cleanup_checked:true,
    completed_at:'2026-12-10T12:00:00Z',disposable_database_restore_outcome:'RESULT_RETURNED',production_restore_performed:false,
    scratch:{layout:'owned_local_volume',volume_removed:true,samples:2,minimum_bytes:12*1024**3,minimum_inodes:64*1024,admission:phase,minimum:phase,final:phase},
    current428_baseline:{scope:'original_owner_paused_restore_readback',archive_digest:release.archiveDigest,ledger_count:437,ledger_head:release.sourceHead,restored_recipes:52,registry_rows:7820,forwards_applied:false,reconciliation_required:true,open_discrepancies:[],application_data_tables:99,application_data_sha256:'c'.repeat(64)},
    teton438_target_capture:{scope:'isolated_teton438_rollback_target',archive_digest:release.archiveDigest,candidate_commit:candidate,candidate_tree:tree,
-    plan_sha256:plan.plan_sha256,rollback_verified:true,production_written:false,original_data_preserved:true,application_tables_preserved:99,
+    plan_sha256:plan.plan_sha256,rollback_verified:true,runtime_admission:false,production_written:false,original_data_preserved:true,application_tables_preserved:99,
     target:{teton_delta_verified:true,checked_routine_and_grant_delta:true,recovery_inventory_exact:true,event_guards_preserved:true,event_guard_sha256:'d'.repeat(64),
-      registry_sha256:'e'.repeat(64),ledger_count:438,ledger_head:plan.expected_target_ledger_head,ledger_sha256:'f'.repeat(64),catalog:{fingerprint:'a'.repeat(64)},
+      registry_sha256:'e'.repeat(64),ledger_count:438,ledger_head:plan.expected_target_ledger_head,ledger_sha256:'f'.repeat(64),source_catalog_counts:sourceCounts,catalog:{fingerprint:'a'.repeat(64),counts},
       current_chicago_week:week,current_chicago_week_coverage:summarizeCurrentWeekCoverage(week,{requireVersion2:true})}}};
  const validate=r=>verify({receipt:JSON.stringify(r),candidate,tree,runId});
  assert.deepEqual(validate(result),result);
+ for(const change of [
+   c=>c.runtime_admission=true,c=>delete c.runtime_admission,c=>delete c.target.catalog.counts,
+   c=>c.target.catalog.counts={},c=>delete c.target.source_catalog_counts,
+   c=>c.target.catalog.counts.tables=-1,c=>c.target.catalog.counts.functions=1.5,
+   c=>c.target.catalog.counts.routine_grants='8',c=>c.target.catalog.counts.functions--,
+   c=>c.target.source_catalog_counts.routine_grants++,c=>c.target.catalog.counts.views++,
+   c=>delete c.target.catalog.counts.cron_jobs,c=>c.target.source_catalog_counts.extra=0,
+   c=>{for(const a of [c.target.source_catalog_counts,c.target.catalog.counts])delete a.columns;},
+   c=>{for(const a of [c.target.source_catalog_counts,c.target.catalog.counts])a.recovery_schema_owners=0;}
+ ]){
+   const r=structuredClone(result);change(r.teton438_target_capture);assert.throws(()=>validate(r));
+ }
  for(const change of [r=>r.provider_verified=false,r=>r.source_tree='0'.repeat(40),r=>r.cleanup_checked=false,r=>r.current428_baseline.open_discrepancies.push('open'),
     r=>r.teton438_target_capture.application_tables_preserved--,r=>r.teton438_target_capture.rollback_verified=false,
     r=>r.teton438_target_capture.target.registry_sha256=null,r=>r.teton438_target_capture.target.ledger_count=437,r=>r.teton438_target_capture.target.teton_delta_verified=false]){
