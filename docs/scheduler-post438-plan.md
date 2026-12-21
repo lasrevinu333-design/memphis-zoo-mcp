@@ -49,14 +49,27 @@ no restore, rehearsal or actual database migration.
 The component has no dispatch, promotion or commit path. It is for an
 independently verified disposable target. Its owner must first verify
 physical isolation, the exact source and backup, catalog, inventory and
-role permissions. The PostgreSQL adapter requires a dedicated local
-PostgreSQL 17 socket client and closes it after use. Physical isolation
-cannot be inferred from a socket.
+role permissions. The PostgreSQL adapter requires a dedicated idle PostgreSQL
+17 client on a local socket. It leaves a pre-existing transaction alone. It
+closes the client after accepting it for the check. A socket alone cannot
+prove physical isolation.
 
 It takes the four session locks before the serializable transaction, checks
 the original role and transaction, reads all predecessor metadata, checks
 each reviewed statement count and restores local settings. It records each
 original source as one ledger statement inside that transaction. It compares
-the 462 metadata rows before rolling back even on success. It discards the
-session on uncertain cleanup. No result from this module qualifies a release.
-The production operator still selects only the foundation.
+the projected target before rolling back even on success.
+
+Scheduler, Manager and Viewer use the same cleanup sequence. After rollback
+the driver must be idle. While holding all four locks, the checker queries
+the outcome of the [original PostgreSQL transaction](https://www.postgresql.org/docs/17/functions-info.html#FUNCTIONS-PG-SNAPSHOT).
+Only an aborted transaction on the same backend with the original roles
+passes. If the baseline was established, the checker also rereads the
+ordered predecessor ledger and session settings. It does this after an
+interrupted unit as well as a successful one. It closes the session on an
+uncertain outcome, a lost connection or any discrepancy during cleanup.
+A failed visit still fails after a verified rollback.
+
+The rollback result covers the transaction, ledger metadata and settings.
+Catalog, data preservation and the installed workflow require separate
+evidence. The production operator still selects only the foundation.

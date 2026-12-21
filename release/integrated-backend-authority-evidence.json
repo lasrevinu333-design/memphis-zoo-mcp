@@ -720,7 +720,7 @@
       {
         "path": "docs/scheduler-post438-plan.md",
         "mode": "100644",
-        "object_id": "6f7051b63d20f4f79ea18fbdfc37be04a4836fe2"
+        "object_id": "1e5e0d47ea94225e463f4bca4205fd875e19e880"
       },
       {
         "path": "docs/static-schedule-publishing-pipeline.md",
@@ -6948,6 +6948,11 @@
         "object_id": "abaf9ab100768fe3dc1a2f6bb9ecdd2669adceb0"
       },
       {
+        "path": "scripts/fixtures/release-rollback-cases.mjs",
+        "mode": "100644",
+        "object_id": "fedbac1bb60a2fc42e94d05e65609d27445b58cf"
+      },
+      {
         "path": "scripts/fixtures/reminder-timing-source-successor.json",
         "mode": "100644",
         "object_id": "8c21ff41255b8e79f44ef1f247dd0aa30da29516"
@@ -9975,7 +9980,7 @@
       {
         "path": "scripts/regular-week-plan-tests.mjs",
         "mode": "100644",
-        "object_id": "f77490855ea32ac017eba1bace2b51b24af9eddd"
+        "object_id": "1cfa6f7896c8f3ed6c302d9c6a33a411d5795ee5"
       },
       {
         "path": "scripts/regular-week-plan.mjs",
@@ -10600,12 +10605,12 @@
       {
         "path": "scripts/scheduler-post438-transaction-tests.mjs",
         "mode": "100644",
-        "object_id": "3fd01eb4cb10f52f006a9f16ca4c1aef6003c544"
+        "object_id": "15596ac92300a2f4453c07771180057ff7edb456"
       },
       {
         "path": "scripts/scheduler-post438-transaction.mjs",
         "mode": "100644",
-        "object_id": "40e67bff739270a6b20d7b3e65a6bd9a46f61652"
+        "object_id": "99a6ce93a12639f66f11848b922fbc3330b7c447"
       },
       {
         "path": "scripts/scheduler-reported-boundaries-tests.mjs",
@@ -11990,7 +11995,7 @@
       {
         "path": "scripts/viewer-plan-tests.mjs",
         "mode": "100644",
-        "object_id": "5564c2d33a51833c9c70848a1ada55cd66899a4c"
+        "object_id": "6a5f75e561ac10595f0792f5265f4635361661c6"
       },
       {
         "path": "scripts/viewer-plan.mjs",
@@ -16183,7 +16188,7 @@
         "object_id": "301b988bbb50ead2ae1ca6fada6147d07ba82f35"
       }
     ],
-    "authority_path_count": 3211,
+    "authority_path_count": 3212,
     "migration_path_count": 325,
     "generated_evidence_excluded_path": "release/integrated-backend-authority-evidence.json",
     "binding": "The executable cutover gate verifies one external Ed25519-signed release attestation, deterministically enumerates every tracked entry in its exact backend tree, rejects non-regular or symlink authority entries and forbidden index flags, compares every worktree byte sequence and mode with its exact tree blob and mode, and separately verifies this generated evidence file against the signed digest and exact tree blob."

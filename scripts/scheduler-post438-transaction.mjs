@@ -3,6 +3,7 @@
 // source revision, protected inventory and catalog. Its session is never pooled.
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
+import {readOriginalMigrationCommitStatus,watchMigrationTransport} from './original-release-migration-commit.mjs';
 import {readSchedulerPlan} from './scheduler-post438-plan.mjs';
 import {ledgerMetadataDigest} from './backup-ledger-binding-v2.mjs';
 
@@ -47,11 +48,13 @@ function bindValidated(bytes,plan){
  assert.ok(plan.transaction.ledgerWithinTransaction&&plan.transaction.isolation==='serializable');
  const planHash=createHash('sha256').update(bytes).digest('hex');
  const capture=plan.transaction.captureSettings;
- async function visit(owner){
+ async function visit(owner,proof){
   const context=checkIdentity(await owner.context());
+  proof.context=context;
   const sameSession=async()=>assert.deepEqual(checkIdentity(await owner.context()),context,'Transaction changed');
   checkLedger(await owner.ledger(),plan.source_ledger_count,plan.source_ledger_sha256);
   const baseline=checkSettings(await owner.settings(capture));
+  proof.baseline=baseline;
   let restored=0;
   for(const u of plan.pending){
    await sameSession();
@@ -75,19 +78,34 @@ function bindValidated(bytes,plan){
   assert.deepEqual(checkSettings(await owner.settings(capture)),baseline);
   return {units:plan.pending.length,restored,planHash,targetMetadata:plan.expected_target_ledger_sha256};
  }
+ // A command tag alone does not establish the outcome of the original
+ // transaction. Keep every session lock through the independent readback,
+ // including after a partially executed body or a failed ledger append.
+ async function verifyRollback(owner,{context,baseline}){
+  if(!context)return; // Failed before identifying the transaction or executing any body.
+  const {backend,currentRole,sessionRole,transaction}=context;
+  const {outcome,...session}=await owner.rollbackSession(transaction);
+  assert.equal(outcome,'ROLLED_BACK','Unverified rollback outcome');
+  assert.deepEqual(session,{backend,currentRole,sessionRole},'Rollback session changed');
+  if(!baseline)return; // Invalid predecessor or settings, before any body.
+  checkLedger(await owner.ledger(),plan.source_ledger_count,plan.source_ledger_sha256);
+  assert.deepEqual(checkSettings(await owner.settings(capture)),baseline,'Rollback settings changed');
+ }
  async function checkIsolated(owner){
   let discard=true;
   try{
    for(const name of locks)assert.equal(await owner.acquireSessionLock(name),true,'Lock required before snapshot');
    await owner.beginSerializable();
+   const proof={};
    let facts;
-   try{facts=await visit(owner);}
+   try{facts=await visit(owner,proof);}
    finally{
     await owner.rollback();
+    await verifyRollback(owner,proof);
     for(const name of locks.toReversed())assert.equal(await owner.releaseSessionLock(name),true,'Lock release uncertain');
     discard=false;
    }
-   return {...facts,result:'ROLLED_BACK',executionAuthorized:false};
+   return {...facts,result:'ROLLED_BACK',rollbackVerified:true,executionAuthorized:false};
   }finally{
    // Never return an uncertain session for reuse. A disconnect before
    // acknowledgement is not evidence of a completed rollback.
@@ -95,12 +113,17 @@ function bindValidated(bytes,plan){
   }
  }
  async function checkLocalClient(client){
-  // The connection belongs solely to this check, including uncertain exits.
-  const owner=isolatedOwner(client);
+  // Do not query, roll back or close a caller's existing transaction.
+  assert.ok(client.getTransactionStatus?.()==='I','Dedicated idle client required');
+  const transport=watchMigrationTransport(client);
+  const owner=isolatedOwner(client,transport);
   let ended=false;
   const end=async()=>{if(!ended){ended=true;await client.end();}};
-  try{return await checkIsolated({...owner,discard:end});}
+  let result;
+  try{result=await checkIsolated({...owner,discard:end});}
   finally{await end();}
+  transport.throwIfAborted();
+  return result;
  }
  return Object.freeze({checkIsolated,checkLocalClient});
 }
@@ -108,8 +131,13 @@ function bindValidated(bytes,plan){
 // Use a dedicated, prequalified local PostgreSQL client. No connection string,
 // pool, credentials or production dispatch are accepted here. A local socket
 // check is a guard rail, never proof that the owner verified isolation.
-function isolatedOwner(client){
- const query=(...args)=>client.query(...args);
+function isolatedOwner(client,transport){
+ async function query(...args){
+  transport.throwIfAborted();
+  const result=await client.query(...args);
+  transport.throwIfAborted();
+  return result;
+ }
  async function one(sql,args){
   const result=await query(sql,args);
   assert.ok(result.command==='SELECT'&&result.rowCount===1&&result.rows.length===1,'Expected one result');
@@ -129,6 +157,7 @@ function isolatedOwner(client){
   },
   async beginSerializable(){
    assert.equal((await query('begin isolation level serializable')).command,'BEGIN');
+   assert.equal(client.getTransactionStatus(),'T','Transaction did not start');
   },
   async context(){
    return one(`select current_user as "currentRole",session_user as "sessionRole",
@@ -154,7 +183,17 @@ function isolatedOwner(client){
     values($1,$2::text[],$3,'isolated-forward-target-capture',null,null)`,[version,statements,name]);
    assert.equal(r.command,'INSERT');return r.rowCount;
   },
-  async rollback(){assert.equal((await query('rollback')).command,'ROLLBACK');},
+  async rollback(){
+   assert.ok(['T','E'].includes(client.getTransactionStatus()),'Lost original transaction before rollback');
+   assert.equal((await query('rollback')).command,'ROLLBACK');
+   assert.equal(client.getTransactionStatus(),'I','Rollback did not return to idle');
+  },
+  async rollbackSession(transaction){
+   const outcome=await readOriginalMigrationCommitStatus(query,transaction);
+   const session=await one('select current_user as "currentRole",session_user as "sessionRole",pg_catalog.pg_backend_pid() as backend');
+   assert.equal(client.getTransactionStatus(),'I','Unexpected transaction during rollback verification');
+   return {...session,outcome};
+  },
   async releaseSessionLock(name){
    return (await one('select pg_catalog.pg_advisory_unlock(pg_catalog.hashtextextended($1,0)) as released',[name])).released;
   },

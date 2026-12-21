@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
+import {checkRollbackCases} from './fixtures/release-rollback-cases.mjs';
 import {checkLedgerCases} from './fixtures/release-ledger-cases.mjs';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
@@ -94,7 +95,11 @@ function fixture(fault){
       if(fault==='wrongRow'&&step===20)rows.at(-1).name='wrong';
       return 1;
     },
-    async rollback(){log.push('rollback');rows.splice(before.length);if(fault==='lost')throw Error('rollback unknown');},
+    async rollbackSession(id){
+      assert.equal(id,'112');
+      return {backend:99,currentRole:'postgres',sessionRole:'postgres',outcome:'ROLLED_BACK'};
+    },
+    async rollback(){log.push('rollback');rows.splice(before.length);Object.assign(settings,initial);if(fault==='lost')throw Error('rollback unknown');},
     async discard(){log.push('discard');}
   };
   return {owner,log,rows,get step(){return step;}};
@@ -147,3 +152,5 @@ test('a later read must match one complete boundary, including ordered statement
     assert.throws(()=>compareRegularWeekLedger(bytes,rows,rows.length===before.length?earlier:later),/ledger metadata mismatch/);
 });
 checkLedgerCases('Regular week',compareRegularWeekLedger,{bytes,before,after,earlier,later});
+
+checkRollbackCases('Manager',bound,fixture);

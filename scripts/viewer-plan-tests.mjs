@@ -1,4 +1,5 @@
 import {test} from 'node:test';
+import {checkRollbackCases} from './fixtures/release-rollback-cases.mjs';
 import {reviewReleaseBoundaries} from './release-boundaries.mjs';
 import {checkLedgerCases} from './fixtures/release-ledger-cases.mjs';
 import assert from 'node:assert/strict';
@@ -127,7 +128,11 @@ function fixture(fault){
       rows.push(fault==='wrong'?{...row,statement_sha256:[sha(u.body)]}:row);
       return 1;
     },
-    async rollback(){log.push('rollback');rows.splice(before.length);if(fault==='lost')throw Error('rollback unknown');},
+    async rollbackSession(id){
+      assert.equal(id,'113');
+      return {backend:99,currentRole:'postgres',sessionRole:'postgres',outcome:'ROLLED_BACK'};
+    },
+    async rollback(){log.push('rollback');rows.splice(before.length);Object.assign(settings,initial);if(fault==='lost')throw Error('rollback unknown');},
     async discard(){log.push('discard');}
   };
   return {owner,log,rows};
@@ -179,3 +184,5 @@ test('offline review links the pinned foundation and all 45 later proposals with
   assert.equal(review.stages[4].planSha256,sha(bytes));
   assert.doesNotMatch(JSON.stringify(review),/"(?:sql|source_file|project_ref|body|pending)"\s*:/);
 });
+
+checkRollbackCases('Viewer',bound,fixture);

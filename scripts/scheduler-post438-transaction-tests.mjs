@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
+import {checkRollbackCases} from './fixtures/release-rollback-cases.mjs';
 import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {compileSchedulerPackage} from './scheduler-post438-package.mjs';
@@ -27,7 +28,7 @@ function fixture(opts={}){
  async beginSerializable(){events.push('begin');pending=structuredClone(committed);},
  async context(){return {currentRole:'postgres',sessionRole:'postgres',isolation:'serializable',backend:27,
   transaction:'37914',...opts.context?.(current)};},
- async ledger(){return opts.ledger?.(structuredClone(pending),current)??structuredClone(pending);},
+ async ledger(){if(pending===null)return structuredClone(committed);return opts.ledger?.(structuredClone(pending),current)??structuredClone(pending);},
  async settings(sql){assert.equal(sql,p.transaction.captureSettings);return {...local};},
  async body(sql){
    const u=p.pending[current++];
@@ -50,6 +51,10 @@ function fixture(opts={}){
    assert.deepEqual(entry,{version:u.version,name:u.file.slice(15,-4),statements:[raw(u.source).toString()]});
    events.push('append '+current);
    pending.push(row(u));return opts.duplicate===current?2:1;
+ },
+ async rollbackSession(id){
+   assert.equal(id,'37914');
+   return {backend:27,currentRole:'postgres',sessionRole:'postgres',outcome:'ROLLED_BACK'};
  },
  async rollback(){events.push('rollback');pending=null;local={...initial};if(opts.lost)throw Error('connection lost');},
  async releaseSessionLock(name){events.push('unlock '+name);return name!==opts.unreleased;},
@@ -106,26 +111,67 @@ test('the dedicated local client refuses a remote session or wrong major before 
  for(const row of [{local_socket:false,major:17},{local_socket:true,major:16}]){
   let queries=0,ended=0;
   await assert.rejects(bound.checkLocalClient({
+   getTransactionStatus(){return 'I';},
    async query(sql){queries++;assert.match(sql,/inet_server_addr/);return {rows:[row],rowCount:1,command:'SELECT'};},
    async end(){ended++;}
   }),/socket/);
   assert.equal(queries,1);assert.equal(ended,1);
  }
 });
-test('an empty isolated ledger rolls back before the first body and closes its one-use client',async()=>{
- const seen=[],released=[];let ended=0,rolled=false;
+function emptyClient(fault){
+ const seen=[],released=[];let ended=0,rolled=false,status='I',failure;
+ const resultStatus=fault==='committed'?'committed':fault==='unknown'?null:'aborted';
  const result=row=>({rows:[row],rowCount:1,command:'SELECT'});
- const client={async end(){ended++;},async query(sql,params){
+ const client={
+  getTransactionStatus(){return status;},
+  on(name,listener){assert.equal(name,'error');failure=listener;},
+  async end(){ended++;},
+  async query(sql,params){
   if(sql.includes('inet_server_addr'))return result({local_socket:true,major:17});
   if(sql.startsWith('set '))return {command:'SET'};
   if(sql.includes('pg_advisory_lock(')){seen.push(params[0]);return result({});}
   if(sql.includes('pg_advisory_unlock(')){assert.ok(rolled);released.push(params[0]);return result({released:true});}
-  if(sql==='begin isolation level serializable'){assert.deepEqual(seen,order);return {command:'BEGIN'};}
-  if(sql==='rollback'){rolled=true;return {command:'ROLLBACK'};}
+  if(sql==='begin isolation level serializable'){assert.deepEqual(seen,order);status=fault==='no-transaction'?'I':'T';return {command:'BEGIN'};}
+  if(sql==='rollback'){rolled=true;status=fault==='chained'?'T':'I';return {command:'ROLLBACK'};}
   if(sql.includes('pg_current_xact_id'))return result(await fixture().owner.context());
-  if(sql.includes('from supabase_migrations.schema_migrations'))return {rows:[],command:'SELECT'};
+  if(sql.includes('pg_xact_status')){
+   assert.equal(rolled,true);assert.deepEqual(params,['37914']);assert.equal(released.length,0);
+   if(fault==='disconnect')failure(Error('lost during rollback readback'));
+   return result({status:resultStatus});
+  }
+  if(sql.includes('pg_backend_pid'))return result({backend:fault==='replaced'?28:27,currentRole:'postgres',sessionRole:'postgres'});
+  if(sql.includes('from supabase_migrations.schema_migrations')){
+   if(fault==='already-ended')status='I';
+   return {rows:[],command:'SELECT'};
+  }
   throw Error('Unexpected command');
  }};
- await assert.rejects(bound.checkLocalClient(client),/migration count/);
- assert.equal(ended,1);assert.deepEqual(released,order.toReversed());
+ return {client,released,get ended(){return ended;},get rolled(){return rolled;}};
+}
+test('an empty isolated ledger rolls back before the first body and closes its one-use client',async()=>{
+ const f=emptyClient();
+ await assert.rejects(bound.checkLocalClient(f.client),/migration count/);
+ assert.equal(f.ended,1);assert.equal(f.rolled,true);assert.deepEqual(f.released,order.toReversed());
 });
+for(const [fault,reason] of [['no-transaction',/did not start/],['already-ended',/Lost original transaction/],
+ ['chained',/return to idle/],['committed',/rollback outcome/],['unknown',/rollback outcome/],
+ ['replaced',/Rollback session/],['disconnect',/lost during rollback readback/]]){
+ test('the local driver discards exactly once after '+fault,async()=>{
+  const f=emptyClient(fault);
+  await assert.rejects(bound.checkLocalClient(f.client),reason);
+  assert.equal(f.ended,1);assert.deepEqual(f.released,[]);
+  assert.equal(f.rolled,!['no-transaction','already-ended'].includes(fault));
+ });
+}
+
+test('rollback proof refuses an existing or unknown client transaction before touching it',async()=>{
+ for(const state of ['T','E',null,undefined]){
+  const calls=[];
+  const client={getTransactionStatus:()=>state,async query(){calls.push('query');throw Error('unexpected query');},
+   async end(){calls.push('end');}};
+  await assert.rejects(bound.checkLocalClient(client),/idle/i);
+  assert.deepEqual(calls,[]);
+ }
+});
+
+checkRollbackCases('Scheduler',bound,fixture);
