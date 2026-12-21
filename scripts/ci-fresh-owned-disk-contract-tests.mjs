@@ -87,8 +87,10 @@ for(const alter of [(w,o)=>w.containers.set(o.container,{Name:'/'+o.birth.name})
  const validation=parent.slice(parent.indexOf('  assert.ok(options',parent.indexOf('export async function createCiFreshOnlyFixture')),parent.indexOf('  const root = fixtureFileRoot;',parent.indexOf('export async function createCiFreshOnlyFixture')));
  const w=world();for(const key of ['SCHEMA_REBUILD_DATA_STORAGE','SCHEMA_REBUILD_OWNED_DISK_PROFILE'])assert.throws(()=>vm.runInNewContext(validation,{assert,normalizeDataStorage:w.api.normalizeDataStorage,options:{name:'mz_schema_rebuild_storage_test'},process:{env:{[key]:'owned-disk'}}}));
  assert.ok(parent.indexOf("validateOwnedDiskParent(process.env.TMPDIR)")<parent.indexOf("const directory = mkdtempSync"));assert.ok(child.indexOf('assertOwnedDiskStorage(ownedDiskStorage,{requireEmpty:true})')<child.indexOf('if (dockerImage) {'));
- const a=child.indexOf('runDocker(freshOnly ? [')+'runDocker('.length,b=child.indexOf('\n    ]);',a)+6;
- const expression=child.slice(a,b),base={freshOnly:true,dockerContainer:'mz_schema_rebuild_storage_test',freshCustody:{owner:'synthetic',cidfile:'/owned/cid'},fixtureSocket:'',ownedDiskStorage:null,freshInitDirectory:'/owned/init',dockerImage:'pinned-image'};
+ const marker='freshOnly ? runDocker(', begin=child.indexOf(marker);
+ const end=child.indexOf(') : await ordinaryOwnedContainer.start(',begin);
+ assert.ok(begin>=0 && end>begin,'current fresh constructor boundary');
+ const expression=child.slice(begin+marker.length,end),base={freshOnly:true,dockerContainer:'mz_schema_rebuild_storage_test',freshCustody:{owner:'synthetic',cidfile:'/owned/cid'},fixtureSocket:'',ownedDiskStorage:null,freshInitDirectory:'/owned/init',dockerImage:'pinned-image'};
  const argv=vm.runInNewContext(expression,base);assert.ok(argv.includes('shared_buffers=64MB')&&argv.includes('max_connections=10')&&argv.includes('statement_timeout=20000')&&argv.includes('lock_timeout=5000'));assert.ok(argv.includes('/var/lib/postgresql/data:rw,size=1g'));assert.equal(argv.includes('jit=off'),false);
  const socket=vm.runInNewContext(expression,{...base,fixtureSocket:'/owned/socket'});assert.ok(socket.includes('max_connections=32')&&socket.includes('lock_timeout=0'));pass('actual constructor admission refuses ambient override and historical tmpfs argv stays unchanged');
 }

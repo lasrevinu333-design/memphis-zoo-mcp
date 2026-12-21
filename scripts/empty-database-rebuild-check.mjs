@@ -2,6 +2,7 @@ import { randomUUID, createHash } from "node:crypto";
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { readdirSync, readFileSync, mkdtempSync, rmSync, chmodSync, openSync, closeSync, writeFileSync, fsyncSync, existsSync, lstatSync, realpathSync } from "node:fs";
 import { tmpdir } from "node:os";
+import { ownedDockerTestContainer } from "./owned-docker-test-container.mjs";
 import { readEmptyDatabaseSource } from "./empty-database-source.mjs";
 import { loadCiFreshOnlyReplay } from "./ci-fresh-only-replay.mjs";
 import {normalizeDataStorage,assertOwnedDiskStorage,diskMountArgs,assertStorageMounts,observeOwnedDiskBudget,OWNED_DISK_SETTINGS,HOSTED_SETTINGS_SHA256,ownedDiskSettingsSql,assertOwnedDiskSettings} from "./ci-fresh-owned-disk.mjs";
@@ -9,21 +10,42 @@ import { resolve } from "node:path";
 import pg from "pg";
 
 const { Client } = pg;
-const adminUrl = process.env.SCHEMA_REBUILD_ADMIN_URL || process.env.DATABASE_URL;
+const adminUrl = process.env.SCHEMA_REBUILD_ADMIN_URL;
 let dockerContainer = process.env.SCHEMA_REBUILD_DOCKER_CONTAINER;
 const dockerImage = process.env.SCHEMA_REBUILD_DOCKER_IMAGE;
 const keepDatabase = /^(1|true|yes)$/i.test(String(process.env.SCHEMA_REBUILD_KEEP_DATABASE || ""));
 const useEmptyContainerPostgres = /^(1|true|yes)$/i.test(String(process.env.SCHEMA_REBUILD_USE_EMPTY_CONTAINER_POSTGRES || ""));
 let ownsDockerContainer = false;
+let ordinaryOwnedContainer;
+let observedDatabaseOid;
+function requireDatabaseIdentity(actual) {
+  if (typeof actual !== "string" || !/^[1-9][0-9]*$/.test(actual)) {
+    throw new Error("The retained fixture database identity is unresolved.");
+  }
+  return actual;
+}
 
 if (!adminUrl && !dockerContainer && !dockerImage) {
   console.error("Set SCHEMA_REBUILD_ADMIN_URL, SCHEMA_REBUILD_DOCKER_CONTAINER, or SCHEMA_REBUILD_DOCKER_IMAGE for a non-production PostgreSQL target.");
   process.exit(2);
 }
 
-if (adminUrl && !/(localhost|127\.0\.0\.1|memphis-rebuild|schema-rebuild|test|ci)/i.test(adminUrl)) {
-  console.error("Refusing empty-database rebuild check against a URL that does not look local/test/CI.");
-  process.exit(2);
+if (Number(Boolean(adminUrl)) + Number(Boolean(dockerContainer)) + Number(Boolean(dockerImage)) !== 1) {
+  throw new Error("Select exactly one fixture target.");
+}
+// Shared PostgreSQL has no compare-and-drop operation on a database OID.
+// Its database may only be retained. Automatic teardown belongs to an
+// isolated cluster created by this invocation and addressed by immutable ID.
+if (!dockerImage && !keepDatabase && !(dockerContainer && useEmptyContainerPostgres)) {
+  throw new Error("A shared fixture database requires SCHEMA_REBUILD_KEEP_DATABASE=1. Use SCHEMA_REBUILD_DOCKER_IMAGE for automatic cleanup.");
+}
+if (adminUrl) {
+  const url = new URL(adminUrl);
+  if (!["postgres:", "postgresql:"].includes(url.protocol)
+    || !["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)
+    || url.search || url.hash || url.pathname !== "/postgres") {
+    throw new Error("SCHEMA_REBUILD_ADMIN_URL must be a local PostgreSQL /postgres URL without overrides.");
+  }
 }
 
 const root = resolve(new URL("..", import.meta.url).pathname);
@@ -107,6 +129,18 @@ function freshInspect(target) {
   if (result.status === 1 && !result.stdout.trim() && absent) return null;
   throw new Error('Fresh container inspect unresolved: ' + target);
 }
+function verifyOrdinaryOwnedContainer() {
+  const { id, name } = ordinaryOwnedContainer;
+  const observed = freshInspect(id);
+  if (observed?.Id !== id || observed.Name !== "/" + name ||
+      observed.Config.Image !== dockerImage || observed.HostConfig.NetworkMode !== "none")
+    throw new Error("Ordinary fixture identity or isolated network differs from its creation.");
+}
+async function cleanupOrdinaryOwnedContainer() {
+  if (!ordinaryOwnedContainer?.id) return;
+  verifyOrdinaryOwnedContainer();
+  await ordinaryOwnedContainer.cleanup();
+}
 function freshOwnedIdentity() {
   const fromFile = existsSync(freshCustody.cidfile) ? readFileSync(freshCustody.cidfile, 'utf8').trim() : null;
   if (fromFile && !/^[a-f0-9]{64}$/.test(fromFile)) throw new Error('Invalid original fresh CID file');
@@ -152,22 +186,29 @@ function cleanupFreshOwnedContainer() {
   freshContainerMayExist = false;
 }
 
-const retirementCorrectionPath = resolve(migrationsDir, "20260810130000_harden_named_manager_retired_archive_and_concurrency.sql");
-const retirementCorrection = readFileSync(retirementCorrectionPath, "utf8");
-const retirementCorrectionBody = retirementCorrection
-  .replace(/^\s*begin;\s*/i, "")
-  .replace(/\s*commit;\s*$/i, "");
-const finalCorrectionPath = resolve(migrationsDir, "20260810140000_finalize_named_manager_messenger_retirement_integrity.sql");
-const finalCorrection = readFileSync(finalCorrectionPath, "utf8");
-const finalCorrectionBody = finalCorrection
-  .replace(/^\s*begin;\s*/i, "")
-  .replace(/\s*commit;\s*$/i, "");
+// Reuse the selected bytes for the functional checks too. These two
+// migrations have no replacement in either supported fresh-only profile.
+function correctionBody(name) {
+  let sql;
+  if (ordinarySource) sql = ordinarySource.sql(name);
+  else {
+    const entry = freshSelection.entries.find(row => row.name === name);
+    if (!entry || entry.selected.path !== "supabase/migrations/" + name)
+      throw new Error("Missing original verification migration " + name);
+    sql = entry.sql;
+  }
+  return sql.replace(/^\s*begin;\s*/i, "").replace(/\s*commit;\s*$/i, "");
+}
+const retirementCorrectionBody = correctionBody("20260810130000_harden_named_manager_retired_archive_and_concurrency.sql");
+const finalCorrectionBody = correctionBody("20260810140000_finalize_named_manager_messenger_retirement_integrity.sql");
 const requestedDatabaseName = String(process.env.SCHEMA_REBUILD_DATABASE_NAME || "").trim();
-if (requestedDatabaseName && !/^mz_schema_rebuild_[a-zA-Z0-9_]+$/.test(requestedDatabaseName)) {
+if (requestedDatabaseName && (requestedDatabaseName.length > 63 || !/^mz_schema_rebuild_[a-zA-Z0-9_]+$/.test(requestedDatabaseName))) {
   throw new Error("SCHEMA_REBUILD_DATABASE_NAME must use the disposable mz_schema_rebuild_* namespace.");
 }
 const databaseName = requestedDatabaseName || `mz_schema_rebuild_${Date.now()}_${randomUUID().replaceAll("-", "").slice(0, 12)}`;
 
+// databaseName was validated against the disposable identifier grammar above.
+const databaseIdentitySql = `select oid::text from pg_database where datname='${databaseName}'`;
 function quoteIdentifier(value) {
   return `"${String(value).replaceAll('"', '""')}"`;
 }
@@ -1288,6 +1329,7 @@ rollback;
 if (dockerImage) {
   dockerContainer = fixtureName || `mz_schema_rebuild_${Date.now()}_${randomUUID().replaceAll("-", "").slice(0, 8)}`;
   ownsDockerContainer = true;
+  if (!freshOnly) ordinaryOwnedContainer = ownedDockerTestContainer(runDocker, "mz_schema_rebuild");
   try {
     if (freshOnly) {
       freshInitDirectory = mkdtempSync(resolve(tmpdir(), 'custodial-ci-fresh-empty-init-'));
@@ -1306,7 +1348,7 @@ if (dockerImage) {
       if (freshInspect(dockerContainer)) throw new Error('Fresh name already exists; no adoption or cleanup');
       freshContainerMayExist = true;
     }
-    const returnedCID = runDocker(freshOnly ? [
+    const returnedCID = freshOnly ? runDocker([
       'run', '-d', '--name', dockerContainer, '--label', 'custodial.owner=' + freshCustody.owner,
       '--cidfile', freshCustody.cidfile, '--network', 'none', '--read-only',
       '--memory', '512m', '--memory-swap', '512m', '--cpus', '1', '--pids-limit', '128', '--no-healthcheck',
@@ -1325,11 +1367,8 @@ if (dockerImage) {
       '-c', 'cron.launch_active_jobs=off', '-c', 'cron.database_name=postgres',
       '-c', ownedDiskStorage ? 'statement_timeout=2min' : 'statement_timeout=20000', '-c', ownedDiskStorage || fixtureSocket ? 'lock_timeout=0' : 'lock_timeout=5000',
       ...(ownedDiskStorage ? ['-c','jit=off','-c','work_mem=2184kB','-c','maintenance_work_mem=32MB','-c','idle_in_transaction_session_timeout=0','-c','temp_file_limit=-1'] : []),
-    ] : [
-      "run",
-      "-d",
-      "--name",
-      dockerContainer,
+    ]) : await ordinaryOwnedContainer.start([
+      "--network", "none",
       "--tmpfs",
       "/var/lib/postgresql/data:rw,size=1g",
       "-e",
@@ -1351,6 +1390,9 @@ if (dockerImage) {
       freshCustodyReceipt('RETURNED_ORIGINAL_CID.json', { id: cid, name: freshCustody.name,
         owner: freshCustody.owner, image: freshCustody.image, image_id: freshCustody.image_id });
       dockerContainer = cid; // Every subsequent original check targets the exact owned object.
+    } else {
+      verifyOrdinaryOwnedContainer();
+      dockerContainer = returnedCID;
     }
     let ready = false;
     // Supabase's PostgreSQL image performs substantial first-boot initialization.
@@ -1390,7 +1432,7 @@ if (dockerImage) {
   } catch (error) {
     try {
       if (freshOnly) cleanupFreshOwnedContainer();
-      else execFileSync("docker", ["rm", "-f", dockerContainer], { stdio: "ignore" });
+      else await cleanupOrdinaryOwnedContainer();
     } finally { if (freshInitDirectory) rmSync(freshInitDirectory, { recursive: true }); }
     throw error;
   }
@@ -1502,6 +1544,7 @@ if (dockerContainer) {
       if (publicObjects !== "0") throw new Error("SCHEMA_REBUILD_USE_EMPTY_CONTAINER_POSTGRES requires an empty disposable public schema.");
     } else if (!ownsDockerContainer) {
       dockerPsql("postgres", `create database ${quoteIdentifier(databaseName)};`);
+      observedDatabaseOid = requireDatabaseIdentity(dockerPsql("postgres", databaseIdentitySql).trim());
     }
     if (freshSelection) {
       if (dockerPsql(targetDatabase, "select count(*) from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public';").trim() !== '0')
@@ -1729,24 +1772,11 @@ if (dockerContainer) {
     } // migrationConstruction: default path retains every original functional check.
   } finally {
     try {
-      if (!ownsDockerContainer && !useEmptyContainerPostgres && !keepDatabase) {
-        dockerPsql(
-          "postgres",
-          `
-          select pg_terminate_backend(pid)
-          from pg_stat_activity
-          where datname = ${quoteIdentifier(databaseName).replaceAll('"', "'")} and pid <> pg_backend_pid();
-          `,
-        );
-        dockerPsql("postgres", `drop database if exists ${quoteIdentifier(databaseName)};`);
-      }
-      if (!ownsDockerContainer && keepDatabase) console.log(JSON.stringify({ retained_test_database: targetDatabase }));
-    } catch {
-      // Best-effort cleanup for local/CI disposable databases.
+      if (observedDatabaseOid && keepDatabase) console.log(JSON.stringify({ retained_test_database: databaseName, observed_database_oid: observedDatabaseOid }));
     } finally {
       if (ownsDockerContainer && (!keepDatabase || (freshOnly && !freshChecksPassed && !freshConstructionCompleted))) {
         if (freshOnly) cleanupFreshOwnedContainer();
-        else execFileSync("docker", ["rm", "-f", dockerContainer], { stdio: "ignore" });
+        else await cleanupOrdinaryOwnedContainer();
       }
       if (ownsDockerContainer && keepDatabase && freshOnly && freshChecksPassed) {
         const owned = freshOwnedIdentity();
@@ -1764,8 +1794,14 @@ if (dockerContainer) {
         console.log(JSON.stringify({ retained_test_container: freshCustody.name,
           retained_test_container_id: freshContainerCID, retained_test_custody_directory: freshCustody.directory,
           retained_test_database: 'postgres' }));
-      } else if (ownsDockerContainer && keepDatabase && (!freshOnly || freshConstructionCompleted))
-        console.log(JSON.stringify({ retained_test_container: dockerContainer, retained_test_database: "postgres" }));
+      } else if (ownsDockerContainer && keepDatabase && freshConstructionCompleted) {
+        const owned = freshOwnedIdentity();
+        if (!owned?.State.Running) throw new Error('Constructed fresh fixture absent before retained handoff');
+        console.log(JSON.stringify({ retained_test_container: freshCustody.name, retained_test_container_id: freshContainerCID,
+          retained_owner: freshCustody.owner, custody_directory: freshCustody.directory, retained_test_database: "postgres" }));
+      } else if (ownsDockerContainer && keepDatabase && !freshOnly) {
+        console.log(JSON.stringify({ retained_test_container: ordinaryOwnedContainer.name, retained_test_container_id: dockerContainer, retained_test_database: "postgres" }));
+      }
       if (freshInitDirectory) rmSync(freshInitDirectory, { recursive: true });
     }
   }
@@ -1773,7 +1809,6 @@ if (dockerContainer) {
 }
 
 const admin = new Client({ connectionString: adminUrl, connectionTimeoutMillis: 10000 });
-let adminConnected = false;
 
 function databaseUrlFor(dbName) {
   const url = new URL(adminUrl);
@@ -1783,11 +1818,11 @@ function databaseUrlFor(dbName) {
 
 try {
   await admin.connect();
-  adminConnected = true;
   await admin.query(`create database ${pg.escapeIdentifier(databaseName)}`);
+  observedDatabaseOid = requireDatabaseIdentity((await admin.query(databaseIdentitySql)).rows[0]?.oid);
   const db = new Client({ connectionString: databaseUrlFor(databaseName) });
-  await db.connect();
   try {
+    await db.connect();
     await db.query("set statement_timeout = 0");
     for (const file of migrationFiles) {
       const sql = ordinarySource.sql(file);
@@ -1866,16 +1901,11 @@ try {
     await db.end().catch(() => {});
   }
 } finally {
-  if (adminConnected) {
-    await admin.query(
-      `
-      select pg_terminate_backend(pid)
-      from pg_stat_activity
-      where datname = $1 and pid <> pg_backend_pid()
-      `,
-      [databaseName],
-    ).catch(() => {});
-    await admin.query(`drop database if exists ${pg.escapeIdentifier(databaseName)}`).catch(() => {});
-    await admin.end().catch(() => {});
+  try {
+    if (observedDatabaseOid && keepDatabase) {
+      console.log(JSON.stringify({ retained_test_database: databaseName, observed_database_oid: observedDatabaseOid }));
+    }
+  } finally {
+    await admin.end();
   }
 }

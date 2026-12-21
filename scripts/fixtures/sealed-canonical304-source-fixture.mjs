@@ -18,7 +18,7 @@ const inverse=JSON.parse(inverseBytes);
 // Reconstruct only the known changes since the protected source revisions.
 // Live code and the original 304 plan remain independent of this fixture.
 const changes=readFileSync(new URL('./canonical304-checkout-inverse.json',import.meta.url));
-assert.equal(sha(changes),'b33d1c2363290177eb61354b98a48b1cf3166e45e2e3bac8f579c03c129cf031','Unexpected checkout inverse');
+assert.equal(sha(changes),'7b23a7a7c2da30b775934a792ce610f0d44096e72939a6054604e4fad877498b','Unexpected checkout inverse');
 const checkout=JSON.parse(changes);
 function undoChange(path,current,row){
  assert.equal(sha(current),row.current,'Unknown current source: '+path);

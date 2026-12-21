@@ -4720,7 +4720,7 @@
       {
         "path": "scripts/ci-fresh-owned-disk-contract-tests.mjs",
         "mode": "100644",
-        "object_id": "33590476a246d3ef4b3b7cfe141940b223da22cf"
+        "object_id": "bef00ceedee61134b206512c9d3de0f2c251b86d"
       },
       {
         "path": "scripts/ci-fresh-owned-disk.mjs",
@@ -5425,12 +5425,12 @@
       {
         "path": "scripts/empty-database-rebuild-check.mjs",
         "mode": "100644",
-        "object_id": "eddc9ff0b88a486bc6f7c32f55276d913426f1d8"
+        "object_id": "38ca7a8b55b62b07803231562509f7a861d17818"
       },
       {
         "path": "scripts/empty-database-source-tests.mjs",
         "mode": "100644",
-        "object_id": "8420b39bf8bb234596bec1b4d9d3aa4e1b2277cc"
+        "object_id": "1cdeae4ed085149a983d78a82484383a01b480be"
       },
       {
         "path": "scripts/empty-database-source.mjs",
@@ -5795,7 +5795,7 @@
       {
         "path": "scripts/fixtures/canonical304-checkout-inverse.json",
         "mode": "100644",
-        "object_id": "7151d69aeb8776eb6ced41993e1a70c9ccdaf28b"
+        "object_id": "abf892eda1cabe463fb00af7e5e8bb9ac0fd7722"
       },
       {
         "path": "scripts/fixtures/canonical304-events-coverall-inverse.json",
@@ -6970,7 +6970,7 @@
       {
         "path": "scripts/fixtures/sealed-canonical304-source-fixture.mjs",
         "mode": "100644",
-        "object_id": "481d70786f7fc333b4ba300d4e85d70dbaff9bf3"
+        "object_id": "90c6269b7636db1610f923d6f270bcedc91af293"
       },
       {
         "path": "scripts/fixtures/sealed-repair/CANONICAL304_PLAN.json",
@@ -9368,6 +9368,11 @@
         "object_id": "4f08d4e9a19039c80ca8c550b3f4d07a359dc2db"
       },
       {
+        "path": "scripts/owned-docker-test-container.mjs",
+        "mode": "100644",
+        "object_id": "3fcfb97c930270a4e72f2ed143b2c2725591e4a6"
+      },
+      {
         "path": "scripts/owner-actions-database-tests.mjs",
         "mode": "100644",
         "object_id": "01ea94f05b40d0ef44bec2c2df96d897da47ef5d"
@@ -9781,6 +9786,11 @@
         "path": "scripts/read-only-database-authority-tests.mjs",
         "mode": "100644",
         "object_id": "d9c82247d912fe27d22cc58d37265f41fd70afce"
+      },
+      {
+        "path": "scripts/rebuild-ownership-tests.mjs",
+        "mode": "100644",
+        "object_id": "385227cf15b6d3243338a02da1d336a372c1983d"
       },
       {
         "path": "scripts/record-production-release-deployment.mjs",
@@ -10630,7 +10640,7 @@
       {
         "path": "scripts/sealed-canonical304-source-fixture-tests.mjs",
         "mode": "100644",
-        "object_id": "4ecd94379d366331d3283bba3ce624b2ee9b11a5"
+        "object_id": "d81ce7e1e932b784a9a787aa544042195212da03"
       },
       {
         "path": "scripts/sealed-repair-canonical-database-tests.mjs",
@@ -16098,7 +16108,7 @@
         "object_id": "301b988bbb50ead2ae1ca6fada6147d07ba82f35"
       }
     ],
-    "authority_path_count": 3194,
+    "authority_path_count": 3196,
     "migration_path_count": 328,
     "generated_evidence_excluded_path": "release/integrated-backend-authority-evidence.json",
     "binding": "The executable cutover gate verifies one external Ed25519-signed release attestation, deterministically enumerates every tracked entry in its exact backend tree, rejects non-regular or symlink authority entries and forbidden index flags, compares every worktree byte sequence and mode with its exact tree blob and mode, and separately verifies this generated evidence file against the signed digest and exact tree blob."

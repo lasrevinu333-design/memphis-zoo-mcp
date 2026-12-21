@@ -1,39 +1,216 @@
 {
  "scripts/empty-database-rebuild-check.mjs": {
-  "current": "d1bdc503f1be1ea4b0e757c96bcfa21352bba789d6466dfeba93c7d581cbb227",
+  "current": "9d2b777dccfd1c825cbd448ac5795d7bcef48e9fb15248fc0c98323e3006912a",
   "original": "68d36f0dfadf6ce807a92af1c162dc03b4f991b04c32ad4b47bbdbac7c45644a",
   "undo": [
    [
-    1792,
+    1903,
+    6,
+    [
+     "  if (adminConnected) {\n",
+     "    await admin.query(\n",
+     "      `\n",
+     "      select pg_terminate_backend(pid)\n",
+     "      from pg_stat_activity\n",
+     "      where datname = $1 and pid <> pg_backend_pid()\n",
+     "      `,\n",
+     "      [databaseName],\n",
+     "    ).catch(() => {});\n",
+     "    await admin.query(`drop database if exists ${pg.escapeIdentifier(databaseName)}`).catch(() => {});\n",
+     "    await admin.end().catch(() => {});\n"
+    ]
+   ],
+   [
+    1827,
     1,
     [
      "      const sql = readFileSync(resolve(migrationsDir, file), \"utf8\");\n"
     ]
    ],
    [
-    1524,
+    1824,
+    1,
+    []
+   ],
+   [
+    1823,
+    0,
+    [
+     "  await db.connect();\n"
+    ]
+   ],
+   [
+    1821,
+    1,
+    []
+   ],
+   [
+    1820,
+    0,
+    [
+     "  adminConnected = true;\n"
+    ]
+   ],
+   [
+    1811,
+    0,
+    [
+     "let adminConnected = false;\n"
+    ]
+   ],
+   [
+    1796,
+    8,
+    [
+     "      } else if (ownsDockerContainer && keepDatabase && (!freshOnly || freshConstructionCompleted))\n",
+     "        console.log(JSON.stringify({ retained_test_container: dockerContainer, retained_test_database: \"postgres\" }));\n"
+    ]
+   ],
+   [
+    1778,
+    1,
+    [
+     "        else execFileSync(\"docker\", [\"rm\", \"-f\", dockerContainer], { stdio: \"ignore\" });\n"
+    ]
+   ],
+   [
+    1774,
+    1,
+    [
+     "      if (!ownsDockerContainer && !useEmptyContainerPostgres && !keepDatabase) {\n",
+     "        dockerPsql(\n",
+     "          \"postgres\",\n",
+     "          `\n",
+     "          select pg_terminate_backend(pid)\n",
+     "          from pg_stat_activity\n",
+     "          where datname = ${quoteIdentifier(databaseName).replaceAll('\"', \"'\")} and pid <> pg_backend_pid();\n",
+     "          `,\n",
+     "        );\n",
+     "        dockerPsql(\"postgres\", `drop database if exists ${quoteIdentifier(databaseName)};`);\n",
+     "      }\n",
+     "      if (!ownsDockerContainer && keepDatabase) console.log(JSON.stringify({ retained_test_database: targetDatabase }));\n",
+     "    } catch {\n",
+     "      // Best-effort cleanup for local/CI disposable databases.\n"
+    ]
+   ],
+   [
+    1567,
     1,
     [
      "      const sql = selected ? selected.sql : readFileSync(resolve(migrationsDir, file), \"utf8\");\n"
     ]
    ],
    [
-    81,
+    1546,
+    1,
+    []
+   ],
+   [
+    1434,
+    1,
+    [
+     "      else execFileSync(\"docker\", [\"rm\", \"-f\", dockerContainer], { stdio: \"ignore\" });\n"
+    ]
+   ],
+   [
+    1392,
+    3,
+    []
+   ],
+   [
+    1369,
+    2,
+    [
+     "    ] : [\n",
+     "      \"run\",\n",
+     "      \"-d\",\n",
+     "      \"--name\",\n",
+     "      dockerContainer,\n"
+    ]
+   ],
+   [
+    1350,
+    1,
+    [
+     "    const returnedCID = runDocker(freshOnly ? [\n"
+    ]
+   ],
+   [
+    1331,
+    1,
+    []
+   ],
+   [
+    209,
+    2,
+    []
+   ],
+   [
+    204,
+    1,
+    [
+     "if (requestedDatabaseName && !/^mz_schema_rebuild_[a-zA-Z0-9_]+$/.test(requestedDatabaseName)) {\n"
+    ]
+   ],
+   [
+    188,
+    15,
+    [
+     "const retirementCorrectionPath = resolve(migrationsDir, \"20260810130000_harden_named_manager_retired_archive_and_concurrency.sql\");\n",
+     "const retirementCorrection = readFileSync(retirementCorrectionPath, \"utf8\");\n",
+     "const retirementCorrectionBody = retirementCorrection\n",
+     "  .replace(/^\\s*begin;\\s*/i, \"\")\n",
+     "  .replace(/\\s*commit;\\s*$/i, \"\");\n",
+     "const finalCorrectionPath = resolve(migrationsDir, \"20260810140000_finalize_named_manager_messenger_retirement_integrity.sql\");\n",
+     "const finalCorrection = readFileSync(finalCorrectionPath, \"utf8\");\n",
+     "const finalCorrectionBody = finalCorrection\n",
+     "  .replace(/^\\s*begin;\\s*/i, \"\")\n",
+     "  .replace(/\\s*commit;\\s*$/i, \"\");\n"
+    ]
+   ],
+   [
+    130,
+    12,
+    []
+   ],
+   [
+    103,
     6,
     [
      "const freshSelection = freshOnly ? loadCiFreshOnlyReplay(root, dockerImage, migrationFiles, { noAutoTableGrants }) : null;\n"
     ]
    ],
    [
-    30,
+    52,
     0,
     [
      "const migrationFiles = readdirSync(migrationsDir).filter((name) => name.endsWith(\".sql\")).sort();\n"
     ]
    ],
    [
-    4,
+    32,
+    16,
+    [
+     "if (adminUrl && !/(localhost|127\\.0\\.0\\.1|memphis-rebuild|schema-rebuild|test|ci)/i.test(adminUrl)) {\n",
+     "  console.error(\"Refusing empty-database rebuild check against a URL that does not look local/test/CI.\");\n",
+     "  process.exit(2);\n"
+    ]
+   ],
+   [
+    18,
+    8,
+    []
+   ],
+   [
+    12,
     1,
+    [
+     "const adminUrl = process.env.SCHEMA_REBUILD_ADMIN_URL || process.env.DATABASE_URL;\n"
+    ]
+   ],
+   [
+    4,
+    2,
     []
    ]
   ]
@@ -1714,6 +1891,20 @@
     1,
     [
      "  return new PoolClass({\n"
+    ]
+   ]
+  ]
+ },
+ "scripts/ci-fresh-owned-disk-contract-tests.mjs": {
+  "current": "6a6d24a6176f4458a17f47b9d0856215e15aaa2cdd399724cffb3ea90b8174ea",
+  "original": "3a7caee9127ffa2da977abcd7c392805a42d2df711cb3535df97fad888ce9965",
+  "undo": [
+   [
+    89,
+    4,
+    [
+     " const a=child.indexOf('runDocker(freshOnly ? [')+'runDocker('.length,b=child.indexOf('\\n    ]);',a)+6;\n",
+     " const expression=child.slice(a,b),base={freshOnly:true,dockerContainer:'mz_schema_rebuild_storage_test',freshCustody:{owner:'synthetic',cidfile:'/owned/cid'},fixtureSocket:'',ownedDiskStorage:null,freshInitDirectory:'/owned/init',dockerImage:'pinned-image'};\n"
     ]
    ]
   ]

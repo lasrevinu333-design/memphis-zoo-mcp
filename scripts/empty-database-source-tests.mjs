@@ -13,7 +13,7 @@ const image = JSON.parse(readFileSync(resolve(root,'release/fresh-only-replay/MA
 for (const [label,settings] of [
   ['Docker',{SCHEMA_REBUILD_DOCKER_IMAGE:image}],
   ['existing container',{SCHEMA_REBUILD_DOCKER_CONTAINER:'test-only'}],
-  ['URL',{SCHEMA_REBUILD_ADMIN_URL:'postgres://localhost:invalid/test'}],
+  ['URL',{SCHEMA_REBUILD_ADMIN_URL:'postgres://127.0.0.1:1/postgres'}],
 ]) test('ordinary empty database check refuses mixed sources before using '+label,()=>{
   // No child processes, writes or real database connection are permitted here.
   const result = spawnSync(process.execPath, [

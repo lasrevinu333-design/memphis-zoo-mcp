@@ -38,7 +38,7 @@ try{
 }finally{rmSync(scratch,{recursive:true});}
 const checkoutChanges=JSON.parse(readFileSync(resolve(root,'scripts/fixtures/canonical304-checkout-inverse.json')));
 const protectedPaths=['src/shared-events-feed.js','src/static-weekly-coverall-access.js',...Object.keys(checkoutChanges)];
-assert.equal(new Set(protectedPaths).size,29);
+assert.equal(new Set(protectedPaths).size,30);
 const currentSources=protectedPaths.map(path=>readFileSync(resolve(root,path),'utf8'));
 for(const [i,path] of protectedPaths.entries()){
  const current=currentSources[i],original=selectCanonical304Source(path,current);
