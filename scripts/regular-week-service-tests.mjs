@@ -38,6 +38,9 @@ const original={schema:'custodial.manual-live-roster-readback.v1',serviceDate:or
  parentPublication:parent,rosterSlots:rows,employees:week.referenceBindings.people.map(p=>({employeeId:p.employeeId,displayName:p.approvedName,active:true,hasMessenger:true}))};
 const plus=(d,n)=>new Date(Date.parse(d+'T12:00Z')+n*86400000).toISOString().slice(0,10);
 const saved=new Map();
+let dated=[],pending=[];
+const commandAt=(n,startDate,endDate)=>({state:'PREPARED',operation_id:id(8000+n),prepared_by_manager_id:owner.manager_id,
+ created_at:'2027-01-01T09:00:00.123456-06:00',semantic_body:{startDate,endDate,employeeId:id(9000)}});
 let changeLunch=null,continued=null,after=null,repeats=0,badLunch=false;
 let missingFrame=null,changeCalendar=null;
 const repeatResults=new Map();
@@ -175,9 +178,17 @@ const database={async connect(){return {async query(sql,args){
  }
  else if(sql.includes('static_weekly_v3_read_authority_source')){assert.equal(args[0],auth.source_id);result=structuredClone(auth);
   if(args.length===2)result.compiler_input.serviceDate=args[1];}
+ else if(sql.includes('static_weekly_v10_list_pending_staffing_commands')){
+  const [actor,limit,time,cursor]=args;
+  assert.equal(actor,manager.manager_id);assert.equal(limit,100);
+  const index=cursor===null?0:pending.findIndex(c=>c.operation_id===cursor)+1;
+  if(cursor!==null){assert.ok(index>0);assert.equal(time,pending[index-1].created_at);}
+  result={commands:pending.slice(index,index+limit),limit};
+ }
  else if(sql.includes('static_weekly_v3_read_publication_source')){
   assert.equal(args[0],publication.publication_id);
   result=structuredClone(publication);result.compiler_input.serviceDate=args[1];
+  result.exceptions=dated.filter(e=>!e.serviceDate||(e.serviceDate>=args[1]&&e.serviceDate<=plus(args[1],6)));
   const origin=roster.parentPublication.effectiveStart;
   const frame=new Date(Date.parse(origin)+Math.floor((Date.parse(args[1])-Date.parse(origin))/604800000)*604800000).toISOString().slice(0,10);
   const end=new Date(Date.parse(frame)+604800000).toISOString().slice(0,10);
@@ -231,6 +242,9 @@ try{
  const verify=request=>cp.checkRegularWeek({manager:publisher,request});
  const draft=body(seed);draft.plan.days[3].shifts.find(s=>s.id===peopleByName('Kathy')).relief=null;
  function peopleByName(name){return seed.people.find(p=>p.name.startsWith(name)).id;}
+ const originalReview=await verify(body(seed));
+ assert.equal(originalReview.publicationAvailable,false);
+ assert.deepEqual(originalReview.publicationHold,{kind:'UNCHANGED'});
  const reply=await verify(draft);
  assert.equal(reply.gaps.length,6);assert.equal(reply.published,false);assert.equal(reply.assignments,323);
  for(const change of [b=>b.binding={...b.binding,authorityRevision:42},b=>b.binding={...b.binding,managerId:id(59)},
@@ -274,7 +288,9 @@ try{
  reset();
  leaves().effectiveEnd='2027-01-12';
  const finalDay=body((await request()).data);finalDay.plan=extra.plan;
- assert.equal((await verify(finalDay)).counts[0],7);
+ const shortAppointment=await verify(finalDay);
+ assert.equal(shortAppointment.counts[0],7);
+ assert.deepEqual(shortAppointment.publicationHold,{kind:'APPOINTMENT'});
  reset();
  for(const alter of [()=>onFile().active=false,()=>onFile().displayName='Different person',
    ()=>roster.employees.push({...onFile()}),()=>roster.employees.splice(roster.employees.indexOf(onFile()),1)]){
@@ -308,6 +324,29 @@ try{
  const issue=(input=command,who=publisher)=>cp.publishRegularWeek({manager:who,body:input});
  const lookup=()=>cp.readRegularWeekOutcome({manager:publisher,key});
  assert.equal((await lookup()).state,'NOT_FOUND');
+ // The existing week starts on Wednesday. A Tuesday replacement touches
+ // three old frames, including one day after the new two-week horizon.
+ dated=[-1,0,6,13,13,14].map(n=>({serviceDate:plus(date,n),reason:'private staffing reason'}));
+ const held=await verify(prior);
+ assert.equal(held.publicationAvailable,false,'Do not offer a replacement that would discard staffing changes');
+ assert.deepEqual(held.publicationHold,{kind:'STAFFING',acceptedDates:[0,6,13,14].map(n=>plus(date,n)),pendingRanges:[]});
+ assert.ok(!JSON.stringify(held).includes('private staffing reason'));
+ assert.deepEqual(held.gaps,preview.gaps);
+ await assert.rejects(issue(),{code:'regular_week_publication_conflict'});
+ dated=dated.slice(0,1);
+ pending=Array.from({length:100},(_,n)=>commandAt(n,plus(date,-2),plus(date,-1)));
+ assert.equal((await verify(prior)).publicationAvailable,true,'Completed earlier work must not block a replacement');
+ pending.push(commandAt(100,plus(date,-1),date),{...commandAt(101,plus(date,21),plus(date,23)),state:'PREPARING'});
+ const paused=await verify(prior);
+ assert.equal(paused.publicationAvailable,false);
+ assert.deepEqual(paused.publicationHold,{kind:'STAFFING',acceptedDates:[],pendingRanges:[
+  {start:plus(date,-1),end:date},{start:plus(date,21),end:plus(date,23)}]});
+ await assert.rejects(issue(),{code:'regular_week_publication_conflict'});
+ pending=[commandAt(1,date,'2027-02-29')];await assert.rejects(verify(prior),{code:'regular_week_basis_changed'});
+ pending=[];dated=[{}];await assert.rejects(verify(prior),{code:'regular_week_basis_changed'});
+ dated=[];assert.equal(writes,0);
+ assert.equal((await verify(prior)).publicationAvailable,true,'Uncovered work remains publishable');
+ console.log('PASS effective frame edges, pending staffing cursor, private details, expired exceptions and write-time recheck');
  await assert.rejects(issue({...command,reviewedDigest:'1'.repeat(64)}));
  await assert.rejects(issue({...command,qualifiedHireIds:[id(800)]}));
  await assert.rejects(issue({...command,qualifiedHireIds:undefined}));
@@ -320,7 +359,9 @@ try{
  function assertSafeDifferent(a,b){return JSON.stringify(a)!==JSON.stringify(b);}
  await assert.rejects(issue(tampered));
  ready=false;
- assert.equal((await verify(prior)).publicationAvailable,false);
+ const noWriter=await verify(prior);
+ assert.equal(noWriter.publicationAvailable,false);
+ assert.deepEqual(noWriter.publicationHold,{kind:'WRITER'});
  await assert.rejects(issue());ready=true;
  assert.equal(writes,0);
  // A mismatch on the independent read must abort, even if the writer
@@ -353,6 +394,11 @@ try{
  manager=delegate;expectedAccess='read_only';
  const delegatedDraft=body(opened.data);
  delegatedDraft.plan.days[3].shifts.find(s=>s.id===peopleByName('Kathy')).relief=null;
+ pending=[commandAt(0,plus(date,7),plus(date,12)),{...commandAt(1,date,date),prepared_by_manager_id:delegate.manager_id}];
+ const restricted=await cp.checkRegularWeek({manager:delegated,request:delegatedDraft});
+ assert.equal(restricted.publicationAvailable,false);
+ assert.deepEqual(restricted.publicationHold,{kind:'STAFFING',acceptedDates:[],pendingRanges:[{start:date,end:date}],otherPending:true});
+ pending=[];
  const delegatedPreview=await cp.checkRegularWeek({manager:delegated,request:delegatedDraft});
  const delegatedKey='regular-week-'+id(479);
  const delegatedCommand={key:delegatedKey,reviewedDigest:delegatedPreview.reviewedDigest,request:delegatedDraft,qualifiedHireIds:[]};
@@ -465,6 +511,7 @@ try{
   assert.deepEqual(next.people.filter(p=>p.hireId).map(p=>p.hireId),[hire.hireId]);
   const entry={...body(next),effectiveStart:start,plan:structuredClone(next.savedPlan??next.plan)};
   const unchanged=await verify(entry);assert.equal(unchanged.changes,0);assert.equal(unchanged.publicationAvailable,false);
+  assert.deepEqual(unchanged.publicationHold,{kind:'HIRE_SHIFT'});
   if(n)assert.equal(entry.plan.days[0].areas.EXPO[0].owner,id(810));
   const day=entry.plan.days[0];
   day.shifts.push({id:hire.employeeId,start:'08:00',end:'17:00',lunch:'12:00',relief:peopleByName('Karen')});

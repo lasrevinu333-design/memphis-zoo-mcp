@@ -1,5 +1,6 @@
 import {isDeepStrictEqual as equal} from 'node:util';
 import {checkPublicationBasis,openings,publicationOperations} from './regular-week-publication.js';
+import {managerFrame} from './regular-week-scope.js';
 import {readCurrentWeekSource} from './accepted-seven-manual-week.js';
 import {regularVacancyReview} from './regular-vacancy-review.js';
 import {readApprovedManualWeekForSource} from './accepted-manual-week-selection.js';
@@ -72,6 +73,55 @@ function accountAreaMinutes(seed,plan,{coverage,gaps}){
 // No client-supplied source, availability, credentials or employee metadata
 // can become authoritative. Load all components under the same authority lock.
 export function regularWeekOperations({transaction,requireManager,lockStaticWeeklyAuthority,call,sourceFor}){
+ // Match the replacement writer under the same authority lock. It checks
+ // whole *existing* frames, even when the new week begins mid-frame.
+ // Return only service dates. A vacancy or an uncovered interval is not
+ // a staffing command and must never prevent publication.
+ async function staffingHold(client,{managerId,publicationId,sourceId,versionId,authorityRevision,
+   effectiveStart,publishedThrough},published,ownOnly){
+  const accepted=new Set(),ranges=new Map();
+  const first=managerFrame(published,effectiveStart);
+  for(let time=Date.parse(first);time<=Date.parse(publishedThrough);time+=604800000){
+   const start=new Date(time).toISOString().slice(0,10);
+   const end=new Date(time+6*86400000).toISOString().slice(0,10);
+   const frame=start===effectiveStart?published:await sourceFor(client,publicationId,start);
+   if(frame?.publication_id!==publicationId||frame.source_id!==sourceId||frame.version_id!==versionId||
+      frame.authority_revision!==authorityRevision||frame.compiler_input?.serviceDate!==start||
+      !Array.isArray(frame.exceptions))refuse();
+   for(const entry of frame.exceptions){
+    const date=entry?.serviceDate;
+    dateForWeekday(date,1);
+    if(date<start||date>end)refuse();
+    if(date>=effectiveStart)accepted.add(date);
+   }
+  }
+  // Keep PostgreSQL's exact cursor, including fractional seconds. Commands
+  // still in preparation can extend beyond the last issued date.
+  const limit=100,seen=new Set();
+  let created=null,operation=null,otherPending=false;
+  for(;;){
+   const page=await call(client,'static_weekly_v10_list_pending_staffing_commands',[managerId,limit,created,operation]);
+   if(page?.limit!==limit||!Array.isArray(page.commands)||page.commands.length>limit)refuse();
+   for(const row of page.commands){
+    if(!['PREPARING','PREPARED'].includes(row?.state)||typeof row.operation_id!=='string'||!row.operation_id||
+       seen.has(row.operation_id)||!Number.isFinite(Date.parse(row.created_at)))refuse();
+    seen.add(row.operation_id);
+    const {startDate:start,endDate:end}=row.semantic_body??{};
+    dateForWeekday(start,1);dateForWeekday(end,1);
+    if(start>end)refuse();
+    if(end<effectiveStart)continue;
+    // Delegated managers may see only their own pending operations.
+    if(ownOnly&&row.prepared_by_manager_id!==managerId)otherPending=true;
+    else ranges.set(start+'/'+end,{start,end});
+   }
+   if(page.commands.length<limit)break;
+   const last=page.commands.at(-1);
+   created=last.created_at;operation=last.operation_id;
+  }
+  if(!accepted.size&&!ranges.size&&!otherPending)return null;
+  return {kind:'STAFFING',...(otherPending?{otherPending}:{}),acceptedDates:[...accepted].sort(),
+    pendingRanges:[...ranges.values()].sort((a,b)=>a.start.localeCompare(b.start)||a.end.localeCompare(b.end))};
+ }
  async function read(client,managerId,effectiveStart){
   if(typeof effectiveStart!=='string')refuse();
   try{dateForWeekday(effectiveStart,1);}catch{refuse();}
@@ -122,15 +172,16 @@ export function regularWeekOperations({transaction,requireManager,lockStaticWeek
    const {sourceId,publicationId,versionId,authorityRevision}=review;
    const active=seed.people.every(p=>p.hireId||roster.rosterSlots.some(s=>s.slotId===p.position&&s.incumbencies.some(i=>
      i.personId===p.id&&i.effectiveStart<=effectiveStart&&(!i.effectiveEnd||i.effectiveEnd>horizon.publishedThrough))));
-   const ready=basis.nativeWriterReady&&active&&source.version.effectiveStart<effectiveStart;
-   return {roster:{...roster,employees},source,ready,seed:{...seed,binding:{...horizon,managerId,publicationId,versionId,sourceId,authorityRevision,
+   const unavailable=!basis.nativeWriterReady?'WRITER':!active?'APPOINTMENT':
+     source.version.effectiveStart>=effectiveStart?'EFFECTIVE_DATE':null;
+   return {roster:{...roster,employees},source,published,unavailable,seed:{...seed,binding:{...horizon,managerId,publicationId,versionId,sourceId,authorityRevision,
      effectiveStart,admissionsDigest:digest(hires),sourceDigest:digest(published.compiler_input)}}};
   }catch{refuse();}
  }
- async function prepare(client,managerId,request){
+ async function prepare(client,managerId,request,ownOnly=true){
     if(request?.schema!=='custodial.regular-week-draft.v1'||!equal(Object.keys(request).sort(),
       ['binding','effectiveStart','people','plan','schema','sourceDigest']))refuse();
-    const {seed,roster,source,ready}=await read(client,managerId,request.effectiveStart);
+    const {seed,roster,source,published,unavailable}=await read(client,managerId,request.effectiveStart);
     if(!equal(request.binding,seed.binding)||request.sourceDigest!==seed.sourceDigest||
        !equal(request.people,seed.people.map(({id,name})=>({id,name}))))refuse();
     let review;
@@ -144,11 +195,17 @@ export function regularWeekOperations({transaction,requireManager,lockStaticWeek
     const packet={schema:'custodial.regular-week-publication.v1',request,coverage,lunches,
       reviewedDigest:digest({request,coverage,lunches}),people:seed.people,windows:seed.windows,
       openings:openings(coverage),qualifiedHireIds:hires.map(p=>p.hireId).sort()};
+    let publicationHold;
+    try{
+     const reason=unavailable??(!hires.every(h=>lunches.some(l=>l.owner===h.id))?'HIRE_SHIFT':
+       !changes.length?'UNCHANGED':null);
+     publicationHold=reason?{kind:reason}:await staffingHold(client,seed.binding,published,ownOnly);
+    }catch{refuse();}
     const result={schema:'custodial.regular-week-review.v1',binding:seed.binding,counts,gaps,openings:packet.openings,
       areaMinutes:accountAreaMinutes(seed,request.plan,review),
       assignments:assignments.length,lunches:lunches.length,changes:changes.length,
       reviewedDigest:packet.reviewedDigest,published:false,
-      publicationAvailable:ready&&changes.length>0&&hires.every(h=>lunches.some(l=>l.owner===h.id))};
+      publicationAvailable:publicationHold===null,publicationHold};
     return {packet,source,result};
  }
  return {
@@ -159,7 +216,7 @@ export function regularWeekOperations({transaction,requireManager,lockStaticWeek
   },
   checkRegularWeek({manager,request}){
    const {managerId}=requireManager(manager,'regenerate_routes');
-   return transaction(async client=>(await prepare(client,managerId,request)).result);
+   return transaction(async client=>(await prepare(client,managerId,request,manager.read_only!==false)).result);
   }
  };
 }
