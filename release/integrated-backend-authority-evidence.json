@@ -685,7 +685,7 @@
       {
         "path": "docs/regular-week-review.md",
         "mode": "100644",
-        "object_id": "bdc7d6e12148f0f0ab3bde26082edfc1ee242407"
+        "object_id": "ea0671d2213caec625059d13d757e8699a123218"
       },
       {
         "path": "docs/reminder-aware-location-policy.md",
@@ -4330,7 +4330,7 @@
       {
         "path": "scripts/apply-teton438-plan.mjs",
         "mode": "100644",
-        "object_id": "cc713c3f79f48fcc4fb591944c4a556215739d86"
+        "object_id": "abdd8ab5b24ffd91dfd16d2b08cac0a82efb2c3e"
       },
       {
         "path": "scripts/approved-initial-current-predecessor-tests.mjs",
@@ -11905,7 +11905,7 @@
       {
         "path": "scripts/teton438-release-tests.mjs",
         "mode": "100644",
-        "object_id": "864943ece1ae08ddf6e24450a70d34bbb97d4f29"
+        "object_id": "2df4c04121de08fd0c3faf470db2be69d2e35eac"
       },
       {
         "path": "scripts/teton438-release.mjs",

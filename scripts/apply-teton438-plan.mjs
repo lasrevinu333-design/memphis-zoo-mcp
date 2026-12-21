@@ -94,16 +94,29 @@ export async function releaseCurrent429ApplicationLocks(query) {
   }
 }
 
+// Order is unspecified. Compare every row, including duplicates and off days,
+// without returning employee data or adding a fingerprint to the receipt.
 async function readScheduleDay(query,at='now()'){
-  const result=await query(`with day as (select public.sch_service_date(${at}) as service_date), readback as (
+  const result=await query(`with day as (select public.sch_service_date(${at}) as service_date),
+  readback as materialized (
     select service_date, public.custodial_memphis_schedule_day(service_date)::jsonb as data from day
-  ) select service_date::text,data->>'status' as status,jsonb_array_length(data->'rows') as roster_rows,
-    data->>'publication_id' is not null as published,data->>'projection_id' is not null as projection_bound from readback`);
+  ) select r.service_date::text,data->>'status' as status,jsonb_array_length(data->'rows') as roster_rows,
+    data->>'publication_id' is not null as published,data->>'projection_id' is not null as projection_bound,
+    data->>'schema'='memphis.schedule-day.v1' and data->'governed'='true'::jsonb
+      and data->'service_date'=to_jsonb(r.service_date::text)
+      and a.service_date=r.service_date and a.governed and a.projection_status='current'
+      and data->'publication_id'=to_jsonb(a.publication_id::text)
+      and data->'projection_id'=to_jsonb(a.projection_id::text) as bound,
+    encode(sha256(convert_to(jsonb_set(data,'{rows}',(
+      select jsonb_agg(item order by item::text collate "C") from jsonb_array_elements(data->'rows') item
+    ))::text,'UTF8')),'hex') as day_sha256
+  from readback r cross join lateral public.static_weekly_v6_schedule_authority_state(r.service_date) a`);
   assert.equal(result.rowCount,1);
-  const schedule=result.rows[0];
-  assert.ok(schedule.status==='current'&&schedule.published&&schedule.projection_bound
-    &&Number.isSafeInteger(schedule.roster_rows)&&schedule.roster_rows>0,'Usable published service day required');
-  return schedule;
+  const {service_date,status,roster_rows,published,projection_bound,bound,day_sha256}=result.rows[0];
+  assert.ok(status==='current'&&published===true&&projection_bound===true&&bound===true
+    &&Number.isSafeInteger(roster_rows)&&roster_rows>0
+    &&typeof day_sha256==='string'&&/^[a-f0-9]{64}$/.test(day_sha256),'Usable published service day required');
+  return {summary:{service_date,status,roster_rows,published,projection_bound},day_sha256};
 }
 
 // Require the dates the independent readback can reach before running
@@ -119,15 +132,25 @@ export async function readFrozenApplySchedule(query){
   }
   requireWeek(week,first.today);
   const day=await readScheduleDay(query);
-  assert.equal(day.service_date,first.operational,'Operational date differs from the frozen transaction');
+  assert.equal(day.summary.service_date,first.operational,'Operational date differs from the frozen transaction');
   if(!week.coverage.dates_checked.includes(last.today)){
     requireWeek(await readApplyEndWeek(query),last.today);
   }
+  let next=null;
   if(first.operational!==last.operational){
-    const next=await readScheduleDay(query,applyEndSql);
-    assert.equal(next.service_date,last.operational,'Next operational date unavailable before apply');
+    next=await readScheduleDay(query,applyEndSql);
+    assert.equal(next.summary.service_date,last.operational,'Next operational date unavailable before apply');
   }
-  return day;
+  return {day,next};
+}
+
+export async function verifyFrozenApplySchedule(query,{day,next}){
+  function compare(after,before){
+    assert.deepEqual(after.summary,before.summary);
+    assert.ok(after.day_sha256===before.day_sha256,'Operational schedule changed before commit');
+  }
+  compare(await readScheduleDay(query),day);
+  if(next)compare(await readScheduleDay(query,applyEndSql),next);
 }
 
 export async function commitPreparedCurrent429({db,attempt,directory,createObserver,assertIdentity=assertProductionDatabaseIdentity,timeoutMs}){
@@ -240,8 +263,8 @@ async function apply(){
     // sides of these exact bodies. This transaction has a frozen public
     // snapshot, a pinned source catalog and the same reviewed definition,
     // ACL and private-registry delta. Retain the narrower in-lock operational
-    // day comparison and run the full fresh week after releasing admission.
-    assert.deepEqual(await readScheduleDay(query),scheduleBefore);
+    // day comparisons and run the full fresh week after releasing admission.
+    await verifyFrozenApplySchedule(query,scheduleBefore);
     enter('recheck_production_review');
     assert.deepEqual(await requireProductionReview(rehearsalReceipt),review);
     enter('commit');
@@ -289,7 +312,7 @@ async function apply(){
     verifyTarget(installed,target,plan);
     assertCurrent438TetonAppend(before.ledger,installed.ledger);
     assert.deepEqual(await readTeton438Registry(readbackQuery),registryAfter);
-    const schedule=await readScheduleDay(readbackQuery);
+    const {summary:schedule}=await readScheduleDay(readbackQuery);
     const week=await readCurrentWeek(readbackQuery,{requireVersion2:true});
     assert.equal(week.coverage.working_coverage,true,'Production Chicago week unavailable on commit readback');
     assert.equal((await readbackQuery('rollback')).command,'ROLLBACK');

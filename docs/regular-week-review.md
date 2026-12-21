@@ -584,8 +584,12 @@ The foundation apply job checks the transaction's employee week and
 operational day before the first change. It also checks the upcoming week
 when the job's 15-minute limit can reach Monday at midnight in Memphis, or
 the next service day when it can reach 04:00. The extra reads use the same
-frozen snapshot. They cannot substitute for the independent, current
-readback after commit. If a required date is unavailable, the job stops
+frozen snapshot. Before commit the job checks each of those operational
+dates again against the same publication, projection and full roster,
+including individual shifts and off days. A change in row order alone is
+harmless. The release record retains only the service date, status, count
+and two publication checks. The independent readback after commit still
+checks the current schedule. If a required date is unavailable, the job stops
 before applying the plan. Check the dated schedule and original job result
 before any further action.
 

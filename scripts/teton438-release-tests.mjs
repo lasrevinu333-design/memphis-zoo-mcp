@@ -225,7 +225,8 @@ function frozenScheduleFixture(at,{missingWeek=false,missingDay=false,foreignClo
   if(text.includes('public.custodial_memphis_schedule_day(')){
    calls.push(end?'next day':'day');
    return {rowCount:1,rows:[{service_date:wrongDay?today:end?closing:service,
-    status:end&&missingDay?'missing':'current',roster_rows:4,published:true,projection_bound:true}]};
+    status:end&&missingDay?'missing':'current',roster_rows:4,published:true,projection_bound:true,
+    bound:true,day_sha256:(end?'b':'a').repeat(64)}]};
   }
   assert.match(text,/public\.static_weekly_v5_read_employee_day\(/);
   calls.push(end?'next week':'week');
@@ -259,7 +260,7 @@ test('apply reads the next employee week only when the job can reach Monday',asy
    ['2026-12-28T06:00:00.000Z',false],['2026-12-28T10:00:00.000Z',false],['2027-01-01T05:59:30.000Z',false]]){
   const f=frozenScheduleFixture(at);
   const result=await readFrozenApplySchedule(f.query);
-  assert.equal(result.status,'current');
+  assert.equal(result.day.summary.status,'current');
   assert.deepEqual(f.calls,crosses?['week','day','next week']:['week','day']);
  }
 });
@@ -268,10 +269,50 @@ test('apply checks the next operational day across 04:00 in winter and both cloc
  for(const at of ['2026-12-28T09:45:00.000Z','2027-03-14T08:59:59.000Z','2027-11-07T09:46:00.000Z']){
   const f=frozenScheduleFixture(at);
   const before=await readFrozenApplySchedule(f.query);
-  assert.equal(before.status,'current');
+  assert.equal(before.day.summary.status,'current');
   assert.deepEqual(f.calls,['week','day','next day']);
   for(const opts of [{missingDay:true},{wrongDay:true}]){
    await assert.rejects(readFrozenApplySchedule(frozenScheduleFixture(at,opts).query));
   }
+ }
+});
+
+test('apply requires a bound operational document and its digest on either side of 04:00',async()=>{
+ const {readFrozenApplySchedule}=await import('./apply-teton438-plan.mjs');
+ for(const date of ['2026-12-27','2026-12-28']){
+  for(const change of [{bound:false},{bound:null},{day_sha256:undefined},{day_sha256:'invalid'}]){
+   const {query}=frozenScheduleFixture('2026-12-28T09:45:00.000Z');
+   await assert.rejects(readFrozenApplySchedule(async text=>{
+    const result=await query(text);
+    if(result.rowCount===1&&result.rows[0].service_date===date)Object.assign(result.rows[0],change);
+    return result;
+   }),/Usable published service day required/);
+  }
+ }
+});
+
+test('apply refuses same-count changes on both frozen service dates without logging a digest',async()=>{
+ const {readFrozenApplySchedule,verifyFrozenApplySchedule}=await import('./apply-teton438-plan.mjs');
+ const {query}=frozenScheduleFixture('2026-12-28T09:45:00.000Z');
+ const before=await readFrozenApplySchedule(query);
+ for(const date of ['2026-12-27','2026-12-28']){
+  await assert.rejects(verifyFrozenApplySchedule(async text=>{
+   const result=await query(text);
+   if(result.rows[0].service_date===date)result.rows[0].day_sha256='c'.repeat(64);
+   return result;
+  },before),{message:'Operational schedule changed before commit'});
+ }
+});
+
+test('the locked comparison repeats only applicable service days and keeps the receipt aggregate only',async()=>{
+ const {readFrozenApplySchedule,verifyFrozenApplySchedule}=await import('./apply-teton438-plan.mjs');
+ for(const [at,expected] of [['2026-12-28T06:00:00.000Z',['day']],['2026-12-28T09:45:00.000Z',['day','next day']]]){
+  const f=frozenScheduleFixture(at);
+  const before=await readFrozenApplySchedule(f.query);
+  assert.deepEqual(before.day.summary,{service_date:'2026-12-27',status:'current',roster_rows:4,
+    published:true,projection_bound:true});
+  f.calls.length=0;
+  await verifyFrozenApplySchedule(f.query,before);
+  assert.deepEqual(f.calls,expected);
  }
 });
