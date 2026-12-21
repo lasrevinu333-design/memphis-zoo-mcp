@@ -32,7 +32,7 @@ export function assertTeton438Counts(before,after){
     assert.ok(counts.tables>0&&counts.columns>0&&counts.functions>0&&counts.routine_grants>0);
   }
   // Pre-existing grants on reconcile_manual_application_date are preserved.
-  // Only grants for the three added routines change the total.
+  // Only grants for the four added routines change the total.
   const delta=Object.fromEntries(['functions','routine_grants'].map(k=>
     [k,expected.after[k].length-expected.before[k].length]));
   for(const k of keys)assert.equal(after[k],before[k]+(delta[k]??0),'Unexpected 438 change in '+k);

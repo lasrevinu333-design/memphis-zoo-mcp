@@ -26,7 +26,7 @@
     "functions": [
       {
         "comment": null,
-        "definition_sha256": "66b6b78e75a3be9a94fd525486daf961d4f4da746517841c05a1a59b36b574aa",
+        "definition_sha256": "a0e1922ae4c83d014b6afd336f8f4a1c624bfaf4d4c2e3f67205647a70434fda",
         "function_name": "reconcile_manual_application_date",
         "identity_arguments": "p_date date",
         "owner_name": "migration_owner",
@@ -50,7 +50,15 @@
       },
       {
         "comment": null,
-        "definition_sha256": "50258338bb8d45a0312c46fafa0b8bf62ec63c459d038eaa67a10e6b14896f1b",
+        "definition_sha256": "b31c0595d231f96dcd901d9251f66b44b282c717b0abb5a7a02b18cd95d44edd",
+        "function_name": "with_hospital_monday_reminder",
+        "identity_arguments": "p_view jsonb",
+        "owner_name": "migration_owner",
+        "schema_name": "custodial_coverall"
+      },
+      {
+        "comment": null,
+        "definition_sha256": "c3b619568343f2b14c11c2da3dd682ff2d93292267f4f8c8ce659349e0381524",
         "function_name": "with_weekly_teton_reminder",
         "identity_arguments": "p_view jsonb",
         "owner_name": "migration_owner",
@@ -81,6 +89,15 @@
         "grantee": "migration_owner",
         "grantor": "migration_owner",
         "identity_arguments": "p_view jsonb, p_week_start date, p_primary_windows jsonb",
+        "is_grantable": false,
+        "privilege_type": "EXECUTE",
+        "schema_name": "custodial_coverall"
+      },
+      {
+        "function_name": "with_hospital_monday_reminder",
+        "grantee": "migration_owner",
+        "grantor": "migration_owner",
+        "identity_arguments": "p_view jsonb",
         "is_grantable": false,
         "privilege_type": "EXECUTE",
         "schema_name": "custodial_coverall"

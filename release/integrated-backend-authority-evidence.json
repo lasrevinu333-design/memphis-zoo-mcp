@@ -7590,7 +7590,7 @@
       {
         "path": "scripts/fixtures/teton438-pg17-functions.json",
         "mode": "100644",
-        "object_id": "473b4b179bb4f39432079509d3a3ee577f478de0"
+        "object_id": "ffdc86468cf2800c31fe54aef8a12c077c7b2e04"
       },
       {
         "path": "scripts/fixtures/teton438-source-inverse.json",
@@ -11885,7 +11885,7 @@
       {
         "path": "scripts/teton438-pg17-catalog.json",
         "mode": "100644",
-        "object_id": "9270ff9420650475b7f305d2df42a85b880afbce"
+        "object_id": "6cee3ee82e24a852a97162bd98539af53f75f985"
       },
       {
         "path": "scripts/teton438-promotion.mjs",
@@ -11905,7 +11905,7 @@
       {
         "path": "scripts/teton438-release-tests.mjs",
         "mode": "100644",
-        "object_id": "2df4c04121de08fd0c3faf470db2be69d2e35eac"
+        "object_id": "5af9442a4a23bbbaeaf3851b87711d0326cedf93"
       },
       {
         "path": "scripts/teton438-release.mjs",
@@ -11915,7 +11915,7 @@
       {
         "path": "scripts/teton438-review-tests.mjs",
         "mode": "100644",
-        "object_id": "ad10e9c6109b9672e1d4dc8d7e9b6149dc59684e"
+        "object_id": "18a7341b940a11e619686795ba8c3eb871711fdc"
       },
       {
         "path": "scripts/teton438-review.mjs",
@@ -11930,7 +11930,7 @@
       {
         "path": "scripts/teton438-target.mjs",
         "mode": "100644",
-        "object_id": "18553f31108f3adbf61cb3d8101f7a643735d925"
+        "object_id": "c98a8fa33e57ebabc2c7a7bf2293268883e5351d"
       },
       {
         "path": "scripts/thursday-notification-presentation-tests.mjs",

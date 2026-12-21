@@ -64,7 +64,7 @@ function sampleResult(summarizeCurrentWeekCoverage){
  const plan=readCurrent437TetonPlan();
  const sourceCounts={...Object.fromEntries(SCHEMA_CATALOG_NAMES.map(k=>[k,5])),
    sequence_grants:0,tables:99,recovery_schema_owners:1,private_schema_owners:3};
- const counts={...sourceCounts,functions:8,routine_grants:8};
+ const counts={...sourceCounts,functions:9,routine_grants:9};
  const result={source_commit:candidate,source_tree:tree,qualification_run_id:runId,backup_run_id:release.runId,archive_digest:release.archiveDigest,
    ok:true,scope:'backup_only',provider_verified:true,isolated_reconciliation_observed:true,cleanup_checked:true,
    completed_at:'2026-12-26T08:10:00.000Z',disposable_database_restore_outcome:'RESULT_RETURNED',production_restore_performed:false,
@@ -315,4 +315,41 @@ test('the locked comparison repeats only applicable service days and keeps the r
   await verifyFrozenApplySchedule(f.query,before);
   assert.deepEqual(f.calls,expected);
  }
+});
+// Compare the independently pinned PostgreSQL definitions with the SQL that
+// actually ships. Using the expected metadata on both sides hid an older plan.
+const helpers=[...entry.sql.matchAll(/^create function custodial_coverall\.(\w+)\([\s\S]*?\bas (\$\w*\$)([\s\S]*?)\2;/gim)];
+test('foundation helper names, signatures and owner grants cover the selected SQL exactly',()=>{
+  const names=helpers.map(([,name])=>name).sort();
+  assert.equal(names.length,4);
+  const added=rows=>rows.filter(r=>r.function_name!=='reconcile_manual_application_date');
+  const functions=added(metadata.after.functions);
+  assert.deepEqual(functions.map(r=>r.function_name),names);
+  assert.deepEqual(added(metadata.after.routine_grants),functions.map(({schema_name,function_name,identity_arguments})=>
+    ({schema_name,function_name,identity_arguments,grantor:'migration_owner',grantee:'migration_owner',
+      privilege_type:'EXECUTE',is_grantable:false})));
+});
+for(const [,name,,source] of helpers)test('foundation renders the selected '+name+' body',()=>{
+  const def=definitions[name+':after'];
+  assert.ok(def?.startsWith('CREATE OR REPLACE FUNCTION custodial_coverall.'+name+'('));
+  assert.ok(def.split('$function$')[1]===source,'Helper body differs from selected SQL');
+});
+test('foundation manual date generator uses the exact selected replacement and preserves the rest',()=>{
+  const old=entry.sql.split('$old_line$'),replacement=entry.sql.split('$new_lines$');
+  assert.equal(old.length,3);assert.equal(replacement.length,3);
+  const original=definitions['reconcile_manual_application_date:before'];
+  assert.equal(original.split(old[1]).length,2);
+  assert.ok(original.replace(old[1],()=>replacement[1])===definitions['reconcile_manual_application_date:after'],
+    'Manual date generator differs from selected SQL');
+  assert.ok(definitions['execute:after'].split('$function$')[1]===entry.sql.split('$execute$')[1]);
+});
+test('foundation refuses a missing Hospital helper or grant, an extra grantee, and a changed generator',()=>{
+  const hospital=r=>r.function_name==='with_hospital_monday_reminder';
+  for(const change of [x=>x.functions=x.functions.filter(r=>!hospital(r)),
+    x=>x.routine_grants=x.routine_grants.filter(r=>!hospital(r)),
+    x=>x.routine_grants.push({...x.routine_grants.find(hospital),grantee:'PUBLIC'}),
+    x=>x.functions.find(r=>r.function_name==='reconcile_manual_application_date').definition+=' ']){
+    const changed=structuredClone(pair.after);change(changed);
+    assert.throws(()=>assertTeton438Catalog(pair.before,changed));
+  }
 });

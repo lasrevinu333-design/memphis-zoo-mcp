@@ -94,7 +94,7 @@ function syntheticApply(t){
   const sourceCounts={...Object.fromEntries(SCHEMA_CATALOG_NAMES.map(k=>[k,7])),
     recovery_schema_owners:1,private_schema_owners:3,sequence_grants:0};
   const plan=readCurrent437TetonPlan(),target={source_catalog_counts:sourceCounts,
-    catalog:{fingerprint:'c'.repeat(64),counts:{...sourceCounts,functions:10,routine_grants:10}},
+    catalog:{fingerprint:'c'.repeat(64),counts:{...sourceCounts,functions:11,routine_grants:11}},
     ledger_sha256:'a'.repeat(64),ledger_count:438,ledger_head:plan.expected_target_ledger_head};
   const attempt={schema:'custodial.current429-original-migration-commit.v1',postgres_transaction_id:'98765',
     project_ref:release.projectRef,candidate_commit:sha,candidate_tree:candidate.tree,run_id:run,run_attempt:'1',
