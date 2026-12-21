@@ -10030,7 +10030,7 @@
       {
         "path": "scripts/regular-week-service-tests.mjs",
         "mode": "100644",
-        "object_id": "da8d61a76c2eb5a310f98e5538b237021abae0ed"
+        "object_id": "afc79375354ffc6a83cb08cd80d772cdd6c5c5fe"
       },
       {
         "path": "scripts/regular-week-staffing-control-tests.mjs",
@@ -13445,7 +13445,7 @@
       {
         "path": "src/regular-week-publication.js",
         "mode": "100644",
-        "object_id": "9cebf70808029d70aaef0adac0f73824c049fd86"
+        "object_id": "d343174c016cd52580b723ce569e909862868e3c"
       },
       {
         "path": "src/regular-week-scope.js",

@@ -38,6 +38,7 @@ const original={schema:'custodial.manual-live-roster-readback.v1',serviceDate:or
  parentPublication:parent,rosterSlots:rows,employees:week.referenceBindings.people.map(p=>({employeeId:p.employeeId,displayName:p.approvedName,active:true,hasMessenger:true}))};
 const plus=(d,n)=>new Date(Date.parse(d+'T12:00Z')+n*86400000).toISOString().slice(0,10);
 const saved=new Map();
+let issuedRevisionDelta=0;
 let dated=[],pending=[];
 const commandAt=(n,startDate,endDate)=>({state:'PREPARED',operation_id:id(8000+n),prepared_by_manager_id:owner.manager_id,
  created_at:'2027-01-01T09:00:00.123456-06:00',semantic_body:{startDate,endDate,employeeId:id(9000)}});
@@ -168,7 +169,8 @@ const database={async connect(){return {async query(sql,args){
   const {publicationId,versionId,sourceId}=projection;
   const {effectiveStart,binding}=body.request;
   result={schema:'custodial.regular-week-receipt.v1',key,managerId:actor,reviewedDigest:body.reviewedDigest,
-    publicationId,versionId,sourceId,effectiveStart,publishedThrough:binding.publishedThrough,authorityRevision:binding.authorityRevision+1};
+    publicationId,versionId,sourceId,effectiveStart,publishedThrough:binding.publishedThrough,
+    authorityRevision:binding.authorityRevision+body.qualifiedHireIds.length+2+projection.frames.length+issuedRevisionDelta};
   saved.set(key,structuredClone({request:body,receipt:result}));
   lastProjection=projection;
  }
@@ -370,7 +372,15 @@ try{
  await assert.rejects(issue(),{code:'regular_week_publication_conflict'});
  assert.equal(calls.at(-1),'rollback');
  saved.delete(key);writes=0;corruptRead=false;
+ // Equal replies from the writer and the independent read can still describe
+ // an impossible original revision. A refusal must roll back this attempt.
+ issuedRevisionDelta=-1;
+ await assert.rejects(issue(),{code:'regular_week_publication_conflict'});
+ assert.equal(calls.at(-1),'rollback');
+ assert.equal(writes,1);
+ saved.delete(key);writes=0;issuedRevisionDelta=0;
  const published=await issue();
+ assert.equal(published.receipt.authorityRevision,prior.binding.authorityRevision+4);
  assert.equal(published.state,'PUBLISHED');assert.equal(published.receipt.key,key);
  assert.equal(published.request.plan.days.length,7);assert.equal(published.gaps.length,6);
  assert.equal(published.openings.length,2);
@@ -384,6 +394,42 @@ try{
  const readback=await get('/outcome?key='+key);
  assert.equal(readback.status,200);assert.deepEqual(readback.data,published);
  assert.notEqual((await get('/outcome?key='+key,'')).status,200);
+ // A retry checks the original transaction, even after a newer revision.
+ // Do not report success or submit another schedule on damaged history.
+ const entry=saved.get(key),accepted=entry.receipt.authorityRevision;
+ for(const value of [prior.binding.authorityRevision+1,accepted-1,accepted+1]){
+  entry.receipt.authorityRevision=value;
+  await assert.rejects(lookup(),{code:'regular_week_publication_conflict'});
+  await assert.rejects(issue(),{code:'regular_week_publication_conflict'});
+  const reply=await get('/outcome?key='+key);
+  assert.equal(reply.status,409);assert.equal(reply.ok,false);
+  assert.equal(Object.hasOwn(reply,'data'),false);
+  assert.equal(writes,1);
+ }
+ entry.receipt.authorityRevision=accepted;
+ assert.deepEqual(await lookup(),published);
+ // Use internally consistent saved inputs. A later replacement may start
+ // after all prior dates, but must cover the entire remaining prior horizon.
+ for(const [last,weeks,ok] of [[-8,1,true],[6,1,true],[7,2,true],[13,2,true],[14,3,true],
+   [6,2,false],[7,1,false],[14,2,false]]){
+  const record=structuredClone(entry),{request:b,receipt}=record;
+  const {request,coverage,lunches}=b;
+  request.binding.previousPublishedThrough=plus(date,last);
+  request.binding.publishedThrough=receipt.publishedThrough=plus(date,weeks*7-1);
+  b.reviewedDigest=receipt.reviewedDigest=jsonDigest({request,coverage,lunches});
+  receipt.authorityRevision=prior.binding.authorityRevision+2+weeks;
+  saved.set(key,record);
+  if(ok){
+   const recovered=await lookup();
+   assert.equal(recovered.issuedGaps.length,weeks*8);
+   assert.equal(recovered.receipt.authorityRevision,receipt.authorityRevision);
+  }else await assert.rejects(lookup(),{code:'regular_week_publication_conflict'});
+  assert.equal(writes,1);
+ }
+ saved.set(key,entry);
+ assert.deepEqual(await lookup(),published);
+ console.log('PASS one to three original frames including exact boundaries and dates beyond the previous week');
+ console.log('PASS refuse a matching bad write, three invalid saved revisions and every retry without another publication');
  const damaged=structuredClone(saved.get(key));saved.get(key).request.coverage.pop();
  await assert.rejects(lookup());saved.set(key,damaged);
  roster.authorityRevision++;
@@ -521,6 +567,18 @@ try{
   const cmd={request:entry,key:'regular-week-'+id(501+n),reviewedDigest:checked.reviewedDigest,qualifiedHireIds:[hire.hireId]};
   for(const ids of [[],[id(999)],[hire.hireId,hire.hireId]])await assert.rejects(issue({...cmd,qualifiedHireIds:ids}));
   const published=await issue(cmd);
+  assert.equal(published.receipt.authorityRevision,entry.binding.authorityRevision+5);
+  const acceptedEntry=saved.get(cmd.key);
+  const duplicate=structuredClone(acceptedEntry);
+  duplicate.request.people.find(person=>!person.hireId).hireId=hire.hireId;
+  duplicate.request.qualifiedHireIds.push(hire.hireId);
+  duplicate.receipt.authorityRevision++;
+  saved.set(cmd.key,duplicate);
+  await assert.rejects(cp.readRegularWeekOutcome({manager:publisher,key:cmd.key}),{code:'regular_week_publication_conflict'});
+  saved.set(cmd.key,acceptedEntry);
+  acceptedEntry.receipt.authorityRevision--;
+  await assert.rejects(issue(cmd),{code:'regular_week_publication_conflict'});
+  acceptedEntry.receipt.authorityRevision++;
   assert.equal(writes,startCount+n+1);
   assert.deepEqual(await issue(cmd),published);
   await assert.rejects(issue({...cmd,qualifiedHireIds:[]}));

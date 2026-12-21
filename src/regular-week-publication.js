@@ -12,16 +12,25 @@ function reject(){
  throw Object.assign(Error('The original week, roster or publication could not be verified. Check the saved result before trying again.'),
    {code:'regular_week_publication_conflict'});
 }
+// Match the writer's whole weeks starting on the effective date, even
+// when it falls after the previous publication or in the middle of a week.
+function originalWeeks({effectiveStart,previousPublishedThrough,publishedThrough}){
+ try{
+  for(const d of [effectiveStart,previousPublishedThrough,publishedThrough])dateForWeekday(d,1);
+ }catch{reject();}
+ const first=Date.parse(effectiveStart);
+ const weeks=1+Math.max(0,Math.floor((Date.parse(previousPublishedThrough)-first)/604800000));
+ if(Date.parse(publishedThrough)!==first+(7*weeks-1)*86400000)reject();
+ return weeks;
+}
 export {openings};
 export function checkPublicationBasis(basis,review,managerId){
  if(!basis||basis.schema!=='custodial.regular-week-basis.v1'||basis.managerId!==managerId
   ||typeof basis.nativeWriterReady!=='boolean'||!Object.hasOwn(basis,'edited')
   ||!['sourceId','versionId','publicationId','authorityRevision','effectiveStart','serviceDate'].every(k=>basis[k]===review[k]))reject();
- const {previousPublishedThrough,publishedThrough,effectiveStart}=basis;
- for(const d of [previousPublishedThrough,publishedThrough])dateForWeekday(d,1);
- const delta=(Date.parse(publishedThrough)-Date.parse(effectiveStart))/86400000;
- if(previousPublishedThrough<basis.serviceDate||delta<6||(delta+1)%7!==0||publishedThrough<previousPublishedThrough||
-  (delta>6&&Date.parse(publishedThrough)-Date.parse(previousPublishedThrough)>=604800000))reject();
+ originalWeeks(basis);
+ const {previousPublishedThrough,publishedThrough}=basis;
+ if(previousPublishedThrough<basis.serviceDate)reject();
  return {previousPublishedThrough,publishedThrough};
 }
 
@@ -34,18 +43,22 @@ function original(row,managerId,key,command=null){
    ||q?.schema!=='custodial.regular-week-draft.v1'||q.binding?.managerId!==managerId
    ||q.effectiveStart!==r.effectiveStart||q.binding.effectiveStart!==r.effectiveStart
    ||q.binding.publishedThrough!==r.publishedThrough||!Number.isSafeInteger(r.authorityRevision)
-   ||!Number.isSafeInteger(q.binding.authorityRevision)||r.authorityRevision<=q.binding.authorityRevision
+   ||!Number.isSafeInteger(q.binding.authorityRevision)||q.binding.authorityRevision<0
    ||!['versionId','publicationId','sourceId'].every(k=>uuid(r[k])&&r[k]!==q.binding[k])
    ||!Array.isArray(b.coverage)||!Array.isArray(b.lunches)||!Array.isArray(b.people)
    ||!equal(q.people,b.people.map(({id,name})=>({id,name})))
    ||!equal(b.openings,openings(b.coverage))||digest({request:q,coverage:b.coverage,lunches:b.lunches})!==b.reviewedDigest
    ||!equal(b.qualifiedHireIds,b.people.filter(p=>p.hireId).map(p=>p.hireId).sort())
    ||(command&&(!equal(command.qualifiedHireIds,b.qualifiedHireIds)||command.reviewedDigest!==b.reviewedDigest||!equal(q,command.request))))reject();
+ // Only the original transaction belongs here. Appointments, draft,
+ // publication and each initial frame advance the same locked revision.
+ // A retry after staffing edits must still return that original receipt.
+ const weeks=originalWeeks(q.binding),hires=b.qualifiedHireIds;
+ if(hires.some(id=>!uuid(id))||new Set(hires).size!==hires.length||
+    r.authorityRevision!==q.binding.authorityRevision+hires.length+2+weeks)reject();
  const groups=new Map(readCurrentWeekSource().week.referenceBindings.groups.map(g=>[g.referenceCode,g.approvedGroup]));
  const gaps=b.coverage.filter(c=>c.kind==='uncovered'),issuedGaps=[];
- const days=(Date.parse(r.publishedThrough)-Date.parse(r.effectiveStart))/86400000+1;
- if(!Number.isSafeInteger(days)||days<7||days%7!==0)reject();
- for(let offset=0;offset<days;offset+=7){
+ for(let offset=0;offset<weeks*7;offset+=7){
   for(const gap of [...gaps,...b.openings]){
    const {area,start,end}=gap,areaName=groups.get(area);
    if(!areaName||dateForWeekday(r.effectiveStart,gap.weekday)!==gap.date||gap.owner!==null||start>=end)reject();
