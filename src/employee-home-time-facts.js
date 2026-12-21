@@ -109,25 +109,34 @@ function canonicalOff(day,employeeId,off){
 function weekFacts(day,employeeId,rows){
  const fallback=unavailable(day),date=new Date(day.service_date+'T12:00:00Z');
  date.setUTCDate(date.getUTCDate()-(date.getUTCDay()+6)%7);
- const start=date.toISOString().slice(0,10),workDates=[];
+ const start=date.toISOString().slice(0,10),workDates=[],versions=new Set();
  let complete=rows.length===7,today=null;
  for(const row of rows){
-  const service_date=row.service_date;
+  const {service_date,publication_id,projection_id,version_id}=row;
   if(service_date!==date.toISOString().slice(0,10))complete=false;
-  const current={...day,service_date};
+  date.setUTCDate(date.getUTCDate()+1);
+  const selected=service_date===day.service_date;
+  const verified=same(publication_id,day.publication_id)&&UUID.test(projection_id||'')&&UUID.test(version_id||'')
+    &&(!selected||same(projection_id,day.projection_id))
+    &&(row.facts===null||same(row.facts?.roster?.version_id,version_id));
+  if(!verified){
+   if(selected)return fallback;
+   complete=false;continue;
+  }
+  versions.add(version_id);
+  const current={...day,service_date,projection_id};
   const facts=row.facts===null&&canonicalOff(current,employeeId,row.off_day)
    ?{...unavailable(current),reason:null,phase:'off_day',schedule_status:'off',shift:{active:false}}
    :deriveBoundedHomeTimeFacts(current,row.facts);
   if(facts.shift?.active===true)workDates.push(service_date);
   else if(facts.shift?.active!==false)complete=false;
-  if(service_date===day.service_date){
+  if(selected){
    if(today)return fallback;
    today=facts;
   }
-  date.setUTCDate(date.getUTCDate()+1);
  }
  if(!today)return fallback;
- return complete?{...today,work_week_start:start,work_dates:workDates}:today;
+ return complete&&versions.size===1?{...today,work_week_start:start,work_dates:workDates}:today;
 }
 export async function readHomeTimeFacts({day,employeeId,runReadOnlySql}) {
   const fallback=unavailable(day);
@@ -145,15 +154,25 @@ export async function readHomeTimeFacts({day,employeeId,runReadOnlySql}) {
     }catch{return fallback;}
   }
   if(day.projection_status!=='current'||!same(employeeId,day.employee_id||day.employee?.id))return fallback;
-  // One snapshot, one round trip, seven civil dates for the same employee.
-  // Only invoke the off-day reader where a projected record was omitted.
+  // The published seven-day frames can start midweek. Keep the selected
+  // day pinned and use each other date's current projection from the same
+  // publication. Any omitted date prevents a complete Monday-Sunday summary.
   const sql=`select d::text as service_date,facts,
-    case when facts is null then public.static_weekly_v5_read_employee_day(d,'${employeeId}'::uuid) end as off_day
+    case when facts is null then public.static_weekly_v5_read_employee_day(d,'${employeeId}'::uuid) end as off_day,
+    publication_id,projection_id,version_id
     from (with dates as (
       select date_trunc('week','${day.service_date}'::timestamp)::date+n as d from generate_series(0,6) n
+    ), published as (
+      select d,a.publication_id,a.projection_id,a.version_id
+      from dates cross join lateral public.static_weekly_v6_schedule_authority_state(d) a
+      where a.service_date=d and a.governed and a.projection_status='current'
+        and a.publication_id='${day.publication_id}'::uuid and a.version_id is not null and a.projection_id is not null
+        and (d<>'${day.service_date}'::date or a.projection_id='${day.projection_id}'::uuid)
     ), bounded as materialized (
-      select d,public.static_weekly_v27_read_home_time_facts(d,'${employeeId}'::uuid,'${day.publication_id}'::uuid,'${day.projection_id}'::uuid) as facts from dates
-    ) select d,facts from bounded) week_rows order by d`;
+      select d,publication_id,projection_id,version_id,
+        public.static_weekly_v27_read_home_time_facts(d,'${employeeId}'::uuid,publication_id,projection_id) as facts
+      from published
+    ) select * from bounded) week_rows order by d`;
   try{
     const rows=await runReadOnlySql(sql);
     if(!Array.isArray(rows)||rows.length===0||rows.length>7)return fallback;

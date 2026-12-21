@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import {tmpdir} from 'node:os';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {readHomeTimeFacts} from '../src/employee-home-time-facts.js';
@@ -41,15 +42,17 @@ create table public.home_roster_fixture(employee_id uuid,slot_id uuid,version_id
 insert into public.home_roster_fixture values('${id(1)}','${id(5)}','${id(4)}','${id(3)}','${id(2)}','current',true,'working',true);
 create table public.home_authority_fixture(current boolean);insert into public.home_authority_fixture values(true);
 create function public.static_weekly_v6_read_roster(date) returns setof public.home_roster_fixture language sql stable security definer set search_path=pg_catalog,public as $$select r.* from public.home_roster_fixture r,public.home_authority_fixture a where a.current and $1='2026-11-10'::date$$;
-create function public.static_weekly_v6_schedule_authority_state(date) returns table(projection_id uuid,publication_id uuid,version_id uuid,governed boolean,projection_status text) language sql stable security definer set search_path=pg_catalog,public as $$select distinct r.projection_id,r.publication_id,r.version_id,true,'current'::text from public.home_roster_fixture r,public.home_authority_fixture a where a.current and $1='2026-11-10'::date$$;
+create function public.static_weekly_v6_schedule_authority_state(date) returns table(service_date date,projection_id uuid,publication_id uuid,version_id uuid,governed boolean,projection_status text) language sql stable security definer set search_path=pg_catalog,public as $$select distinct $1,r.projection_id,r.publication_id,r.version_id,true,'current'::text from public.home_roster_fixture r,public.home_authority_fixture a where a.current and $1='2026-11-10'::date$$;
 create function public.custodial_operational_location_assignments(date) returns table(service_date date,projection_id uuid,publication_id uuid,projection_status text,location_id uuid,assigned_employee_id uuid,assignment_status text,coverage_start time,coverage_end time) language sql stable security definer set search_path=pg_catalog,public as $$select $1,r.projection_id,r.publication_id,'current'::text,'${id(20)}'::uuid,r.employee_id,'assigned'::text,'05:00'::time,'14:00'::time from public.home_roster_fixture r,public.home_authority_fixture a where a.current$$;
 create table public.home_dated_fixture(rec jsonb,roster jsonb);insert into public.home_dated_fixture values(null,'[]');
 create function public.custodial_dated_record(date) returns jsonb language sql stable as $$select rec from public.home_dated_fixture$$;
 create function public.custodial_dated_rows(text,date) returns jsonb language sql stable as $$select roster from public.home_dated_fixture$$;
+create function public.static_weekly_v5_read_employee_day(date,uuid) returns jsonb language plpgsql stable as $$
+ begin raise exception 'An available projected shift must not use the off-day reader';end $$;
 create function public.static_weekly_digest_text(text) returns text language sql stable strict as $$select encode(sha256(convert_to($1,'UTF8')),'hex')$$;
 ${original};
 revoke all on all functions in schema public from public;
-grant execute on function public.static_weekly_v6_read_roster(date),public.static_weekly_v6_schedule_authority_state(date),public.custodial_operational_location_assignments(date) to custodial_application_reader;
+grant execute on function public.static_weekly_v5_read_employee_day(date,uuid),public.static_weekly_v6_read_roster(date),public.static_weekly_v6_schedule_authority_state(date),public.custodial_operational_location_assignments(date) to custodial_application_reader;
 grant execute on function ${target.identity} to service_role,custodial_application_reader;
 create table public.custodial_release_authority_restore_inventory(object_kind text,object_identity text,restore_order integer,definition_sql text,definition_sha256 text,captured_at timestamptz);
 ${target.inventory.map(r=>`insert into public.custodial_release_authority_restore_inventory values(${literal(r.object_kind)},${literal(r.object_identity)},${r.restore_order},${literal(r.definition_sql)},${literal(r.definition_sha256)},clock_timestamp());`).join('\n')}
@@ -66,7 +69,8 @@ sql+=rejected('create policy fixture_unexpected on public.weekly_schedule_compil
 sql+=rejected(`grant execute on function ${target.identity} to static_weekly_control_plane;`,'metadata differs','ACL_DRIFT_REFUSED');
 sql+=rejected(original.replace('begin\n','begin\n -- Intentional fixture predecessor drift.\n')+';','predecessor differs','FUNCTION_DRIFT_REFUSED');
 sql+=repair;
-sql+=reader(executeFact(homeQuery,"f#>>'{availability,0,shift,start}'='05:00' and f#>>'{availability,0,lunch,start}'='09:30' and f->>'contract_version'='employee-home-projected-record.v1' and position('NOT_RETURNED' in f::text)=0",'BOUNDED_READER_RESTRICTED_LOGIN'));
+sql+=reader(executeFact(`select facts from (${homeQuery}) home where service_date='2026-11-10'
+  and publication_id='${id(3)}' and projection_id='${id(2)}' and version_id='${id(4)}'`,"f#>>'{availability,0,shift,start}'='05:00' and f#>>'{availability,0,lunch,start}'='09:30' and f->>'contract_version'='employee-home-projected-record.v1' and position('NOT_RETURNED' in f::text)=0",'BOUNDED_READER_RESTRICTED_LOGIN'));
 sql+=reader(executeFact(zooQuery,"f->>'availability_authority'='bounded_home_reader.v1' and jsonb_array_length(f->'roster')=1 and f#>>'{roster,0,home_record,availability,0,lunch,start}'='09:30'",'ZOO_BOUNDED_RESTRICTED_LOGIN'));
 sql+=reader(assertSql(`(select count(*) from public.weekly_schedule_compiled_projections)=0`,'RLS_REMAINS_ZERO_AFTER_REPAIR'));
 for(const role of ['anon','authenticated','static_weekly_control_plane'])sql+=`set session authorization ${role};do $deny$begin begin perform ${call};raise exception 'unexpected permission';exception when insufficient_privilege then raise notice '${role.toUpperCase()}_DENIED_PASS';end;end $deny$;reset session authorization;\n`;
@@ -82,8 +86,9 @@ sql+=assertSql(`public.static_weekly_digest_text(pg_get_functiondef('${target.id
 
 const out=process.env.CUSTODIAL_RLS_FIXTURE_EVIDENCE_DIR;
 if(out){assert.ok(path.isAbsolute(out)&&fs.statSync(out).isDirectory());fs.writeFileSync(path.join(out,'au13-generated-rls-fixture.sql'),sql);}
-const name=`custodial-au13-rls-${process.pid}`;
-const image='public.ecr.aws/supabase/postgres:17.6.1.165';
+const image='sha256:28f0e16a019e648089fc1a6d333549a55548f6019c15ae4bd7cd58b989027518';
+const work=fs.mkdtempSync(path.join(tmpdir(),'custodial-home-reader-'));
+const cid=path.join(work,'test.cid');
 const command=`set -eu
 initdb -D /tmp/au13-pg --auth=trust >/dev/null
 pg_ctl -D /tmp/au13-pg -l /tmp/au13-postgres.log -o '-c shared_buffers=16MB -c listen_addresses= -k /tmp' -w start >/dev/null
@@ -92,14 +97,27 @@ psql -X -v ON_ERROR_STOP=1 -h /tmp -U postgres -d postgres
 let result;
 try{
  assert.equal(spawnSync('docker',['image','inspect',image],{stdio:'ignore',timeout:10000}).status,0,'Fixture image must already be cached; no pull');
- result=spawnSync('docker',['run','--rm','--network','none','--name',name,'-i','--user','postgres','--entrypoint','bash',image,'-c',command],{input:sql,encoding:'utf8',timeout:90000,maxBuffer:5*1024*1024});
+ result=spawnSync('docker',['run','--rm','--pull','never','--network','none','--cidfile',cid,
+  '--read-only','--tmpfs','/tmp:rw,nosuid,nodev,mode=1777,size=256m','--cap-drop','ALL','--security-opt','no-new-privileges',
+  '--cpus=1','-i','--user','postgres','--entrypoint','bash',image,'-c',command],{input:sql,encoding:'utf8',timeout:90000,maxBuffer:5*1024*1024});
  process.stdout.write(result.stdout||'');process.stderr.write(result.stderr||'');
  assert.equal(result.status,0,result.error?.message||'PostgreSQL fixture failed');
  assert.equal((result.stderr.match(/_PASS/g)||[]).length,19,'All positive/negative database controls must run');
  console.log('HOME_BOUNDED_READER_RLS_FIXTURE_PASS: exact repair and application queries, 19 controls, synthetic canonical readers; no production or phone effect.');
 }finally{
- spawnSync('docker',['rm','-f',name],{stdio:'ignore',timeout:10000});
- const absent=spawnSync('docker',['container','inspect',name],{stdio:'ignore',timeout:10000}).status!==0;
- if(out)fs.writeFileSync(path.join(out,'au13-owned-rls-fixture-cleanup.json'),JSON.stringify({container:name,network:'none',publishedPorts:0,removed:absent},null,2)+'\n');
- assert.ok(absent,'Owned fixture cleanup required');
+ // Docker owns removal through --rm. Verify only the exact container
+ // created by this command, including when the run fails or times out.
+ try{
+  if(fs.existsSync(cid)){
+   const container=fs.readFileSync(cid,'utf8').trim();
+   assert.match(container,/^[a-f0-9]{64}$/);
+   const probe=spawnSync('docker',['container','ls','-aq','--no-trunc','--filter','id='+container],{encoding:'utf8',timeout:10000});
+   assert.equal(probe.status,0,'Could not verify test cleanup');
+   const removed=probe.stdout.trim()==='';
+   if(out)fs.writeFileSync(path.join(out,'au13-owned-rls-fixture-cleanup.json'),JSON.stringify({container,network:'none',publishedPorts:0,removed},null,2)+'\n');
+   assert.ok(removed,'Owned fixture cleanup required');
+  }else assert.notEqual(result?.status,0,'Successful fixture requires its exact container ID');
+ }finally{
+  fs.rmSync(cid,{force:true});fs.rmdirSync(work);
+ }
 }

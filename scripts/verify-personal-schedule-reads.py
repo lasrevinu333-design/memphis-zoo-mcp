@@ -38,13 +38,16 @@ for(const [selection,expected] of cases){
   const outcome=await lookupScheduleEmployee(read, selection).catch(e=>e.status);
   if(input)assert.equal(outcome,expected<100?id(expected):expected,JSON.stringify(selection));
 }
-for(const date of ['2027-02-15','2027-02-16','2027-02-17','2027-02-21']){
-  const day={employee_id:id(1),service_date:date,projection_status:'current',projection_id:id(51),publication_id:id(52)};
+for(const split of [false,true])for(const date of ['2027-02-15','2027-02-16','2027-02-17','2027-02-21']){
+  const day={employee_id:id(1),service_date:date,projection_status:'current',projection_id:split&&date>='2027-02-17'?id(56):id(51),publication_id:id(52)};
   const facts=await readHomeTimeFacts({day,employeeId:id(1),runReadOnlySql:read});
   if(!input)continue;
   assert.equal(facts.reason,null);
   assert.deepEqual(facts.work_dates,['2027-02-15','2027-02-17','2027-02-18','2027-02-19','2027-02-20']);
   assert.equal(facts.work_week_start,'2027-02-15');
+  assert.equal(facts.projection_id,day.projection_id);
+  assert.equal(input[queries.length-1].length,7);
+  assert.equal(new Set(input[queries.length-1].map(r=>r.projection_id)).size,split?2:1);
   assert.equal(facts.shift.active,facts.work_dates.includes(date));
   if(date==='2027-02-17')assert.equal(facts.has_partial_absence,true);
   const rows=structuredClone(input[queries.length-1]);
@@ -81,11 +84,12 @@ for (const route of ['/employees','/employee-aliases','/pto']) {
 if(input){
   assert.equal(queries.length,input.length);
   console.log('PASS 18 employee lookups, 4 weekly views, full and partial absence, off day and mixed publication');
+  console.log('PASS 4 more weekly views across the Wednesday boundary in the same publication');
   console.log('PASS employee and alias directories, repeated PTO command and overlapping date from three sources');
 }else console.log(JSON.stringify(queries));
 """
 queries = json.loads(subprocess.check_output(runner + [checks], input='null', text=True, timeout=20))
-if len(queries) != 25 or any(';' in q for q in queries):
+if len(queries) != 29 or any(';' in q for q in queries):
     raise SystemExit('Unexpected personal schedule reader query count or form')
 setup = r"""
 BEGIN;
@@ -103,9 +107,18 @@ CREATE TABLE employee_aliases (employee_id uuid, alias_text text, active boolean
 INSERT INTO employee_aliases VALUES (fixture_id(1),'R.D.',true),(fixture_id(2),'R D',true),
  (fixture_id(1),'RD One',true),(fixture_id(1),'RD-One',true),(fixture_id(3),'RD one',false),
  (fixture_id(1),'Dawn',true),(fixture_id(10),'RD One',true);
+CREATE FUNCTION fixture_projection(d date) RETURNS uuid LANGUAGE sql STABLE AS $$
+ SELECT fixture_id(CASE WHEN current_setting('test.split_week',true)='on' AND d>=date '2027-02-17' THEN 56 ELSE 51 END)
+$$;
+CREATE FUNCTION public.static_weekly_v6_schedule_authority_state(d date)
+RETURNS TABLE(service_date date,projection_id uuid,publication_id uuid,version_id uuid,governed boolean,projection_status text)
+LANGUAGE sql STABLE AS $$
+ SELECT d,fixture_projection(d),fixture_id(52),fixture_id(55),true,'current'::text
+$$;
 CREATE FUNCTION public.static_weekly_v27_read_home_time_facts(d date,e uuid,p uuid,q uuid) RETURNS jsonb
 LANGUAGE sql STABLE AS $$
- SELECT CASE WHEN d<>date '2027-02-21' AND e=fixture_id(1) AND p=fixture_id(52) AND q=fixture_id(51) THEN
+ SELECT CASE WHEN d<>date '2027-02-21' AND e=fixture_id(1) AND p=fixture_id(52)
+  AND q=fixture_projection(d) THEN
   jsonb_build_object('contract_version','employee-home-projected-record.v1','service_date',d,'employee_active',true,
     'employee_id',e,'publication_id',p,'projection_id',q,'projection_status','current',
     'roster',jsonb_build_object('employee_id',e,'publication_id',p,'projection_id',q,'projection_status','current',
@@ -119,7 +132,7 @@ LANGUAGE sql STABLE AS $$
  END $$;
 CREATE FUNCTION public.static_weekly_v5_read_employee_day(d date,e uuid) RETURNS jsonb LANGUAGE sql STABLE AS $$
  SELECT CASE WHEN d=date '2027-02-21' AND e=fixture_id(1) THEN
- jsonb_build_object('service_date',d,'employee_id',e,'publication_id',fixture_id(52),'projection_id',fixture_id(51),
+ jsonb_build_object('service_date',d,'employee_id',e,'publication_id',fixture_id(52),'projection_id',fixture_projection(d),
    'governed',true,'source','static_weekly_projection','projection_status','current',
    'phase','off_day','schedule_status','off','shift',null,'all_items','[]'::jsonb) END $$;
 
@@ -158,7 +171,16 @@ BEGIN
  IF (SELECT count(*) FROM employee_planned_time_off) <> 1 THEN RAISE EXCEPTION 'PTO retry duplicated'; END IF;
 END $$;
 """
-statements = ''.join(f"\nselect coalesce(jsonb_agg(q),'[]'::jsonb) from ({q}) q;\n" for q in queries)
+statements = ''
+weekly = 0
+for query in queries:
+    if 'static_weekly_v27_read_home_time_facts' in query:
+        if weekly == 4:
+            statements += "\nSET LOCAL test.split_week='on';\n"
+        weekly += 1
+    statements += f"\nselect coalesce(jsonb_agg(q),'[]'::jsonb) from ({query}) q;\n"
+if weekly != 8:
+    raise SystemExit('Expected two sets of four weekly reads')
 
 image = ['docker', 'run', '--rm', '--pull', 'never', '--network', 'none', '--user', 'postgres', '--read-only',
          '--tmpfs', '/tmp:rw,nosuid,nodev,mode=1777,size=192m', '--cap-drop', 'ALL', '--security-opt',

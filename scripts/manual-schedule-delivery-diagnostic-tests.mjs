@@ -33,9 +33,10 @@ const current={service_date:date,governed:true,projection_status:'current',publi
 let observed=current;
 const read=async sql=>{
   calls.push('read');
+  if(sql.includes('static_weekly_v27_read_home_time_facts')&&sql.includes('generate_series(0,6)'))
+    return [{...current,version_id:id(8),facts:null,off_day:structuredClone(day)}];
   if(sql.includes('static_weekly_v6_schedule_authority_state'))return observed?[structuredClone(observed)]:[];
   if(sql.includes('from public.device_aliases'))return [structuredClone(assignment)];
-  if(sql.includes('static_weekly_v27_read_home_time_facts'))return [{service_date:day.service_date,facts:null,off_day:structuredClone(day)}];
   if(sql.includes('static_weekly_v5_read_employee_day'))return [{day:structuredClone(day),data:structuredClone(day)}];
   if(sql.includes('roster_facts'))return [{facts:null}];
   throw Error('Unexpected synthetic SQL');

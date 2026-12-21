@@ -86,7 +86,7 @@ const currentCalls = [];
 await withServer(buildApp(async (sql) => {
   currentCalls.push(sql);
   if (sql.includes("static_weekly_v5_read_employee_day")&&!sql.includes("static_weekly_v27_read_home_time_facts")) return [{ data: employeeDay() }];
-  if (sql.includes("static_weekly_v27_read_home_time_facts")) return [{service_date:homeTimes().service_date,facts:homeTimes()}];
+  if (sql.includes("static_weekly_v27_read_home_time_facts")) return [{...homeTimes().roster,service_date:homeTimes().service_date,facts:homeTimes()}];
   throw new Error(`legacy schedule read was reached: ${sql}`);
 }), async (origin) => {
   const summary = await fetch(`${origin}/schedule-api/my-day-summary?employee_id=${employeeId}&service_date=${serviceDate}`);
@@ -148,7 +148,7 @@ await withServer(buildApp(async (sql) => {
   }
   if (sql.includes("static_weekly_v27_read_home_time_facts")) {
     assert.match(sql,new RegExp(employeeId));assert.doesNotMatch(sql,new RegExp(conflictingEmployeeId));
-    return [{service_date:homeTimes().service_date,facts:homeTimes()}];
+    return [{...homeTimes().roster,service_date:homeTimes().service_date,facts:homeTimes()}];
   }
   throw new Error(`unexpected authenticated employee-day query: ${sql}`);
 }, (req, _res, next) => {
