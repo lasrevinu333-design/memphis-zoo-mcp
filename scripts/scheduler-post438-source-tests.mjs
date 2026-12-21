@@ -132,6 +132,40 @@ test('a same-version rename is rejected at each numbered follow-on anchor',()=>{
   }
 });
 
+const releaseNames=folder=>readdirSync(new URL('../release/'+folder+'/',import.meta.url));
+test('reject unlisted SQL in any release folder, even under a different name or version',()=>{
+  for(const folder of ['pending-reviewed-sql','inspections-rollback-sql','installed-source']){
+    const original=releaseNames(folder);
+    const list=names=>()=>reviewSchedulerSequence({
+      listReleaseNames:key=>key===folder?names:releaseNames(key),
+    });
+    assert.deepEqual(list([...original].reverse())(),sequence);
+    const first=original.find(n=>n.endsWith('.sql'));
+    for(const extra of ['20261223000000_dated_fallback_copy.sql','20261223000001_proposed_extra.SQL',
+      'unversioned.sql','20261215193500_standalone.sql.bak',first]){
+      assert.throws(list([...original,extra]),/release SQL inventory/);
+    }
+    assert.throws(list(original.filter(n=>n!==first)),/release SQL inventory/);
+    assert.throws(list(original.map(n=>n===first?'20261223000002_replaced.sql':n)),/release SQL inventory/);
+  }
+});
+
+test('match each earlier review copy against the installed SQL without replaying it',()=>{
+  let checked=0;
+  for(const folder of ['pending-reviewed-sql','inspections-rollback-sql']){
+    for(const file of releaseNames(folder)){
+      if(file===sequence.foundation.source)continue;
+      const path='release/'+folder+'/'+file;
+      const changed=Buffer.concat([bytes(path),Buffer.from('\n')]);
+      assert.throws(()=>reviewSchedulerSequence({readInput:f=>f===path?changed:bytes(f)}),
+        /Earlier review copy differs/);
+      checked++;
+    }
+  }
+  assert.equal(checked,8);
+  assert.deepEqual(reviewSchedulerSequence(),sequence);
+});
+
 test('reject drift in retained sources at the first and last binding and in the declaration',()=>{
   const file='release/production-backup-source-extension-v2.active.json';
   const d=JSON.parse(bytes(file));

@@ -149,9 +149,49 @@ export function reviewSchedulerSources(readFile=read) {
   return reviewInputs(readFile);
 }
 
+function releaseNames(folder) {
+  const root=new URL('../release/',import.meta.url);
+  const dir=new URL(folder+'/',root);
+  assert.ok(lstatSync(root).isDirectory()&&lstatSync(dir).isDirectory(),'Expected a regular release directory');
+  return readdirSync(dir,{withFileTypes:true}).map(entry=>{
+    assert.ok(entry.isFile(),'Expected a regular release file in '+folder);
+    return entry.name;
+  });
+}
+
+// The 437 record has eight final changes. Six originals remain in the review
+// folder and two in the inspections folder. They are historical comparisons
+// only. The sole next reviewed file is the separately selected foundation.
+function checkReleaseCopies(bindings,pins,readInput,listReleaseNames) {
+  const earlier=bindings.slice(-8);
+  assert.equal(sha(JSON.stringify(earlier.map(b=>[b.source_file,b.ledger_version,b.sql_sha256]))),
+    pins.predecessor_plan_sha256,'Earlier release order changed');
+  const inspections=new Set(['20261129170000','20261129170100']);
+  const pending=earlier.filter(b=>!inspections.has(b.ledger_version));
+  const rollback=earlier.filter(b=>inspections.has(b.ledger_version));
+  assert.equal(rollback.length,2);
+  const [foundation]=readCurrent437TetonPlan().pending;
+  const expected=[
+    ['installed-source',bindings.map(b=>b.source_file)],
+    ['pending-reviewed-sql',[...pending.map(b=>b.source_file),foundation.file]],
+    ['inspections-rollback-sql',rollback.map(b=>b.source_file)],
+  ];
+  for(const [folder,files] of expected){
+    // Only installed-source also contains non-SQL historical review evidence.
+    const names=listReleaseNames(folder).filter(name=>folder!=='installed-source'||
+      !/^[a-zA-Z0-9_-]+(?:\.json|\.mjs\.source)$/.test(name));
+    assert.deepEqual(names.sort(),files.sort(),'Unexpected release SQL inventory in '+folder);
+  }
+  for(const row of earlier){
+    const folder=inspections.has(row.ledger_version)?'inspections-rollback-sql':'pending-reviewed-sql';
+    const copy=readInput('release/'+folder+'/'+row.source_file);
+    assert.equal(sha(copy),row.sql_sha256,'Earlier review copy differs for '+row.ledger_version);
+  }
+}
+
 // Check the actual installed-source contract. The older fresh-install replay
 // manifest is not the predecessor of the forward upgrade.
-function checkPredecessor(readInput) {
+function checkPredecessor(readInput,listReleaseNames) {
   const pins=witnessedPins();
   const d=JSON.parse(readInput('release/production-backup-source-extension-v2.active.json'));
   validateBackupLedgerDeclarationV2(d);
@@ -163,6 +203,7 @@ function checkPredecessor(readInput) {
   assert.equal(d.observed_catalog_fingerprint,pins.catalog_fingerprint);
   assert.equal(d.project_ref,pins.project_ref);
   assert.deepEqual(d.deployed_release,pins.deployed_release);
+  checkReleaseCopies(d.source_bindings,pins,readInput,listReleaseNames);
   const covered=new Set();
   for(const source of d.source_bindings){
     const bytes=readInput('release/installed-source/'+source.source_file);
@@ -201,8 +242,8 @@ function checkNumberedInputs(predecessor,review,names) {
 // Data only. Each unit references the unaltered source and its exact inner
 // bytes. No intermediate commit or savepoint can release the outer resources.
 // Restore the values at entry, never guesses about the caller's defaults.
-export function reviewSchedulerSequence({readInput=read,listNames=migrationNames}={}) {
-  const predecessor=checkPredecessor(readInput);
+export function reviewSchedulerSequence({readInput=read,listNames=migrationNames,listReleaseNames=releaseNames}={}) {
+  const predecessor=checkPredecessor(readInput,listReleaseNames);
   const lifetime=new Set();
   const review=reviewInputs(readInput,lifetime);
   const tableSteps=review.steps.filter(s=>s.locks.some(l=>l.kind==='table')).map(s=>s.step);
