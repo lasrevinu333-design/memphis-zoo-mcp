@@ -685,7 +685,7 @@
       {
         "path": "docs/regular-week-review.md",
         "mode": "100644",
-        "object_id": "1e3491880799a726c55d67b58b0ea5f7384e94de"
+        "object_id": "4f32eba3bb0794a1b442d26fd7cc89ade80c2d71"
       },
       {
         "path": "docs/reminder-aware-location-policy.md",
@@ -7583,6 +7583,11 @@
         "object_id": "77d93fdc3cb84f7403ebf87e00d7b624c4697ce3"
       },
       {
+        "path": "scripts/fixtures/teton438-handoff-cases.mjs",
+        "mode": "100644",
+        "object_id": "80764cbe24213d9c43e4777a1228558f46a24ee8"
+      },
+      {
         "path": "scripts/fixtures/teton438-pg17-functions.json",
         "mode": "100644",
         "object_id": "473b4b179bb4f39432079509d3a3ee577f478de0"
@@ -11853,6 +11858,16 @@
         "object_id": "cbd856d475ab9d6b23594ab475271f26b417040a"
       },
       {
+        "path": "scripts/teton438-artifacts.py",
+        "mode": "100644",
+        "object_id": "9abf5eee06b05c436a803868ade9fff57b6f53fe"
+      },
+      {
+        "path": "scripts/teton438-handoff.mjs",
+        "mode": "100644",
+        "object_id": "524e473e7d710796e5f6918b314b78c0c70f3dc6"
+      },
+      {
         "path": "scripts/teton438-outcome.mjs",
         "mode": "100644",
         "object_id": "61fce4a33c8f6c3d2de13a9bde479ec100dd72d2"
@@ -11880,7 +11895,7 @@
       {
         "path": "scripts/teton438-release-tests.mjs",
         "mode": "100644",
-        "object_id": "67c84431a25fe804bc9ed3e0bb8df3c969f97bc9"
+        "object_id": "c3f23586d9db71a31f91c2617c34e71472237a62"
       },
       {
         "path": "scripts/teton438-release.mjs",
@@ -11895,7 +11910,7 @@
       {
         "path": "scripts/teton438-review.mjs",
         "mode": "100644",
-        "object_id": "eb02474b2f860efc3a77be5c969982a0ed162764"
+        "object_id": "1943cf12523ae0d2c006e6c209a4a359c3556683"
       },
       {
         "path": "scripts/teton438-source-history.mjs",
@@ -16208,7 +16223,7 @@
         "object_id": "301b988bbb50ead2ae1ca6fada6147d07ba82f35"
       }
     ],
-    "authority_path_count": 3216,
+    "authority_path_count": 3219,
     "migration_path_count": 325,
     "generated_evidence_excluded_path": "release/integrated-backend-authority-evidence.json",
     "binding": "The executable cutover gate verifies one external Ed25519-signed release attestation, deterministically enumerates every tracked entry in its exact backend tree, rejects non-regular or symlink authority entries and forbidden index flags, compares every worktree byte sequence and mode with its exact tree blob and mode, and separately verifies this generated evidence file against the signed digest and exact tree blob."

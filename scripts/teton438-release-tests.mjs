@@ -54,9 +54,7 @@ test('exact archived import program enforces fresh digest and all original scope
   assert.ok(hasCurrent429ReceiptSource(release.archiveDigest));assert.ok(!hasCurrent429ReceiptSource('0'.repeat(64)));
   assert.throws(()=>officialStorageForArchive(release.archiveDigest,'immutable-private-fresh-postgres',[{id:1,name:'fixture',hash:'0'}]));
 });
-test('hosted verifier accepts only matching, complete Teton VM evidence; signing and apply stay closed to a unit receipt',async()=>{
- const {summarizeCurrentWeekCoverage}=await import('./capture-teton438.mjs');
- const {verifySignedCurrent429Receipt:verifyEnvelope,beginCurrent429ApplyTransaction:begin,releaseCurrent429ApplicationLocks:unlock}=await import('./apply-teton438-plan.mjs');
+function sampleResult(summarizeCurrentWeekCoverage){
  const week=Array.from({length:7},(_,i)=>({today:'2026-12-09',service_date:'2026-12-'+String(7+i).padStart(2,'0'),
    governed:true,projection_status:'current',roster_employees:2,current_employees:2,normal_assignments:3,
    assignment_differences:0,employees_missing_assignments:0,lunch_coverage_current:true,employee_days_sha256:'a'.repeat(64),
@@ -77,6 +75,18 @@ test('hosted verifier accepts only matching, complete Teton VM evidence; signing
     target:{teton_delta_verified:true,checked_routine_and_grant_delta:true,recovery_inventory_exact:true,event_guards_preserved:true,event_guard_sha256:'d'.repeat(64),
       registry_sha256:'e'.repeat(64),ledger_count:438,ledger_head:plan.expected_target_ledger_head,ledger_sha256:'f'.repeat(64),source_catalog_counts:sourceCounts,catalog:{fingerprint:'a'.repeat(64),counts},
       current_chicago_week:week,current_chicago_week_coverage:summarizeCurrentWeekCoverage(week,{requireVersion2:true})}}};
+ return result;
+}
+test('foundation archives must agree on the reviewed job, approval, transaction, readbacks and log',async()=>{
+ const {summarizeCurrentWeekCoverage}=await import('./capture-teton438.mjs');
+ const {syntheticHandoff}=await import('./fixtures/teton438-handoff-cases.mjs');
+ await syntheticHandoff(sampleResult(summarizeCurrentWeekCoverage));
+});
+test('hosted verifier accepts only matching, complete Teton VM evidence; signing and apply stay closed to a unit receipt',async()=>{
+ const {summarizeCurrentWeekCoverage}=await import('./capture-teton438.mjs');
+ const {verifySignedCurrent429Receipt:verifyEnvelope,beginCurrent429ApplyTransaction:begin,releaseCurrent429ApplicationLocks:unlock}=await import('./apply-teton438-plan.mjs');
+ const result=sampleResult(summarizeCurrentWeekCoverage);
+ const {source_commit:candidate,source_tree:tree,qualification_run_id:runId}=result;
  const validate=r=>verify({receipt:JSON.stringify(r),candidate,tree,runId});
  assert.deepEqual(validate(result),result);
  for(const change of [

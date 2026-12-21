@@ -535,3 +535,31 @@ The comparison covers the selected functions on synthetic data only.
 It cannot establish installed function identity, recovery readiness, hosted
 behavior, delivery or a booking for a third simultaneous absence. The
 existing recovery inputs and deployment controls remain in force.
+
+## Reviewing the completed foundation before Scheduler
+
+Use the exact clean Database revision from the two original GitHub runs.
+The protected workflow must already have verified the signed rehearsal and
+completed installation and readback. Stop on an uncertain outcome, a failed
+job, missing evidence or a changed revision. Preserve the original files.
+Never repeat the installation to generate a missing record.
+
+The authorized reviewer obtains the original downloads and full JSON
+responses directly from GitHub. Keep private files in an owner-only
+directory outside the checkouts. Use the original artifact names with a
+`.zip` extension. Put the responses into one JSON object with `rehearsal`
+and `apply` members. Each has `run`, `jobs` (attempt 1), and `artifacts`
+from that run. Include the complete protected environment review array as
+`apply.approvals`. Use complete responses without omitted pages.
+
+Run `node scripts/teton438-handoff.mjs INPUT EXPORT` in Database. Use the
+reported SHA-256 from the reviewer independently in API and Scheduler with
+`node scripts/prepare-teton438-binding.mjs EXPORT SHA256 OUTPUT`. Choose a
+new private output name for each service. Compare the files byte for byte.
+They must agree on the observed transaction, schedule readback, service
+health, prior deployment and catalog delta. Keep the originals for review.
+
+These offline checks can detect inconsistent evidence. They cannot establish
+the origin of supplied files or independently authenticate the signature.
+The output is a proposal only. Active configuration, separate release review,
+signing, deployment and the Scheduler prerequisite checks remain unchanged.

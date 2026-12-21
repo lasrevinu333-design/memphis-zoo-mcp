@@ -34,7 +34,12 @@ export async function requireProductionReview(receipt, env=process.env, request=
   });
   assert.equal(response.status,200,'Review history unavailable');
   assert.ok(!response.headers.get('link'),'Ambiguous review history');
-  const records=await response.json();
+  return checkProductionReview(await response.json(),run,sha,digest,original);
+}
+
+// Apply and the independent artifact reader require the same owner review.
+export function checkProductionReview(records,run,sha,digest,original) {
+  assert.ok(original?.origin,'Original signed rehearsal required');
   assert.ok(Array.isArray(records) && records.length===1,'One explicit production approval required');
   const [review]=records;
   assert.ok(review.state==='approved' && review.user?.id===274282025 &&
@@ -42,7 +47,7 @@ export async function requireProductionReview(receipt, env=process.env, request=
   const targets=review.environments;
   assert.ok(Array.isArray(targets) && targets.length===1 && targets[0].name===environment &&
     targets[0].id===productionEnvironment,'Wrong deployment environment');
-  assert.ok(review.comment==='apply '+run+' '+(original?original.origin+' ':'')+sha+' '+digest,'Approval must identify the signed receipt');
+  assert.ok(review.comment==='apply '+run+' '+original.origin+' '+sha+' '+digest,'Approval must identify the signed receipt');
   return {run,sha,digest,original,environment_id:targets[0].id,reviewer_id:review.user.id};
 }
 
