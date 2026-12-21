@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs';
 import {APPLICATION_PRIVATE_SCHEMAS,SCHEMA_CATALOG_NAMES} from '../schema-fingerprint-catalog.mjs';
 
 const read=f=>readFileSync(new URL('../../'+f,import.meta.url),'utf8');
+const tableRules=JSON.parse(read('scripts/schedule-stage-tables.json'));
 const routines=JSON.parse(read('scripts/schedule-stage-routines.json'));
 const viewer=read('proposals/viewer-cleaning-counts.review.sql').split('$ddl$')[1];
 const oldViewer=read('proposals/viewer-cleaning-counts-inverse.review.sql').split('$ddl$')[1];
@@ -76,6 +77,19 @@ export function fixtureCatalog(count,records){
           'custodial_coverall.regular_week_continuations(publication_id, frame_start, manager_id, idempotency_key) DEFERRABLE INITIALLY DEFERRED'},
         {...t,constraint_name:'fixture_tuple',constraint_type:'c',validated:true,
          definition:'CHECK (num_nonnulls(continuation_manager_id, continuation_key, continuation_xid) = ANY (ARRAY[0, 3]))'});
+    }
+    const rules=tableRules[table_name];
+    for(const col of c.columns.filter(r=>r.schema_name===schema_name&&r.table_name===table_name)){
+      col.not_null=!rules.nullable.includes(col.column_name);
+      col.default_expression=rules.defaults[col.column_name]??null;
+      Object.assign(col,{generated_kind:'',identity_kind:'',collation_name:null});
+    }
+    // Keep the named fixtures for the publication and continuation tests above.
+    for(const [type,definitions] of [['f',rules.references],['c',rules.checks]]){
+      for(const [i,definition] of definitions.entries()){
+        if(c.constraints.some(r=>r.table_name===table_name&&r.definition===definition))continue;
+        c.constraints.push({...t,constraint_name:table_name+'_'+type+i,constraint_type:type,validated:true,definition});
+      }
     }
     c.table_grants.push({...t,grantee:'postgres',grantor:owner,privilege_type:'SELECT',is_grantable:false});
     const guard=guards[table_name];
@@ -203,6 +217,46 @@ export function checkCatalogCases(label,bound,fixture){
       [phase,'immediate continuation reference',changeRule('fixture_continuation',' DEFERRABLE INITIALLY DEFERRED','')],
       [phase,'mismatched continuation week',changeRule('fixture_frame','frame_start','recorded_at')],
       [phase,'partially filled continuation',changeRule('fixture_tuple','0, 3','0, 1, 3')]);
+  }
+  // Confirm that even an empty table must accept the intended writes.
+  const column=(name,key,patch)=>c=>{
+    const col=c.columns.find(r=>r.table_name===name&&r.column_name===key);
+    assert.ok(col);
+    for(const [field,value] of Object.entries(patch))assert.notEqual(col[field],value);
+    Object.assign(col,patch);
+  };
+  const missing=(table,part)=>c=>{
+    const index=c.constraints.findIndex(r=>r.table_name===table&&r.definition.includes(part));
+    assert.ok(index>=0);
+    c.constraints.splice(index,1);
+  };
+  cases.push(
+    [when,'detached staffing baseline',missing('dated_staffing_baselines','REFERENCES custodial_coverall.recurring_materialization_operations')],
+    [when,'detached staffing lunch proof',missing('dated_staffing_lunch_proofs','REFERENCES weekly_schedule_compiled_projections')],
+    [when,'nullable lunch document',column('dated_staffing_lunch_proofs','document_json',{not_null:false})],
+    [when,'generated staffing record',column('dated_staffing_baselines','envelope',{generated_kind:'s'})],
+    [when,'extra absence restriction',c=>c.constraints.push({schema_name:coverall,table_name:'absence_alert_observations',
+      constraint_type:'c',constraint_name:'nothing',validated:true,definition:'CHECK (false)'})]);
+  if(label!=='Scheduler'){
+    const phase=label==='Manager'?'target':'source';
+    cases.push(
+      [phase,'hire without roster slot',missing('regular_hires','REFERENCES weekly_roster_slots')],
+      [phase,'hire without actor',missing('regular_hires','FOREIGN KEY (actor_id)')],
+      [phase,'partially recorded hire identity',missing('regular_hires','num_nonnulls')],
+      [phase,'placement without hire',missing('regular_hire_placements','FOREIGN KEY (hire_id)')],
+      [phase,'placement without roster assignment',missing('regular_hire_placements','FOREIGN KEY (incumbency_id)')],
+      [phase,'confirmation without publication',missing('regular_week_confirmations','REFERENCES weekly_schedule_publications')],
+      [phase,'frame without admission',missing('regular_week_native_frames','FOREIGN KEY (publication_id)')],
+      [phase,'continuation without approval',missing('regular_week_continuations','FOREIGN KEY (approving_manager_id)')],
+      [phase,'unbounded calendar week',missing('regular_week_continuations','frameEnd')],
+      [phase,'altered placement time default',column('regular_hire_placements','placed_at',{default_expression:'now()'})],
+      [phase,'missing empty delivery default',column('regular_week_confirmations','empty_delivery_dates',{default_expression:null})],
+      [phase,'required optional hire account',column('regular_hires','claimed_account_id',{not_null:true})],
+      [phase,'changed hire name collation',column('regular_hires','display_name',{collation_name:'C'})],
+      [phase,'automatic continuation requiring a device',column('regular_week_continuations','device_id',{not_null:true})],
+      [phase,'unchecked confirmation receipts',c=>{
+        c.constraints.find(r=>r.table_name==='regular_week_confirmations'&&r.definition.includes('receipt_digest')).validated=false;
+      }]);
   }
   for(const [phase,desc,mutate] of cases)test(label+' catalog refuses '+desc+' at '+phase,async()=>{
     const {owner}=fixture(),read=owner.scheduleRecords,rollback=owner.rollback,body=owner.body;

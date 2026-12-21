@@ -720,7 +720,7 @@
       {
         "path": "docs/scheduler-post438-plan.md",
         "mode": "100644",
-        "object_id": "c15ae36a54ca362eb0bee3f45794f7be6c1dd02e"
+        "object_id": "900e052ffa307d36a5b08dffe73701edb569aec4"
       },
       {
         "path": "docs/static-schedule-publishing-pipeline.md",
@@ -6895,7 +6895,7 @@
       {
         "path": "scripts/fixtures/release-catalog-cases.mjs",
         "mode": "100644",
-        "object_id": "998535bc9e09b56884f251bfbde4862dabeb16f0"
+        "object_id": "db0b4542399b5d0ab25b8af22e742f735266d7dd"
       },
       {
         "path": "scripts/fixtures/release-ledger-cases.mjs",
@@ -10585,7 +10585,7 @@
       {
         "path": "scripts/schedule-stage-catalog.mjs",
         "mode": "100644",
-        "object_id": "c09001bdbd4c485b9dda0b2be260f0e69281f035"
+        "object_id": "0424881295a5c902cd80b2632a69f4a1ff978a56"
       },
       {
         "path": "scripts/schedule-stage-records.mjs",
@@ -10596,6 +10596,11 @@
         "path": "scripts/schedule-stage-routines.json",
         "mode": "100644",
         "object_id": "e2b4724a83112a17684e339f664a7661483bbd62"
+      },
+      {
+        "path": "scripts/schedule-stage-tables.json",
+        "mode": "100644",
+        "object_id": "73d3d0bd891fd9aeffb27180304120ad8b34d0fd"
       },
       {
         "path": "scripts/scheduler-alerts-gps-foundation-tests.mjs",
@@ -16248,7 +16253,7 @@
         "object_id": "301b988bbb50ead2ae1ca6fada6147d07ba82f35"
       }
     ],
-    "authority_path_count": 3224,
+    "authority_path_count": 3225,
     "migration_path_count": 325,
     "generated_evidence_excluded_path": "release/integrated-backend-authority-evidence.json",
     "binding": "The executable cutover gate verifies one external Ed25519-signed release attestation, deterministically enumerates every tracked entry in its exact backend tree, rejects non-regular or symlink authority entries and forbidden index flags, compares every worktree byte sequence and mode with its exact tree blob and mode, and separately verifies this generated evidence file against the signed digest and exact tree blob."

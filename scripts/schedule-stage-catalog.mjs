@@ -7,6 +7,7 @@ import {regularWeekDataTables} from './regular-week-preservation.mjs';
 import {SCHEMA_CATALOG_NAMES,fingerprintSchemaCatalog} from './schema-fingerprint-catalog.mjs';
 
 const sections=[...SCHEMA_CATALOG_NAMES,'private_schema_owners','recovery_schema_owners'].sort();
+const tableRules=JSON.parse(readFileSync(new URL('./schedule-stage-tables.json',import.meta.url)));
 const routines=JSON.parse(readFileSync(new URL('./schedule-stage-routines.json',import.meta.url)));
 const guards={
   462:{dated_staffing_baselines:'immutable',dated_staffing_lunch_proofs:'immutable',absence_alert_observations:'immutable'},
@@ -93,30 +94,25 @@ function checkKeys(c,name,match){
       matches[0].backs_constraint===true&&matches[0].definition==='CREATE UNIQUE INDEX '+key+
         ' ON custodial_coverall.'+name+' USING btree '+cols,'wrong schedule key index');
   }
-  function requireLink(type,definition){
-    check(constraints.filter(r=>r.constraint_type===type&&r.validated===true&&r.definition===definition).length===1,
-      'wrong reference or check on '+name);
+}
+
+// Empty tables can agree byte for byte and still reject every hire or week.
+// Compare the PostgreSQL 17 definitions, including validation and deferred
+// timing, without relying on the generated names of the constraints.
+function checkWriteRules(c,name,match){
+  const rules=tableRules[name];
+  const rest=c.constraints.filter(r=>match(r)&&!['p','u'].includes(r.constraint_type));
+  const definitions=kind=>rest.filter(r=>r.constraint_type===kind).map(r=>r.definition).sort();
+  check(rest.every(r=>r.validated===true&&['f','c'].includes(r.constraint_type))&&
+    equal(definitions('f'),rules.references)&&equal(definitions('c'),rules.checks),
+    'wrong reference or check on '+name);
+  for(const col of c.columns.filter(match)){
+    const field=col.column_name;
+    const expected=Object.hasOwn(rules.defaults,field)?rules.defaults[field]:null;
+    check(col.not_null===!rules.nullable.includes(field)&&col.default_expression===expected&&
+      col.generated_kind===''&&col.identity_kind===''&&col.collation_name===null,
+      'changed write rules on '+name);
   }
-  if(name==='regular_week_native_admissions'){
-    // The writer records the admission before the draft version exists.
-    // Confirmation follows publication. Even a second immediate reference
-    // beside a correct deferred one would reject that sequence.
-    const deferred=' DEFERRABLE INITIALLY DEFERRED';
-    check(constraints.filter(r=>r.constraint_type==='f').length===4,'unexpected admission references');
-    requireLink('f','FOREIGN KEY (publication_id) REFERENCES '+
-      'custodial_coverall.regular_week_confirmations(publication_id)'+deferred);
-    requireLink('f','FOREIGN KEY (version_id) REFERENCES weekly_schedule_versions(version_id)'+deferred);
-    requireLink('f','FOREIGN KEY (source_id) REFERENCES static_weekly_authority_source_documents(source_id)');
-    requireLink('f','FOREIGN KEY (manager_id) REFERENCES ops_manager_managers(manager_id)');
-    check(columns.some(r=>r.column_name==='manager_id'&&r.not_null===true),'missing admission manager');
-  }
-  if(name==='regular_week_native_frames'){
-    requireLink('f','FOREIGN KEY (publication_id, frame_start, continuation_manager_id, continuation_key) REFERENCES '+
-      'custodial_coverall.regular_week_continuations(publication_id, frame_start, manager_id, idempotency_key) DEFERRABLE INITIALLY DEFERRED');
-    requireLink('c','CHECK (num_nonnulls(continuation_manager_id, continuation_key, continuation_xid) = ANY (ARRAY[0, 3]))');
-  }
-  if(name==='regular_week_continuations')
-    requireLink('f','FOREIGN KEY (publication_id, frame_start) REFERENCES custodial_coverall.regular_week_native_frames(publication_id, frame_start)');
 }
 
 function checkTable(c,name,immutable,records){
@@ -131,6 +127,7 @@ function checkTable(c,name,immutable,records){
   check(grants.length>0&&grants.every(r=>['postgres','supabase_admin'].includes(r.grantee)&&r.grantor===owner),
     'unexpected direct table access');
   checkKeys(c,name,match);
+  checkWriteRules(c,name,match);
   const fence=name==='dated_staffing_lunch_proofs'?'restore_fence':'custodial_disaster_restore_mutation_fence';
   const triggers=c.triggers.filter(match);
   check(triggers.length===2,'missing protection');

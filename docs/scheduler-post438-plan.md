@@ -137,8 +137,15 @@ and must resolve before commit. Compare all four foreign keys. An extra
 immediate reference can prevent publication even when both deferred
 references are present. Check the Manager result and the Viewer input.
 
+For all nine new tables, compare the [PostgreSQL 17 table rules](../scripts/schedule-stage-tables.json)
+with the catalog. The 22 foreign keys include each hire's roster slot and
+manager, its placement and the links from an approved week to later dates.
+All 16 check constraints must be present and validated. Extra restrictions
+can block valid writes even when all tables are empty. Check nullability,
+default expressions, generated and identity columns and collation as well.
+These rules apply on the first observation of each table and at later stages.
+
 These checks cover the schedule records and selected structural changes.
-They do not independently certify every new routine body, index or check
-expression. The exact target catalog still needs independent qualification.
-Other application records, recovery and installed operation require separate
-evidence. The production operator still selects only the foundation.
+Independent qualification still needs to cover the exact target catalog,
+routine bodies, other application records, recovery and installed operation.
+The production operator still selects only the foundation.

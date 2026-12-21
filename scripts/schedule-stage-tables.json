@@ -1,0 +1,132 @@
+{
+  "dated_staffing_baselines": {
+    "nullable": [],
+    "defaults": {},
+    "references": [
+      "FOREIGN KEY (operation_id) REFERENCES custodial_coverall.recurring_materialization_operations(operation_id)"
+    ],
+    "checks": []
+  },
+  "dated_staffing_lunch_proofs": {
+    "nullable": [],
+    "defaults": {},
+    "references": [
+      "FOREIGN KEY (projection_id) REFERENCES weekly_schedule_compiled_projections(projection_id)"
+    ],
+    "checks": []
+  },
+  "absence_alert_observations": {
+    "nullable": [],
+    "defaults": {},
+    "references": [],
+    "checks": []
+  },
+  "regular_hires": {
+    "nullable": [
+      "registration_id",
+      "claimed_account_id",
+      "original_request_id"
+    ],
+    "defaults": {
+      "accepted_at": "statement_timestamp()"
+    },
+    "references": [
+      "FOREIGN KEY (actor_id) REFERENCES ops_manager_managers(manager_id)",
+      "FOREIGN KEY (claimed_account_id) REFERENCES ops_manager_managers(manager_id)",
+      "FOREIGN KEY (registration_id) REFERENCES custodial_leadership_private.registrations(registration_id)",
+      "FOREIGN KEY (slot_id) REFERENCES weekly_roster_slots(slot_id)"
+    ],
+    "checks": [
+      "CHECK (num_nonnulls(registration_id, claimed_account_id, original_request_id) = ANY (ARRAY[0, 3]))"
+    ]
+  },
+  "regular_hire_placements": {
+    "nullable": [],
+    "defaults": {
+      "placed_at": "statement_timestamp()"
+    },
+    "references": [
+      "FOREIGN KEY (hire_id) REFERENCES custodial_coverall.regular_hires(hire_id)",
+      "FOREIGN KEY (incumbency_id) REFERENCES weekly_roster_slot_incumbencies(incumbency_id)"
+    ],
+    "checks": []
+  },
+  "regular_week_confirmations": {
+    "nullable": [
+      "claimed_account_id"
+    ],
+    "defaults": {
+      "empty_delivery_dates": "ARRAY[]::date[]",
+      "recorded_at": "statement_timestamp()"
+    },
+    "references": [
+      "FOREIGN KEY (claimed_account_id) REFERENCES ops_manager_managers(manager_id)",
+      "FOREIGN KEY (manager_id) REFERENCES ops_manager_managers(manager_id)",
+      "FOREIGN KEY (publication_id) REFERENCES weekly_schedule_publications(publication_id)"
+    ],
+    "checks": [
+      "CHECK (receipt_digest = static_weekly_digest_jsonb(receipt_json))",
+      "CHECK (request_digest = static_weekly_digest_jsonb(request_json))"
+    ]
+  },
+  "regular_week_native_admissions": {
+    "nullable": [],
+    "defaults": {
+      "owner_xid": "pg_current_xact_id()"
+    },
+    "references": [
+      "FOREIGN KEY (manager_id) REFERENCES ops_manager_managers(manager_id)",
+      "FOREIGN KEY (publication_id) REFERENCES custodial_coverall.regular_week_confirmations(publication_id) DEFERRABLE INITIALLY DEFERRED",
+      "FOREIGN KEY (source_id) REFERENCES static_weekly_authority_source_documents(source_id)",
+      "FOREIGN KEY (version_id) REFERENCES weekly_schedule_versions(version_id) DEFERRABLE INITIALLY DEFERRED"
+    ],
+    "checks": [
+      "CHECK ((body ->> 'schema'::text) = 'custodial.regular-week-publication.v1'::text)",
+      "CHECK (body_digest = static_weekly_digest_jsonb(body))",
+      "CHECK (document_digest ~ '^[a-f0-9]{64}$'::text)",
+      "CHECK (source_digest ~ '^[a-f0-9]{64}$'::text)"
+    ]
+  },
+  "regular_week_native_frames": {
+    "nullable": [
+      "continuation_manager_id",
+      "continuation_key",
+      "continuation_xid"
+    ],
+    "defaults": {},
+    "references": [
+      "FOREIGN KEY (publication_id) REFERENCES custodial_coverall.regular_week_native_admissions(publication_id)",
+      "FOREIGN KEY (publication_id, frame_start, continuation_manager_id, continuation_key) REFERENCES custodial_coverall.regular_week_continuations(publication_id, frame_start, manager_id, idempotency_key) DEFERRABLE INITIALLY DEFERRED"
+    ],
+    "checks": [
+      "CHECK (envelope_digest ~ '^[a-f0-9]{64}$'::text)",
+      "CHECK (isfinite(frame_start))",
+      "CHECK (lunch_digest ~ '^[a-f0-9]{64}$'::text)",
+      "CHECK (num_nonnulls(continuation_manager_id, continuation_key, continuation_xid) = ANY (ARRAY[0, 3]))"
+    ]
+  },
+  "regular_week_continuations": {
+    "nullable": [
+      "credential_id",
+      "device_id",
+      "claimed_account_id"
+    ],
+    "defaults": {
+      "recorded_at": "statement_timestamp()"
+    },
+    "references": [
+      "FOREIGN KEY (approving_manager_id) REFERENCES ops_manager_managers(manager_id)",
+      "FOREIGN KEY (claimed_account_id) REFERENCES ops_manager_managers(manager_id)",
+      "FOREIGN KEY (operation_id) REFERENCES weekly_schedule_command_receipts(command_id)",
+      "FOREIGN KEY (projection_id) REFERENCES weekly_schedule_compiled_projections(projection_id)",
+      "FOREIGN KEY (publication_id, frame_start) REFERENCES custodial_coverall.regular_week_native_frames(publication_id, frame_start)"
+    ],
+    "checks": [
+      "CHECK (frame_digest ~ '^[a-f0-9]{64}$'::text)",
+      "CHECK (isfinite(frame_start) AND (receipt_json ->> 'frameStart'::text) = frame_start::text AND (receipt_json ->> 'frameEnd'::text) = ((frame_start + 6)::text))",
+      "CHECK (manager_id = approving_manager_id AND credential_id IS NOT NULL AND device_id IS NOT NULL AND idempotency_key ~ '^regular-week-next-[a-f0-9]{64}$'::text OR manager_id = '2601a2c9-6815-479f-95bc-7ce692ad1f45'::uuid AND approving_manager_id <> manager_id AND credential_id IS NULL AND device_id IS NULL AND claimed_account_id IS NULL AND idempotency_key ~ '^regular-week-calendar-[a-f0-9]{64}$'::text AND ((reference_json ->> 'schema'::text) = 'custodial.approved-calendar.v1'::text AND (receipt_json ->> 'schema'::text) = 'custodial.approved-calendar-receipt.v1'::text AND (receipt_json ->> 'approvedBy'::text) = approving_manager_id::text AND (receipt_json ->> 'executionId'::text) = manager_id::text AND idempotency_key = ('regular-week-calendar-'::text || (reference_json ->> 'basisDigest'::text)) AND (receipt_json ->> 'basisDigest'::text) = (reference_json ->> 'basisDigest'::text)) IS TRUE)",
+      "CHECK (receipt_digest = static_weekly_digest_jsonb(receipt_json))",
+      "CHECK (reference_digest = static_weekly_digest_jsonb(reference_json))"
+    ]
+  }
+}
