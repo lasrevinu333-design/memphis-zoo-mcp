@@ -14,9 +14,9 @@ import {reviewWeekRecovery} from './regular-week-recovery-review.mjs';
 import {splitSchemaStatements} from './isolated-event-owner-schema.mjs';
 
 const sha=value=>createHash('sha256').update(value).digest('hex');
-const allocationHash='47aabd131a83c6b4b871063bc73a1b75d9217a6fe692e2e5eaddcb40ab1e98a9';
-const recoveryHash='97e907c08335bad27b4f8724caf023376ec0c48eafa52d56e10e44e26c2a73cf';
-const dataHash='d5557811f5a337e341223ff5692388d3aae25af3b705a9cd213064a7ef6d7ac1';
+const allocationHash='bba04ccbd0162ce71b0bd2dc919cbb293c933d7e550b59c9e9add3236b01bc39';
+const recoveryHash='46d7f80bda0803427f5bd261524a02617b34a5ecd21b692248bc76fd1cb8a731';
+const dataHash='c6d55613a8ee50c2601f229956af150c3a6dab910bfad55311070c279b341c6b';
 function read(name){
   const fd=openSync(new URL('../'+name,import.meta.url),constants.O_RDONLY|constants.O_NOFOLLOW|constants.O_NONBLOCK);
   try{
@@ -137,7 +137,7 @@ export function readRegularWeekPlan(bytes){
 // Compare only metadata supplied by the separately qualified reader. A lost
 // acknowledgement or a partial result must never be treated as permission.
 export function compareRegularWeekLedger(bytes,rows){
-  assert.ok(Array.isArray(rows)&&[462,481].includes(rows.length),'Unexpected ledger length');
+  assert.ok(Array.isArray(rows)&&[462,482].includes(rows.length),'Unexpected ledger length');
   const plan=readRegularWeekPlan(bytes),before=rows.length===plan.source_ledger_count;
   const digest=before?plan.source_ledger_sha256:plan.expected_target_ledger_sha256;
   assert.equal(ledgerMetadataDigest(rows),digest,'Regular week ledger metadata mismatch');

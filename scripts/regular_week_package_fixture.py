@@ -36,12 +36,12 @@ def package_setup(lib,extra):
         block('20261030155202',38,47),block('20260926220510',8,20)])
     manual_inputs='\n'.join([repeat_definition,block('202608102200',92,103),shared_manual])
     base=predecessors(lib,extra,calendar_readers,manual_inputs)
-    roster,package=exercise_package(lib['candidate'])
+    roster,package=exercise_package(lib)
     return roster+'\n'+base+'\n'+package+lib['guard_checks'](True)+'\n'
 
 
 def predecessors(lib,extra,calendar_readers,manual):
-    """Reuse each existing isolated test's earlier definitions once, before the 19 units."""
+    """Reuse each existing isolated test's earlier definitions once, before the 20 units."""
     capture,block,candidate=(lib[k] for k in ('capture','block','candidate'))
     def without_proposal(text,name):
         marker=candidate(name)
@@ -66,7 +66,8 @@ def predecessors(lib,extra,calendar_readers,manual):
         'ALTER TABLE custodial_coverall.activation_receipts ADD COLUMN receipt_json jsonb NOT NULL;'])
 
 
-def exercise_package(candidate):
+def exercise_package(lib):
+    candidate=lib['candidate']
     # The serializer only ever reads the in-tree package. Capture its private
     # SQL on a pipe, never as arguments, a shared file or terminal output.
     source="""import {prepareRegularWeekPlan,readRegularWeekPlan} from './scripts/regular-week-plan.mjs';
@@ -76,16 +77,28 @@ def exercise_package(candidate):
     packet=json.loads(subprocess.check_output(
         ['unshare','-Urn','--','node','--input-type=module','-'],input=source.encode(),timeout=45))
     assert packet['executionAuthorized'] is False and packet['production_mutation_authorized'] is False
-    assert packet['source_ledger_count']==462 and packet['expected_target_ledger_count']==481
-    assert len(packet['pending'])==19 and len(packet['excluded'])==2
+    assert packet['source_ledger_count']==462 and packet['expected_target_ledger_count']==482
+    assert len(packet['pending'])==20 and len(packet['excluded'])==2
     # Run a small reader comparison before creating the combined fixture.
-    # Both tests consume the identical, verified final transaction body.
-    unit=packet['pending'][-1]
+    # Both tests consume the identical, verified transaction bodies.
+    unit,personal=packet['pending'][-2:]
+    assert personal['source']=='proposals/regular-week-employee-day.review.sql'
     assert unit['source']=='proposals/regular-week-roster.review.sql'
     roster=Path('scripts/fixtures/regular-week-roster.sql').read_text()
     assert roster.count('-- SCHEDULER_READER')==roster.count('-- MANAGER_READER')==1
     roster=roster.replace('-- SCHEDULER_READER',candidate('native-manual-current-roster').split('$definition$')[1]+';')
     roster=roster.replace('-- MANAGER_READER',unit['body'])
+    # Reuse the exact Scheduler employee function from the combined fixture.
+    earlier=lib['capture'](lib['lunch_schema'])
+    prefix='create or replace function public.static_weekly_v5_read_employee_day_single_location_base('
+    assert earlier.count(prefix)==1
+    start=earlier.index(prefix)
+    end=earlier.index('$function$;',start)+len('$function$;')
+    employee=Path('scripts/fixtures/regular-week-employee-day.sql').read_text()
+    assert employee.count('-- EMPLOYEE_READER')==employee.count('-- PERSONAL_READER')==1
+    assert roster.count('-- PERSON_TEST')==1
+    employee=employee.replace('-- EMPLOYEE_READER',earlier[start:end])
+    roster=roster.replace('-- PERSON_TEST',employee.replace('-- PERSONAL_READER',personal['body']))
     assert roster.rstrip().endswith('rollback;')
     # Capture stable object identities and definitions, including grants.
     checks=[r"""
@@ -130,8 +143,8 @@ SET search_path=public, pg_catalog;
         body.extend([baseline,
             "SELECT pg_temp.require_week_check(pg_current_xact_id()::text=:'package_xid' AND current_user=:'package_role' AND current_user=session_user);",
             f"INSERT INTO applied_units VALUES ({unit['step']},'{unit['sha256']}');"])
-    assert restored==51
-    body.append('SELECT pg_temp.require_week_check((SELECT count(*) FROM applied_units)=19);')
+    assert restored==54
+    body.append('SELECT pg_temp.require_week_check((SELECT count(*) FROM applied_units)=20);')
     # Verify the altered bindings relation as well as all six new tables.
     relations=packet['preservation']['tables']
     assert len(relations)==7 and relations[-1]['table_name']=='manual_application_bindings'
@@ -151,7 +164,7 @@ SET search_path=public, pg_catalog;
       NOT EXISTS(TABLE applied_units) AND NOT EXISTS(
         (TABLE before_week EXCEPT ALL TABLE week_objects) UNION ALL
         (TABLE week_objects EXCEPT ALL TABLE before_week)));
-    SELECT 'PASS package rollback, 19 units, 51 setting restorations and 7 table definitions';"""])
+    SELECT 'PASS package rollback, 20 units, 54 setting restorations and 7 table definitions';"""])
     checks.extend(body)
     checks.extend(['COMMIT;',baseline,'RESET search_path;','RESET lock_timeout;'])
     return roster,'\n'.join(checks)+'\n'

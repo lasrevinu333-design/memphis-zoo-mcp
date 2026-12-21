@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Run from the database checkout with the Scheduler checkout as one argument.
-Append --full-package to exercise all 19 reviewed changes together.
+Append --full-package to exercise all 20 reviewed changes together.
 Only a disposable PG17.6 container with networking disabled is used. Both
 synthetic weeks originate in the current seven-person Scheduler fixture.
 """
@@ -101,7 +101,7 @@ if result.returncode:
  raise SystemExit(next((line[:145] for line in result.stderr.splitlines() if 'ERROR:' in line),'Original calendar test failed'))
 messages=[line for line in result.stdout.splitlines() if line.startswith('PASS ')]
 if combined:
- assert messages.pop(0)=='PASS package rollback, 19 units, 51 setting restorations and 7 table definitions'
- print('PASS package rollback, 19 units, 51 setting restorations and 7 table definitions')
+ assert messages.pop(0)=='PASS package rollback, 20 units, 54 setting restorations and 7 table definitions'
+ print('PASS package rollback, 20 units, 54 setting restorations and 7 table definitions')
 assert len(messages)==2 and 'last-day rollback' in messages[0] and 'invalid proofs' in messages[1]
 print(*messages,sep='\n')

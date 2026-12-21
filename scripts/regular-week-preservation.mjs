@@ -45,10 +45,10 @@ export function regularWeekPreservationInventory(){
  const {predecessor,additionalTables,units}=reviewWeekInputs();
  assert.equal(predecessor.expectedLedgerCount,462);
  const reviewed=units.filter(u=>!u.rollbackOnly);
- assert.equal(reviewed.length,19);
+ assert.equal(reviewed.length,20);
  assert.deepEqual(reviewed.slice(8).map(u=>u.file),[
   'absence-basis','absence-pair','absence-stage','absence-accept','coverall','manager-publication',
-  'manager-repeat','calendar','issuance','initial-calendar','roster'
+  'manager-repeat','calendar','issuance','initial-calendar','roster','employee-day'
  ].map(s=>'regular-week-'+s+'.review.sql'));
  assert.deepEqual(additionalTables,definitions.slice(0,-1).map(([name])=>schema+'.'+name));
  const tables=definitions.map(([table_name,key,fields])=>({

@@ -25,14 +25,14 @@ test('separate ordered proposal extends the exact reviewed 462 rows and no rollb
   assert.equal(plan.source_ledger_count,462);
   assert.equal(plan.source_ledger_sha256,ledgerMetadataDigest(before));
   assert.equal(plan.predecessorSha256,hash(source));
-  assert.equal(plan.expected_target_ledger_count,481);
+  assert.equal(plan.expected_target_ledger_count,482);
   assert.equal(plan.expected_target_ledger_sha256,ledgerMetadataDigest([...before,...plan.pending.map(row)]));
   assert.equal(plan.executionAuthorized,false);
   assert.equal(plan.production_mutation_authorized,false);
   assert.equal(plan.recovery.selected,false);
   assert.equal(plan.recovery.recoveryQualified,false);
   assert.equal(plan.preservation.tables.length,7);
-  assert.equal(plan.pending.length,19);
+  assert.equal(plan.pending.length,20);
   assert.deepEqual(plan.pending.map(u=>u.source),reviewed.steps.map(s=>'proposals/'+s.file));
   assert.deepEqual(plan.excluded,reviewed.excluded.map(s=>'proposals/'+s.file));
   for(const [i,u] of plan.pending.entries()){
@@ -69,14 +69,14 @@ function fixture(fault){
     async releaseSessionLock(key){log.push('release '+key);return true;},
     async beginSerializable(){assert.deepEqual(log,locks);log.push('begin');},
     async context(){return {backend:99,transaction:'112',currentRole:'postgres',
-      sessionRole:fault==='role'&&step===19?'changed':'postgres',isolation:'serializable'};},
+      sessionRole:fault==='role'&&step===20?'changed':'postgres',isolation:'serializable'};},
     async ledger(){return fault==='stale'?rows.slice(0,-1):rows;},
     async settings(stmt){assert.equal(stmt,previous.transaction.captureSettings);return {...settings};},
     async body(body){
       const u=plan.pending[step],unit=reviewed.steps[step++];
       assert.equal(hash(body),unit.bodySha256);assert.deepEqual(settings,initial);
       Object.assign(settings,unit.settings);
-      if(step===19&&fault==='last')throw Error('late failure');
+      if(step===20&&fault==='last')throw Error('late failure');
       return u.statementCount;
     },
     async restore(sql,value){
@@ -90,7 +90,7 @@ function fixture(fault){
       const u=plan.pending[step-1];
       assert.deepEqual(entry,{version:u.version,name:u.file.slice(15,-4),statements:[raw(u.source).toString()]});
       rows.push(row(u));
-      if(fault==='wrongRow'&&step===19)rows.at(-1).name='wrong';
+      if(fault==='wrongRow'&&step===20)rows.at(-1).name='wrong';
       return 1;
     },
     async rollback(){log.push('rollback');rows.splice(before.length);if(fault==='lost')throw Error('rollback unknown');},
@@ -98,17 +98,17 @@ function fixture(fault){
   };
   return {owner,log,rows,get step(){return step;}};
 }
-test('the 19 changes stay in one transaction with all 51 settings restored and no commit',async()=>{
+test('the 20 changes stay in one transaction with all 54 settings restored and no commit',async()=>{
   const f=fixture();
   const result=await bound.checkIsolated(f.owner);
   assert.equal(result.result,'ROLLED_BACK');assert.equal(result.executionAuthorized,false);
-  assert.equal(result.units,19);assert.equal(result.restored,51);
+  assert.equal(result.units,20);assert.equal(result.restored,54);
   assert.deepEqual(f.log,[...locks,'begin','rollback',...locks.toReversed().map(k=>'release '+k)]);
   assert.deepEqual(f.rows,before);
 });
 test('reject the wrong predecessor, inherited search path, late failure, role change and wrong final ledger',async()=>{
   for(const [fault,at,reason] of [['stale',0,/migration count/],['drift',6,/Settings changed/],
-    ['last',19,/late failure/],['role',19,/role required/],['wrongRow',19,/migration metadata/]]){
+    ['last',20,/late failure/],['role',20,/role required/],['wrongRow',20,/migration metadata/]]){
     const f=fixture(fault);
     await assert.rejects(bound.checkIsolated(f.owner),reason);
     assert.equal(f.step,at);assert.deepEqual(f.rows,before);assert.equal(f.log[5],'rollback');

@@ -63,6 +63,7 @@ begin
 end $before$;
 
 -- MANAGER_READER
+-- PERSON_TEST
 
 do $after$
 declare
@@ -131,6 +132,7 @@ begin
       'authority',jsonb_build_object('schema','custodial.approved-manual-period-projection-authority.v1',
        'sourcePublicationId',sample_id(2),'sourceVersionId',sample_id(1),'projectionAvailability',items));
   assert (select count(*)=1 from monday where active and lunch_start='12:30:00');
+  assert sample_employee_day('2027-01-04',6)->>'phase'='off_day';
   insert into daily_work_roster values(sample_id(6),'2027-01-04',true,'historical',null,'08:00','17:00');
   update test_authority set governed=false,status='legacy_ungoverned';
   assert (select count(*)=1 from monday where active and not governed and shift_start='08:00:00');

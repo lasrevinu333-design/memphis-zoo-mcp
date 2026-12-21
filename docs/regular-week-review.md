@@ -6,7 +6,7 @@ The foundation and the 24 reviewed units remain separate prerequisites.
 No installation, recovery or publication authority comes from this review.
 
 Run `node scripts/regular-week-review-inventory.mjs` from Database. It compares
-the 21 sources, transaction endings and prerequisites, rebuilds the
+the 22 sources, transaction endings and prerequisites, rebuilds the
 prospective predecessor in memory and lists the six additional tables.
 It never opens a connection or prints SQL. Run
 `node --test scripts/regular-week-review-inventory-tests.mjs` to check
@@ -17,8 +17,8 @@ recurring-current-roster, including capitalization and underscore variants.
 Keep drafts and backup copies outside the directory.
 
 Use `node scripts/regular-week-review-inventory.mjs --boundaries` to check
-the 19 ordered proposals separately from the two rollback checks. The
-report counts 176 statements and 51 local settings. A future transaction
+the 20 ordered proposals separately from the two rollback checks. The
+report counts 180 statements and 54 local settings. A future transaction
 must restore each setting to its entry value before the next unit. Otherwise
 the lunch reader's search path carries into the native writer. The report
 contains no SQL and grants no execution authority.
@@ -46,6 +46,7 @@ contains no SQL and grants no execution authority.
 | regular-week-issuance.review.sql | Issue only the next seven dates of the saved Manager revision. |
 | regular-week-initial-calendar.review.sql | Continue the original seven-person pattern exactly while it remains the approved publication. |
 | regular-week-roster.review.sql | Read the active dated roster and lunch from the same accepted Manager week. Keep CoverAll capacity separate from employees. |
+| regular-week-employee-day.review.sql | Apply the same accepted shift and absences to My Schedule. Require current records before showing a day off. |
 | recurring-current-roster.review.sql | Rollback only. Check current roster and notification eligibility. |
 | regular-week-lunch-interval.review.sql | Rollback only. Check the roster change with relief start and end alerts for each actual interval. |
 
@@ -59,7 +60,7 @@ migration or strip the rollback statements.
 The 437-entry declaration and the selected foundation step ending at 438
 remain unchanged. The earlier Scheduler proposal would add 24 entries.
 This proposal checks that exact projected history of 462 entries and would
-extend it to 481. These counts describe the proposed sequence. A new
+extend it to 482. These counts describe the proposed sequence. A new
 production read is required before selecting any operation.
 
 Run `node scripts/regular-week-plan.mjs` to print identifiers, counts,
@@ -98,11 +99,13 @@ done
 The roster test first shows how the previous reader missed an absence and a
 changed lunch. It checks the published Monday and an unchanged Tuesday, then
 verifies stale data, inactive employees, contractor coverage, duplicate rows
-and the original manual and historical readers. The test rolls back before
+and the original manual and historical readers. My Schedule must show an absence
+on Monday and the assigned work on Tuesday. A missing or stale roster cannot
+establish a day off. The test rolls back before
 the package test starts.
 
 The tests build selected predecessor objects in an empty disposable
-PostgreSQL 17.6 cluster. They roll back all 19 units together and compare
+PostgreSQL 17.6 cluster. They roll back all 20 units together and compare
 the original objects and settings. In the same disposable cluster they
 apply the units again, check the six new tables and the changed application
 bindings, then exercise dated reads and retries. They never open an

@@ -3,7 +3,7 @@
 untracked case-8.json, prior-8.json and continuation-8.json positional paths.
 Optionally include a Scheduler checkout as a fourth argument for case 7, 8 or 9.
 Append --calendar to issue the third week from the approved calendar.
-Add --full-package to verify the 19 changes together.
+Add --full-package to verify the 20 changes together.
 With --calendar --full-package and no Scheduler path, append --backup-rows
 to compare the committed synthetic schedule records and their text encoding.
 Tests use only the cached PG17.6 image, no network or host data mounts.
@@ -246,7 +246,7 @@ if backup_rows:
   where=next((l.rsplit('/',1)[-1][:70] for l in check.stderr.splitlines() if 'regular-week-rows.mjs:' in l),'missing evidence')
   raise SystemExit('Synthetic backup row comparison failed at '+where)
  print(check.stdout.strip())
-if combined and 'PASS package rollback, 19 units, 51 setting restorations and 7 table definitions' not in result.stdout:
+if combined and 'PASS package rollback, 20 units, 54 setting restorations and 7 table definitions' not in result.stdout:
  raise SystemExit('Missing combined package check')
 if automatic and ('PASS committed automatic week' not in result.stdout or 'PASS automatic calendar matches' not in result.stdout):
  raise SystemExit('Automatic calendar was not reopened')
