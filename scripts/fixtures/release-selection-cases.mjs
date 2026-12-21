@@ -108,11 +108,26 @@ export function checkFollowOnPackage(){
       const {reader,capture,pkg}=fixture(),{called,observation}=capture(start);
       const {events,owner}=ownerFixture(pkg.plans[index].plan,observation,called);
       const answer=await reader.checkIsolated(stage,observation,owner);
+      const originals=observation.bindings.map(s=>s.source_file);
+      assert.deepEqual(called,[...originals,...originals]);
       assert.equal(answer.units,end-start);assert.equal(answer.verifiedSources,start-230);
       assert.ok(answer.scheduleTablesCompared>0);
       assert.equal(answer.executionAuthorized,false);assert.equal(answer.rollbackVerified,true);
       assert.equal(answer.stage,stage);assert.equal(answer.packageSha256,reader.summary.packageSha256);
       assert.deepEqual(events,[...Array(4).fill('lock'),'begin',...Array(end-start).fill('body'),'rollback',...Array(4).fill('unlock')]);
+    });
+    test(stage+' refuses a retained original changed while the check is running',async()=>{
+      const {reader,capture,pkg}=fixture(),{called,observation}=capture(start);
+      const {events,owner}=ownerFixture(pkg.plans[index].plan,observation,called);
+      const rollback=owner.rollback,read=observation.readSource;
+      const last=observation.bindings.at(-1).source_file;
+      owner.rollback=async()=>{
+        await rollback();
+        observation.readSource=(file,location)=>file===last?Buffer.from('changed'):read(file,location);
+      };
+      await assert.rejects(reader.checkIsolated(stage,observation,owner),/Captured original SQL mismatch/);
+      assert.deepEqual(events.slice(-5),['rollback',...Array(4).fill('unlock')]);
+      assert.equal(events.filter(event=>event==='body').length,end-start);
     });
     test(stage+' selection stops before owner access for any skip, replay or partial history',async()=>{
       const {reader,capture}=fixture();

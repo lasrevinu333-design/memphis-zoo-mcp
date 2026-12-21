@@ -11,7 +11,8 @@ export function fixtureRecords(count){
   for(const name of ['employees','weekly_schedule_publications','weekly_schedule_versions',
     'weekly_schedule_compiled_projections','weekly_schedule_lunch_documents','weekly_schedule_projection_assignments',
     'weekly_roster_slots','weekly_roster_slot_incumbencies','weekly_roster_slot_incumbency_closures',
-    'weekly_roster_slot_staffing_states','weekly_schedule_authority_revisions','static_weekly_staffing_absences','static_weekly_authority_source_documents'])
+    'weekly_roster_slot_staffing_states','weekly_schedule_authority_revisions','static_weekly_staffing_absences','static_weekly_authority_source_documents',
+    'static_weekly_coverall_access_links'])
     add('public.'+name,[['id','uuid']],1);
   for(const t of tables){
     const binding=t.table_name==='manual_application_bindings';
@@ -117,6 +118,14 @@ export function checkRecordCases(label,bound,fixture){
       assert.equal(discard,phase==='target'?0:1);
     });
   }
+  test(label+' requires CoverAll handout links before checking any change',async()=>{
+    const {owner}=fixture(),read=owner.scheduleRecords;
+    let bodies=0;
+    owner.scheduleRecords=async()=>(await read()).filter(row=>row.name!=='public.static_weekly_coverall_access_links');
+    owner.body=async()=>{bodies++;throw Error('unexpected body');};
+    await assert.rejects(bound.checkIsolated(owner),/Missing schedule table static_weekly_coverall_access_links/);
+    assert.equal(bodies,0);
+  });
   test(label+' refuses an incomplete employee comparison before the first unit',async()=>{
     const {owner}=fixture(),read=owner.scheduleRecords;
     let bodies=0;

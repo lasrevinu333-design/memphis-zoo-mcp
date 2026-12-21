@@ -70,6 +70,11 @@ interrupted unit as well as a successful one. It closes the session on an
 uncertain outcome, a lost connection or any discrepancy during cleanup.
 A failed visit still fails after a verified rollback.
 
+After a successful check the package reader verifies the predecessor
+ledger, source bindings, each retained original file and the clean checkout
+again. A mismatch invalidates the result. Reconcile the change before
+selecting a stage again.
+
 ### Schedule records during the isolated check
 
 The owner reads the schedule in the original transaction before any unit
@@ -79,8 +84,10 @@ This last check runs even when an individual unit fails. If it fails, close
 the client and reconcile the original result.
 
 The PostgreSQL reader covers employees, the weekly schedule and roster
-tables, staffing, recurring approvals, authority source documents and the private CoverAll tables. It
-uses the backup writer’s text encoding for every column. It compares the
+tables, staffing, recurring approvals, authority source documents,
+the public CoverAll access link table and the private CoverAll tables.
+A missing access link table fails the check before the first change.
+The reader uses the backup writer’s text encoding for every column. It compares the
 column layout, row count and a digest of the sorted row hashes. Physical
 row order can change. Duplicates, nulls and empty strings remain distinct.
 The result contains only the number of original tables compared.

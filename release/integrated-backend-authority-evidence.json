@@ -720,7 +720,7 @@
       {
         "path": "docs/scheduler-post438-plan.md",
         "mode": "100644",
-        "object_id": "0547c93fcab0506dce7eb2dcfb8a69482d037535"
+        "object_id": "45b697e23514a1fb182f3ca760da1e7475709e3d"
       },
       {
         "path": "docs/static-schedule-publishing-pipeline.md",
@@ -6950,12 +6950,12 @@
       {
         "path": "scripts/fixtures/release-rollback-cases.mjs",
         "mode": "100644",
-        "object_id": "396bc8b214698213a040804624f9600fa4e084a1"
+        "object_id": "a7411fad08f7c90417ec304b4b62a333b2ab7d1c"
       },
       {
         "path": "scripts/fixtures/release-selection-cases.mjs",
         "mode": "100644",
-        "object_id": "a266dcb917d2abd930d5a6e30b4d5fca6bd51517"
+        "object_id": "44ea755f6b60e9714831acf8c15ad8f3b69ad5e1"
       },
       {
         "path": "scripts/fixtures/reminder-timing-source-successor.json",
@@ -10095,7 +10095,7 @@
       {
         "path": "scripts/release-boundaries.mjs",
         "mode": "100644",
-        "object_id": "5d790ef965223905789865dedd4f784c1db09e83"
+        "object_id": "380b29c5b738336ed9b6474e777c5112f2918379"
       },
       {
         "path": "scripts/release-canary-recovery-database-tests.mjs",
@@ -10580,7 +10580,7 @@
       {
         "path": "scripts/schedule-stage-records.mjs",
         "mode": "100644",
-        "object_id": "9397597495344c0d1f601a36f5ce376a41440484"
+        "object_id": "62f00543be3cfc772d98ce1c13674b95e1b92b22"
       },
       {
         "path": "scripts/scheduler-alerts-gps-foundation-tests.mjs",

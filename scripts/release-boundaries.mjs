@@ -168,6 +168,10 @@ export function openFollowOnPackage(bytes){
       'Missing schedule comparison');
     assert.equal(result.planHash,target.planSha256);
     assert.equal(result.targetMetadata,target.ledgerSha256);
+    // A successful rollback does not prove that the retained originals or
+    // checkout still match. Reopen them before reporting this result.
+    readPredecessor(observed,transition);
+    assert.deepEqual(verifiedSelectionIdentity(),summary.candidate,'Stale release candidate');
     return {...result,stage,packageSha256:summary.packageSha256,verifiedSources:previous.sources};
   }
   const retention=stageRetention(summary,stageTransition,readPredecessor);

@@ -12,7 +12,8 @@ const link='regular_week_publication_id';
 const required=['employees','weekly_schedule_versions','weekly_schedule_publications',
   'weekly_schedule_compiled_projections','weekly_schedule_projection_assignments','weekly_schedule_lunch_documents',
   'weekly_roster_slots','weekly_roster_slot_incumbencies','weekly_roster_slot_incumbency_closures',
-  'weekly_roster_slot_staffing_states','weekly_schedule_authority_revisions','static_weekly_staffing_absences','static_weekly_authority_source_documents'];
+  'weekly_roster_slot_staffing_states','weekly_schedule_authority_revisions','static_weekly_staffing_absences',
+  'static_weekly_authority_source_documents','static_weekly_coverall_access_links'];
 const dated=new Map([
   ['dated_staffing_baselines','operation_id:uuid envelope:jsonb lunch:jsonb'],
   ['dated_staffing_lunch_proofs','projection_id:uuid document_identity:text projection_json:jsonb document_json:jsonb validator_fingerprint:text'],
@@ -68,10 +69,10 @@ export async function readScheduleRecords(query,source,target){
     from pg_catalog.pg_class c join pg_catalog.pg_namespace n on n.oid=c.relnamespace
     join pg_catalog.pg_attribute a on a.attrelid=c.oid and a.attnum>0 and not a.attisdropped
     where c.relkind in ('r','p') and (n.nspname='custodial_coverall' or
-      (n.nspname='public' and (c.relname in ('employees','static_weekly_authority_source_documents')
+      (n.nspname='public' and (c.relname::text = any($1::text[])
         or c.relname ~ '^weekly_(schedule|roster)_'
         or c.relname ~ '^static_weekly_(staffing|sch022|contractor|capacity|manual|approved|recurring|schedule|vacancy)_')))
-    group by n.nspname,c.relname order by n.nspname,c.relname`);
+    group by n.nspname,c.relname order by n.nspname,c.relname`,[[...required]]);
   assert.ok(meta.command==='SELECT'&&meta.rowCount===meta.rows.length&&meta.rowCount>0,'Missing schedule catalog');
   const parts=meta.rows.map(({schema,tab,fields},i)=>{
     assert.ok(['public','custodial_coverall'].includes(schema)&&/^[a-z_][a-z_0-9]*$/.test(tab),'Invalid schedule table');
