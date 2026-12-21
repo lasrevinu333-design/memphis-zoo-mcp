@@ -105,6 +105,18 @@ function fixture(options={}){
   [frame]:[{publication_id,frame_start:'2026-12-28',continuation_manager_id:null,continuation_key:null},
    {publication_id,frame_start,continuation_manager_id:options.inactive?null:manager,continuation_key:options.inactive?null:key}],
   [receipt]:[{publication_id,frame_start,manager_id:manager,idempotency_key:key}]};
+ if(options.calendarCount!==undefined){
+  assert.ok([0,3].includes(options.calendarCount));
+  raw[frame]=[];raw[receipt]=[];
+  for(let i=0;i<2+options.calendarCount;i++){
+   const frame_start=new Date(Date.UTC(2027,0,5+7*i)).toISOString().slice(0,10);
+   const continuation_key=i<2?null:'regular-week-calendar-'+String(i).repeat(64);
+   raw[frame].push({publication_id,frame_start,continuation_manager_id:i<2?null:manager,continuation_key});
+   if(i>=2)raw[receipt].push({publication_id,frame_start,manager_id:manager,idempotency_key:continuation_key});
+  }
+  raw[receipt].reverse();
+  for(const table of tables)table.row_count=String(raw[table.table_name].length);
+ }
  const guard={oid:'501',name:'custodial_disaster_restore_mutation_fence',function_oid:'500',type:62,enabled:'A',internal:false,
   argument_count:0,arguments_hex:'',when_expression:null,columns:'',constraint_oid:'0',deferrable:false,
   initially_deferred:false,parent_oid:'0',old_table:null,new_table:null};
@@ -120,7 +132,7 @@ function fixture(options={}){
    const table=tables.find(t=>t.table_name===name);
    const round=(opens.get(name)??0)+1;opens.set(name,round);
    const bytes=Buffer.from(raw[name].map(r=>JSON.stringify(JSON.stringify(r))+'\n').join(''));
-   const stream=Readable.from([bytes.subarray(0,11),bytes.subarray(11)]);
+   const stream=Readable.from(bytes.length?[bytes.subarray(0,11),bytes.subarray(11)]:[]);
    const verified=new Promise((resolve,reject)=>{
     stream.once('end',()=>{
      if(round===2&&options.badEOF===name)return reject(Error('bad EOF'));
@@ -147,8 +159,8 @@ function fixture(options={}){
   assert.ok(['71','72'].includes(constraint_oid));
   const reverse=constraint_oid==='71';
   assert.deepEqual(rows,raw[reverse?frame:receipt].map(r=>JSON.stringify(r)));
-  return result([{constraint_oid,row_count:String(rows.length),active_rows:reverse&&options.inactive?'0':'1',
-   partial_rows:reverse?(options.inactive?'2':'1'):'0'}]);
+  const active=reverse?raw[frame].filter(r=>r.continuation_key!==null&&r.continuation_manager_id!==null).length:rows.length;
+  return result([{constraint_oid,row_count:String(rows.length),active_rows:String(active),partial_rows:String(rows.length-active)}]);
  };
  const effect=async(statement,args)=>{
   calls.push({statement,args});events.push(['request',args[1]??args[0]]);
@@ -180,6 +192,46 @@ test('ordered dependency, both EOFs, original typed rows and one request at the 
  assert.deepEqual(f.calls.at(-1).args,['31']);
  assert.deepEqual(f.events.slice(-6),[['eof',frame,2],['close',frame,2],['request',receipt],['eof',receipt,2],['request','31'],['close',receipt,2]]);
  await assert.rejects(f.consume(receipt),/refused/);assert.equal(f.calls.length,4);
+});
+test('two original weeks and an empty receipt file retain ordinary routing and verify the empty stream',async()=>{
+ const f=fixture({calendarCount:0}),order=await f.plan();
+ assert.deepEqual([...order].sort(),[admission,frame,receipt].sort());
+ assert.ok(order.indexOf(admission)<order.indexOf(frame));
+ for(const name of order)assert.equal(await f.consume(name),f.raw[name].length);
+ assert.equal(f.calls.length,3);
+ assert.ok(f.calls.every(c=>c.statement.includes('insert_immutable_ordinary_row(')&&!c.args.includes(receipt)));
+ // No child rows to order. The consumer still opens, verifies and closes the file once.
+ assert.deepEqual(f.events.filter(e=>e[1]===receipt),[['eof',receipt,1],['close',receipt,1]]);
+});
+test('a receipt in the declared empty file is refused before its first insert',async()=>{
+ const f=fixture({calendarCount:0});
+ await f.plan();
+ f.raw[receipt].push(fixture().raw[receipt][0]);
+ await assert.rejects(f.consume(receipt),/refused/);
+ assert.equal(f.calls.length,0);
+});
+test('five frames and three receipts in reverse date order retain every row in one request after both EOFs',async()=>{
+ const f=fixture({calendarCount:3});
+ assert.deepEqual(await f.plan(),[admission,frame,receipt]);
+ assert.equal(await f.consume(admission),1);
+ assert.equal(await f.consume(frame),5);
+ assert.equal(f.calls.length,2);
+ assert.equal(await f.consume(receipt),3);
+ assert.equal(f.calls.length,4);
+ for(const [i,name] of [[1,frame],[2,receipt]]){
+  assert.match(f.calls[i].statement,/stage_immutable_ordinary_rows\(/);
+  assert.deepEqual(f.calls[i].args,[schema,name,'1',f.raw[name].map(r=>JSON.stringify(r))]);
+ }
+ assert.match(f.calls.at(-1).statement,/insert_staged_immutable_ordinary_cohort\(/);
+ assert.deepEqual(f.calls.at(-1).args,['31']);
+ assert.deepEqual(f.events.slice(-6),[['eof',frame,2],['close',frame,2],['request',receipt],['eof',receipt,2],['request','31'],['close',receipt,2]]);
+});
+test('wrong row totals for either calendar file stop planning before any effect',async()=>{
+ for(const name of [frame,receipt]){
+  const f=fixture({calendarCount:3,modify({tables}){tables.find(t=>t.table_name===name).row_count='4';}});
+  await assert.rejects(f.plan(),/refused/);
+  assert.equal(f.calls.length,0);
+ }
 });
 test('inactive reverse keys retain ordinary single-table routing',async()=>{
  const f=fixture({inactive:true});assert.deepEqual(await f.plan(),[admission,frame,receipt]);

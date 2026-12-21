@@ -685,7 +685,7 @@
       {
         "path": "docs/regular-week-review.md",
         "mode": "100644",
-        "object_id": "1fc9e4ab57bb647d948ca7b486efdae328d87be4"
+        "object_id": "e822d505361bcade871dc768c9d6c8c4b154a348"
       },
       {
         "path": "docs/reminder-aware-location-policy.md",
@@ -5575,7 +5575,7 @@
       {
         "path": "scripts/export-regular-week-test-fixtures.py",
         "mode": "100644",
-        "object_id": "6a4dba49b6f5cec11f76d8e951c6187e4a1442df"
+        "object_id": "f7d8e197cf3fbe4af1992618a2e71fc244c1f788"
       },
       {
         "path": "scripts/extract-rehearsal-archive.py",
@@ -5790,7 +5790,7 @@
       {
         "path": "scripts/fixtures/backup-text/regular-week-rows.mjs",
         "mode": "100644",
-        "object_id": "7d2a983210b9af7b21b17584ab471b02bc969bf5"
+        "object_id": "39103929bbfa8a44f7d48fb8da06ef9d5ada8d1b"
       },
       {
         "path": "scripts/fixtures/backup-text/release-row.json",
@@ -9965,7 +9965,7 @@
       {
         "path": "scripts/regular-week-manager-roundtrip.mjs",
         "mode": "100644",
-        "object_id": "272296ecd0ff6d10526cd98986098722bf1c8ec7"
+        "object_id": "c35205cd9a7f62f9e32be5ec2ca804894b7ce6f9"
       },
       {
         "path": "scripts/regular-week-plan-tests.mjs",
@@ -9990,7 +9990,7 @@
       {
         "path": "scripts/regular-week-recovery-review-tests.mjs",
         "mode": "100644",
-        "object_id": "66fb76afa2f54a8b815233512b56d711731e2fe1"
+        "object_id": "1e5910669bdcd2bfbfc7239bebabb09e33dd4ccb"
       },
       {
         "path": "scripts/regular-week-recovery-review.mjs",
@@ -10056,6 +10056,11 @@
         "path": "scripts/regular_week_repeat_fixture.py",
         "mode": "100644",
         "object_id": "f33b10d61d077f6f538a1e0f119adf52a6a481b4"
+      },
+      {
+        "path": "scripts/regular_week_series_fixture.py",
+        "mode": "100644",
+        "object_id": "750a17ff7e3213602ed1c74d1ea284d9d09efaed"
       },
       {
         "path": "scripts/regular_week_stage_fixture.py",
@@ -11945,12 +11950,12 @@
       {
         "path": "scripts/verify-regular-week-continuation.py",
         "mode": "100644",
-        "object_id": "1dade27a7739a0c55905975dddfd685c5c0a730e"
+        "object_id": "98ff85ea1fb85342f5da8862f9f217a8853cc95d"
       },
       {
         "path": "scripts/verify-regular-week-native.py",
         "mode": "100644",
-        "object_id": "16ee0b6800e262a52e5729d0a053b28ac99c43c2"
+        "object_id": "ae9da1ea5c7eb9573d3e18413f62e726a44604e4"
       },
       {
         "path": "scripts/verify-teton438-rehearsal.mjs",
@@ -16163,7 +16168,7 @@
         "object_id": "301b988bbb50ead2ae1ca6fada6147d07ba82f35"
       }
     ],
-    "authority_path_count": 3207,
+    "authority_path_count": 3208,
     "migration_path_count": 325,
     "generated_evidence_excluded_path": "release/integrated-backend-authority-evidence.json",
     "binding": "The executable cutover gate verifies one external Ed25519-signed release attestation, deterministically enumerates every tracked entry in its exact backend tree, rejects non-regular or symlink authority entries and forbidden index flags, compares every worktree byte sequence and mode with its exact tree blob and mode, and separately verifies this generated evidence file against the signed digest and exact tree blob."

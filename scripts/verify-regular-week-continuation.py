@@ -6,10 +6,15 @@ Append --calendar to issue the third week from the approved calendar.
 Add --full-package to verify the 20 changes together.
 With --calendar --full-package and no Scheduler path, append --backup-rows
 to compare the committed synthetic schedule records and their text encoding.
+Append --series after --backup-rows to check five weeks and three snapshots.
 Tests use only the cached PG17.6 image, no network or host data mounts.
 """
 from pathlib import Path
 import json,sys,runpy,subprocess
+series_check=sys.argv[-1]=='--series'
+if series_check:
+ sys.argv.pop()
+ if sys.argv[-1]!='--backup-rows':raise SystemExit('--series requires --calendar --full-package --backup-rows')
 backup_rows=sys.argv[-1]=='--backup-rows'
 if backup_rows:sys.argv.pop()
 combined=sys.argv[-1]=='--full-package'
@@ -209,19 +214,25 @@ else:
  setup='\n'.join([definitions,block('20261004140657',9,29),block('20261004140657',174,189),
   block('20261030155202',38,47),candidate('regular-week-calendar'),
   block('20260926220510',8,20),candidate('regular-week-issuance')])
-sql='\n'.join([setup,original,initial,calendar['before'],test,calendar['after']])
+steps=[setup,original,initial,calendar['before'],test,calendar['after']]
 if backup_rows:
  if not (combined and automatic and len(sys.argv)==4 and people in (7,8,9) and Path(sys.argv[1]).name==f'case-{people}.json'):
   raise SystemExit('Use --calendar --full-package --backup-rows with a synthetic case 7, 8 or 9')
  row_tool=['unshare','-Urn','--','node','scripts/fixtures/backup-text/regular-week-rows.mjs']
- sql+='\n'+subprocess.check_output([*row_tool,'--projection'],text=True,timeout=45)
+ snapshot=subprocess.check_output([*row_tool,'--projection'],text=True,timeout=45)
+ if series_check:steps.insert(3,snapshot)
+ steps.append(snapshot)
 check_absence=people==8 or len(sys.argv)==5
 if len(sys.argv)==5:
  if people not in (7,8,9) or Path(sys.argv[1]).name!=f'case-{people}.json':raise SystemExit('Use synthetic case 7, 8 or 9 for the staffing check')
  print('Testing synthetic edited week with',people,'employees')
 if check_absence:
  from regular_week_absence_fixture import suffix
- sql+='\n'+suffix(combined=combined)
+ steps.append(suffix(combined=combined))
+if series_check:
+ from regular_week_series_fixture import series
+ steps.extend([series(frame,sys.argv[1],test),snapshot])
+sql='\n'.join(steps)
 image=['docker','run','--rm','--pull','never','--network','none','--user','postgres','--read-only',
  '--tmpfs','/tmp:rw,nosuid,nodev,mode=1777,size=384m','--cap-drop','ALL','--security-opt','no-new-privileges',
  '--cpus=1','-i','--entrypoint','/bin/bash',
@@ -235,17 +246,24 @@ pg_ctl -D /tmp/db -m fast -w stop >/dev/null''']
 if len(sys.argv)==5:
  from regular_week_stage_fixture import verify_stage
  result,pairs=verify_stage(image,sql,Path(sys.argv[4]).resolve(),combined=combined)
-else:result=subprocess.run(image,input=sql,capture_output=True,text=True,timeout=120)
+else:result=subprocess.run(image,input=sql,capture_output=True,text=True,timeout=240 if series_check else 120)
 if result.returncode:
  print(next((line[:165] for line in result.stderr.splitlines() if 'ERROR:' in line),'Synthetic PG test failed'),file=sys.stderr)
  raise SystemExit(1)
 if backup_rows:
  rows='\n'.join(line[4:] for line in result.stdout.splitlines() if line.startswith('RWB:'))
- check=subprocess.run([*row_tool,'--check',str(people)],input=rows,capture_output=True,text=True,timeout=45)
+ check=subprocess.run([*row_tool,'--series' if series_check else '--check',str(people)],input=rows,capture_output=True,text=True,timeout=45)
  if check.returncode or not check.stdout.startswith(f'PASS {people} employees, 7 tables, 83 columns, '):
   where=next((l.rsplit('/',1)[-1][:70] for l in check.stderr.splitlines() if 'regular-week-rows.mjs:' in l),'missing evidence')
   raise SystemExit('Synthetic backup row comparison failed at '+where)
  print(check.stdout.strip())
+ if series_check:
+  if 'PASS three original calendar receipts' not in result.stdout:raise SystemExit('Missing receipt checks')
+  reread=subprocess.run(['unshare','-Urn','--','node','scripts/regular-week-manager-roundtrip.mjs','--series'],
+   input='\n'.join(l for l in result.stdout.splitlines() if l.startswith('RW5:')),capture_output=True,text=True,timeout=60)
+  if reread.returncode or not reread.stdout.startswith('PASS Manager readback {"weeks":5,'):
+   raise SystemExit('Manager five-week readback differs')
+  print(reread.stdout.strip())
 if combined and 'PASS package rollback, 20 units, 54 setting restorations and 7 table definitions' not in result.stdout:
  raise SystemExit('Missing combined package check')
 if automatic and ('PASS committed automatic week' not in result.stdout or 'PASS automatic calendar matches' not in result.stdout):

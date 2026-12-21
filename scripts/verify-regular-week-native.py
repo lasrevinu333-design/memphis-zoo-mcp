@@ -2,7 +2,7 @@
 """Networkless, synthetic SQL contract test only. No server address, credentials or device access.
 
 Run from a local pinned database source checkout with candidate SQL in proposals.
-Pass matching untracked JS case-{7,8,9,off,tail}.json and prior-{...}.json.
+Pass matching untracked JS case-{7,8,9,off,tail,handoff}.json and prior-{...}.json.
 The second hire case also requires sibling case-8.json. These fixtures use
 two complete frames. No real accounts, device enrollment or network.
 Use --repeat-permissions alone for the original-pattern permission fixture.
@@ -428,7 +428,7 @@ if __name__=='__main__':
  else:
   marker='PASS public wrapper'
   scheduling=len(sys.argv)==4 and sys.argv[3]=='--scheduling-manager'
-  if (len(sys.argv)!=3 and not scheduling) or not __debug__: raise SystemExit('Use python3 with the generated JS case-8.json and prior-8.json paths')
+  if (len(sys.argv)!=3 and not scheduling) or not __debug__: raise SystemExit('Use python3 with the matching generated JS case and prior paths')
   pr=capture(predecessor)
   sql='\n'.join([pr,candidate('regular-manager-hires'),
    candidate('regular-week-publication'),candidate('regular-week-appointments'),candidate('regular-week-native-authority'),

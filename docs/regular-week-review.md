@@ -174,6 +174,10 @@ python3 scripts/verify-regular-week-native.py "$CASES"/{case,prior}-8.json
 python3 scripts/verify-regular-week-continuation.py "$CASES"/{case,prior,continuation}-9.json
 ```
 
+The exporter captures the six named successful publications. Other checks
+can publish the same headcount without replacing a case. It verifies the
+receipt and projection IDs before writing any of the files.
+
 The generated cases cover seven, eight and nine regular employees, a fully
 open Thursday, a last day without shifts and lunch after a handoff.
 The continuation check uses a different authorized manager, reopens
@@ -205,6 +209,31 @@ tables. Missing and duplicated rows, reordered rows, altered fields
 and lost SQL nulls must fail. Only aggregate results go to the test log.
 This check covers the row format. It cannot establish recovery from an
 actual backup.
+
+To check the initial two weeks and three automatic renewals, run the
+following additional checks with the same fixtures and Bash.
+
+```bash
+for count in 7 8 9
+do
+  python3 scripts/verify-regular-week-continuation.py \
+    "$CASES"/{case,prior,continuation}-"$count".json \
+    --calendar --full-package --backup-rows --series || exit 1
+done
+node --test scripts/regular-week-recovery-review-tests.mjs
+```
+
+The series compares the committed rows at two, three and five weeks.
+It checks that earlier records stay intact and that each later week has
+its own matching receipt. Retrying each original request after week five
+must return its initial outcome without advancing the revision. A changed
+request using the same key must fail. The Manager comparison checks the
+exact dated gaps against the reviewed week, including opening hours.
+
+The separate recovery planner tests use synthetic streams and simulated
+database responses. They cover an empty receipt file, five frames with
+three receipts in reverse order and mismatched row counts. The active
+importer remains unchanged. Full backup recovery still needs qualification.
 
 For a future qualified backup, compare the original same-snapshot namespace
 and private relation census with the complete signed DATA catalog using

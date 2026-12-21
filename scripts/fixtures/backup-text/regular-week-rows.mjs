@@ -62,12 +62,10 @@ function verify(t,rows,reference){
  return values;
 }
 
-function check(people){
- assert.ok([7,8,9].includes(people));
- const input=readFileSync(0,'utf8').trim().split('\n').map(l=>JSON.parse(l));
- const counts=[people-7,people-7,people===9?2:1,1,3,1,1];
+function checkSnapshot(people,input,weeks){
+ const counts=[people-7,people-7,people===9?2:1,1,weeks,weeks-2,1];
  assert.equal(input.length,tables.length);
- const [hires,placements,confirmations,[admission],frames,[continuation],[binding]]=tables.map((t,i)=>{
+ const verified=tables.map((t,i)=>{
   const ref=input[i];
   assert.equal(ref.table,t.table_name);
   assert.equal(ref.count,counts[i]);
@@ -87,26 +85,106 @@ function check(people){
   }
   return values;
  });
+ const [hires,placements,confirmations,[admission],frames,receipts,[binding]]=verified;
  const pub=admission.publication_id;
  assert.ok(isDeepStrictEqual(hires.map(h=>h.hire_id).sort(),placements.map(p=>p.hire_id).sort()));
  assert.ok(new Set(hires.map(h=>h.employee_id)).size===hires.length);
  const confirmed=confirmations.find(c=>c.publication_id===pub);
  assert.ok(confirmed && confirmed.manager_id===admission.manager_id);
- assert.ok(continuation.publication_id===pub && continuation.approving_manager_id===confirmed.manager_id);
- assert.ok(continuation.manager_id!==continuation.approving_manager_id);
- for(const key of ['credential_id','device_id','claimed_account_id']) assert.ok(continuation[key]===null);
- const frame=frames.find(f=>f.frame_start===continuation.frame_start);
- assert.ok(frames.every(f=>f.publication_id===pub) && frame);
- assert.ok(frame.continuation_manager_id===continuation.manager_id && frame.continuation_key===continuation.idempotency_key);
  assert.ok(binding.regular_week_publication_id===pub);
- for(const record of [...confirmations,continuation]) assert.ok(typeof record.empty_delivery_dates==='string');
- const ref=input[5], lostNull=JSON.stringify({...continuation,device_id:'null'});
- assert.throws(()=>verify(tables[5],[lostNull],ref));
- console.log(`PASS ${people} employees, 7 tables, 83 columns, ${counts.reduce((a,b)=>a+b)} rows, typed values, byte equality and damaged copies rejected`);
+ for(const record of [...confirmations,...receipts])assert.ok(typeof record.empty_delivery_dates==='string');
+ checkHistory(frames,receipts,pub,confirmed.manager_id,weeks);
+ if(receipts.length){
+  const lostNull=JSON.stringify({...receipts[0],device_id:'null'});
+  assert.throws(()=>verify(tables[5],[lostNull,...input[5].rows.slice(1).map(r=>r.raw)],input[5]));
+ }
+ return {verified,rows:counts.reduce((a,b)=>a+b),pub,manager:confirmed.manager_id};
+}
+
+// The receipt PK is an operation UUID. Its row order cannot identify a week.
+const plus=(start,days)=>new Date(Date.parse(start+'T00:00:00Z')+86400000*days).toISOString().slice(0,10);
+function checkHistory(frames,receipts,pub,manager,weeks){
+ assert.equal(frames.length,weeks);
+ assert.equal(receipts.length,weeks-2);
+ const byDate=new Map(receipts.map(r=>[r.frame_start,r]));
+ assert.equal(byDate.size,receipts.length);
+ const seen=new Set(),transactions=new Set();
+ for(const [i,f] of frames.entries()){
+  const d=f.frame_start;
+  assert.ok(f.publication_id===pub && d===plus(frames[0].frame_start,i*7));
+  const row=byDate.get(d);
+  if(i<2){
+   assert.ok(!row && f.continuation_manager_id===null && f.continuation_key===null && f.continuation_xid===null);
+   continue;
+  }
+  assert.ok(row && row.publication_id===pub && row.approving_manager_id===manager);
+  assert.ok(f.continuation_manager_id===row.manager_id && row.manager_id!==manager);
+  assert.ok(f.continuation_key===row.idempotency_key && /^[1-9][0-9]*$/.test(f.continuation_xid));
+  assert.ok(!transactions.has(f.continuation_xid) && !seen.has(row.idempotency_key));
+  transactions.add(f.continuation_xid);
+  seen.add(row.idempotency_key);
+  for(const key of ['credential_id','device_id','claimed_account_id'])assert.ok(row[key]===null);
+  const r=JSON.parse(row.receipt_json),ref=JSON.parse(row.reference_json);
+  assert.ok(r.schema==='custodial.approved-calendar-receipt.v1' && r.status==='PERSISTED_CURRENT');
+  assert.ok(r.operationId===row.operation_id && r.projectionId===row.projection_id && r.publicationId===pub);
+  assert.ok(r.frameStart===d && r.frameEnd===plus(d,6) && r.publishedThrough===r.frameEnd);
+  assert.ok(r.approvedBy===manager && r.executionId===row.manager_id && r.key===row.idempotency_key);
+  assert.ok(ref.publicationId===pub && ref.frameStart===d && ref.frameEnd===r.frameEnd && ref.publishedThrough===plus(d,-1));
+  assert.ok(ref.basisDigest===r.basisDigest && row.idempotency_key==='regular-week-calendar-'+ref.basisDigest);
+  assert.ok(Number.isSafeInteger(ref.authorityRevision) && ref.authorityRevision+1===r.authorityRevision);
+  byDate.delete(d);
+ }
+ assert.equal(byDate.size,0);
+}
+
+function unchanged(before,after){
+ for(const [i,rows] of before.entries()){
+  const key=row=>JSON.stringify(tables[i].primary_key.map(k=>row[k]));
+  const current=new Map(after[i].map(row=>[key(row),row]));
+  for(const row of rows)assert.ok(isDeepStrictEqual(row,current.get(key(row))),'Earlier schedule record changed');
+ }
+}
+
+function check(people,series){
+ assert.ok([7,8,9].includes(people));
+ const input=readFileSync(0,'utf8').trim().split('\n').map(l=>JSON.parse(l));
+ const phases=series?[2,3,5]:[3];
+ assert.equal(input.length,tables.length*phases.length);
+ let earlier=null,last;
+ for(const [i,weeks] of phases.entries()){
+  last=checkSnapshot(people,input.slice(i*tables.length,(i+1)*tables.length),weeks);
+  if(earlier)unchanged(earlier,last.verified);
+  earlier=last.verified;
+ }
+ if(series){
+  const {verified,pub,manager}=last;
+  const [frames,receipts]=verified.slice(4,6);
+  checkHistory(frames,receipts.toReversed(),pub,manager,5);
+  for(const change of [
+   (f,r)=>{f[2].continuation_key=r.find(x=>x.frame_start!==f[2].frame_start).idempotency_key;},
+   (f,r)=>{f[3].continuation_xid=null;},
+   (f,r)=>{f[0].continuation_manager_id=r[0].manager_id;},
+   (f,r)=>{r[1].receipt_json=r[2].receipt_json;},
+   (f,r)=>{r[0].frame_start=r[1].frame_start;},
+   (f,r)=>{r[1].reference_json=r[0].reference_json;},
+   (f,r)=>{r[0].projection_id=r[1].projection_id;},
+   (f,r)=>{r[2].approving_manager_id=r[2].manager_id;},
+   (f,r)=>{r[0].device_id='null';},
+  ]){
+   const [f,r]=structuredClone([frames,receipts]);
+   change(f,r);
+   assert.throws(()=>checkHistory(f,r,pub,manager,5));
+  }
+  const altered=structuredClone(verified);
+  altered[4][0].lunch_digest='changed';
+  assert.throws(()=>unchanged(verified,altered));
+ }
+ console.log(`PASS ${people} employees, 7 tables, 83 columns, ${last.rows} rows, typed values, byte equality and damaged copies rejected`);
+ if(series)console.log('PASS exact earlier records at weeks 2, 3 and 5, unordered receipts and ten inconsistent histories rejected');
 }
 
 if(process.argv[2]==='--projection' && process.argv.length===3){
  console.log([...productionBackupSnapshotStatements,...backupNativeTextOutputStatements,...tables.map(snapshot),'rollback'].join(';\n')+';');
-}else if(process.argv[2]==='--check' && process.argv.length===4){
- check(Number(process.argv[3]));
+}else if(['--check','--series'].includes(process.argv[2]) && process.argv.length===4){
+ check(Number(process.argv[3]),process.argv[2]==='--series');
 }else throw Error('Expected a synthetic snapshot projection or row check');
