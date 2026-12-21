@@ -245,32 +245,22 @@
       {
         "path": "GEMINI_HANDOFF.md",
         "mode": "100644",
-        "object_id": "3a3971ff0f243c509484e21bd1584fd3fd3e9539"
+        "object_id": "7e9b9c24a7df62dac236c2f536e0a1e18cb59d61"
       },
       {
         "path": "MEMPHIS_MESSENGER_REGRESSION_FIXTURES.md",
         "mode": "100644",
-        "object_id": "9d433e8f41f620bcd4fa9d952e96e45ea948c450"
-      },
-      {
-        "path": "OCTOBER_TRANSITION_HANDOFF.md",
-        "mode": "100644",
-        "object_id": "3eeb38b9fa82f5c193c37468ba5cef6b2dcc7754"
+        "object_id": "4916b52e579020f4ed8dd73eb3e046b7920b1602"
       },
       {
         "path": "POST_DEPLOY_REGRESSION_CHECKLIST.md",
         "mode": "100644",
-        "object_id": "e08b10c21087e0f95d9ae5309d655600c79fadc2"
+        "object_id": "a22b315237fbcffd25b61b111d7575e5803bf6d0"
       },
       {
         "path": "README.md",
         "mode": "100644",
-        "object_id": "06cc5801636d741c7a38d0b9b57536ba559e270e"
-      },
-      {
-        "path": "athanor-results/custodial-ops-manager-messenger-access-repair-and-v43-continuation-r1.json",
-        "mode": "100644",
-        "object_id": "a23587904a1303eefd75f14d64aa3d49972d27d7"
+        "object_id": "a4fca005453ef14da72a8ac30adf44c071b2597b"
       },
       {
         "path": "certs/supabase-root-2021-ca.pem",
@@ -281,16 +271,6 @@
         "path": "config/custodial-component-weight-authority-v1.json",
         "mode": "100644",
         "object_id": "3545d2fe8406dc06b21f58d10c3454747568bbae"
-      },
-      {
-        "path": "config/custodial-eight-person-static-20261102.json",
-        "mode": "100644",
-        "object_id": "441f021a9b7756e23d9de0cc5145e1cc62c5581d"
-      },
-      {
-        "path": "config/custodial-friday-herpetarium-accepted-exception-20260930.json",
-        "mode": "100644",
-        "object_id": "0209316e8020f5cb1253e82e78d0756385fd2d7c"
       },
       {
         "path": "config/custodial-full-nine-family-owners-20260926.json",
@@ -313,11 +293,6 @@
         "object_id": "087e6769f8efca83e172bde52f7416143afb4084"
       },
       {
-        "path": "config/custodial-recurring-schedule-20260923.json",
-        "mode": "100644",
-        "object_id": "94d7b395a951b914b7f3903145ef88631e8be8f8"
-      },
-      {
         "path": "config/custodial-recurring-schedule-20260924.json",
         "mode": "100644",
         "object_id": "973952b2e8350ded47e430bf7abf88436acfeab8"
@@ -338,19 +313,9 @@
         "object_id": "00a615075fdf2f645076f5c9181bf13efffa7c6c"
       },
       {
-        "path": "config/custodial-six-person-static-20260928.json",
-        "mode": "100644",
-        "object_id": "5a9a90a83eec803308db2f2ec5f3949c1bc10480"
-      },
-      {
         "path": "config/custodial-six-person-static-20261005.json",
         "mode": "100644",
         "object_id": "4c7cd0cc2a1fda6045a8405876d5dbb40ee64cea"
-      },
-      {
-        "path": "config/custodial-staffing-activation-20261028.json",
-        "mode": "100644",
-        "object_id": "c93f77fadb33c3f85512bfa161ace6d5dea7afbc"
       },
       {
         "path": "config/fully-kiosk-devices.example.json",
@@ -360,7 +325,7 @@
       {
         "path": "config/location-classification.json",
         "mode": "100644",
-        "object_id": "f362dce1dc63784024bddcce134e287f27714a2a"
+        "object_id": "938305528c53038334a73c3c64e3cbb3410d30b2"
       },
       {
         "path": "config/schedules/accepted-seven-20261115/OWNER_ACCEPTANCE.json",
@@ -370,12 +335,37 @@
       {
         "path": "config/schedules/accepted-seven-20261115/README.md",
         "mode": "100644",
-        "object_id": "42efec4cbe87823ca9dc2980dd42b7d94eb92f0b"
+        "object_id": "e12befb58424489fbc6f2e754429e9635b40419d"
+      },
+      {
+        "path": "config/schedules/accepted-seven-20261115/absence-objective.json",
+        "mode": "100644",
+        "object_id": "b76ce58f230002cc57b4674e5a917c3905ea69c3"
+      },
+      {
+        "path": "config/schedules/accepted-seven-20261115/activation-facts.json",
+        "mode": "100644",
+        "object_id": "e75e47963e32cb52f29401a45c6fd3655166ef83"
+      },
+      {
+        "path": "config/schedules/accepted-seven-20261115/area-gps.json",
+        "mode": "100644",
+        "object_id": "a7b04aa9a314b3532cc3e5d7ac69437e46bb03b8"
+      },
+      {
+        "path": "config/schedules/accepted-seven-20261115/employment-facts.json",
+        "mode": "100644",
+        "object_id": "384939a835f744d5d8f3ec9e81b1b4ffdf6c54b8"
       },
       {
         "path": "config/schedules/accepted-seven-20261115/on-call-herpetarium-lunch-decision.json",
         "mode": "100644",
         "object_id": "7193b3c56b3fa686635088688d62a5828b5f7258"
+      },
+      {
+        "path": "config/schedules/accepted-seven-20261115/runtime-facts.json",
+        "mode": "100644",
+        "object_id": "20c2cd274d2a66db777aed99d63daeb4215dc15f"
       },
       {
         "path": "config/schedules/accepted-seven-20261115/seven-person-static-candidate-current-review.json",
@@ -388,16 +378,6 @@
         "object_id": "59ac29f1e05d2dc8228da21a3caf23ee54e4c17a"
       },
       {
-        "path": "config/schedules/custodial-eight-employee-20261028.json",
-        "mode": "100644",
-        "object_id": "b5f8c0e5a4ff64a70ff572b61f223c7f911ace65"
-      },
-      {
-        "path": "config/schedules/custodial-nine-position-20261028.json",
-        "mode": "100644",
-        "object_id": "90782eb731fe20890b0f9f54c45d7c5878e1c2e4"
-      },
-      {
         "path": "config/schedules/manual-approved-20261030/EXTRA_CHORE_NOTE.txt",
         "mode": "100644",
         "object_id": "7b846c0c31c4dd45b4a3d2dbc068c7f67f8a4e65"
@@ -405,22 +385,12 @@
       {
         "path": "config/schedules/manual-approved-20261030/README.md",
         "mode": "100644",
-        "object_id": "c0b93fd65f8b42bb23ba2cfe16b44ba4ff166afc"
-      },
-      {
-        "path": "config/schedules/manual-approved-20261030/absence-objective-proposal.json",
-        "mode": "100644",
-        "object_id": "b76ce58f230002cc57b4674e5a917c3905ea69c3"
+        "object_id": "bd8e8ca024d6d4e712164c0fc46558843bbc6bb8"
       },
       {
         "path": "config/schedules/manual-approved-20261030/catalog.json",
         "mode": "100644",
-        "object_id": "7798ee21aefc70ffd1579f3e2a76c5711e79c116"
-      },
-      {
-        "path": "config/schedules/manual-approved-20261030/gps-reference-20261030.json",
-        "mode": "100644",
-        "object_id": "a7b04aa9a314b3532cc3e5d7ac69437e46bb03b8"
+        "object_id": "a7ba50be014d61cdf9cbf6a3eac4a15b9183ed67"
       },
       {
         "path": "config/schedules/manual-approved-20261030/owner-start-correction-20261113.json",
@@ -513,11 +483,6 @@
         "object_id": "177f19a20a44db02f75f5d6c34ac71383b8163a6"
       },
       {
-        "path": "config/schedules/manual-approved-20261030/retained-pre-correction-week.json",
-        "mode": "100644",
-        "object_id": "3632195c8ec976b0d7f7ce3068aa41717b378f2c"
-      },
-      {
         "path": "deploy/static-weekly-control-plane.render.yaml",
         "mode": "100644",
         "object_id": "b8ecea83842cc307d6b45128c2ec3c439e586ec6"
@@ -580,12 +545,12 @@
       {
         "path": "docs/approved-manual-period-integration.md",
         "mode": "100644",
-        "object_id": "0a44ff404e414d8e6d5eab559efc2abde124cd0d"
+        "object_id": "475c846767563f0f3adeb5b365559b56477f2ad7"
       },
       {
         "path": "docs/approved-manual-schedule-operations.md",
         "mode": "100644",
-        "object_id": "9835a3e776f4b8c4d0ded25653f0f83c1975726f"
+        "object_id": "4aa8ea97962ee4d4fe48dad60607b4188a62e092"
       },
       {
         "path": "docs/chatgpt-mcp-oauth.md",
@@ -708,11 +673,6 @@
         "object_id": "f2c7ea7f25db297d2250ec772551e8bca60fb4ee"
       },
       {
-        "path": "docs/plans/2026-06-09-scheduler-open-owner-repair.md",
-        "mode": "100644",
-        "object_id": "571624968a65ce4457de4165ae1965b988a1665d"
-      },
-      {
         "path": "docs/pr-4-review-checklist.md",
         "mode": "100644",
         "object_id": "1ff754b5f34f4e2faacf6e2782b461ddb530603b"
@@ -723,9 +683,14 @@
         "object_id": "132cb5b2ca757682b83ddbefb22c2e88779e5fbc"
       },
       {
+        "path": "docs/regular-week-review.md",
+        "mode": "100644",
+        "object_id": "7437845b032f41f7a4a646811501cd863987cd70"
+      },
+      {
         "path": "docs/reminder-aware-location-policy.md",
         "mode": "100644",
-        "object_id": "c8bccd14ac043a3b76670c722e61f3d460c52d97"
+        "object_id": "46f3bf73120ce446a618ed663902e920899cf21c"
       },
       {
         "path": "docs/restored-scan-lunch-20260628.md",
@@ -745,7 +710,7 @@
       {
         "path": "docs/routes.md",
         "mode": "100644",
-        "object_id": "63d1bc65893bc8f8f40fc51d6a45f89c4a823b43"
+        "object_id": "2a8001b669c92e9dd6c9834666fdcc3acc7b88ba"
       },
       {
         "path": "docs/scheduler-overhaul/baseline-2026-06-11.md",
@@ -753,24 +718,14 @@
         "object_id": "441b10ec34764b57623bf2324b9d5d31d6b59d6b"
       },
       {
+        "path": "docs/scheduler-post438-plan.md",
+        "mode": "100644",
+        "object_id": "29d7f6b488432d5f620eff80cdfda12b67b6b8a6"
+      },
+      {
         "path": "docs/static-schedule-publishing-pipeline.md",
         "mode": "100644",
-        "object_id": "19b0000d69eb9b80ec2be28a862ac98af23d7571"
-      },
-      {
-        "path": "home/eric/greek_roman_herbal_medicine.md",
-        "mode": "100644",
-        "object_id": "95e5fa7ea54f82366198939a0eadbff256946d6b"
-      },
-      {
-        "path": "home/eric/islamic_golden_age_medicine.md",
-        "mode": "100644",
-        "object_id": "b6a2a653fe43fc8ac61df126f92b00ce202f4d05"
-      },
-      {
-        "path": "memphis_ai/prompt-replay-tests-reminder-aware.json",
-        "mode": "100644",
-        "object_id": "4fcdca76d818ee16e681faca3b1252380cf31dc0"
+        "object_id": "de4be1e5c7d8b7da0cf0801b5411e0343a3c1662"
       },
       {
         "path": "ops/attendance/README.md",
@@ -790,7 +745,32 @@
       {
         "path": "package.json",
         "mode": "100644",
-        "object_id": "c9ee08f743cd34eb7a228eb89e0e2d0a1eec87d8"
+        "object_id": "8a9ac59b0b8c9cfe81fc63e3be6d9f439b419523"
+      },
+      {
+        "path": "proposals/absence-alert-standing-baseline-inverse.review.sql",
+        "mode": "100644",
+        "object_id": "4f384d31b571af38e305d15e1f670d6aaea20cc9"
+      },
+      {
+        "path": "proposals/absence-alert-standing-baseline.review.sql",
+        "mode": "100644",
+        "object_id": "e6a11c38ef140d23251dcfe85707085dcbb3a16a"
+      },
+      {
+        "path": "proposals/accepted-absence-alerts-rollback.sql",
+        "mode": "100644",
+        "object_id": "2405693686dfa4775820d5afdf6499a43b5cc263"
+      },
+      {
+        "path": "proposals/accepted-absence-alerts.sql",
+        "mode": "100644",
+        "object_id": "1038fa4f94957cb2ecc5ca728d567969a2718db9"
+      },
+      {
+        "path": "proposals/accepted-seven-on-call-lunch.review.sql",
+        "mode": "100644",
+        "object_id": "55d345dce63f2cb273b7c12423fedd542e68b137"
       },
       {
         "path": "proposals/approved-manual-coverall-management.sql",
@@ -886,6 +866,86 @@
         "path": "proposals/custodial-leadership-ticket-operation.sql",
         "mode": "100644",
         "object_id": "dddc76e8e18248d654662f30db861b6b9b840791"
+      },
+      {
+        "path": "proposals/dated-herpetarium-relief-inverse.review.sql",
+        "mode": "100644",
+        "object_id": "e86fc301a427a46a9c2b729cd74a9d575cf66a47"
+      },
+      {
+        "path": "proposals/dated-herpetarium-relief.review.sql",
+        "mode": "100644",
+        "object_id": "2ba00644c51a4d35bdaf4cfaffb889b28fb44817"
+      },
+      {
+        "path": "proposals/dated-lunch-midpoint-inverse.review.sql",
+        "mode": "100644",
+        "object_id": "2daac60f7c1ea45f3910624c81af13962ab726c4"
+      },
+      {
+        "path": "proposals/dated-lunch-midpoint.review.sql",
+        "mode": "100644",
+        "object_id": "46210df69d9bef31143ac7084cb6a0ca2b44d7be"
+      },
+      {
+        "path": "proposals/dated-lunch-notification-single-read-inverse.review.sql",
+        "mode": "100644",
+        "object_id": "fe3eea7032f22fde8bcdf156a2ef2a188af7a4f4"
+      },
+      {
+        "path": "proposals/dated-lunch-notification-single-read.review.sql",
+        "mode": "100644",
+        "object_id": "7435fe9089100f087386b45be33c53d5c953eaa4"
+      },
+      {
+        "path": "proposals/dated-lunch-proof-continuity-inverse.review.sql",
+        "mode": "100644",
+        "object_id": "3193596e0a2bc63a19d0dc1736710a4235986a52"
+      },
+      {
+        "path": "proposals/dated-lunch-proof-continuity.review.sql",
+        "mode": "100644",
+        "object_id": "7d79db434839a44190ea3517708602d4c3eb0b58"
+      },
+      {
+        "path": "proposals/dated-lunch-retain-approved-hour-inverse.review.sql",
+        "mode": "100644",
+        "object_id": "4b153091dbfa23c677d0c774790553306b0c8e84"
+      },
+      {
+        "path": "proposals/dated-lunch-retain-approved-hour.review.sql",
+        "mode": "100644",
+        "object_id": "f94e048b28b3d533435beca38046e6d46d86b6b5"
+      },
+      {
+        "path": "proposals/dated-lunch-validation-plan-inverse.review.sql",
+        "mode": "100644",
+        "object_id": "560f0c5a52af6d59be23b8a38a0a718dfcb82656"
+      },
+      {
+        "path": "proposals/dated-lunch-validation-plan.review.sql",
+        "mode": "100644",
+        "object_id": "c07d61e19199939d88c2a39c74424d83de813610"
+      },
+      {
+        "path": "proposals/employee-absence-reader-inverse.review.sql",
+        "mode": "100644",
+        "object_id": "dc9e57a704a31bb8911eedc325191f4bc290ef4e"
+      },
+      {
+        "path": "proposals/employee-absence-reader.review.sql",
+        "mode": "100644",
+        "object_id": "6e82932525886c4020260e758b7977bddc5a433b"
+      },
+      {
+        "path": "proposals/guard-third-absence-coverall-inverse.review.sql",
+        "mode": "100644",
+        "object_id": "dd65f7f172dac2a7dda2aeeefd8273bfc9f277c5"
+      },
+      {
+        "path": "proposals/guard-third-absence-coverall.sql",
+        "mode": "100644",
+        "object_id": "69b3b12d926435564f76e962615e04b09c38a0ff"
       },
       {
         "path": "proposals/immutable-current-bounded-ordinary-stage.sql",
@@ -998,9 +1058,29 @@
         "object_id": "496a8cae1fc2286008ff707c35fa710bee41fc4a"
       },
       {
+        "path": "proposals/manual-original-outcome-inverse.review.sql",
+        "mode": "100644",
+        "object_id": "a1efcdce912c3e30df2ef75af50a9221d569fa19"
+      },
+      {
+        "path": "proposals/manual-original-outcome.review.sql",
+        "mode": "100644",
+        "object_id": "35db484c50d83f9a9c7659bfcf8e1801e1e31216"
+      },
+      {
         "path": "proposals/messenger-direct-open-recovery.sql",
         "mode": "100644",
         "object_id": "70ec6756a14262bb20a9c05fb2b0f1dddd48f9c8"
+      },
+      {
+        "path": "proposals/native-dated-lunch-inverse.review.sql",
+        "mode": "100644",
+        "object_id": "8af70d1ff68b7c4e4b43eaef3a1a98dc4847bb4a"
+      },
+      {
+        "path": "proposals/native-dated-lunch.review.sql",
+        "mode": "100644",
+        "object_id": "4d45bd30e652928c01c383322867afe89fe3482e"
       },
       {
         "path": "proposals/native-departure-v2.proposed.sql",
@@ -1008,9 +1088,44 @@
         "object_id": "dd1e4b439e06259ddecefc35c5a8e0e9fa779e54"
       },
       {
+        "path": "proposals/native-manual-current-roster-inverse.review.sql",
+        "mode": "100644",
+        "object_id": "1ae7aa4846d0cc2193111ad131b978b5c4bc3668"
+      },
+      {
+        "path": "proposals/native-manual-current-roster.review.sql",
+        "mode": "100644",
+        "object_id": "45c82c3bdf67c8b0fecd772a592e2d7d877328d2"
+      },
+      {
         "path": "proposals/operational-schedule-recovery-followup.sql",
         "mode": "100644",
         "object_id": "13b18ace0901c6f8aa7b1f10a03bc619480d6d57"
+      },
+      {
+        "path": "proposals/prepared-preview-reader-inverse.review.sql",
+        "mode": "100644",
+        "object_id": "02c2620961bb525779c3da99b8aeab61ac538250"
+      },
+      {
+        "path": "proposals/prepared-preview-reader.review.sql",
+        "mode": "100644",
+        "object_id": "73583adf916557718e784094b13ea91efc5fd932"
+      },
+      {
+        "path": "proposals/prior-accepted-route-inverse.review.sql",
+        "mode": "100644",
+        "object_id": "0e174b1271640b9d98adcd731ec5ecb554c1b091"
+      },
+      {
+        "path": "proposals/prior-accepted-route.review.sql",
+        "mode": "100644",
+        "object_id": "cb3c1c5f4520256c97143dacc4032789a7fb2298"
+      },
+      {
+        "path": "proposals/recurring-current-roster.review.sql",
+        "mode": "100644",
+        "object_id": "87ce0990d46135fb59901da1f8a96f65a46665a7"
       },
       {
         "path": "proposals/registered-never-filled-vacancy.sql",
@@ -1018,9 +1133,129 @@
         "object_id": "663b116973d8518a716023108d89038d9e8554a2"
       },
       {
+        "path": "proposals/regular-manager-hires.review.sql",
+        "mode": "100644",
+        "object_id": "79c73004cf585f2acb4d2e357f9a40f33f6fff2a"
+      },
+      {
+        "path": "proposals/regular-week-absence-accept.review.sql",
+        "mode": "100644",
+        "object_id": "368c100d18f079bb976326eed0edb52e4b1e1867"
+      },
+      {
+        "path": "proposals/regular-week-absence-basis.review.sql",
+        "mode": "100644",
+        "object_id": "46ad8cb60c00a8155ecb92c90b9a409db17063b7"
+      },
+      {
+        "path": "proposals/regular-week-absence-pair.review.sql",
+        "mode": "100644",
+        "object_id": "b084ae1c00c74a6dec5f5bb3c412402d4fc38945"
+      },
+      {
+        "path": "proposals/regular-week-absence-stage.review.sql",
+        "mode": "100644",
+        "object_id": "f7c662cf0c14b113af739f4762ab23e7d34aec77"
+      },
+      {
+        "path": "proposals/regular-week-appointments.review.sql",
+        "mode": "100644",
+        "object_id": "802ddbc385a581ea93a6c758e105cf54cd05d296"
+      },
+      {
+        "path": "proposals/regular-week-calendar.review.sql",
+        "mode": "100644",
+        "object_id": "00a6eeee469ab01da71bfc8a6374dc9c33ea70a7"
+      },
+      {
+        "path": "proposals/regular-week-continuation.review.sql",
+        "mode": "100644",
+        "object_id": "ed0c7e365182dff5a38d416f656c87566c47c25f"
+      },
+      {
+        "path": "proposals/regular-week-coverall.review.sql",
+        "mode": "100644",
+        "object_id": "b7dd01003db8eef6c3cf8d5d9f7dfb381742ae69"
+      },
+      {
+        "path": "proposals/regular-week-initial-calendar.review.sql",
+        "mode": "100644",
+        "object_id": "76d32b32108f1ededa8aeec8ce322625a425f74f"
+      },
+      {
+        "path": "proposals/regular-week-issuance.review.sql",
+        "mode": "100644",
+        "object_id": "34e6d671783cbb8a560e1a31a2cff806a6642933"
+      },
+      {
+        "path": "proposals/regular-week-lunch-interval.review.sql",
+        "mode": "100644",
+        "object_id": "a03e4e8a63951d8b7fde7a4a9d97ccafb12a7e13"
+      },
+      {
+        "path": "proposals/regular-week-lunch-readers.review.sql",
+        "mode": "100644",
+        "object_id": "186b92abde811e97e43c7047e7bdc056fcff4a03"
+      },
+      {
+        "path": "proposals/regular-week-lunch.review.sql",
+        "mode": "100644",
+        "object_id": "8bac336457da4eaf1a641c7a0fd8c42c0d63e6e2"
+      },
+      {
+        "path": "proposals/regular-week-manager-publication.review.sql",
+        "mode": "100644",
+        "object_id": "4a6542bb38ba6b126c683aac03afeb0a0a1b6042"
+      },
+      {
+        "path": "proposals/regular-week-manager-repeat.review.sql",
+        "mode": "100644",
+        "object_id": "65d3027483fb6c0f1656ef3d84c4e2a445529297"
+      },
+      {
+        "path": "proposals/regular-week-native-authority.review.sql",
+        "mode": "100644",
+        "object_id": "4f1e1cce822c37ce91a31b72b1ad6022ec376b92"
+      },
+      {
+        "path": "proposals/regular-week-native-writer.review.sql",
+        "mode": "100644",
+        "object_id": "0c7b40e3bc87beb06496be44d4854a02403d6164"
+      },
+      {
+        "path": "proposals/regular-week-publication.review.sql",
+        "mode": "100644",
+        "object_id": "53718aed6981efdb468372c2a5d4a55fa9ddce1f"
+      },
+      {
         "path": "proposals/retained-credentials-and-offline-notices.sql",
         "mode": "100644",
         "object_id": "3e9106dffa6556e1222319ac8cf11b426eba39d4"
+      },
+      {
+        "path": "proposals/retained-herpetarium-lunch-inverse.review.sql",
+        "mode": "100644",
+        "object_id": "7619d70288f614cf8d8afafd97962a28e925f1b3"
+      },
+      {
+        "path": "proposals/retained-herpetarium-lunch.review.sql",
+        "mode": "100644",
+        "object_id": "00131f43223dcb18c29c94bca454dcd8bb0fd500"
+      },
+      {
+        "path": "proposals/retained-lunch-origin-comparisons-inverse.review.sql",
+        "mode": "100644",
+        "object_id": "943d6f2da6cba1e66911a90f466641c67783c6ba"
+      },
+      {
+        "path": "proposals/retained-lunch-origin-comparisons.review.sql",
+        "mode": "100644",
+        "object_id": "abe01ed9c1eeeca4718e9c6c1be4995d0feb443c"
+      },
+      {
+        "path": "proposals/retire-schedule-0945.sql",
+        "mode": "100644",
+        "object_id": "b450a057bdad028a5a03966254b803dea32aaca9"
       },
       {
         "path": "proposals/sealed-repair-coverall-accepted-period.sql",
@@ -3378,6 +3613,11 @@
         "object_id": "e21a0bbbae9f3d65892bcdad47ba5dcbf1e49b6d"
       },
       {
+        "path": "release/regular-week-prospective-versions.json",
+        "mode": "100644",
+        "object_id": "8449f24136896970c3166db0051e122d872d8857"
+      },
+      {
         "path": "release/restore-dispositions/20261029-backup-40960771863.json",
         "mode": "100644",
         "object_id": "b758911d0e400bcc98c93ff3d5dcd00e5ad3667d"
@@ -3391,6 +3631,11 @@
         "path": "release/reviewed-migrations/20260809125735_cleaning_inspection_24_hour_freshness.sql",
         "mode": "100644",
         "object_id": "5b47706e8a319fd23b8245fb6e3e83f65f20b7a1"
+      },
+      {
+        "path": "release/scheduler-post438-prospective-versions.json",
+        "mode": "100644",
+        "object_id": "4e5b92d481ecac384fe4023c91367fbce75f265a"
       },
       {
         "path": "release/schema-alignment-input.json",
@@ -3870,7 +4115,7 @@
       {
         "path": "release/static-schedules/README.md",
         "mode": "100644",
-        "object_id": "5f7f89f0b53fc035b9dac44c868f0403079d7ef8"
+        "object_id": "0851a1f41ee84522f0c09da767dc47b38e7fbb37"
       },
       {
         "path": "release/static-schedules/custodial-eight-20261102-registration.json",
@@ -3895,12 +4140,17 @@
       {
         "path": "release/worker1-canonical-manual-roster-snapshot-source01-20261031/BEFORE_COVERALL_IMPORT_COUNTERPART.mjs",
         "mode": "100644",
-        "object_id": "788407250cba67765db2c58b95ff246bbf2d0265"
+        "object_id": "276783aa4b728cc9955985521d3d99429f655bd0"
+      },
+      {
+        "path": "release/worker1-canonical-manual-roster-snapshot-source01-20261031/BEFORE_FIX_REPRO_RESULT.json",
+        "mode": "100644",
+        "object_id": "5b5a68b2650c9982e91b305992f25fe34b74c57d"
       },
       {
         "path": "release/worker1-canonical-manual-roster-snapshot-source01-20261031/BEFORE_ROSTER_IMPORT_COUNTERPART.mjs",
         "mode": "100644",
-        "object_id": "d0b497d0a1418f34c45e0189b876dba24f7dcce8"
+        "object_id": "3eddbe95340316fb214ca4528780049ff857bcfb"
       },
       {
         "path": "release/worker1-coverall-workflow-20261030/TYPED_THIRD_ABSENCE_PURE_FIXTURE.json",
@@ -3923,11 +4173,6 @@
         "object_id": "8b54201936b62493f88dec90ddc50ef0daa226c4"
       },
       {
-        "path": "release/worker1-recurring-period-20261030/HISTORICAL_NORMAL_COMPONENT_TEST_FIXTURE.json",
-        "mode": "100644",
-        "object_id": "2925c5642a360e947613d821fb1be7d7cf2c81e3"
-      },
-      {
         "path": "release/worker1-source302-private-schema-backup-20261030/before/schema-fingerprint-catalog.mjs",
         "mode": "100644",
         "object_id": "02fd37bb163eb1109e22235bd9bf71fa5e59b646"
@@ -3948,16 +4193,6 @@
         "object_id": "f23f5395c4ad841579b28ce4e3ed739ef3008bff"
       },
       {
-        "path": "research/european_herbalism_through_paracelsus.md",
-        "mode": "100644",
-        "object_id": "8fef45595785feb20691c7bc44c7225d759bea87"
-      },
-      {
-        "path": "scraping_results.md",
-        "mode": "100644",
-        "object_id": "2f2ae6f36c94016d5873ca546f4208b3b640580d"
-      },
-      {
         "path": "scripts/CURRENT_CANDIDATE_REPLAY.md",
         "mode": "100644",
         "object_id": "81a042ab2f58f20ee11de5636cc70d9e181e8ba7"
@@ -3975,12 +4210,22 @@
       {
         "path": "scripts/accepted-seven-manual-week-tests.mjs",
         "mode": "100644",
-        "object_id": "11d20f28d7b399bdfc4a15492a01703157d8f5d3"
+        "object_id": "25450778a9c074fe51adf934ba4324fc43baa5d4"
       },
       {
         "path": "scripts/accepted-seven-on-call-lunch-tests.mjs",
         "mode": "100644",
-        "object_id": "dfc58e9b62e273e30544820fbecc57a884849643"
+        "object_id": "a090731575defbdf21c2643ab699d728575878ee"
+      },
+      {
+        "path": "scripts/accepted-seven-publication-coverage-tests.mjs",
+        "mode": "100644",
+        "object_id": "9255b60ae20e7427d15380a7afad0c3bc7c972c4"
+      },
+      {
+        "path": "scripts/accepted-seven-rebuild-tests.mjs",
+        "mode": "100644",
+        "object_id": "15857244d4b229f1e624e9e81292996395de19c4"
       },
       {
         "path": "scripts/accepted-seven-sql-policy-tests.mjs",
@@ -3990,17 +4235,22 @@
       {
         "path": "scripts/accepted-seven-teton-reminder-tests.mjs",
         "mode": "100644",
-        "object_id": "20423e1e608d7bb9d2e9c4d3c69cd50f51cc4458"
+        "object_id": "b259b155366097a3269076c6fa1625b2e34cdb82"
       },
       {
         "path": "scripts/accepted-seven-update-database-tests.mjs",
         "mode": "100644",
-        "object_id": "afaeba6854b7838c6dae3eac95b8fab65d67b73e"
+        "object_id": "8cfa875fa5ba47fbfc053c85cfe2e6cbfdf706b7"
       },
       {
         "path": "scripts/accepted-seven-vacancy-model-tests.mjs",
         "mode": "100644",
         "object_id": "9c170f5681ba149516c770f7a978cdc4449e3437"
+      },
+      {
+        "path": "scripts/accepted-week-standalone-tests.mjs",
+        "mode": "100644",
+        "object_id": "71bbd40a60a0ee0ce8b28c2b523c8759f67ce297"
       },
       {
         "path": "scripts/activation-baseline-materialization-tests.mjs",
@@ -4016,6 +4266,11 @@
         "path": "scripts/activation-digest-callsite-tests.mjs",
         "mode": "100644",
         "object_id": "c0fa6c4eb590a940957dc611c4ba7b001144c0fb"
+      },
+      {
+        "path": "scripts/active-work-gps-reader-tests.mjs",
+        "mode": "100644",
+        "object_id": "5bb7b7b7e2a71c7880effd05d25ad2a4f0bc4c11"
       },
       {
         "path": "scripts/ai-weather-presence-tests.mjs",
@@ -4060,7 +4315,7 @@
       {
         "path": "scripts/approved-manual-absence-tests.mjs",
         "mode": "100644",
-        "object_id": "2bc6a955a3e04914b842b3190611c7e94e69fbb6"
+        "object_id": "c2e9892dfd799144c61b547bc0bf7f3c5712aa1d"
       },
       {
         "path": "scripts/approved-manual-activation-choices-revision-source-tests.mjs",
@@ -4070,7 +4325,7 @@
       {
         "path": "scripts/approved-manual-activation-database-tests.mjs",
         "mode": "100644",
-        "object_id": "b5c51d24382cdf8b534017b19ac42812de050549"
+        "object_id": "c72e977fb2d569a233863e2649677d5c32f9f25d"
       },
       {
         "path": "scripts/approved-manual-actual-window-tests.mjs",
@@ -4080,22 +4335,22 @@
       {
         "path": "scripts/approved-manual-all-absence-review.mjs",
         "mode": "100644",
-        "object_id": "5af9321410ab2ecdef489abc3538bdf88785e62d"
+        "object_id": "d6b1c3954f8fe65fb5f76b9f34766aa072d9b2a2"
       },
       {
         "path": "scripts/approved-manual-canonical-roster-activation-package-tests.mjs",
         "mode": "100644",
-        "object_id": "81ccf8bd6a5038301110f8d5f9be8ebc617f8f1b"
+        "object_id": "c73bed031a30f63978a9a027c7aead3efbe84a71"
       },
       {
         "path": "scripts/approved-manual-canonical-roster-snapshot-tests.mjs",
         "mode": "100644",
-        "object_id": "8972739b11b76d2aed8f93f6640917b77d951ca6"
+        "object_id": "3250890d6581e89fc08ba785c1ddc85150620606"
       },
       {
         "path": "scripts/approved-manual-canonical-roster-typed-capacity-tests.mjs",
         "mode": "100644",
-        "object_id": "2fa2fd84f07f6866d8a385e1329b337c2de49ab2"
+        "object_id": "e2bbc4ccf6909f3bc807cc972cb8ca6f2635e5be"
       },
       {
         "path": "scripts/approved-manual-capacity-transition-tests.mjs",
@@ -4105,12 +4360,12 @@
       {
         "path": "scripts/approved-manual-coverall-management-tests.mjs",
         "mode": "100644",
-        "object_id": "78b77d8b70509052fcc7e47574d5454c908a762f"
+        "object_id": "708bc2d45144fdb663899a563858c5b92bbf7b82"
       },
       {
         "path": "scripts/approved-manual-coverall-workflow-tests.mjs",
         "mode": "100644",
-        "object_id": "31958ee3fed52a6841f93da166925c2e302bb7fc"
+        "object_id": "746ba2790bfdf575b898384897b998ae1f7c3b40"
       },
       {
         "path": "scripts/approved-manual-device-delivery-tests.mjs",
@@ -4120,12 +4375,12 @@
       {
         "path": "scripts/approved-manual-employment-admission-tests.mjs",
         "mode": "100644",
-        "object_id": "a0119797a2ad2c328c51b230e0362e3fda93ea7f"
+        "object_id": "b32584f21b36655b69c7399e43dadf4455484b3c"
       },
       {
         "path": "scripts/approved-manual-employment-period-tests.mjs",
         "mode": "100644",
-        "object_id": "bd5a37d45423e43233f85f94bb73938931f5a88c"
+        "object_id": "73ce66e590fe455f64f3909316b90ffba80ba8e9"
       },
       {
         "path": "scripts/approved-manual-gps-tests.mjs",
@@ -4140,7 +4395,7 @@
       {
         "path": "scripts/approved-manual-lunch-admission-proof-tests.mjs",
         "mode": "100644",
-        "object_id": "a4b07b56b3567acb21ec35f98a6e713d2975da4b"
+        "object_id": "5470caa4d5ae2bfe9351cb1ece6f15bbd327b8b9"
       },
       {
         "path": "scripts/approved-manual-manager-view-tests.mjs",
@@ -4160,37 +4415,42 @@
       {
         "path": "scripts/approved-manual-period-projection-tests.mjs",
         "mode": "100644",
-        "object_id": "5766437d0b52c95bdfbc99a0e0d3cc1459883c03"
+        "object_id": "9ad1e88458d31806cea7a948be7a13995dccf3f0"
       },
       {
         "path": "scripts/approved-manual-period-tests.mjs",
         "mode": "100644",
-        "object_id": "8251db83b9676617b75314689ec3f8e99d190e49"
+        "object_id": "442265c8065e906b89a8c3640a716f9d9dd47087"
       },
       {
         "path": "scripts/approved-manual-period-worker-tests.mjs",
         "mode": "100644",
-        "object_id": "325a2d087a3a9cf42604ab314374ef30e84e13c9"
+        "object_id": "b4ea3f141e98b40b8f93efc397a60de5842dd3a3"
+      },
+      {
+        "path": "scripts/approved-manual-projection-outcome-http-tests.mjs",
+        "mode": "100644",
+        "object_id": "b5c02be3a89e9489176c09313dd4a003a6e05971"
       },
       {
         "path": "scripts/approved-manual-recurring-delivery-tests.mjs",
         "mode": "100644",
-        "object_id": "5020342be580748073083522e7834a18f315eaad"
+        "object_id": "2d6117d61593b18e6e9c95ef878da8da8b800694"
       },
       {
         "path": "scripts/approved-manual-recurring-period-tests.mjs",
         "mode": "100644",
-        "object_id": "62f5a50b22923dcf18a99bfaa56d958cfc3d72d3"
+        "object_id": "68c91a69a506c5189651d582e4d12541e6646a70"
       },
       {
         "path": "scripts/approved-manual-recurring-transport-tests.mjs",
         "mode": "100644",
-        "object_id": "36c7d5fef6f2beb16b0bbd40999b8ead9bb35677"
+        "object_id": "e206abf1d267468ea3959f08eadf1eea0e469636"
       },
       {
         "path": "scripts/approved-manual-release-packet-preparation-tests.mjs",
         "mode": "100644",
-        "object_id": "4a683e1e5d691cf6d476b4717a50dac100f8da12"
+        "object_id": "1331a5723f593ffc2c8ddf722c1713b5f52e6b29"
       },
       {
         "path": "scripts/approved-manual-roster-source-postgres-tests.py",
@@ -4200,7 +4460,7 @@
       {
         "path": "scripts/approved-manual-roster-transition-tests.mjs",
         "mode": "100644",
-        "object_id": "fa045c9ea486677288eb595932ab87173b24e911"
+        "object_id": "18d567ced76143e2a279af2500e8069559e17076"
       },
       {
         "path": "scripts/approved-manual-start-correction-tests.mjs",
@@ -4220,7 +4480,7 @@
       {
         "path": "scripts/approved-static-template-control-plane-tests.mjs",
         "mode": "100644",
-        "object_id": "7476ac9f89d4a6a781b67c4c57d6cb2db6324a08"
+        "object_id": "868e584ee04800a0f6fe1ec10f6e3d10292c8999"
       },
       {
         "path": "scripts/approved-static-template-mapping-tests.mjs",
@@ -4280,7 +4540,7 @@
       {
         "path": "scripts/audit6-coverall-security-contract-tests.mjs",
         "mode": "100644",
-        "object_id": "0513d8b6efd94ada46b16d995d61cd378683aff5"
+        "object_id": "cf2f509e687d3622bcaccab5700e5f12f5379e09"
       },
       {
         "path": "scripts/backup-capture-lineage-tests.mjs",
@@ -4520,7 +4780,7 @@
       {
         "path": "scripts/coverall-bilingual-tests.mjs",
         "mode": "100644",
-        "object_id": "abad72a804aabf0435a7be30c3a200b5afb4765a"
+        "object_id": "dcff6ca4ca142474b8c72ecf538a342f76a74e6f"
       },
       {
         "path": "scripts/coverall-cohort-attribution-tests.mjs",
@@ -4540,7 +4800,7 @@
       {
         "path": "scripts/coverall-nonphysical-print-tests.mjs",
         "mode": "100644",
-        "object_id": "5f6a1dac0cf736740960fdc908edb497611be56d"
+        "object_id": "764ae57e453a1f7bc85c1f3ccf1a83fe3310842f"
       },
       {
         "path": "scripts/create-abandoned-mutation-lease-reconciliation.mjs",
@@ -4626,6 +4886,11 @@
         "path": "scripts/current-device-auth-ci-tests.mjs",
         "mode": "100644",
         "object_id": "e24bbd873a83a378a03e26718e99437176efcb53"
+      },
+      {
+        "path": "scripts/current-exhibit-scan-tests.mjs",
+        "mode": "100644",
+        "object_id": "a2f3f15a9b29b46fcb75541966e539ace9daeed0"
       },
       {
         "path": "scripts/current-full-hour-ci-tests.mjs",
@@ -4718,6 +4983,16 @@
         "object_id": "86b0f8baebfbf2170cffc916c27fe190a455f4db"
       },
       {
+        "path": "scripts/current-roster-transition-tests.mjs",
+        "mode": "100644",
+        "object_id": "e6a8f85cdb3cea54b3bf6a88a9d0e937f64885e1"
+      },
+      {
+        "path": "scripts/current-schedule-runtime-tests.mjs",
+        "mode": "100644",
+        "object_id": "ceb74ab47c59ccc9af9fde56d90330c3296ae9a2"
+      },
+      {
         "path": "scripts/current-system-fresh-owning-entry.mjs",
         "mode": "100644",
         "object_id": "053e24e217fb468cdffeead694f7b9724c604c41"
@@ -4731,6 +5006,11 @@
         "path": "scripts/current-system-source-contract-tests.mjs",
         "mode": "100644",
         "object_id": "6e0b2fd8e9ffe0246a36857ca54f485092190544"
+      },
+      {
+        "path": "scripts/current-week-operator-tests.mjs",
+        "mode": "100644",
+        "object_id": "7b14e9139405c902f7e4d07bb5fa84f4a594595b"
       },
       {
         "path": "scripts/current291-production-plan-source-tests.mjs",
@@ -4760,12 +5040,12 @@
       {
         "path": "scripts/current428-forward-qualification-source-tests.mjs",
         "mode": "100644",
-        "object_id": "bfcfc95aaf927bd9e9039b952c3ae2ccaa88a593"
+        "object_id": "81151486e1b4669af99de9ad44e7153307ca315e"
       },
       {
         "path": "scripts/current428-forward-qualification-source.mjs",
         "mode": "100644",
-        "object_id": "a229b72efd4f3dd22c65b77858ed0118dd9878f4"
+        "object_id": "848aca0c77942620f8930b0ac25f7bb2da32cc4b"
       },
       {
         "path": "scripts/current428-forward-readback-tests.mjs",
@@ -4865,7 +5145,7 @@
       {
         "path": "scripts/custodial-coverage-policy-tests.mjs",
         "mode": "100644",
-        "object_id": "f2b4cf6d19424df3043a4d50689160551ac80da8"
+        "object_id": "cd8374ff3857c62043dbf53db96cca6c1d72de6e"
       },
       {
         "path": "scripts/custodial-device-removal-contract-tests.mjs",
@@ -4955,7 +5235,7 @@
       {
         "path": "scripts/dashboard-reader-compatibility-tests.mjs",
         "mode": "100644",
-        "object_id": "066045fc5d073f0eeec38e2808ad2f8592786daa"
+        "object_id": "bdfa0c530f2efa2021ee043038475654d06e5fe1"
       },
       {
         "path": "scripts/dashboard-reader-isolated-database-tests.py",
@@ -4965,12 +5245,12 @@
       {
         "path": "scripts/dashboard-reader-produced-dto-tests.mjs",
         "mode": "100644",
-        "object_id": "c24edd8698b8c6ca5a7bb82ba1eebc370fee3b33"
+        "object_id": "9971e307b88558fc8d3e970327252b2d12c00c49"
       },
       {
         "path": "scripts/dashboard-recent-activity-contract-tests.mjs",
         "mode": "100644",
-        "object_id": "fd7d7f999dbd30fe40c09bc9dd9373fd38ab588d"
+        "object_id": "85648bca2a9e7f4b52bd5b7d8e047ec8e1b13f53"
       },
       {
         "path": "scripts/dated-partial-assertion-postgres-tests.py",
@@ -4980,7 +5260,7 @@
       {
         "path": "scripts/demo-leadership-blank-schedule-tests.mjs",
         "mode": "100644",
-        "object_id": "69d8efb77576d8aeeb64b110e60340a279f28d10"
+        "object_id": "ec9bbae7df220a13f1ca5bb4271928756b31a4d4"
       },
       {
         "path": "scripts/dependency-patched-uri-regression-tests.mjs",
@@ -4991,11 +5271,6 @@
         "path": "scripts/dependency-uri-regression-tests.mjs",
         "mode": "100644",
         "object_id": "969d9b616c5cd51bfbd01b6ce1f9eb4cbb6b1830"
-      },
-      {
-        "path": "scripts/derive-six-person-static-config.mjs",
-        "mode": "100644",
-        "object_id": "ed7e79055f0a58b8f8eda1704d09c55b5e208d9e"
       },
       {
         "path": "scripts/device-credential-foundation-tests.mjs",
@@ -5100,7 +5375,7 @@
       {
         "path": "scripts/employee-home-time-facts-tests.mjs",
         "mode": "100644",
-        "object_id": "ced736801a8184ca1b0846e25472c59ed0cf6e2a"
+        "object_id": "b27072cd2c753c199f191b3de1fa0f673217dc2c"
       },
       {
         "path": "scripts/employee-message-prepare-predecessor-tests.mjs",
@@ -5140,7 +5415,7 @@
       {
         "path": "scripts/employee-schedule-identity-tests.mjs",
         "mode": "100644",
-        "object_id": "0a3dbb7506e3747c8cfec21d237e23441097c2e2"
+        "object_id": "817d172574b9fd92ed14f39e2de8f0122c46f3d0"
       },
       {
         "path": "scripts/employee-zoo-wide-coverage-tests.mjs",
@@ -5210,12 +5485,12 @@
       {
         "path": "scripts/events-ai-provenance-tests.mjs",
         "mode": "100644",
-        "object_id": "79d1312af8a9e57d5ec67c35bb73c284286ab548"
+        "object_id": "f18a72f93ab9a19751087bd0865d2ef2267bd8ee"
       },
       {
         "path": "scripts/events-ai-source-identity-tests.mjs",
         "mode": "100644",
-        "object_id": "619be5044f206f813976a04e9978a08cad7f1aed"
+        "object_id": "bc925126ddd5e1bcd94e474c9b70e65f3f3b2262"
       },
       {
         "path": "scripts/events-cancel-restore-concurrency.mjs",
@@ -5258,19 +5533,19 @@
         "object_id": "6f69f9f8b80bb246f71ffe11520cb4457cc60acc"
       },
       {
+        "path": "scripts/export-regular-week-test-fixtures.py",
+        "mode": "100644",
+        "object_id": "6a4dba49b6f5cec11f76d8e951c6187e4a1442df"
+      },
+      {
         "path": "scripts/extract-rehearsal-archive.py",
         "mode": "100644",
         "object_id": "58e09ca0ed9ec5039d41ba6711715fcb399093f9"
       },
       {
-        "path": "scripts/extract-weighted-static-weekly-pdf.mjs",
-        "mode": "100644",
-        "object_id": "58cf6db43b9e3584052984f19185777e2d4b8545"
-      },
-      {
         "path": "scripts/feedback-acknowledgment-auth-tests.mjs",
         "mode": "100644",
-        "object_id": "51a1c59a5d5f795c8ada6622f0fffe55cdf98504"
+        "object_id": "6433bd3af2e86c7e6448d713fb42f8578cb3a284"
       },
       {
         "path": "scripts/feedback-attachment-admission-tests.mjs",
@@ -5468,6 +5743,31 @@
         "object_id": "02fd37bb163eb1109e22235bd9bf71fa5e59b646"
       },
       {
+        "path": "scripts/fixtures/backup-text/native-projection.mjs",
+        "mode": "100644",
+        "object_id": "82e89b7b9fdf9098e1c18ffabfab26840615c607"
+      },
+      {
+        "path": "scripts/fixtures/backup-text/regular-week-rows.mjs",
+        "mode": "100644",
+        "object_id": "7d2a983210b9af7b21b17584ab471b02bc969bf5"
+      },
+      {
+        "path": "scripts/fixtures/backup-text/release-row.json",
+        "mode": "100644",
+        "object_id": "69c16f95b3d4a0acf9676e6055b09c8c8f7f4d9f"
+      },
+      {
+        "path": "scripts/fixtures/backup-text/source-before.mjs.gz",
+        "mode": "100644",
+        "object_id": "2f9179965bfa9640f27c1cc2ad4ee8dbb9e84883"
+      },
+      {
+        "path": "scripts/fixtures/backup-text/typed-null-result.json",
+        "mode": "100644",
+        "object_id": "df89c70b640fa89a8e4c446b84f8f70f177de339"
+      },
+      {
         "path": "scripts/fixtures/basecamp-ci-input-successor.mjs",
         "mode": "100644",
         "object_id": "a5b2759ec995842b628cb10b894a072907974a15"
@@ -5556,11 +5856,6 @@
         "path": "scripts/fixtures/current-departure-source-successor.mjs",
         "mode": "100644",
         "object_id": "2266f584a88577c4c4bfb072e89eed7eca91dc68"
-      },
-      {
-        "path": "scripts/fixtures/current-eight-schedule-source.json",
-        "mode": "100644",
-        "object_id": "852673a927b5eee49ad9e050832e47f94273f23b"
       },
       {
         "path": "scripts/fixtures/current-foundation-source-successor.mjs",
@@ -5948,6 +6243,11 @@
         "object_id": "c921cc4651a198bdef4adf7f6194a256382cd503"
       },
       {
+        "path": "scripts/fixtures/current-seven-period.mjs",
+        "mode": "100644",
+        "object_id": "ba4e558f9b09aa0094e0b361252cc01ec08b158a"
+      },
+      {
         "path": "scripts/fixtures/current309-final-uncertainty-counterpart.json",
         "mode": "100644",
         "object_id": "de11c264ffbad223c499d1a7676df8c7f6847eff"
@@ -6123,6 +6423,16 @@
         "object_id": "3e0f0af4fe6ed10632a14b68834842533b5cce93"
       },
       {
+        "path": "scripts/fixtures/historical-adaptation-compiler.mjs",
+        "mode": "100644",
+        "object_id": "7d5f640624b252df8f26d9e4f662a5be6ea22ead"
+      },
+      {
+        "path": "scripts/fixtures/historical-base-packet.mjs",
+        "mode": "100644",
+        "object_id": "69ce2daa5e20eb0f19c50fad344265c09bdc33c5"
+      },
+      {
         "path": "scripts/fixtures/historical-general-manager-operation.mjs",
         "mode": "100644",
         "object_id": "6bd08ba7b5658c762bf9fa88fad56736e95145e5"
@@ -6136,6 +6446,11 @@
         "path": "scripts/fixtures/historical-manager-operation-tests.mjs",
         "mode": "100644",
         "object_id": "fffac66fe60c49801efd405c271e303f79113eda"
+      },
+      {
+        "path": "scripts/fixtures/historical-manual-activation.mjs",
+        "mode": "100644",
+        "object_id": "ad756c7426580808434b2e37f0950168f10435aa"
       },
       {
         "path": "scripts/fixtures/historical-native289-source-fixture.mjs",
@@ -6203,6 +6518,11 @@
         "object_id": "070977a7b47c4afbac05e65af922e81cd886fbcc"
       },
       {
+        "path": "scripts/fixtures/historical-staffing.mjs",
+        "mode": "100644",
+        "object_id": "16f075b47341be5aab908aafaaa7b0fb214a3387"
+      },
+      {
         "path": "scripts/fixtures/insights-selected-archive-checks.sql",
         "mode": "100644",
         "object_id": "8475b304c0fdd6f4947d724c3fc451c9379f4f87"
@@ -6228,9 +6548,19 @@
         "object_id": "d642c3eb4d4af9504682298b66b2290bbf36aa88"
       },
       {
+        "path": "scripts/fixtures/manual-packet-data.mjs",
+        "mode": "100644",
+        "object_id": "1c75317bba306701b1665f769ff32086071663c0"
+      },
+      {
+        "path": "scripts/fixtures/manual-packet-test-support.mjs",
+        "mode": "100644",
+        "object_id": "e8d6bb7ebf39f85642406be2248ccbfe76e6f372"
+      },
+      {
         "path": "scripts/fixtures/manual-roster-source-regression.mjs",
         "mode": "100644",
-        "object_id": "564ebf9ccbeb015442ddc3410209e4df42323c33"
+        "object_id": "c9d1341d670931dedad877f5be85c1df5e6b2a8d"
       },
       {
         "path": "scripts/fixtures/mcp-oauth-legacy-pre-ledger.js.txt",
@@ -6363,6 +6693,16 @@
         "object_id": "73a3c02e06a4037b4db13a952380e2b4db868c8e"
       },
       {
+        "path": "scripts/fixtures/original-seven-calendar.sql",
+        "mode": "100644",
+        "object_id": "0b4fe1f88972380a191ec222870d99d47a3a3fb1"
+      },
+      {
+        "path": "scripts/fixtures/original-seven-slots.sql",
+        "mode": "100644",
+        "object_id": "698c77a2d5158e0df37a6fa79e0476e568730b3c"
+      },
+      {
         "path": "scripts/fixtures/original235-current219-relations.json",
         "mode": "100644",
         "object_id": "3cd0a0fcc32a1215718339bed3323cc4a6d354fd"
@@ -6433,6 +6773,36 @@
         "object_id": "344b58711c39b5c52fd404ce9b66981a4df83ed4"
       },
       {
+        "path": "scripts/fixtures/regular-week-absence-basis.sql",
+        "mode": "100644",
+        "object_id": "9cd200c8bd1c8e50c98b6ff50dc3d81695a4a621"
+      },
+      {
+        "path": "scripts/fixtures/regular-week-absence-pair.sql",
+        "mode": "100644",
+        "object_id": "c7e9b30412dbb40b4e4373625ab571e45097f3c6"
+      },
+      {
+        "path": "scripts/fixtures/regular-week-confirmation.sql",
+        "mode": "100644",
+        "object_id": "758d25aa6bb31c984e28112cf843ba2c3aa5060e"
+      },
+      {
+        "path": "scripts/fixtures/regular-week-coverall.sql",
+        "mode": "100644",
+        "object_id": "47cae64888ce748dbaa15190baf568e94b2ac0e8"
+      },
+      {
+        "path": "scripts/fixtures/regular-week-one-day.sql",
+        "mode": "100644",
+        "object_id": "e02290dbdb39f0c3918567334d9984826913e454"
+      },
+      {
+        "path": "scripts/fixtures/regular-week-stage-refusals.sql",
+        "mode": "100644",
+        "object_id": "c8ceccad0e2971a01f9abd0b0fb5d2324c8f1908"
+      },
+      {
         "path": "scripts/fixtures/rehearsal-plaintext-cleanup-source-inverse.json",
         "mode": "100644",
         "object_id": "a93f70d12c9bfa4db5eb918fd9dd0060201dd6a4"
@@ -6500,7 +6870,7 @@
       {
         "path": "scripts/fixtures/reminder-timing-source-successor.mjs",
         "mode": "100644",
-        "object_id": "6a17df87e33ecff42ff7d0d65e4cb346d24928bb"
+        "object_id": "22659a54efe4ec24dd9b1f74760a2c1d1715577e"
       },
       {
         "path": "scripts/fixtures/resource-observation-r44-source.mjs",
@@ -6543,6 +6913,21 @@
         "object_id": "3b230feac74ebe8b27d11946b1b2c5d2b15eaa5c"
       },
       {
+        "path": "scripts/fixtures/schedule-history/custodial-friday-herpetarium-accepted-exception-20260930.json",
+        "mode": "100644",
+        "object_id": "0209316e8020f5cb1253e82e78d0756385fd2d7c"
+      },
+      {
+        "path": "scripts/fixtures/schedule-history/custodial-recurring-schedule-20260923.json",
+        "mode": "100644",
+        "object_id": "94d7b395a951b914b7f3903145ef88631e8be8f8"
+      },
+      {
+        "path": "scripts/fixtures/schedule-history/custodial-six-person-static-20260928.json",
+        "mode": "100644",
+        "object_id": "5a9a90a83eec803308db2f2ec5f3949c1bc10480"
+      },
+      {
         "path": "scripts/fixtures/scheduler-runtime-source-successor.json",
         "mode": "100644",
         "object_id": "dc3390299ab9cd167fe4bd0aa4d177506c71a380"
@@ -6550,7 +6935,7 @@
       {
         "path": "scripts/fixtures/scheduler-runtime-source-successor.mjs",
         "mode": "100644",
-        "object_id": "3318f3526318997cff9b56f28f8baa40759e8d5c"
+        "object_id": "9f56734bc4dbcd081e7b13a86e36668b4e1dae33"
       },
       {
         "path": "scripts/fixtures/scheduling-current310-http-fixture.mjs",
@@ -7055,7 +7440,7 @@
       {
         "path": "scripts/fixtures/static-weekly-compiler-runtime-test-worker.mjs",
         "mode": "100644",
-        "object_id": "ede0fc76cb2cb39e8e54bbf8974686bbaf19049b"
+        "object_id": "aefcf9a9a6e80c8e33281675ea7fd0aeac6aea31"
       },
       {
         "path": "scripts/fixtures/static-weekly-control-plane-runtime-before-pattern-retirement.mjs",
@@ -7101,11 +7486,6 @@
         "path": "scripts/fixtures/static-weekly-scheduler/monotonic-leximax-exhaustive-oracle.json",
         "mode": "100644",
         "object_id": "77d93fdc3cb84f7403ebf87e00d7b624c4697ce3"
-      },
-      {
-        "path": "scripts/fixtures/static-weekly-scheduler/weighted-schedule-20260826.json",
-        "mode": "100644",
-        "object_id": "0e8899380987adf9157eabcbc15e31ae8e51daf6"
       },
       {
         "path": "scripts/fixtures/teton438-pg17-functions.json",
@@ -7155,7 +7535,22 @@
       {
         "path": "scripts/fixtures/visitor-attendance-runtime-fixture.mjs",
         "mode": "100644",
-        "object_id": "8843bf259a7866b1ef6989f147e051f646d4d907"
+        "object_id": "d569ad5bf1e002ad79a85ad13fd0b1d4c24ee659"
+      },
+      {
+        "path": "scripts/fixtures/weekly-comparison-history.json.gz",
+        "mode": "100644",
+        "object_id": "55bb17e350978b1cffba32aac5e2012f6634ad5b"
+      },
+      {
+        "path": "scripts/fixtures/weekly-comparison-history.mjs",
+        "mode": "100644",
+        "object_id": "f681cfd694f1751b1e6a35fdc301533c704bbcfc"
+      },
+      {
+        "path": "scripts/fixtures/weekly-source-comparison.json.gz",
+        "mode": "100644",
+        "object_id": "768cb783845899e74b502baeeddd3dd7dab52d4a"
       },
       {
         "path": "scripts/foundation-ci-split-layout-tests.mjs",
@@ -7225,7 +7620,7 @@
       {
         "path": "scripts/gemini-console-foundation-tests.mjs",
         "mode": "100644",
-        "object_id": "97ffd00f6fd8dda9fe96331c527b184979005d76"
+        "object_id": "eeba30c837a4cd013dc7c4d862c1de1e7510d8e1"
       },
       {
         "path": "scripts/gemini-conversation-lease-tests.mjs",
@@ -7243,19 +7638,9 @@
         "object_id": "e63c60b8722860018078a25583e4e14c20c6d56e"
       },
       {
-        "path": "scripts/generate-owner-corrected-static-weekly-schedule.mjs",
-        "mode": "100644",
-        "object_id": "63a8a681b578fb9eb417b8e567efe8340e10fa8b"
-      },
-      {
         "path": "scripts/generate-v3-source-review.mjs",
         "mode": "100644",
-        "object_id": "5cce77e32939e7a0ab9b47d0ad7da9b1ba40fe05"
-      },
-      {
-        "path": "scripts/generate-weighted-static-weekly-schedule-packet.mjs",
-        "mode": "100644",
-        "object_id": "e403c5317610742982bd80c5fe71fde2a6cb6606"
+        "object_id": "8b86200882132c6e69adae596a9c6e50cfafe7c8"
       },
       {
         "path": "scripts/github-content-search-budget-tests.mjs",
@@ -7285,22 +7670,22 @@
       {
         "path": "scripts/gps-capture-time-transport-tests.mjs",
         "mode": "100644",
-        "object_id": "82f6de76089ee1b941599b84da9668d63d76caaa"
+        "object_id": "1672345125556f68c205c834a509b14d2c5b0f91"
       },
       {
         "path": "scripts/gps-map-context-route-tests.mjs",
         "mode": "100644",
-        "object_id": "19193ebd80756afcc5771016ad66cbd8b3c3f5fb"
+        "object_id": "7205a848b06845880cbedcf8ad2172958c798eb9"
       },
       {
         "path": "scripts/gps-map-lane-history-tests.mjs",
         "mode": "100644",
-        "object_id": "8b8a75a1b119fe87dd5063cec5c85ca4a385fecd"
+        "object_id": "a0d3e0b29c7a4cc3ccb8a596e98d436349a64053"
       },
       {
         "path": "scripts/gps-native-history-source-tests.mjs",
         "mode": "100644",
-        "object_id": "6ff8192b5a2318dd575fe1d082699745cc547908"
+        "object_id": "3681d8167b3cd252067bf1d2aaf36c9493a394f8"
       },
       {
         "path": "scripts/hash-backup-directory.mjs",
@@ -7830,7 +8215,7 @@
       {
         "path": "scripts/location-group-audit-reminder-aware.mjs",
         "mode": "100755",
-        "object_id": "f776fcfe08bdb363769dbc910d657c35b761b640"
+        "object_id": "fc511e16f5c6d5d0d9515ccd1d2671448bc282ec"
       },
       {
         "path": "scripts/lunch-delivery-evidence-database-tests.mjs",
@@ -7958,9 +8343,14 @@
         "object_id": "74584c0c30ff8b4a21f746403ac9c8270d968270"
       },
       {
+        "path": "scripts/manual-events-receipt-only-tests.mjs",
+        "mode": "100644",
+        "object_id": "2fc1115195ec6d4f6232d5f608f21a292d78a9d9"
+      },
+      {
         "path": "scripts/manual-period-boundary-tests.mjs",
         "mode": "100644",
-        "object_id": "eb3b2fbfe67f2fe65e3b197ba80f9653430fd289"
+        "object_id": "5206114535bfd627353015357faabc256e04f3df"
       },
       {
         "path": "scripts/manual-period-repair-calendar-extension.mjs",
@@ -7985,7 +8375,7 @@
       {
         "path": "scripts/manual-schedule-delivery-diagnostic-tests.mjs",
         "mode": "100644",
-        "object_id": "79893f2d1e82c41e76d6c251f5d792c3dbb43996"
+        "object_id": "5c73019c973a79dd753909a3885441097924147e"
       },
       {
         "path": "scripts/map-manager-identity-tests.mjs",
@@ -8095,7 +8485,7 @@
       {
         "path": "scripts/memphis-messaging-regression-tests.mjs",
         "mode": "100644",
-        "object_id": "d74eb52d5cd2125bdfb9e0569590114eebaa5ad9"
+        "object_id": "2097109da6ee58ca3ee3d5fd4fef89435a684719"
       },
       {
         "path": "scripts/memphis-messaging-route-recovery-tests.mjs",
@@ -8215,7 +8605,7 @@
       {
         "path": "scripts/named-manager-messenger-retirement-correction-route-tests.mjs",
         "mode": "100644",
-        "object_id": "55844bf34b6bb985481f4f574531fb4ea023fbcd"
+        "object_id": "6d94af1183cc6bfaa5a9ef3112bba3c5bbbdc378"
       },
       {
         "path": "scripts/native-alert-inventory-events-contract-tests.mjs",
@@ -8330,7 +8720,7 @@
       {
         "path": "scripts/native-original-feedback-journey-fixture.mjs",
         "mode": "100644",
-        "object_id": "efab06ffddd6a501fc476df6eff36d8a1c027882"
+        "object_id": "bee09f78eae77f7fe353bcf74eac56d9935c94ef"
       },
       {
         "path": "scripts/native-original-feedback-owned-diagnostic.mjs",
@@ -8585,7 +8975,7 @@
       {
         "path": "scripts/native-schedule-dispatch-tests.mjs",
         "mode": "100644",
-        "object_id": "27542d3c481c0caf8fd96eb6196d15d1523c95e0"
+        "object_id": "dba6c92f873808b191d12f5985789ab223b6592f"
       },
       {
         "path": "scripts/native-schedule-event-originals-tests.mjs",
@@ -8715,7 +9105,7 @@
       {
         "path": "scripts/native-schedule-source-producer-tests.mjs",
         "mode": "100644",
-        "object_id": "ecf859f52445ee017d9af9712bd34d5fec346afd"
+        "object_id": "097b12c77e76e5568587c322798395334de38b48"
       },
       {
         "path": "scripts/native-schedule-source-reservation-sql-tests.mjs",
@@ -8825,7 +9215,7 @@
       {
         "path": "scripts/oc24-coverall-print-tests.mjs",
         "mode": "100644",
-        "object_id": "7f7ce168b65b9b3b242ea07bc8f39dec73d01b02"
+        "object_id": "b79f8187eb12bc00d0b38b92553038dc40506593"
       },
       {
         "path": "scripts/oc24-gregory-lunch-analysis.mjs",
@@ -8915,7 +9305,7 @@
       {
         "path": "scripts/original-inventory-separation-manager-tests.mjs",
         "mode": "100644",
-        "object_id": "ff483f0c858715d5f4726f3f729ad1ace301e90d"
+        "object_id": "86a1eafa23c07d770a8d991f3b585aef52710b9a"
       },
       {
         "path": "scripts/original-release-migration-commit.mjs",
@@ -9033,14 +9423,9 @@
         "object_id": "bebe7c3030f68a41e07cc4fc71de38824139f09f"
       },
       {
-        "path": "scripts/prepare-approved-manual-release-packet.mjs",
-        "mode": "100644",
-        "object_id": "3fed5e2f43d8c1ad43013ce54b5f9aea7926264a"
-      },
-      {
         "path": "scripts/prepare-approved-manual-week.mjs",
         "mode": "100644",
-        "object_id": "25078d4298a5a69d98fb998a4ac353c51bdac816"
+        "object_id": "8cc2423ce542d69f065608f9b7a0da55627fad17"
       },
       {
         "path": "scripts/prepare-backup-rehearsal-context.sh",
@@ -9120,7 +9505,7 @@
       {
         "path": "scripts/production-backup-pg-dump-command-tests.mjs",
         "mode": "100644",
-        "object_id": "b999ee6d2aa238fe0983aaa40c498e5af7353e54"
+        "object_id": "129d9da2e3ef579ca100daf3f01598c0bb0159c5"
       },
       {
         "path": "scripts/production-backup-pg-dump-command.mjs",
@@ -9388,6 +9773,11 @@
         "object_id": "4d57c2abed2ebbddec5ce42e96becc0ebe4d2153"
       },
       {
+        "path": "scripts/recurring-current-roster-review-tests.mjs",
+        "mode": "100644",
+        "object_id": "8c5b670761b4fdad0b80c3f1b8e65f0a47c570f7"
+      },
+      {
         "path": "scripts/recurring-notification-incumbency-closure-tests.mjs",
         "mode": "100644",
         "object_id": "afcbed9ffb1b567da5160378c5128edc1f9dad5e"
@@ -9436,6 +9826,151 @@
         "path": "scripts/refresh-schema-fingerprint.mjs",
         "mode": "100644",
         "object_id": "b7c80b44699b14aeea45883584009a915366739d"
+      },
+      {
+        "path": "scripts/regular-vacancy-review-tests.mjs",
+        "mode": "100644",
+        "object_id": "5a5ff9d74329973d001b1d4f5bc3e4614904540d"
+      },
+      {
+        "path": "scripts/regular-week-absence-sql-tests.py",
+        "mode": "100644",
+        "object_id": "79cbcf048f88ab8c76b4835761a99aec782157a9"
+      },
+      {
+        "path": "scripts/regular-week-absence-tests.mjs",
+        "mode": "100644",
+        "object_id": "75c9e7f4c91ca742e51e525eddfeac7a44856c9c"
+      },
+      {
+        "path": "scripts/regular-week-coverall-print-tests.mjs",
+        "mode": "100644",
+        "object_id": "cee159934ff163fb717726d1070c0598f5894da3"
+      },
+      {
+        "path": "scripts/regular-week-coverall-selection.mjs",
+        "mode": "100644",
+        "object_id": "aac4bf9e8ac64d2cbdddee60df17a82242086af3"
+      },
+      {
+        "path": "scripts/regular-week-coverall-worker.mjs",
+        "mode": "100644",
+        "object_id": "c91a1e1b0fda1ea7dd97ff01879465afb14228b5"
+      },
+      {
+        "path": "scripts/regular-week-dated-manager-roundtrip.mjs",
+        "mode": "100644",
+        "object_id": "ce93bbfbae216e9582e48ec3d5c36bc0d0f8bcc6"
+      },
+      {
+        "path": "scripts/regular-week-editor-tests.mjs",
+        "mode": "100644",
+        "object_id": "d810d487c34da92ad53e9e838cfff35a26c20d28"
+      },
+      {
+        "path": "scripts/regular-week-fence-tests.mjs",
+        "mode": "100644",
+        "object_id": "60718ec66cda5d20e8a2152b3e8f28ecf26b2a63"
+      },
+      {
+        "path": "scripts/regular-week-manager-roundtrip.mjs",
+        "mode": "100644",
+        "object_id": "272296ecd0ff6d10526cd98986098722bf1c8ec7"
+      },
+      {
+        "path": "scripts/regular-week-plan-tests.mjs",
+        "mode": "100644",
+        "object_id": "789e0df92fccce074c77d635502e4ec5285fbca5"
+      },
+      {
+        "path": "scripts/regular-week-plan.mjs",
+        "mode": "100644",
+        "object_id": "66d73c1045d9f691153086ed859f4ec9811e8b54"
+      },
+      {
+        "path": "scripts/regular-week-preservation-tests.mjs",
+        "mode": "100644",
+        "object_id": "f711237568123c41384b832ca50b07e3e73eb31f"
+      },
+      {
+        "path": "scripts/regular-week-preservation.mjs",
+        "mode": "100644",
+        "object_id": "6c0094c5ddf9e2c81a7c97f0ba46d9aa962fb56d"
+      },
+      {
+        "path": "scripts/regular-week-recovery-review-tests.mjs",
+        "mode": "100644",
+        "object_id": "66fb76afa2f54a8b815233512b56d711731e2fe1"
+      },
+      {
+        "path": "scripts/regular-week-recovery-review.mjs",
+        "mode": "100644",
+        "object_id": "170d3a4e28a24e93ae8b02e58f39f3bd627c116c"
+      },
+      {
+        "path": "scripts/regular-week-review-inventory-tests.mjs",
+        "mode": "100644",
+        "object_id": "508972afe5cae63bbbb469443eb24a8eec6fe505"
+      },
+      {
+        "path": "scripts/regular-week-review-inventory.mjs",
+        "mode": "100644",
+        "object_id": "952cb692fd45d598bfb86510df86201e481384f4"
+      },
+      {
+        "path": "scripts/regular-week-service-tests.mjs",
+        "mode": "100644",
+        "object_id": "4bd63187ecabdf3120533df0f18b859fb8d2f73c"
+      },
+      {
+        "path": "scripts/regular-week-staffing-control-tests.mjs",
+        "mode": "100644",
+        "object_id": "d456d6cd582de734f8741c4f1c58803231d15474"
+      },
+      {
+        "path": "scripts/regular-week-third-tests.mjs",
+        "mode": "100644",
+        "object_id": "5c16ce9ffbe3faa57410065b011dcf2c284673f9"
+      },
+      {
+        "path": "scripts/regular_week_absence_fixture.py",
+        "mode": "100644",
+        "object_id": "aace180272f57f807622d1c3b87ad6e86c31a926"
+      },
+      {
+        "path": "scripts/regular_week_calendar_fixture.py",
+        "mode": "100644",
+        "object_id": "d831e076a988cf28b6caf38f0bc964cae8979066"
+      },
+      {
+        "path": "scripts/regular_week_confirmation_fixture.py",
+        "mode": "100644",
+        "object_id": "6b7b7bcf999af5a506d54e837cfca427cdef25b9"
+      },
+      {
+        "path": "scripts/regular_week_coverall_fixture.py",
+        "mode": "100644",
+        "object_id": "afdfe1c8ba6038cb28b5750c28f8ff4ba24db687"
+      },
+      {
+        "path": "scripts/regular_week_issuance_fixture.py",
+        "mode": "100644",
+        "object_id": "9f13fc3abea415e3d476b3761f80c93359ad7598"
+      },
+      {
+        "path": "scripts/regular_week_package_fixture.py",
+        "mode": "100644",
+        "object_id": "a12137c0b90e6540695d7a480482cf5cb8a845df"
+      },
+      {
+        "path": "scripts/regular_week_repeat_fixture.py",
+        "mode": "100644",
+        "object_id": "f33b10d61d077f6f538a1e0f119adf52a6a481b4"
+      },
+      {
+        "path": "scripts/regular_week_stage_fixture.py",
+        "mode": "100644",
+        "object_id": "640097b8bb2d3c7e6587080049546ab06bc70cb8"
       },
       {
         "path": "scripts/release-attestation-path-tests.mjs",
@@ -9683,11 +10218,6 @@
         "object_id": "d341e41ea4c316c2ae3e3ef940ff7a4b7d9878ec"
       },
       {
-        "path": "scripts/restroom-rebalance-route-tests.mjs",
-        "mode": "100644",
-        "object_id": "a13221457d2e23a6b1c6984176184eca58027552"
-      },
-      {
         "path": "scripts/retained-credential-and-offline-notice-postgres-tests.py",
         "mode": "100644",
         "object_id": "35bdc303dc6194988a49b84913bf493782c98990"
@@ -9845,12 +10375,12 @@
       {
         "path": "scripts/sch2-publish-route-tests.mjs",
         "mode": "100644",
-        "object_id": "0592afb81ab3203639df4b2ce12da782136fbbc4"
+        "object_id": "567f8d1ec37516a6b756106c33334626e5eb36e7"
       },
       {
         "path": "scripts/schedule-ai-tests.mjs",
         "mode": "100644",
-        "object_id": "79c93c9c0550aaa540a51526b4211f1d103ae29b"
+        "object_id": "6522130ef401898e14460699cdfffb78c8319ce5"
       },
       {
         "path": "scripts/schedule-bound-reminder-integration.mjs",
@@ -9860,22 +10390,52 @@
       {
         "path": "scripts/schedule-component-weight-authority-tests.mjs",
         "mode": "100644",
-        "object_id": "c0d2e6fa01fdd3e0b411dcba135b99c55f607752"
+        "object_id": "f22d67bb133f753b5bd0d3708645eb52804a9cd2"
       },
       {
         "path": "scripts/schedule-display-order-tests.mjs",
         "mode": "100644",
-        "object_id": "da038e67d6048fefc02d4c57a7746e24652813cf"
+        "object_id": "7d9e9794a1ff89e6975f48d13c652dabf9ca34f1"
       },
       {
         "path": "scripts/schedule-display-tests.mjs",
         "mode": "100644",
-        "object_id": "9e672dd6dc925a1332e5b2117f5cbf31fa19e067"
+        "object_id": "e1d9c1cb1eeada446a97fdf0e78f2850360cbd5e"
+      },
+      {
+        "path": "scripts/schedule-employee-selection-tests.mjs",
+        "mode": "100644",
+        "object_id": "c51c5ed8616bea6b9d390cfbf19c3d3a9dc4546e"
+      },
+      {
+        "path": "scripts/schedule-fixed-week-route-tests.mjs",
+        "mode": "100644",
+        "object_id": "23e3fe9fcdee9f60abd8df5a162506e36daab977"
       },
       {
         "path": "scripts/schedule-pto-report-date-tests.mjs",
         "mode": "100644",
-        "object_id": "634b227f7d380371b171f2db0141385bc4266133"
+        "object_id": "2d008792771cb27a84f08a11fb3c0f22b8876c7f"
+      },
+      {
+        "path": "scripts/schedule-published-audit-tests.mjs",
+        "mode": "100644",
+        "object_id": "1eb5ca699b2282949b080fbdfd91be64feee7682"
+      },
+      {
+        "path": "scripts/schedule-published-day-detail-tests.mjs",
+        "mode": "100644",
+        "object_id": "4007711609d7455eddfd4b79880ec5a6f55de29a"
+      },
+      {
+        "path": "scripts/schedule-published-days-tests.mjs",
+        "mode": "100644",
+        "object_id": "5c6f50b27d444e0bec30a794b129db86a60b7f0f"
+      },
+      {
+        "path": "scripts/schedule-published-window-tests.mjs",
+        "mode": "100644",
+        "object_id": "ad57a629ccc6d4fed09133641e5681b805182ecf"
       },
       {
         "path": "scripts/schedule-source-type-contract-tests.mjs",
@@ -9885,12 +10445,57 @@
       {
         "path": "scripts/scheduler-alerts-gps-foundation-tests.mjs",
         "mode": "100644",
-        "object_id": "c96a75f4de3f9eaaf0d5e390cb5e08508ac04698"
+        "object_id": "82eed0d27dc64f1dd67f168f8bbd13c5d638721f"
       },
       {
         "path": "scripts/scheduler-overhaul-contract-tests.mjs",
         "mode": "100644",
-        "object_id": "d76c66450696dcaaadb78d1686299139375423d3"
+        "object_id": "5ee9adac890459267c59677fb2cbd41cce26a7c5"
+      },
+      {
+        "path": "scripts/scheduler-post438-package-tests.mjs",
+        "mode": "100644",
+        "object_id": "65f6528430d515ae52a98614afaaf9b2264b0e1a"
+      },
+      {
+        "path": "scripts/scheduler-post438-package.mjs",
+        "mode": "100644",
+        "object_id": "d002451e65e7ceb014bc571c97b30442cb28f850"
+      },
+      {
+        "path": "scripts/scheduler-post438-plan-tests.mjs",
+        "mode": "100644",
+        "object_id": "6095a940bd86fc59908d6ec52cf5f7957270fe6b"
+      },
+      {
+        "path": "scripts/scheduler-post438-plan.mjs",
+        "mode": "100644",
+        "object_id": "203b6581399c8527e6db1116a0de17f8abb6bf3c"
+      },
+      {
+        "path": "scripts/scheduler-post438-settings-fixture.mjs",
+        "mode": "100644",
+        "object_id": "d20b602cec28ada0dffab5faac43fe78af882b9b"
+      },
+      {
+        "path": "scripts/scheduler-post438-source-review.mjs",
+        "mode": "100644",
+        "object_id": "d2351f2d5c65c212e029e1a6d728100e26552794"
+      },
+      {
+        "path": "scripts/scheduler-post438-source-tests.mjs",
+        "mode": "100644",
+        "object_id": "50594fcf4aeb720676ae2646b078e87529f36038"
+      },
+      {
+        "path": "scripts/scheduler-post438-transaction-tests.mjs",
+        "mode": "100644",
+        "object_id": "3fd01eb4cb10f52f006a9f16ca4c1aef6003c544"
+      },
+      {
+        "path": "scripts/scheduler-post438-transaction.mjs",
+        "mode": "100644",
+        "object_id": "c5b723fbd671f7f6a467262fadc40d68dbb172af"
       },
       {
         "path": "scripts/scheduler-reported-boundaries-tests.mjs",
@@ -9905,7 +10510,7 @@
       {
         "path": "scripts/scheduler-runtime-coverage-tests.mjs",
         "mode": "100644",
-        "object_id": "f3dd646d502a6ebdd2a9dc0ab1b964a3bf7658f4"
+        "object_id": "ea8e12a99700a3312d8b605e69fd8aac10057dd5"
       },
       {
         "path": "scripts/scheduler-runtime-integer-load-tests.mjs",
@@ -9915,7 +10520,7 @@
       {
         "path": "scripts/scheduler-runtime-phase-identity-tests.mjs",
         "mode": "100644",
-        "object_id": "d2c03b050e8af3c4d7326e79a739670d8d3f8688"
+        "object_id": "1569b19a60e43eccd5b08bbe0d89e1cec187767b"
       },
       {
         "path": "scripts/scheduler-runtime-postgres-order-tests.mjs",
@@ -9925,7 +10530,7 @@
       {
         "path": "scripts/scheduler-runtime-preparation-tests.mjs",
         "mode": "100644",
-        "object_id": "7a2ff64ff53165795cf22b011c8bbcdd1c2933c7"
+        "object_id": "077a6086b37fa5c5be97fb65d68f73c5f428fbd2"
       },
       {
         "path": "scripts/scheduler-runtime-successor-ci-tests.mjs",
@@ -10085,7 +10690,7 @@
       {
         "path": "scripts/smoke-memphis-context.mjs",
         "mode": "100644",
-        "object_id": "cff607f9ad7701b64e0a9041303197c68edd89b2"
+        "object_id": "0e24cb8eaec7f5d901698a3cd9175b4bae0d76e8"
       },
       {
         "path": "scripts/smoke.mjs",
@@ -10168,11 +10773,6 @@
         "object_id": "7d2746fd5627bbf10eb0e1a6c89288b944ee34ca"
       },
       {
-        "path": "scripts/sql/check-sch2-restroom-rebalance.sql",
-        "mode": "100644",
-        "object_id": "91c664dfaa6925e604018035ece5256e77555c36"
-      },
-      {
         "path": "scripts/sql/check-sch2-route-span.sql",
         "mode": "100644",
         "object_id": "dfb6bf242e509e3c05a9ce2943688edfec378bad"
@@ -10196,6 +10796,11 @@
         "path": "scripts/sql/missing-assignments-report.sql",
         "mode": "100644",
         "object_id": "d1fc2839a3061df922e8ef891089dbde26d3a8c2"
+      },
+      {
+        "path": "scripts/sql/scheduler-recovery-inventory-check.review.sql",
+        "mode": "100644",
+        "object_id": "dde6504ebdfa7c89e509294dbc96da4d134bb9d9"
       },
       {
         "path": "scripts/staffing-candidate-set-tests.mjs",
@@ -10225,7 +10830,7 @@
       {
         "path": "scripts/staffing-compiler-staging-tests.mjs",
         "mode": "100644",
-        "object_id": "f37c7e35c581400ce5157c4b7317fbbfa6daffae"
+        "object_id": "7b554407a268666131dbbcf47c98e3bdb28869e8"
       },
       {
         "path": "scripts/staffing-preparation-boundaries-tests.mjs",
@@ -10235,7 +10840,7 @@
       {
         "path": "scripts/staffing-schedule-application-route-tests.mjs",
         "mode": "100644",
-        "object_id": "656ed8675a24098dc0bdadcfe230bafe2b82f768"
+        "object_id": "5e9f2aeedbc68bc1dac79a2024335aecd9009051"
       },
       {
         "path": "scripts/staffing-week-preview-tests.mjs",
@@ -10245,7 +10850,7 @@
       {
         "path": "scripts/static-weekly-adaptation-compiler-tests.mjs",
         "mode": "100644",
-        "object_id": "e38eabcbda51fae2c38cc416bb93b2b9b31d43d8"
+        "object_id": "cb9f328f8c93c57c08a1b1eac94b3aa929ed01b0"
       },
       {
         "path": "scripts/static-weekly-approved-initial-http-tests.mjs",
@@ -10265,12 +10870,12 @@
       {
         "path": "scripts/static-weekly-compiler-abort-tests.mjs",
         "mode": "100644",
-        "object_id": "2854cfa335d873554fbf830c2d56545be95683d1"
+        "object_id": "090c2e8ef158a05636cab256eda3f86a1d02793a"
       },
       {
         "path": "scripts/static-weekly-compiler-runtime-tests.mjs",
         "mode": "100644",
-        "object_id": "f1390dfe39259cbd03cab4fb9b5e6eb05c338cce"
+        "object_id": "1bd2a15bf5db98ea549e69a1565210bea605ec18"
       },
       {
         "path": "scripts/static-weekly-control-plane-deployment-contract-tests.mjs",
@@ -10280,12 +10885,12 @@
       {
         "path": "scripts/static-weekly-control-plane-runtime-tests.mjs",
         "mode": "100644",
-        "object_id": "d697f086cfa29ebf052681f3450faa05a5996f02"
+        "object_id": "6728d0015bde17f7e727a5120ebb10968d473f5b"
       },
       {
         "path": "scripts/static-weekly-control-plane-tests.mjs",
         "mode": "100644",
-        "object_id": "be15d467ca89e41143ca15d61fea66f651c131c0"
+        "object_id": "c84fed517e094c966e5be5d227553b05bcc577e6"
       },
       {
         "path": "scripts/static-weekly-current-manager-219-manifest-tests.mjs",
@@ -10355,12 +10960,12 @@
       {
         "path": "scripts/static-weekly-dated-transition-postgres-tests.mjs",
         "mode": "100644",
-        "object_id": "04455212883dd4f5a9e57650b2ee6c8335673514"
+        "object_id": "9ef90e1096dc4d0051c9c2dc19c6d3fda2989509"
       },
       {
         "path": "scripts/static-weekly-dated-transition-runtime-tests.mjs",
         "mode": "100644",
-        "object_id": "dba8e4030750c39d37d66be7c3b0f4d3a4dbfdb5"
+        "object_id": "6e616a8515fd74025b4749ad7d26609596c003ed"
       },
       {
         "path": "scripts/static-weekly-dated-web-authority-tests.mjs",
@@ -10395,7 +11000,7 @@
       {
         "path": "scripts/static-weekly-employee-day-route-tests.mjs",
         "mode": "100644",
-        "object_id": "17d9e934e004e8d1436351b904ec8b8da1f67169"
+        "object_id": "6e08cf6f2761ec15dac86e92c3866d2a06565b2a"
       },
       {
         "path": "scripts/static-weekly-existing-employee-restore-database-tests.mjs",
@@ -10415,17 +11020,12 @@
       {
         "path": "scripts/static-weekly-fixed-rank-link-tests.mjs",
         "mode": "100644",
-        "object_id": "911bb2441274b2e38c8b0889dce786af6b415f5b"
-      },
-      {
-        "path": "scripts/static-weekly-friday-candidate-diagnostic.mjs",
-        "mode": "100644",
-        "object_id": "32f1626ce55efbaa716f26abe3035a7a510eb194"
+        "object_id": "e2c7df0ea13f750d9226adca23fc64f8e41a0658"
       },
       {
         "path": "scripts/static-weekly-friday-exception-acceptance-tests.mjs",
         "mode": "100644",
-        "object_id": "c7b402a9a6384c759b4986fef122a374e1657a93"
+        "object_id": "65267e26fb5d29c368ad19deffdc0a2ab2b653fb"
       },
       {
         "path": "scripts/static-weekly-full-hour-lunch-database-tests.mjs",
@@ -10435,22 +11035,22 @@
       {
         "path": "scripts/static-weekly-full-hour-lunch-tests.mjs",
         "mode": "100644",
-        "object_id": "8a11af0ee7d143e11333446612cf87035d53768c"
+        "object_id": "5bc0b07123ad9f0c3617d70065d7634ffaf660de"
       },
       {
         "path": "scripts/static-weekly-full-nine-owner-map-tests.mjs",
         "mode": "100644",
-        "object_id": "48ce9ce99e8f5bd3f33ca93a913982caf2f9ce4d"
+        "object_id": "dc2c79bf5d60adb979f43c5a037c2100d43ad08a"
       },
       {
         "path": "scripts/static-weekly-full-nine-to-eight-readback-tests.mjs",
         "mode": "100644",
-        "object_id": "1f8ffce58a022eda794d7b94b8561b19e236ee50"
+        "object_id": "f308bbc4791156bc78deb8443457fd489f878733"
       },
       {
         "path": "scripts/static-weekly-full-roster-lunch-tests.mjs",
         "mode": "100644",
-        "object_id": "f396044821f1ce5998cb14a35441a47f363d0892"
+        "object_id": "3a9c9003790f73799e3c1f6440659e4c53ef9ba5"
       },
       {
         "path": "scripts/static-weekly-full-week-publication-database-tests.mjs",
@@ -10540,7 +11140,7 @@
       {
         "path": "scripts/static-weekly-manager-operation-tests.mjs",
         "mode": "100644",
-        "object_id": "550727ae05872496a9fa06d42bd62e1f82f0b55e"
+        "object_id": "63061dcd1527cf8c881d796092a0f1d7bfed4a97"
       },
       {
         "path": "scripts/static-weekly-manager-read-tests.mjs",
@@ -10610,12 +11210,12 @@
       {
         "path": "scripts/static-weekly-october-transition-tests.mjs",
         "mode": "100644",
-        "object_id": "b65d9feafe61b8520e114cfb0f21e8723667c7a1"
+        "object_id": "af3a054fab861d8eda676f798cc380de3fe431af"
       },
       {
         "path": "scripts/static-weekly-opening-coverage-preview-contract-tests.mjs",
         "mode": "100644",
-        "object_id": "bb993323b3cebf1d521710e6ec4634e61f7b00f8"
+        "object_id": "f70b3a849c759e632ed54b95a8abf58a4ff14dd8"
       },
       {
         "path": "scripts/static-weekly-opening-coverage-report-ci-tests.mjs",
@@ -10645,7 +11245,7 @@
       {
         "path": "scripts/static-weekly-operational-truth-contract-tests.mjs",
         "mode": "100644",
-        "object_id": "8f1a650dbffb107b2eb25f15803493546eed2874"
+        "object_id": "c3fc7e4a8d70b7ef98cb75cd1b664dffc8f046c9"
       },
       {
         "path": "scripts/static-weekly-operational-truth-database-tests.mjs",
@@ -10665,7 +11265,7 @@
       {
         "path": "scripts/static-weekly-owner-eligibility-tests.mjs",
         "mode": "100644",
-        "object_id": "93cc133f44e88b26f6d0a752058a95feaead09bc"
+        "object_id": "c39457f9c873a7ae18dcedf46ec56deaab7447ad"
       },
       {
         "path": "scripts/static-weekly-owner-workdays-database-tests.mjs",
@@ -10675,12 +11275,12 @@
       {
         "path": "scripts/static-weekly-persisted-continuity-tests.mjs",
         "mode": "100644",
-        "object_id": "a20c915af2653194efd64e23fdff0383a0374918"
+        "object_id": "1909251517424a1ad3ac25cfaa8499e08a2ab4b9"
       },
       {
         "path": "scripts/static-weekly-planned-closing-tests.mjs",
         "mode": "100644",
-        "object_id": "8cb0cb5a28c19b8dd138da7733bf11bf08c97914"
+        "object_id": "2ad4a710fbdfed251a0634f9444ef3e71766bac3"
       },
       {
         "path": "scripts/static-weekly-policy-scope-ci-tests.mjs",
@@ -10735,12 +11335,12 @@
       {
         "path": "scripts/static-weekly-recurring-browser-lease-contract-tests.py",
         "mode": "100644",
-        "object_id": "9ee77ef256398a54e06534f2340bd25399b31cee"
+        "object_id": "43690907dd05719d5a67ab4e511a90e421982131"
       },
       {
         "path": "scripts/static-weekly-recurring-browser-lease-launcher.py",
         "mode": "100644",
-        "object_id": "dbdfe8daf5880f5411fd74e3c86cbdb62cac110a"
+        "object_id": "919a18d2a3952cd869d929d43b1e84a2605010b7"
       },
       {
         "path": "scripts/static-weekly-recurring-browser-stage-tests.mjs",
@@ -10795,7 +11395,7 @@
       {
         "path": "scripts/static-weekly-recurring-correction-control-plane-tests.mjs",
         "mode": "100644",
-        "object_id": "d04caac6f50dcef9608cb2bbc7c74aedb9ed3417"
+        "object_id": "5cb47014bbab37d3aecb8e07e8be1922c0795e55"
       },
       {
         "path": "scripts/static-weekly-recurring-delivery-integration.mjs",
@@ -10890,7 +11490,7 @@
       {
         "path": "scripts/static-weekly-recurring-overlay-boundary-tests.mjs",
         "mode": "100644",
-        "object_id": "be5e6819c798ae85253ce1cf4998fb86541a3961"
+        "object_id": "a2bc354d363cc7c7c42b0c792a2574dd716fcdcb"
       },
       {
         "path": "scripts/static-weekly-recurring-owned-http-tests.mjs",
@@ -10905,7 +11505,7 @@
       {
         "path": "scripts/static-weekly-recurring-phase-authority-tests.mjs",
         "mode": "100644",
-        "object_id": "8d35ee481790c4e09a6551a37dd521de9527ae08"
+        "object_id": "373ac7fb7a12740da3ebef36e81ff94e0bc19224"
       },
       {
         "path": "scripts/static-weekly-recurring-range-selector-tests.mjs",
@@ -10940,7 +11540,7 @@
       {
         "path": "scripts/static-weekly-recurring-staffing-adaptation-tests.mjs",
         "mode": "100644",
-        "object_id": "d27fa3370f813e2aa63a58e30895be5f26421c74"
+        "object_id": "9fe2785842faf9c315247b17abf5abb91e819026"
       },
       {
         "path": "scripts/static-weekly-recurring-status-tests.mjs",
@@ -10965,7 +11565,7 @@
       {
         "path": "scripts/static-weekly-registered-adaptation-source-tests.mjs",
         "mode": "100644",
-        "object_id": "c0fbc63a495d7a24829f29a0233a4804671feb31"
+        "object_id": "2be629224434fbb2deb5baa36795e21721d9d68f"
       },
       {
         "path": "scripts/static-weekly-registered-source-boundary-tests.mjs",
@@ -11020,7 +11620,7 @@
       {
         "path": "scripts/static-weekly-schedule-exception-contract-tests.mjs",
         "mode": "100644",
-        "object_id": "7d2a1da178b7238689506bce79885ae4edb59f35"
+        "object_id": "0fbddcb1ab0e823b9b5176db2d4baf208160665d"
       },
       {
         "path": "scripts/static-weekly-schedule-model-tests.mjs",
@@ -11060,12 +11660,12 @@
       {
         "path": "scripts/static-weekly-six-person-september28-candidate-tests.mjs",
         "mode": "100644",
-        "object_id": "ec82d931004b54c49d94486fef674145bc414228"
+        "object_id": "6511a984e02b44d1264b412b9c036f3ebc7b538f"
       },
       {
         "path": "scripts/static-weekly-six-person-september28-handout-tests.mjs",
         "mode": "100644",
-        "object_id": "26dea240a17ce3137bb37a27e4684c1aaf160c0d"
+        "object_id": "96e500a452b873733bbb5268893dd3dc094a4d1a"
       },
       {
         "path": "scripts/static-weekly-six-person-static-tests.mjs",
@@ -11090,12 +11690,7 @@
       {
         "path": "scripts/static-weekly-target-plan-tests.mjs",
         "mode": "100644",
-        "object_id": "c6577d207d536cdf53fd21e778f480208470a491"
-      },
-      {
-        "path": "scripts/static-weekly-target-plan-validation.mjs",
-        "mode": "100644",
-        "object_id": "d7797b0932911d467f46154012bbcc428a85012b"
+        "object_id": "e09444b393e1a5c056921bc532e6e59aa2a98267"
       },
       {
         "path": "scripts/static-weekly-vacant-roster-slot-database-tests.mjs",
@@ -11243,14 +11838,44 @@
         "object_id": "7bf901b855236890d2327ede95c30892ed1a5575"
       },
       {
+        "path": "scripts/verify-original-week-calendar.py",
+        "mode": "100644",
+        "object_id": "67657f68f452a5e5122fde3aa82baff94ace1e3d"
+      },
+      {
+        "path": "scripts/verify-personal-schedule-reads.py",
+        "mode": "100644",
+        "object_id": "4ef7297d2a2c1e7f0c90545d5a9821fd038c20de"
+      },
+      {
+        "path": "scripts/verify-published-day-readers.py",
+        "mode": "100644",
+        "object_id": "2fdf4bb3c2da06f642daa3ef47c78a62119043cd"
+      },
+      {
+        "path": "scripts/verify-regular-week-continuation.py",
+        "mode": "100644",
+        "object_id": "fe55b320bc3f5bf024a46967bab400af463a920d"
+      },
+      {
+        "path": "scripts/verify-regular-week-native.py",
+        "mode": "100644",
+        "object_id": "16ee0b6800e262a52e5729d0a053b28ac99c43c2"
+      },
+      {
         "path": "scripts/verify-teton438-rehearsal.mjs",
         "mode": "100644",
         "object_id": "fe4f0da4048c62c8e6530689510ef5f1b750b391"
       },
       {
+        "path": "scripts/verify-work-gps-readers.py",
+        "mode": "100644",
+        "object_id": "4102ecc328ac6ff2b42deb7585e649da9b3ea78e"
+      },
+      {
         "path": "scripts/visitor-attendance-boundary-tests.mjs",
         "mode": "100644",
-        "object_id": "18110a84d5fdc9288e8d99b0c4f8a5ce7de55f91"
+        "object_id": "31a88ffce30fdeea3dd05b1efce0661669a10071"
       },
       {
         "path": "scripts/visitor-attendance-collector-tests.mjs",
@@ -11273,9 +11898,34 @@
         "object_id": "0847db2c5315b5a492ad56ac92418f6a8d855a58"
       },
       {
+        "path": "scripts/weekly-comparison-history-tests.mjs",
+        "mode": "100644",
+        "object_id": "d4d5c27d212c0899c0a77fd09c08dbb269531043"
+      },
+      {
+        "path": "scripts/weekly-comparison-input-tests.py",
+        "mode": "100644",
+        "object_id": "6a8d5c159187560c4c82068ba7802aa0f9c3df37"
+      },
+      {
+        "path": "scripts/weekly-source-comparison-tests.mjs",
+        "mode": "100644",
+        "object_id": "c3c861475f1191d7eb08420012b3c3abeb919290"
+      },
+      {
         "path": "scripts/work-session-gps-order-source-tests.mjs",
         "mode": "100644",
-        "object_id": "cdea2c808d0429ef4b5d4c4dd215d6876b9d2695"
+        "object_id": "dcf34dd7149ec58ed8ab8d76587fe0f1eaf7f7b3"
+      },
+      {
+        "path": "scripts/work-session-observation-tests.mjs",
+        "mode": "100644",
+        "object_id": "440e13b7e656765c8fb2d3e02f14a350ade40c76"
+      },
+      {
+        "path": "scripts/work-session-offsite-tests.mjs",
+        "mode": "100644",
+        "object_id": "e72ba9284e9840d05b968fefe03f5b663ef71970"
       },
       {
         "path": "sql/2026-05-29_primate_pavillion_daily_nfc_postcheck.sql",
@@ -11455,42 +12105,52 @@
       {
         "path": "src/accepted-manual-pattern-preparation.js",
         "mode": "100644",
-        "object_id": "3bbce95192b4bdf12cdf1e8b7dda4915b01eaa68"
+        "object_id": "8165e72bb96ed214701ac3bc72485ea88be96198"
       },
       {
         "path": "src/accepted-manual-pattern-profiles.js",
         "mode": "100644",
-        "object_id": "b275eab55b7a6f7157a4903864b8f3feb4a6b2d8"
+        "object_id": "db6d0471eaa16ee37ad35c513f67134c8a459354"
       },
       {
         "path": "src/accepted-manual-week-selection.js",
         "mode": "100644",
-        "object_id": "0190aa4bfba846c9992723129fe663036b9581e1"
+        "object_id": "ede9c6fa70b849b2400e8ab71eb1a3d0db6bb2fb"
       },
       {
         "path": "src/accepted-seven-manual-week.js",
         "mode": "100644",
-        "object_id": "1796e42f1259e2cf3ae3557f0cfe543f5a777252"
+        "object_id": "adc02c35919a063f0181eec9b6c313d913ef8590"
       },
       {
         "path": "src/accepted-seven-on-call-lunch.js",
         "mode": "100644",
-        "object_id": "37c857c186206cb2541649d773fa04e7f4c9d4f9"
+        "object_id": "07b5cd1613565bf3da8fa4933a4f09460cf8efaf"
+      },
+      {
+        "path": "src/accepted-seven-preview.js",
+        "mode": "100644",
+        "object_id": "75853f2ebcfb97ce96e26bc3c9ab4809071edd2a"
+      },
+      {
+        "path": "src/accepted-seven-publication-coverage.js",
+        "mode": "100644",
+        "object_id": "da6f5df39d63ba500191a7d185db74b35315b5fa"
       },
       {
         "path": "src/accepted-seven-sql-policy.js",
         "mode": "100644",
-        "object_id": "f6c6cc9d3ac26c807bd6cf424607cd889dfeb000"
+        "object_id": "faf8abbe03a91a02d4b0d7a0dec5631a49badfaf"
       },
       {
         "path": "src/accepted-seven-teton-reminder.js",
         "mode": "100644",
-        "object_id": "6e5c5f29ff103c067d3420880998d2b0dea851bc"
+        "object_id": "bc9d2d6377d5bd22d785b4ec9759e9d4971fe4fa"
       },
       {
         "path": "src/accepted-seven-update-preparation.js",
         "mode": "100644",
-        "object_id": "6e22eaad3fb577cea1c4e748a063d6c35a2b47a9"
+        "object_id": "193f938ae5c24b7a8a4d4ed425c5b555068c228f"
       },
       {
         "path": "src/ai/index.js",
@@ -11565,7 +12225,12 @@
       {
         "path": "src/approved-manual-absence.js",
         "mode": "100644",
-        "object_id": "a2d5b153b694ad31007271af7a178d82a721d824"
+        "object_id": "615ad5db73b4d46a136b8ebf4dc0a4f4efd78dd5"
+      },
+      {
+        "path": "src/approved-manual-accepted-route.js",
+        "mode": "100644",
+        "object_id": "7cebd488fc6a6a7ce98d8d43a49752aa960a6bd1"
       },
       {
         "path": "src/approved-manual-bindings.js",
@@ -11575,7 +12240,12 @@
       {
         "path": "src/approved-manual-compiler-data.js",
         "mode": "100644",
-        "object_id": "75732754ce1979f4e30b8f31ea63b70bcae9fb1b"
+        "object_id": "85bea3a3bbfb1003ce4f4dbfe4e680f39c17c8e9"
+      },
+      {
+        "path": "src/approved-manual-coverage-display.js",
+        "mode": "100644",
+        "object_id": "0949a0c79cb3cf3b3d8d1bf72eea5dcbaf9656b7"
       },
       {
         "path": "src/approved-manual-coverall-facts.js",
@@ -11585,12 +12255,12 @@
       {
         "path": "src/approved-manual-coverall-management.js",
         "mode": "100644",
-        "object_id": "8de2189f4fcf765f830c57f05ec34c6e4b8491b9"
+        "object_id": "248b83fa7608a3577281744748a31a58848ccfd9"
       },
       {
         "path": "src/approved-manual-coverall-workflow.js",
         "mode": "100644",
-        "object_id": "2fb939ca1cc09ee199c6869b2db8d40b30c39470"
+        "object_id": "8a96c5b674bc9a7639e3eaa0ca550a792519becb"
       },
       {
         "path": "src/approved-manual-device-delivery.js",
@@ -11600,7 +12270,7 @@
       {
         "path": "src/approved-manual-employment-admission.js",
         "mode": "100644",
-        "object_id": "564d2e3007862c4dc93e42b2d45647502a225763"
+        "object_id": "9ef590a49b1019aec322470d83c2e2f9a6d9fc8e"
       },
       {
         "path": "src/approved-manual-employment-integration.js",
@@ -11610,7 +12280,7 @@
       {
         "path": "src/approved-manual-gps.js",
         "mode": "100644",
-        "object_id": "42d345e592cb9c2389e55586f81fdddb31cbb5bd"
+        "object_id": "48bb4062e4d6f36fb837ac76b5bf8ec9279c499d"
       },
       {
         "path": "src/approved-manual-inherited-eligibility.js",
@@ -11630,7 +12300,7 @@
       {
         "path": "src/approved-manual-manager-view.js",
         "mode": "100644",
-        "object_id": "9babbae475d61f7379a1c5a58970323197cc4f66"
+        "object_id": "e5be8400744385367acf34a66d6faaa65f2ea3c5"
       },
       {
         "path": "src/approved-manual-notification-continuity.js",
@@ -11645,12 +12315,12 @@
       {
         "path": "src/approved-manual-period-projection.js",
         "mode": "100644",
-        "object_id": "deb64f7bf2c5c71e2d54adc923d5dd665c75f34e"
+        "object_id": "a2c15f5d7db5ad625d464560767729c5463b38a7"
       },
       {
         "path": "src/approved-manual-period-worker.js",
         "mode": "100644",
-        "object_id": "e9c449ef76255900ef7627a68243f743b5b319df"
+        "object_id": "2e9eff73276fc9e7690c9756a70ea647f8707273"
       },
       {
         "path": "src/approved-manual-policy-delta.js",
@@ -11660,37 +12330,32 @@
       {
         "path": "src/approved-manual-recurring-period.js",
         "mode": "100644",
-        "object_id": "9c246942b57e7a653a3421aee98310b066b3326e"
+        "object_id": "1fe6e354237026b078a4fb84b7741ff3082a508e"
       },
       {
         "path": "src/approved-manual-recurring-transport.js",
         "mode": "100644",
-        "object_id": "c7864b944a0708bfd2c8bea28bfa2cdef6c0d41e"
-      },
-      {
-        "path": "src/approved-manual-retained-week.js",
-        "mode": "100644",
-        "object_id": "0f9cdb8c1dfbfa771ce8bd769117eaac17252c9e"
+        "object_id": "b477e42d0bfab7b98a1b97cd15c2788e9f649554"
       },
       {
         "path": "src/approved-manual-roster-transition.js",
         "mode": "100644",
-        "object_id": "e7d1164b85108dae3e238553f82559805b8a8b1e"
+        "object_id": "518d3ac1769af0ada53011d336122b95f6cf2c18"
       },
       {
         "path": "src/approved-manual-source-draft.js",
         "mode": "100644",
-        "object_id": "2d919c33e4d76a0d3d7d3a74e0e1c9dd4e4608b1"
+        "object_id": "55e862576d94a25039bcc8ea62db5ac5010666c0"
       },
       {
         "path": "src/approved-manual-staffing-transport.js",
         "mode": "100644",
-        "object_id": "96d4a33513da2425798dcc961b943c57e8223267"
+        "object_id": "3b9541f3a2ff3e6126583cdcee0585895792062a"
       },
       {
         "path": "src/approved-manual-week.js",
         "mode": "100644",
-        "object_id": "942cd2134147d80bce07254515554211f9fb42ae"
+        "object_id": "37392ac3df842fd3398f13645b1923a5fa693845"
       },
       {
         "path": "src/assigned-activation-transport.js",
@@ -11720,7 +12385,7 @@
       {
         "path": "src/auth/custodial-leadership-runtime.js",
         "mode": "100644",
-        "object_id": "c1d090e5dac5f623be9aea06d249491564dc65e7"
+        "object_id": "64965c1c31e4fd76245c1a3d7ed57636a3e22e7a"
       },
       {
         "path": "src/auth/custodial-leadership-ticket-operation.mjs",
@@ -11740,7 +12405,7 @@
       {
         "path": "src/auth/manual-events-operation.mjs",
         "mode": "100644",
-        "object_id": "d27bbb7e571b7bdee379fb13c7007ee77e54b40d"
+        "object_id": "29e40520afb67b75038c768792c0f509b80fdaef"
       },
       {
         "path": "src/auth/map-manager-identity.js",
@@ -11761,6 +12426,11 @@
         "path": "src/auth/mcp-self-contained-oauth.js",
         "mode": "100644",
         "object_id": "a73ac5c9403e7cb98d7374798f97eec276e47db5"
+      },
+      {
+        "path": "src/auth/private-map-manager.js",
+        "mode": "100644",
+        "object_id": "05ea2e9fc970dc2cf840697d54ab7f15ffdae03f"
       },
       {
         "path": "src/auth/same-original-recovery-manager-auth.js",
@@ -11875,12 +12545,12 @@
       {
         "path": "src/employee-home-time-facts.js",
         "mode": "100644",
-        "object_id": "33dbc860569698016c562d4cf0d1ac2c69da59f4"
+        "object_id": "f03bbc910eb48926fdda5a0779f04fbb2644307f"
       },
       {
         "path": "src/employee-notifications.js",
         "mode": "100644",
-        "object_id": "228812e3cc89b1fb064327f631ef631c690ed988"
+        "object_id": "46424f15699d1b2fe342183bb741d1fbf0d9657e"
       },
       {
         "path": "src/employee-zoo-wide-coverage.js",
@@ -11980,12 +12650,17 @@
       {
         "path": "src/gps-map-context-route.js",
         "mode": "100644",
-        "object_id": "352c386be5b1c2fc878c2a02965fac49d7ccf6dc"
+        "object_id": "2d7ecb09608a30702dda48d1f7e4915dffbe2f65"
       },
       {
         "path": "src/gps-map-history.js",
         "mode": "100644",
-        "object_id": "5521c9a2099c65255cf1bd32d9b5fcd1e4d72fe9"
+        "object_id": "eba580b48480953db094a9aa63b48da71117c223"
+      },
+      {
+        "path": "src/gps-time.js",
+        "mode": "100644",
+        "object_id": "726e4b744446c6b057307949c1d4b201171781eb"
       },
       {
         "path": "src/held-event-correction-canonical-adapter.js",
@@ -11995,7 +12670,7 @@
       {
         "path": "src/index.js",
         "mode": "100644",
-        "object_id": "be682187158a20632405ae094f1f8d3bf2489946"
+        "object_id": "0d57ddb673d58d27d8406f1cf0f8d99d7b876d2f"
       },
       {
         "path": "src/integrated-backend-authority-release-evidence.js",
@@ -12060,7 +12735,7 @@
       {
         "path": "src/manual-events-router.js",
         "mode": "100644",
-        "object_id": "7fc664a8e59adc647f8c69e6a304fe0b8dba90fc"
+        "object_id": "44e25de45ed859e13de90352324d90ba136de7c2"
       },
       {
         "path": "src/mcp/advertised-schema.js",
@@ -12125,7 +12800,7 @@
       {
         "path": "src/memphis-ai.js",
         "mode": "100644",
-        "object_id": "2e4637ba9a7490bef5375dc10d2fcbb4c1e42ce7"
+        "object_id": "39ef5b1b02872f38ee64d6b273305e2e11f7df47"
       },
       {
         "path": "src/memphis-zoo-perimeter.cjs",
@@ -12135,7 +12810,7 @@
       {
         "path": "src/messaging-api.js",
         "mode": "100644",
-        "object_id": "69232f2ad184aceb8773e34bc99a7253be373e6a"
+        "object_id": "649f64a0c387a2a00f9f54deeecb85bebba8cc93"
       },
       {
         "path": "src/messaging-original-outcome.js",
@@ -12360,12 +13035,12 @@
       {
         "path": "src/native-schedule-delivery-preparation.js",
         "mode": "100644",
-        "object_id": "bae2d2602f4a5d9cf91665a07c884b9aa4c291d6"
+        "object_id": "d3c82adc84c10e7b19f6b01472897566c0f080fa"
       },
       {
         "path": "src/native-schedule-dispatch.js",
         "mode": "100644",
-        "object_id": "5d24f85c964d9b4746c5806a0985b483833f3720"
+        "object_id": "c5956e7960736509787228b8f419b8bfd78e6196"
       },
       {
         "path": "src/native-schedule-event-originals.js",
@@ -12395,7 +13070,7 @@
       {
         "path": "src/native-schedule-source-discovery.js",
         "mode": "100644",
-        "object_id": "13a4d70788cb44ff4dcc23e7a39f2a7d9caa794d"
+        "object_id": "7347fe1d2ed2590f8e0e4a6a889d6becdc66b666"
       },
       {
         "path": "src/native-schedule-source-orchestration.js",
@@ -12553,9 +13228,79 @@
         "object_id": "ef311da368d785ca5bf0ae306e59e1471416f7fc"
       },
       {
+        "path": "src/published-day-audit.js",
+        "mode": "100644",
+        "object_id": "7b396712665ce174b6b3f0198afb09511e4e84d2"
+      },
+      {
         "path": "src/recurring-notification-plan.js",
         "mode": "100644",
         "object_id": "575dc1ffc8045c81b0da7c9f123daf99b852a87d"
+      },
+      {
+        "path": "src/regular-hire.js",
+        "mode": "100644",
+        "object_id": "85211a77d0d73c2dc114f15ed10027acf02de5ed"
+      },
+      {
+        "path": "src/regular-vacancy-review.js",
+        "mode": "100644",
+        "object_id": "de2da0ffce0b9a98df3b92d57d8593008573bcf5"
+      },
+      {
+        "path": "src/regular-week-absence-day.js",
+        "mode": "100644",
+        "object_id": "bad56525de6518e17338bad218e318795632c56e"
+      },
+      {
+        "path": "src/regular-week-absence.js",
+        "mode": "100644",
+        "object_id": "5e9f700c4d81c4cff6c078e42f1c37677fafae79"
+      },
+      {
+        "path": "src/regular-week-continuation.js",
+        "mode": "100644",
+        "object_id": "6d5aaf3a2310d0adeb0400838ac5eeae55ea1867"
+      },
+      {
+        "path": "src/regular-week-coverall.js",
+        "mode": "100644",
+        "object_id": "8efdef42e7df7657e71aa729510321ef31b550db"
+      },
+      {
+        "path": "src/regular-week-model.mjs",
+        "mode": "100644",
+        "object_id": "56a3eeb7be3c5af3980f6b94acd6c9e4169b9a82"
+      },
+      {
+        "path": "src/regular-week-projection.js",
+        "mode": "100644",
+        "object_id": "49723e50a3099e84525760a69ec8f949aa0ddcb3"
+      },
+      {
+        "path": "src/regular-week-publication.js",
+        "mode": "100644",
+        "object_id": "9cebf70808029d70aaef0adac0f73824c049fd86"
+      },
+      {
+        "path": "src/regular-week-scope.js",
+        "mode": "100644",
+        "object_id": "1f178cb0872572b5381d46b1c4f954b4d59ca41d"
+      },
+      {
+        "path": "src/regular-week-service.js",
+        "mode": "100644",
+        "object_id": "e035922f2f1cbf579e01e684f23c5733e9329b8b"
+      },
+      {
+        "path": "src/regular-week-staffing.js",
+        "mode": "100644",
+        "object_id": "1a1c6ee3f3032a17c8b4117e07fe7953174b0a09"
+      },
+      {
+        "path": "src/regular-week-third.js",
+        "mode": "100644",
+        "object_id": "73dc3d1b32f065a9773b91f309066b28c53939a8"
       },
       {
         "path": "src/release-contract.js",
@@ -12655,7 +13400,7 @@
       {
         "path": "src/schedule-api.js",
         "mode": "100644",
-        "object_id": "3a1ea4486c4640e3f9c5196f69a6adf0865bb14a"
+        "object_id": "ddae9cc2efa87a356df12db1192e52462d1fb8cb"
       },
       {
         "path": "src/schedule-component-weight-authority.js",
@@ -12665,12 +13410,17 @@
       {
         "path": "src/schedule-display-order.js",
         "mode": "100644",
-        "object_id": "ee32fa8adf65ade55f1637b713f011501571fbc4"
+        "object_id": "4c15a8c29a4581379fd9bb4702069610239a4c99"
       },
       {
         "path": "src/schedule-display.js",
         "mode": "100644",
-        "object_id": "9b0851d89563857224fdd43baff6b484a435c90c"
+        "object_id": "6fca21a30b5632e7d2ea45690289a137db3f53f1"
+      },
+      {
+        "path": "src/schedule-employee-identity.js",
+        "mode": "100644",
+        "object_id": "18bcaaf213a63314844dfbface4f3d963f3e96ee"
       },
       {
         "path": "src/schema-transition.js",
@@ -12715,12 +13465,12 @@
       {
         "path": "src/static-weekly-control-plane-runtime.js",
         "mode": "100644",
-        "object_id": "b7a561ee41994e5a8ac60bc1083237ab442c2b75"
+        "object_id": "78c9740030fc4f7af9e565ab20cd81e75d6ca027"
       },
       {
         "path": "src/static-weekly-control-plane.js",
         "mode": "100644",
-        "object_id": "01470880863fb491d20a04e834dd513d7e19b9a3"
+        "object_id": "b0703fb99ad745465c6f54c1d4381c63477dc838"
       },
       {
         "path": "src/static-weekly-coverall-access.js",
@@ -12730,12 +13480,12 @@
       {
         "path": "src/static-weekly-coverall-print.js",
         "mode": "100644",
-        "object_id": "75968c0a1b9b0755f7478589ddc28f7a193bbdb5"
+        "object_id": "ef48e6a9aee161cd12459c4f6d11a68d21bc2e5a"
       },
       {
         "path": "src/static-weekly-dated-transition-manager-router.js",
         "mode": "100644",
-        "object_id": "755777ccd739fb0d08c2ad1301f1d01c33a42d36"
+        "object_id": "e1c4c4049dd2e75acaa296bbb771fac67b64eac2"
       },
       {
         "path": "src/static-weekly-dated-transition-materialization.js",
@@ -12745,7 +13495,7 @@
       {
         "path": "src/static-weekly-dated-transition-postgres.js",
         "mode": "100644",
-        "object_id": "2b7026ae813fb6a34f1f23b119183d2f8a0e83f5"
+        "object_id": "f8f7515ecf15ddedfca6561debf193a7bd3839aa"
       },
       {
         "path": "src/static-weekly-fixed-ownership.js",
@@ -12765,7 +13515,7 @@
       {
         "path": "src/static-weekly-lunch-derivation.js",
         "mode": "100644",
-        "object_id": "a391d5278534f021d0b0da94a98d84f2bdb15d03"
+        "object_id": "85b42b2e4c228b89c0c38b8a135e6e79dbb5cb78"
       },
       {
         "path": "src/static-weekly-lunch-policy.js",
@@ -12780,7 +13530,7 @@
       {
         "path": "src/static-weekly-manager-operation.js",
         "mode": "100644",
-        "object_id": "5cca9ec77d17df4e8a6479b8cad8e84e3847a42d"
+        "object_id": "48cc4e5f242aa13e5695d6261a477f401eae9dd4"
       },
       {
         "path": "src/static-weekly-morning-planning-authority.js",
@@ -12825,7 +13575,7 @@
       {
         "path": "src/static-weekly-recurring-operation-child.js",
         "mode": "100644",
-        "object_id": "18cd4c935acfe6c9ebf0bc8aa3d01cc3bb95ece3"
+        "object_id": "5f8e3c62a45c1c112d8b7a7b0ba04d42d7747a74"
       },
       {
         "path": "src/static-weekly-recurring-operation-envelope.js",
@@ -12845,7 +13595,7 @@
       {
         "path": "src/static-weekly-recurring-operation-runner.js",
         "mode": "100644",
-        "object_id": "406071c088a4314a2ace18b55033795b80042294"
+        "object_id": "4b95c90b3be59447c3014c7df5fdce3ef3cb30ee"
       },
       {
         "path": "src/static-weekly-recurring-operation-source.js",
@@ -12870,7 +13620,7 @@
       {
         "path": "src/static-weekly-recurring-staffing-adaptation.js",
         "mode": "100644",
-        "object_id": "6d69bc60151914b259f3a789b234306401688b70"
+        "object_id": "fb848f5068762ce5824ec836e90980ae17b528ec"
       },
       {
         "path": "src/static-weekly-recurring-week-commitment.js",
@@ -12880,12 +13630,12 @@
       {
         "path": "src/static-weekly-schedule-compiler-runtime.js",
         "mode": "100644",
-        "object_id": "31b42a9ba3dd151d91a9cb34a87b675dbe0315fc"
+        "object_id": "d72b0b42cc7ce2b9f78d8e00a92bac5564ca87a5"
       },
       {
         "path": "src/static-weekly-schedule-compiler-worker.js",
         "mode": "100644",
-        "object_id": "6f81a2878845325a63221b6496106a2f7e4cbdb3"
+        "object_id": "b731834849edc2ff6ca99078d02b16105cf94493"
       },
       {
         "path": "src/static-weekly-schedule-compiler.js",
@@ -12900,12 +13650,12 @@
       {
         "path": "src/static-weekly-schedule-model.js",
         "mode": "100644",
-        "object_id": "20b46a0b273b6d3cef69f7919a0f9686c285bd9a"
+        "object_id": "98d63a192be530c418eb30be55b0b9352eafd008"
       },
       {
         "path": "src/static-weekly-schedule-program.js",
         "mode": "100644",
-        "object_id": "352558a2817baa240c510c59cdd37ee6a4fd7df9"
+        "object_id": "ff789b1e183de60e2b5dafc3805130a954f1ed88"
       },
       {
         "path": "src/static-weekly-schedule-runtime-policy.js",
@@ -12925,7 +13675,7 @@
       {
         "path": "src/static-weekly-schedule-verifier.js",
         "mode": "100644",
-        "object_id": "ef0563d4d5f9be2b78e9346b2047c13790bb250a"
+        "object_id": "02dc66b8f8d3f549b35cc60374dea135848f84e0"
       },
       {
         "path": "src/static-weekly-shift-end-coverage.js",
@@ -12975,7 +13725,7 @@
       {
         "path": "src/supabase/read.js",
         "mode": "100644",
-        "object_id": "ff5cf204288485a1ed217c58a8538093ec57b4df"
+        "object_id": "b5f039c67d9942628e4223bfdd56776cda461639"
       },
       {
         "path": "src/utils/diff.js",
@@ -12996,6 +13746,11 @@
         "path": "src/visitor-attendance-collector.js",
         "mode": "100644",
         "object_id": "12b588a232480068e30321c5b6d3f0be1098567b"
+      },
+      {
+        "path": "src/work-session-offsite.js",
+        "mode": "100644",
+        "object_id": "1ee62967b5959cb89e725c7d3d5ce2fa5d81caae"
       },
       {
         "path": "supabase/.gitignore",
@@ -15293,13 +16048,33 @@
         "object_id": "fe0c84e823c54b8d6c93aed12ae7b7572a82bd4e"
       },
       {
-        "path": "tmp/write_probe.txt",
+        "path": "supabase/migrations/20261215193500_manual_manager_reminder_read.sql",
         "mode": "100644",
-        "object_id": "017e9f51b1e7e62fbf534830224101a49cfde99b"
+        "object_id": "277ff9f61b2795154685ebcdffdeadb06cf1d580"
+      },
+      {
+        "path": "supabase/migrations/20261216043848_approved_manual_dated_staffing.sql",
+        "mode": "100644",
+        "object_id": "be547bf8dff121cb90c532a8ff10eb4a618f85b2"
+      },
+      {
+        "path": "supabase/migrations/20261216052624_compose_pending_dated_staffing.sql",
+        "mode": "100644",
+        "object_id": "7f0551e6da962e31ef24835d3083fba0fe860e3a"
+      },
+      {
+        "path": "supabase/migrations/20261216173500_manual_reminders_dated_teton_handoff.sql",
+        "mode": "100644",
+        "object_id": "a019d934d56f4236b955dccd49767ad2c38b63dd"
+      },
+      {
+        "path": "supabase/migrations/20261216175500_manual_reminder_service_date.sql",
+        "mode": "100644",
+        "object_id": "301b988bbb50ead2ae1ca6fada6147d07ba82f35"
       }
     ],
-    "authority_path_count": 3034,
-    "migration_path_count": 323,
+    "authority_path_count": 3189,
+    "migration_path_count": 328,
     "generated_evidence_excluded_path": "release/integrated-backend-authority-evidence.json",
     "binding": "The executable cutover gate verifies one external Ed25519-signed release attestation, deterministically enumerates every tracked entry in its exact backend tree, rejects non-regular or symlink authority entries and forbidden index flags, compares every worktree byte sequence and mode with its exact tree blob and mode, and separately verifies this generated evidence file against the signed digest and exact tree blob."
   },
@@ -16278,6 +17053,21 @@
     },
     {
       "name": "20261214131300_teton_weekly_and_manager_browser.sql"
+    },
+    {
+      "name": "20261215193500_manual_manager_reminder_read.sql"
+    },
+    {
+      "name": "20261216043848_approved_manual_dated_staffing.sql"
+    },
+    {
+      "name": "20261216052624_compose_pending_dated_staffing.sql"
+    },
+    {
+      "name": "20261216173500_manual_reminders_dated_teton_handoff.sql"
+    },
+    {
+      "name": "20261216175500_manual_reminder_service_date.sql"
     }
   ],
   "release_boundary": "Prepare distinct minimum-32-character backend, native-route, and employee-device credential secrets before cutover; configure database digests immediately after the migrations that create each configuration function, retain the bridge backend artifact through the scan-snapshot phase, require manager-code recovery without phone-local work loss for any device-credential generation mismatch, and require the executable health/restoration probes before traffic changes."
