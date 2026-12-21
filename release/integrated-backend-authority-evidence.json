@@ -4225,7 +4225,7 @@
       {
         "path": "scripts/accepted-seven-activation-preview-tests.mjs",
         "mode": "100644",
-        "object_id": "ebc4f2aac86f3c4070a483c4c8d65e6c0398b3b2"
+        "object_id": "abf93d0522cacd3506da554891e56ea8547ce519"
       },
       {
         "path": "scripts/accepted-seven-current-week-source.mjs",
@@ -4250,7 +4250,7 @@
       {
         "path": "scripts/accepted-seven-rebuild-tests.mjs",
         "mode": "100644",
-        "object_id": "15857244d4b229f1e624e9e81292996395de19c4"
+        "object_id": "7786bd397d4b5ebb41875a68af40bdb5c364e69b"
       },
       {
         "path": "scripts/accepted-seven-sql-policy-tests.mjs",

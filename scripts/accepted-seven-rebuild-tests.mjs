@@ -150,6 +150,7 @@ for(const test of ['compatible','dated-handoff-reader','service-date-reader','ol
  assert.ok(!calls.includes('static_weekly_bind_coverall_activation_request'));
  console.log('PASS reminder reader',test);
 }
+await import('./accepted-seven-activation-preview-tests.mjs');
 await import('./accepted-seven-publication-coverage-tests.mjs');
 
 for(const test of ['original','historic','conflict']){
