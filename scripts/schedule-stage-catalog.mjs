@@ -95,7 +95,20 @@ function checkKeys(c,name,match){
   }
   function requireLink(type,definition){
     check(constraints.filter(r=>r.constraint_type===type&&r.validated===true&&r.definition===definition).length===1,
-      'wrong continuation rule');
+      'wrong reference or check on '+name);
+  }
+  if(name==='regular_week_native_admissions'){
+    // The writer records the admission before the draft version exists.
+    // Confirmation follows publication. Even a second immediate reference
+    // beside a correct deferred one would reject that sequence.
+    const deferred=' DEFERRABLE INITIALLY DEFERRED';
+    check(constraints.filter(r=>r.constraint_type==='f').length===4,'unexpected admission references');
+    requireLink('f','FOREIGN KEY (publication_id) REFERENCES '+
+      'custodial_coverall.regular_week_confirmations(publication_id)'+deferred);
+    requireLink('f','FOREIGN KEY (version_id) REFERENCES weekly_schedule_versions(version_id)'+deferred);
+    requireLink('f','FOREIGN KEY (source_id) REFERENCES static_weekly_authority_source_documents(source_id)');
+    requireLink('f','FOREIGN KEY (manager_id) REFERENCES ops_manager_managers(manager_id)');
+    check(columns.some(r=>r.column_name==='manager_id'&&r.not_null===true),'missing admission manager');
   }
   if(name==='regular_week_native_frames'){
     requireLink('f','FOREIGN KEY (publication_id, frame_start, continuation_manager_id, continuation_key) REFERENCES '+

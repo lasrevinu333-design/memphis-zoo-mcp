@@ -56,6 +56,17 @@ export function fixtureCatalog(count,records){
         definition:'CREATE UNIQUE INDEX '+key+' ON '+name+' USING btree ('+cols+')'});
       for(const column of cols.split(', '))c.columns.find(r=>r.table_name===table_name&&r.column_name===column).not_null=true;
     }
+    if(table_name==='regular_week_native_admissions'){
+      const later=' DEFERRABLE INITIALLY DEFERRED';
+      c.columns.find(r=>r.table_name===table_name&&r.column_name==='manager_id').not_null=true;
+      for(const [id,ref] of [
+        ['publication_id','custodial_coverall.regular_week_confirmations(publication_id)'+later],
+        ['version_id','weekly_schedule_versions(version_id)'+later],
+        ['source_id','static_weekly_authority_source_documents(source_id)'],
+        ['manager_id','ops_manager_managers(manager_id)']
+      ])c.constraints.push({...t,constraint_name:'admission_'+id,constraint_type:'f',validated:true,
+        definition:'FOREIGN KEY ('+id+') REFERENCES '+ref});
+    }
     if(table_name==='regular_week_continuations')
       c.constraints.push({...t,constraint_name:'fixture_frame',constraint_type:'f',validated:true,
         definition:'FOREIGN KEY (publication_id, frame_start) REFERENCES custodial_coverall.regular_week_native_frames(publication_id, frame_start)'});
@@ -155,6 +166,23 @@ export function checkCatalogCases(label,bound,fixture){
     [when,'unbound staffing index',c=>{c.indexes.find(r=>r.table_name==='dated_staffing_baselines').index_name='other';}]);
   if(label!=='Scheduler'){
     const phase=label==='Manager'?'target':'source';
+    const deferred=' DEFERRABLE INITIALLY DEFERRED';
+    for(const field of ['version_id','publication_id']){
+      const name='admission_'+field;
+      cases.push([phase,'immediate '+field,changeRule(name,deferred,'')],
+        [phase,'initially immediate '+field,changeRule(name,deferred,' DEFERRABLE')],
+        [phase,'unvalidated '+field,c=>{c.constraints.find(r=>r.constraint_name===name).validated=false;}],
+        [phase,'missing '+field,c=>{c.constraints=c.constraints.filter(r=>r.constraint_name!==name);}],
+        [phase,'additional immediate '+field,c=>{
+          const row=c.constraints.find(r=>r.constraint_name===name);
+          c.constraints.push({...row,constraint_name:'earlier_'+name,definition:row.definition.replace(deferred,'')});
+        }]);
+    }
+    cases.push([phase,'wrong source document',changeRule('admission_source_id','source_documents(source_id)','source_documents(other_id)')],
+      [phase,'missing manager link',c=>{c.constraints=c.constraints.filter(r=>r.constraint_name!=='admission_manager_id');}],
+      [phase,'nullable approving manager',c=>{
+        c.columns.find(r=>r.table_name==='regular_week_native_admissions'&&r.column_name==='manager_id').not_null=false;
+      }]);
     cases.push([phase,'one week per publication',shrinkPrimary('regular_week_native_frames','publication_id')],
       [phase,'multiple hires for one employee',removeKey('regular_hires','employee_id')],
       [phase,'duplicate hire saves',removeKey('regular_hires','actor_id, idempotency_key')],

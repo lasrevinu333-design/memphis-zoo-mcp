@@ -130,6 +130,13 @@ its continuation in the same transaction. Its three continuation fields
 must be either all absent or all present. The reference back to the
 continuation must remain deferred until the transaction checks it.
 
+The admission for a regular week must reference its existing manager and
+source document immediately. The writer creates the version and confirmation
+later in the same transaction. Both references must be initially deferred
+and must resolve before commit. Compare all four foreign keys. An extra
+immediate reference can prevent publication even when both deferred
+references are present. Check the Manager result and the Viewer input.
+
 These checks cover the schedule records and selected structural changes.
 They do not independently certify every new routine body, index or check
 expression. The exact target catalog still needs independent qualification.

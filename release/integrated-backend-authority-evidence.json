@@ -720,7 +720,7 @@
       {
         "path": "docs/scheduler-post438-plan.md",
         "mode": "100644",
-        "object_id": "60d334c5dc224c6d8a625cc6414f7f382e6d0e32"
+        "object_id": "c15ae36a54ca362eb0bee3f45794f7be6c1dd02e"
       },
       {
         "path": "docs/static-schedule-publishing-pipeline.md",
@@ -6895,7 +6895,7 @@
       {
         "path": "scripts/fixtures/release-catalog-cases.mjs",
         "mode": "100644",
-        "object_id": "c34b6ea1fb0ca8505dc6f42f04cc071bf0ab9786"
+        "object_id": "998535bc9e09b56884f251bfbde4862dabeb16f0"
       },
       {
         "path": "scripts/fixtures/release-ledger-cases.mjs",
@@ -10585,7 +10585,7 @@
       {
         "path": "scripts/schedule-stage-catalog.mjs",
         "mode": "100644",
-        "object_id": "2620e820397be7ec19af88df849cd0e401abfd81"
+        "object_id": "c09001bdbd4c485b9dda0b2be260f0e69281f035"
       },
       {
         "path": "scripts/schedule-stage-records.mjs",
