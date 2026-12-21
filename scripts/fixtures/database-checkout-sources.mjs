@@ -1,5 +1,6 @@
 // Read-only source tests. The historical replay and the populated upgrade
 // have different predecessors. Never use a source count as a ledger count.
+import {archiveRows428} from '../current428-archive.mjs';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {lstatSync, readFileSync, readdirSync, realpathSync} from 'node:fs';
@@ -45,6 +46,11 @@ export function readDatabaseInventory() {
     assert.ok(stat.isFile() && stat.nlink===1 && stat.size>0 && stat.size<16*1024*1024);
     return [name,sha(readFileSync(file))];
   });
+  // Reconstruct only the historical *inventory*. The three superseded
+  // sources are archived checksums and cannot become migration paths.
+  assert.equal(rows.length,325);
+  rows.push(...archiveRows428(checkout,rows.map(([name])=>name)));
+  rows.sort(([a],[b])=>a<b?-1:a>b?1:0);
   checkDatabaseInventory(rows);
   return rows;
 }

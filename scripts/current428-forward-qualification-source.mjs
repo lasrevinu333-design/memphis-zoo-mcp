@@ -1,5 +1,6 @@
 // Finite SOURCE preparation for the current428 backup. This module never
 // connects to a target, changes reconciliation, or executes a migration.
+import {archivePath428,archiveRows428,refs} from './current428-archive.mjs';
 import assert from 'node:assert/strict';
 import {openSync,closeSync,readFileSync,readdirSync,lstatSync,fstatSync,constants} from 'node:fs';
 import {dirname} from 'node:path';
@@ -15,11 +16,6 @@ const ledgerTupleDigest='c0bbf827afc1f73338cbed414b2e83b82e5525802cc1cbef35c219d
 const sourceBindingsSha256='a2b3f2eb1b54225a18d9894f9e1a5ef5c597a3343f736cf0d995310a889f33e0';
 const historicalManifestSha256='84ac9ee339abf929a2d50c411b0c69b4cb05699f71fa13ee9ddb17606cd5dabe';
 const currentTailFixtureSha256='a3d9010f9bd055834daa86e3a993f5103aaf4658ddd6ad0aa142905dcd8ce5f4';
-const refs=Object.freeze([
- Object.freeze({file:'20261115205201_accepted_seven_pattern_update_reuse_existing_capacity.sql',version:'20261115205201',bytes:1326046,sha256:'ebbf6b7ff9c2c11d711be7e222c3b27c176cd22993de2ae1cd295cd3991f35bd'}),
- Object.freeze({file:'20261120002521_messenger_direct_reopen_intents_v2.sql',version:'20261120002521',bytes:19878,sha256:'61789ecdf60c55f953ab234dc6a61f42e83dc86e414e7373f2d8af9f8b3d0848'}),
- Object.freeze({file:'20261120010931_messenger_direct_intent_cleanup.sql',version:'20261120010931',bytes:2836,sha256:'1aed43cb28f280d7a42ac2764795c94b6cf8643954b9dfc2076f85b23283bee4'}),
-]);
 const sha=value=>createHash('sha256').update(value).digest('hex');
 export function qualificationTransactionBody(version, sql) {
  const {statements, psqlGuards} = splitSchemaStatements(sql);
@@ -45,7 +41,8 @@ export function qualificationTransactionBody(version, sql) {
 }
 const identity=s=>[s.dev,s.ino,s.mode,s.uid,s.gid,s.nlink,s.size,s.mtimeNs,s.ctimeNs];
 function sourceFile(ref){
- const path=fileURLToPath(new URL('../supabase/migrations/'+ref.file,import.meta.url));
+ const relative=refs.some(r=>r.file===ref.file)?archivePath428(ref.file):'supabase/migrations/'+ref.file;
+ const path=fileURLToPath(new URL('../'+relative,import.meta.url));
  const parents=[];for(let p=dirname(path);;p=dirname(p)){
   const s=lstatSync(p,{bigint:true});assert.ok(s.isDirectory()&&!s.isSymbolicLink());parents.push([p,s.dev,s.ino,s.mode,s.uid,s.gid]);if(dirname(p)===p)break;
  }
@@ -116,7 +113,8 @@ export function readCurrent428SourceInventory(ledgerContract) {
  }).sort();
  assert.equal(legacy.length,311);
  assert.equal(new Set(declared).size,322);
- checkLaterSources(present,declared);
+ const archived=archiveRows428(fileURLToPath(new URL('../',import.meta.url)),present);
+ checkLaterSources([...present,...archived.map(([name])=>name)].sort(),declared);
  for(const file of legacy)sourceFile({file:file.name,sha256:file.sha256});
  const installed=[];
  const pending=[];

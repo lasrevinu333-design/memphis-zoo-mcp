@@ -55,11 +55,24 @@ if args.consumer=='accepted-seven':
  profile=B/'scripts/fixtures/accepted-seven-current-week-forward.json'
  assert sha(profile)=='a3d9010f9bd055834daa86e3a993f5103aaf4658ddd6ad0aa142905dcd8ce5f4'
  selected=json.loads(profile.read_text());assert selected['constructor_migrations']==310 and selected['production'] is False and selected['release_admission'] is False
- actual=sorted(p.name for p in (B/'supabase/migrations').glob('*.sql'))
- assert actual[310:]==[r['name'] for r in selected['forward']+selected['deferred']] and len(actual)==322
+ # Stage only the original 322-file regression. Verify the whole source
+ # inventory first, including the separate foundation and Scheduler changes.
+ reader="""import {readDatabaseInventory} from './scripts/fixtures/database-checkout-sources.mjs';
+ import {refs,archivePath428} from './scripts/current428-archive.mjs';
+ const rows=readDatabaseInventory();
+ process.stdout.write(JSON.stringify({names:rows.map(([name])=>name),
+   archive:Object.fromEntries(refs.map(r=>[r.file,archivePath428(r.file)]))}));"""
+ checked=json.loads(subprocess.check_output(['node','--input-type=module','-'],input=reader.encode(),cwd=B,timeout=60))
+ actual=checked['names']
+ assert len(actual)==328 and actual[310:322]==[r['name'] for r in selected['forward']+selected['deferred']]
+ archive=checked['archive']
+ assert sorted(archive)==actual[319:322]
  forward=T/'accepted-seven-forward';forward.mkdir(mode=0o700)
  for row in selected['forward']+selected['deferred']:
-  original=B/'supabase/migrations'/row['name'];assert sha(original)==row['sha256'] and original.stat().st_size==row['bytes']
+  name=row['name']
+  original=B/archive[name] if name in archive else B/'supabase/migrations'/name
+  assert original.resolve()==original and original.stat().st_nlink==1
+  assert sha(original)==row['sha256'] and original.stat().st_size==row['bytes']
   if row in selected['forward']:shutil.copy2(original,forward/row['name'])
  for row in selected['prerequisites']:
   original=B/row['path'];assert sha(original)==row['sha256'] and original.stat().st_size==row['bytes']

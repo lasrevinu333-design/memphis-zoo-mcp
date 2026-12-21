@@ -1,5 +1,5 @@
 // Foundation is testing a pre-apply checkout. Its 311-file release capture
-// belongs to the old release, never to the current 328-file source directory.
+// belongs to the old release, never to the active migration directory.
 import {readDatabaseInventory} from './fixtures/database-checkout-sources.mjs';
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
@@ -75,5 +75,5 @@ assert.deepEqual(receipts[1],{scope:'sealed_historical_Build52_profile',current_
 const original = stageHistoricalReleasePlan(root,process.argv[2]);
 assert.equal(verifyCheckout(),plan);
 console.log(JSON.stringify({status:'HISTORICAL_SQL_INPUTS_SELECTED',...original,
-  checkout_files:328,foundation_files:323,separate_scheduler_files:5,retained_source_files:311,old_capture_rejected_on_checkout:true,
+  checkout_files:328,active_directory_files:325,archived_files:3,foundation_files:323,separate_scheduler_files:5,retained_source_files:311,old_capture_rejected_on_checkout:true,
   current_plan_sha256:plan,current_plan_applied:false,production_authorized:false}));

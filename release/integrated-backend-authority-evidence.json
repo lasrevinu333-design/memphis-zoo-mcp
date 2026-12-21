@@ -4455,7 +4455,7 @@
       {
         "path": "scripts/approved-manual-roster-source-postgres-tests.py",
         "mode": "100644",
-        "object_id": "84693a296996e52ff21fba6e987958386b703348"
+        "object_id": "c84bf23bed7de2f53a0ed0818d91e67002e62a02"
       },
       {
         "path": "scripts/approved-manual-roster-transition-tests.mjs",
@@ -4905,7 +4905,7 @@
       {
         "path": "scripts/current-owned-sql-ci-entry.py",
         "mode": "100644",
-        "object_id": "edbab29b962ab233f7c932e09bf75ad184735fe9"
+        "object_id": "43daf859b1ffaf7d6743e06d0bf9cc54894a4bfa"
       },
       {
         "path": "scripts/current-preservation-manager-sql-fixture.mjs",
@@ -5038,14 +5038,19 @@
         "object_id": "67aade6af23b117b8a0d4e95603e3268934f6298"
       },
       {
+        "path": "scripts/current428-archive.mjs",
+        "mode": "100644",
+        "object_id": "363a5201cacd73fd8257e009bc483e1f50d9d55a"
+      },
+      {
         "path": "scripts/current428-forward-qualification-source-tests.mjs",
         "mode": "100644",
-        "object_id": "81151486e1b4669af99de9ad44e7153307ca315e"
+        "object_id": "2b134272b5764baef52ffcb54f4d10e7e3283bad"
       },
       {
         "path": "scripts/current428-forward-qualification-source.mjs",
         "mode": "100644",
-        "object_id": "848aca0c77942620f8930b0ac25f7bb2da32cc4b"
+        "object_id": "58967a077bcf0cae6d67a2a63477abac1fe93455"
       },
       {
         "path": "scripts/current428-forward-readback-tests.mjs",
@@ -6278,6 +6283,21 @@
         "object_id": "bb95e6e2ddc5b397aee922e4983a7abed6602e2c"
       },
       {
+        "path": "scripts/fixtures/current428-archive/20261115205201_accepted_seven_pattern_update_reuse_existing_capacity.sql.fixture",
+        "mode": "100644",
+        "object_id": "89a91b0ffb190f89decc84da2178f60441cf95e3"
+      },
+      {
+        "path": "scripts/fixtures/current428-archive/20261120002521_messenger_direct_reopen_intents_v2.sql.fixture",
+        "mode": "100644",
+        "object_id": "2de7dc3239b8cc490639b596c7febed1c8ae11e0"
+      },
+      {
+        "path": "scripts/fixtures/current428-archive/20261120010931_messenger_direct_intent_cleanup.sql.fixture",
+        "mode": "100644",
+        "object_id": "8ad0df84506e4c3a30e1284527e46fb0e99d92fe"
+      },
+      {
         "path": "scripts/fixtures/current429-commit-receipt-workflow.mjs",
         "mode": "100644",
         "object_id": "d8025b7d25179859d430c3e80984d26b27db3bc6"
@@ -6310,7 +6330,7 @@
       {
         "path": "scripts/fixtures/database-checkout-sources.mjs",
         "mode": "100644",
-        "object_id": "aa3042b2facede2a0d4560b8b3720bee09a19b60"
+        "object_id": "d2bcaa99ed72cf19c61690b4ceb6783a021f6234"
       },
       {
         "path": "scripts/fixtures/dated-consumer-cycle1-probes.mjs",
@@ -6895,7 +6915,7 @@
       {
         "path": "scripts/fixtures/reminder-timing-source-successor.mjs",
         "mode": "100644",
-        "object_id": "eed0fea46e53160d400a9c901439bef7a64e28ec"
+        "object_id": "80704325d7529684b0da31cd7f442db61a8ecd71"
       },
       {
         "path": "scripts/fixtures/resource-observation-r44-source.mjs",
@@ -7545,7 +7565,7 @@
       {
         "path": "scripts/fixtures/unified-backup-ci-source-successor.mjs",
         "mode": "100644",
-        "object_id": "6ac1bda8108c720da78080b8fbdb7c4d51e4895c"
+        "object_id": "8851203435bba5cec2acbe172109c92003c3e892"
       },
       {
         "path": "scripts/fixtures/unified-backup-rehearsal-successors.json",
@@ -7590,7 +7610,7 @@
       {
         "path": "scripts/foundation-current429-plan-tests.mjs",
         "mode": "100644",
-        "object_id": "e9a8eb871d8dd91d9fd9e3005d577d538ace9b3d"
+        "object_id": "c0af5874bec6e53e753800accf2ee604bcfeb550"
       },
       {
         "path": "scripts/foundation-repair-tests.mjs",
@@ -8110,7 +8130,7 @@
       {
         "path": "scripts/integrated-backend-authority-contract-tests.mjs",
         "mode": "100644",
-        "object_id": "f3b38c03af66f6c01baf4d4c28f8ce7a835f4d16"
+        "object_id": "c6105e787a099da668dabcfaec262cc30fbf2d1f"
       },
       {
         "path": "scripts/integrated-backend-authority-cutover-check.mjs",
@@ -8580,7 +8600,7 @@
       {
         "path": "scripts/messenger-direct-intent-route-tests.mjs",
         "mode": "100644",
-        "object_id": "c291a143845f5366549356988178406c78c1137e"
+        "object_id": "2594047069176c7e3323ebdec6e8bb980cfcc9b7"
       },
       {
         "path": "scripts/messenger-recipient-directory-tests.mjs",
@@ -10515,7 +10535,7 @@
       {
         "path": "scripts/scheduler-post438-source-review.mjs",
         "mode": "100644",
-        "object_id": "d2351f2d5c65c212e029e1a6d728100e26552794"
+        "object_id": "c673e70ada43807eef7d169d7e2240e6a2f1e9a0"
       },
       {
         "path": "scripts/scheduler-post438-source-tests.mjs",
@@ -11825,7 +11845,7 @@
       {
         "path": "scripts/unified-backup-ci-source-successor-tests.mjs",
         "mode": "100644",
-        "object_id": "329ca0915b6b5af9fa28c74171381b45077bd260"
+        "object_id": "e5809d1279e5d2a1646f554cf4644bad06910d10"
       },
       {
         "path": "scripts/verified-visit-completion-integration-tests.mjs",
@@ -16063,21 +16083,6 @@
         "object_id": "616df30b2fc97e088e028f4af8442df6cd92fdb2"
       },
       {
-        "path": "supabase/migrations/20261115205201_accepted_seven_pattern_update_reuse_existing_capacity.sql",
-        "mode": "100644",
-        "object_id": "89a91b0ffb190f89decc84da2178f60441cf95e3"
-      },
-      {
-        "path": "supabase/migrations/20261120002521_messenger_direct_reopen_intents_v2.sql",
-        "mode": "100644",
-        "object_id": "2de7dc3239b8cc490639b596c7febed1c8ae11e0"
-      },
-      {
-        "path": "supabase/migrations/20261120010931_messenger_direct_intent_cleanup.sql",
-        "mode": "100644",
-        "object_id": "8ad0df84506e4c3a30e1284527e46fb0e99d92fe"
-      },
-      {
         "path": "supabase/migrations/20261214131300_teton_weekly_and_manager_browser.sql",
         "mode": "100644",
         "object_id": "fe0c84e823c54b8d6c93aed12ae7b7572a82bd4e"
@@ -16108,8 +16113,8 @@
         "object_id": "301b988bbb50ead2ae1ca6fada6147d07ba82f35"
       }
     ],
-    "authority_path_count": 3196,
-    "migration_path_count": 328,
+    "authority_path_count": 3197,
+    "migration_path_count": 325,
     "generated_evidence_excluded_path": "release/integrated-backend-authority-evidence.json",
     "binding": "The executable cutover gate verifies one external Ed25519-signed release attestation, deterministically enumerates every tracked entry in its exact backend tree, rejects non-regular or symlink authority entries and forbidden index flags, compares every worktree byte sequence and mode with its exact tree blob and mode, and separately verifies this generated evidence file against the signed digest and exact tree blob."
   },
@@ -17076,15 +17081,6 @@
     },
     {
       "name": "20261115133604_native_alert_generation_pending.sql"
-    },
-    {
-      "name": "20261115205201_accepted_seven_pattern_update_reuse_existing_capacity.sql"
-    },
-    {
-      "name": "20261120002521_messenger_direct_reopen_intents_v2.sql"
-    },
-    {
-      "name": "20261120010931_messenger_direct_intent_cleanup.sql"
     },
     {
       "name": "20261214131300_teton_weekly_and_manager_browser.sql"

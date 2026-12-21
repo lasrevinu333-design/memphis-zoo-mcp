@@ -113,8 +113,25 @@ export function verifyUnifiedBackupCiInputs(root){
  return Object.freeze({status:'PASS_EXACT_INTEGRATED_SOURCE_LINEAGE_ONLY',added_scripts:9,workflows:doc.workflows.length,historical_pins_rewritten:false,SQL_executed:false,release_admission:false});
 }
 
+export function beforeArchiveReader(path,source){
+ // Compare the exact prior fixture reader from the pinned historical record.
+ // This text is never run or used to select files.
+ if(path==='scripts/current-owned-sql-ci-entry.py'&&sha(source)==='49c613dea7f3e4f74be796a50dbde9043bda6ca24e86ebf01c2895e14b46080a'){
+  source=source.toString('utf8');
+  const row=doc.qualified_sources.find(x=>x.path===path);
+  const prior=row.hunks.find(h=>h.current.includes(' actual=sorted(')).current;
+  const start=source.indexOf(' # Stage only the original 322-file regression.');
+  const oldStart=prior.indexOf(' actual=sorted('),end='  if row in selected[';
+  assert.ok(start>=0&&oldStart>=0&&source.indexOf(end,start)>start&&prior.indexOf(end,oldStart)>oldStart);
+  source=source.slice(0,start)+prior.slice(oldStart,prior.indexOf(end,oldStart))+source.slice(source.indexOf(end,start));
+  assert.equal(sha(source),row.current_sha256);
+ }
+ return source;
+}
 export function restoreUnifiedQualifiedSource(path,source){
- const row=doc.qualified_sources.find(x=>x.path===path);if(!row||sha(source)!==row.current_sha256)return source;
+ source=beforeArchiveReader(path,source);
+ const row=doc.qualified_sources.find(x=>x.path===path);
+ if(!row||sha(source)!==row.current_sha256)return source;
  for(const hunk of row.hunks){assert.equal(source.split(hunk.current).length,2);source=source.replace(hunk.current,()=>hunk.prior);}
  assert.equal(sha(source),row.prior_sha256);return source;
 }

@@ -2,6 +2,7 @@
 
 import {resolveReleaseSchemaTarget} from './production-target-schema-profile.mjs';
 import {assertBackupCaptureLineage} from './backup-capture-lineage.mjs';
+import {refs as archived428} from './current428-archive.mjs';
 import {checkHistoricalReplay} from './fixtures/database-checkout-sources.mjs';
 import {resolveReleaseMigrationSource} from './production-forward-source.mjs';
 
@@ -388,7 +389,10 @@ if (currentProductionProfile) {
   exactUnappliedReleaseMigrations = currentReplayPlan.files.slice(currentReplayPlan.baseCount);
   const capturedNames = new Set(currentReplayPlan.files);
   assert.deepEqual([...currentReplayPlan.files].sort(), exactMigrationFiles.filter(name => capturedNames.has(name)));
-  assert.equal(exactMigrationFiles.length - capturedNames.size,17);
+  assert.equal(exactMigrationFiles.length - capturedNames.size,14);
+  assert.equal(archived428.length,3);
+  assert.ok(archived428.every(row=>!exactMigrationFiles.includes(row.file)&&!capturedNames.has(row.file)));
+  assert.equal(exactMigrationFiles.length + archived428.length - capturedNames.size,17);
   assert.equal(exactAppliedReleaseMigrations.length,productionMigrationState.observed_production.source_authority_migration_count);
   assert.deepEqual(exactUnappliedReleaseMigrations,exactPendingReleaseMigrations);
 } else {

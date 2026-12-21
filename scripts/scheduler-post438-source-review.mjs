@@ -187,10 +187,10 @@ function checkNumberedInputs(predecessor,review,names) {
   for(const n of files)assert.match(n,/^\d{14}_[a-zA-Z0-9_]+\.sql$/,'Invalid migration name');
   const versions=files.map(n=>n.slice(0,14));
   assert.equal(new Set(versions).size,versions.length,'Duplicate migration version');
-  // The 322 local historical filenames are not evidence of 437 installations.
+  // The 319 local historical filenames are not evidence of 437 installations.
   // Freeze their identities separately to catch additions dated before the head.
   const historical=files.filter(n=>n.slice(0,14)<=predecessor.head);
-  assert.equal(sha(JSON.stringify(historical)),'c9ceaf24d878b053ff2de42b947292500082b32a096d5a30282e90e5cf385b91',
+  assert.equal(sha(JSON.stringify(historical)),'def864f867275b580cd877fc16de43a853aee12b5fa51efffc9c4ccadbb4c94b',
     'Historical migration filenames changed');
   const expected=[review.foundation.source,...review.steps.filter(s=>s.file.startsWith('supabase/migrations/'))
     .map(s=>s.file.slice('supabase/migrations/'.length))];

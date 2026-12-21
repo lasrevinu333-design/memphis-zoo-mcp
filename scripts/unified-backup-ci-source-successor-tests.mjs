@@ -4,11 +4,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
-import {restoreUnifiedBackupPackage,restoreUnifiedBackupWorkflow,restoreUnifiedQualifiedSource,verifyUnifiedBackupCiInputs} from './fixtures/unified-backup-ci-source-successor.mjs';
+import {beforeArchiveReader,restoreUnifiedBackupPackage,restoreUnifiedBackupWorkflow,restoreUnifiedQualifiedSource,verifyUnifiedBackupCiInputs} from './fixtures/unified-backup-ci-source-successor.mjs';
 const root=new URL('../',import.meta.url),sha=value=>createHash('sha256').update(value).digest('hex');
 const document=JSON.parse(readFileSync(new URL('scripts/fixtures/unified-backup-ci-source-successor.json',root)));
 for(const row of document.qualified_sources)test('complete original owned fixture entry survives its exact source successor: '+row.path,()=>{
- const source=readFileSync(new URL(row.path,root),'utf8');assert.equal(sha(source),row.current_sha256);
+ const source=readFileSync(new URL(row.path,root),'utf8');
+ if(row.path==='scripts/current-owned-sql-ci-entry.py')assert.equal(sha(source),'49c613dea7f3e4f74be796a50dbde9043bda6ca24e86ebf01c2895e14b46080a');
+ assert.equal(sha(beforeArchiveReader(row.path,source)),row.current_sha256);
  assert.equal(sha(restoreUnifiedQualifiedSource(row.path,source)),row.prior_sha256);
  for(const mutant of [source+'\n',source.replace(/./,'!')]){
   assert.notEqual(mutant,source);assert.equal(restoreUnifiedQualifiedSource(row.path,mutant),mutant);assert.notEqual(sha(mutant),row.prior_sha256);

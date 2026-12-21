@@ -1,4 +1,5 @@
 import test from 'node:test';
+import {archivePath428,refs} from './current428-archive.mjs';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import * as fs from 'node:fs';
@@ -27,12 +28,12 @@ test('detached metadata, copied descriptors and caller overrides cannot become a
  for(const value of [source(),{},structuredClone(source().sourceBinding),null])assert.throws(()=>readVerifiedCurrent428ForwardQualificationSource(value));
  assert.throws(()=>readVerifiedCurrent428ForwardQualificationSource({},'override'));
 });
-test('exact current source files and historical235 target gate remain separately pinned',()=>{
+test('exact historical fixture files and historical235 target gate remain separately pinned',()=>{
  for(const [file,pin,bytes]of [
   ['20261115205201_accepted_seven_pattern_update_reuse_existing_capacity.sql','ebbf6b7ff9c2c11d711be7e222c3b27c176cd22993de2ae1cd295cd3991f35bd',1326046],
   ['20261120002521_messenger_direct_reopen_intents_v2.sql','61789ecdf60c55f953ab234dc6a61f42e83dc86e414e7373f2d8af9f8b3d0848',19878],
   ['20261120010931_messenger_direct_intent_cleanup.sql','1aed43cb28f280d7a42ac2764795c94b6cf8643954b9dfc2076f85b23283bee4',2836]]){
-  const raw=readFileSync(new URL('../supabase/migrations/'+file,import.meta.url));assert.equal(raw.length,bytes);assert.equal(sha(raw),pin);
+  const raw=readFileSync(new URL('./fixtures/current428-archive/'+file+'.fixture',import.meta.url));assert.equal(raw.length,bytes);assert.equal(sha(raw),pin);
  }
  const historical=readFileSync(new URL('./release-migration-target-capture.mjs',import.meta.url));
  assert.equal(sha(historical),'3e06d8b3bd1f627da54b98cdb5dde236e7485868510b12cf4b0f0adfa90f43c1');
@@ -71,7 +72,7 @@ test('later numbered files stay checked but cannot enter either historical or fo
  t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
  const manifest='release/scheduler-post438-prospective-versions.json';
  const reader='scripts/current428-forward-qualification-source.mjs';
- for(const name of [reader,manifest,'scripts/fixtures/accepted-seven-current-week-forward.json',
+ for(const name of [reader,manifest,'scripts/current428-archive.mjs','scripts/fixtures/current428-archive','scripts/fixtures/accepted-seven-current-week-forward.json',
   'supabase/canonical/migration-replay-order.json','supabase/migrations']){
   fs.cpSync(new URL('../'+name,import.meta.url),join(root,name),{recursive:true});
  }
@@ -82,8 +83,8 @@ test('later numbered files stay checked but cannot enter either historical or fo
  const isolated=await import(pathToFileURL(join(root,reader)).href);
  const read=()=>isolated.readCurrent428SourceInventory(active);
  const files=fs.readdirSync(join(root,'supabase/migrations')).sort();
- const later=files.slice(322);
- assert.equal(files.length,328);
+ const later=files.slice(319);
+ assert.equal(files.length,325);
  assert.deepEqual(later,[selected.pending[0].file,...JSON.parse(readFileSync(join(root,manifest))).entries
   .filter(row=>row.sourceVersion!==null).map(row=>row.source.slice('supabase/migrations/'.length))]);
  const snapshot=read();
@@ -92,6 +93,31 @@ test('later numbered files stay checked but cannot enter either historical or fo
  assert.equal(snapshot.pending.length,3);
  assert.equal(snapshot.installed.length,8);
  assert.ok(later.every(file=>!snapshot.pending.includes(file)&&!snapshot.installed.some(item=>item.file===file)));
+ const archive=join(root,'scripts/fixtures/current428-archive');
+ for(const name of snapshot.pending){
+  const file=join(archive,name+'.fixture'),saved=join(root,'saved.fixture');
+  const active=join(root,'supabase/migrations',name);
+  fs.copyFileSync(file,active);
+  assert.throws(read,/Superseded migration version/);
+  fs.renameSync(file,saved);
+  assert.throws(read,undefined,'No migration fallback for '+name);
+  fs.unlinkSync(active);
+  fs.symlinkSync(saved,file);
+  assert.throws(read,/Invalid historical fixture/);
+  fs.unlinkSync(file);
+  fs.linkSync(saved,file);
+  assert.throws(read,/Invalid historical fixture/);
+  fs.unlinkSync(file);
+  const altered=readFileSync(saved);altered[0]^=1;
+  fs.writeFileSync(file,altered);
+  assert.throws(read,/Changed historical fixture/);
+  fs.renameSync(saved,file);
+ }
+ const unexpected=join(archive,'unexpected.fixture');
+ fs.writeFileSync(unexpected,'extra');
+ assert.throws(read,/Unexpected historical 428 inventory/);
+ fs.unlinkSync(unexpected);
+ assert.deepEqual(read(),snapshot);
  for(const name of later){
   const file=join(root,'supabase/migrations',name),saved=join(root,'saved.sql');
   fs.renameSync(file,saved);
@@ -115,7 +141,7 @@ test('later numbered files stay checked but cannot enter either historical or fo
 });
 
 test('the three exact forwards leave commit and rollback to the caller', () => {
- const load = name => readFileSync(new URL('../supabase/migrations/' + name, import.meta.url), 'utf8');
+ const load = name => readFileSync(new URL('./fixtures/current428-archive/'+name+'.fixture', import.meta.url), 'utf8');
  const schedule = load('20261115205201_accepted_seven_pattern_update_reuse_existing_capacity.sql');
  assert.equal(qualificationTransactionBody('20261115205201', schedule), schedule.split('\nBEGIN;')[1].split('\nCOMMIT;')[0] + '\n');
  const reopen = load('20261120002521_messenger_direct_reopen_intents_v2.sql');
@@ -141,14 +167,14 @@ test('unexpected top-level transaction commands and psql directives refuse', () 
  ]) assert.throws(() => qualificationTransactionBody('20261120010931', sql));
 });
 
-// Extract only the unchanged file-custody closure. Its URL is redirected to
+// Extract only the file-custody closure and bind its real archive selector. Its URL is redirected to
 // test-owned files; it never receives an archive/target or SQL execution port.
 function fileCustodyUnit(unitImportUrl,ports={}){
  const source=readFileSync(new URL('./current428-forward-qualification-source.mjs',import.meta.url),'utf8');
  const a=source.indexOf('const identity=s=>'),z=source.indexOf('// Source inventory only.',a);
  assert.ok(a>0&&z>a);const exact=source.slice(a,z);assert.equal(exact.split('import.meta.url').length,2);
  const code=exact.replace('import.meta.url','unitImportUrl');
- const dependencies={assert,sha,dirname,openSync:fs.openSync,closeSync:fs.closeSync,readFileSync:fs.readFileSync,
+ const dependencies={assert,sha,dirname,archivePath428,refs,openSync:fs.openSync,closeSync:fs.closeSync,readFileSync:fs.readFileSync,
   lstatSync:fs.lstatSync,fstatSync:fs.fstatSync,constants:fs.constants,fileURLToPath,unitImportUrl,...ports};
  return new Function(...Object.keys(dependencies),code+'\nreturn sourceFile;')(...Object.values(dependencies));
 }
@@ -192,4 +218,19 @@ test('same read cannot adopt a changed file, replacement inode or changed ancest
   },closeSync(fd){closes++;return fs.closeSync(fd);}});
   assert.throws(()=>unit(ref),kind);assert.equal(read,true);assert.equal(closes,1);
  });
+});
+
+test('superseded weekly and Messenger drafts exist only as historical 428 fixtures',()=>{
+ const base=fileURLToPath(new URL('../',import.meta.url));
+ const fixture=JSON.parse(readFileSync(join(base,'scripts/fixtures/accepted-seven-current-week-forward.json')));
+ const drafts=[fixture.forward.at(-1),...fixture.deferred];
+ const names=fs.readdirSync(join(base,'supabase/migrations'));
+ assert.deepEqual(drafts.map(d=>d.name.slice(0,14)),['20261115205201','20261120002521','20261120010931']);
+ for(const d of drafts){
+  assert.ok(!names.some(n=>n.slice(0,14)===d.name.slice(0,14)),'Historical draft in active migrations: '+d.name);
+  const file=join(base,'scripts/fixtures/current428-archive',d.name+'.fixture');
+  assert.equal(fs.lstatSync(file).nlink,1);
+  assert.equal(sha(readFileSync(file)),d.sha256);
+ }
+ assert.equal(names.length,325);
 });

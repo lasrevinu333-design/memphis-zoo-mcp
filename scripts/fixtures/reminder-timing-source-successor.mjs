@@ -1,6 +1,7 @@
+import {archivePath428,archiveRows428} from '../current428-archive.mjs';
 import {previousTestText} from './weekly-comparison-history.mjs';
 import {gunzipSync} from 'node:zlib';
-import {restoreUnifiedQualifiedSource} from './unified-backup-ci-source-successor.mjs';
+import {beforeArchiveReader,restoreUnifiedQualifiedSource} from './unified-backup-ci-source-successor.mjs';
 import {restoreBasecampCiProofSource} from './basecamp-ci-input-successor.mjs';
 import {restoreAcceptedSevenHistoricalSource} from './accepted-seven-source-successor.mjs';
 // Exact test-only projection. It does not execute SQL or admit a native release.
@@ -33,6 +34,7 @@ assert.equal(currentFiles.size,history.changes.length);
 function originalWeeklyInput(path,source){
  const row=currentFiles.get(path);
  if(!row)return source;
+ source=beforeArchiveReader(path,source);
  assert.equal(sha(source),row.current,'Current scheduling input changed: '+path);
  const lines=source.toString('utf8').match(/[^\n]*\n|[^\n]+$/g)??[];
  let limit=lines.length;
@@ -61,7 +63,7 @@ function checkWeeklyInputs(root){
 
 
 export function restoreReminderHistoricalSource(path,source){
- source=previousTestText(path,source);
+ source=previousTestText(path,beforeArchiveReader(path,source));
  const revision=currentFiles.get(path);
  if(revision&&sha(source)===revision.current)source=originalWeeklyInput(path,source);
  if(path==='scripts/reviewed-regression-execution-tests.mjs')source=restoreUnifiedQualifiedSource(path,source);
@@ -96,6 +98,7 @@ export function verifyReminderTimingSourceInputs(root){
  return {weeklyCompared,retired:1,modified:document.modified.length,added:document.added.length,historical_pins_rewritten:false,SQL_executed:false};
 }
 export function historicalMigrationNames(root,names){
+ const archived=archiveRows428(root,names);
  // Preserve the 315-file/311-canonical historical proof and separately bind
  // the forward overlay; never claim the historical constructor executed it.
  // The qualified off-day repair is a forward source overlay as well. Bind
@@ -104,9 +107,9 @@ export function historicalMigrationNames(root,names){
  const overlay=[...document.added.filter(r=>r.path.startsWith('supabase/migrations/')),
   {path:'supabase/migrations/20261115094558_manual_off_day_phone_targets.sql',current_sha256:'148cb9730bf5c0966793c97a529d180a03d575940eb196e1fd4dc26e7610a69a'},
   {path:'supabase/migrations/20261115133604_native_alert_generation_pending.sql',current_sha256:'79dc01a924668455a4438e11fc644a290e7caad8f39bdacf211548b363c99e8b'},
-  {path:'supabase/migrations/20261115205201_accepted_seven_pattern_update_reuse_existing_capacity.sql',current_sha256:'e7d893f6ac1e250033a518e1f8ce2ad0ebabe0863b145ebe433d4cf145bf6016'},
-  {path:'supabase/migrations/20261120002521_messenger_direct_reopen_intents_v2.sql',current_sha256:'62b5102a0f0b5fe601d9d67509c199919808001f00f4d88d0faca5f7dac96fe6'},
-  {path:'supabase/migrations/20261120010931_messenger_direct_intent_cleanup.sql',current_sha256:'1aed43cb28f280d7a42ac2764795c94b6cf8643954b9dfc2076f85b23283bee4'},
+  {path:archivePath428('20261115205201_accepted_seven_pattern_update_reuse_existing_capacity.sql'),current_sha256:'e7d893f6ac1e250033a518e1f8ce2ad0ebabe0863b145ebe433d4cf145bf6016'},
+  {path:archivePath428('20261120002521_messenger_direct_reopen_intents_v2.sql'),current_sha256:'62b5102a0f0b5fe601d9d67509c199919808001f00f4d88d0faca5f7dac96fe6'},
+  {path:archivePath428('20261120010931_messenger_direct_intent_cleanup.sql'),current_sha256:'1aed43cb28f280d7a42ac2764795c94b6cf8643954b9dfc2076f85b23283bee4'},
   {path:'supabase/migrations/20261214131300_teton_weekly_and_manager_browser.sql',current_sha256:'b2c77ff04067be2f38a15062624276b7cc47dad7118da5315c99e392c9a48343'},
   // Database-only additions from the sealed local Scheduler test order.
   {path:'supabase/migrations/20261215193500_manual_manager_reminder_read.sql',current_sha256:'4d929dd3a696fd3262aaa9e734f1e83b0dbda8d7b1a7a68206ae975721dfbb1c'},
@@ -115,18 +118,19 @@ export function historicalMigrationNames(root,names){
   {path:'supabase/migrations/20261216173500_manual_reminders_dated_teton_handoff.sql',current_sha256:'37c221173b26304f91489b5278fa357caf0f026f59e52dd8456208b5743f52cf'},
   {path:'supabase/migrations/20261216175500_manual_reminder_service_date.sql',current_sha256:'e2a67393246c5ed2d2f828281683e892772fbfc41c24466f80bceb03d4fda13d'}];
  for(const row of overlay){const file=resolve(root,row.path);assert.equal(lstatSync(file).isSymbolicLink(),false);let current=readFileSync(file);
-  if(row.path==='supabase/migrations/20261115205201_accepted_seven_pattern_update_reuse_existing_capacity.sql'&&sha(current)==='ebbf6b7ff9c2c11d711be7e222c3b27c176cd22993de2ae1cd295cd3991f35bd'){
+  if(row.path===archivePath428('20261115205201_accepted_seven_pattern_update_reuse_existing_capacity.sql')&&sha(current)==='ebbf6b7ff9c2c11d711be7e222c3b27c176cd22993de2ae1cd295cd3991f35bd'){
    const text=current.toString('utf8'),after="OR rec.definition_sql IS DISTINCT FROM (CASE rec.object_kind WHEN 'function' THEN before_definition\n      ELSE public.custodial_release_authority_current_grant_definition(rec.object_identity) END)",before="OR rec.definition_sql IS DISTINCT FROM CASE rec.object_kind WHEN 'function' THEN before_definition\n      ELSE public.custodial_release_authority_current_grant_definition(rec.object_identity) END";
    assert.equal(text.split(after).length,2);current=Buffer.from(text.replace(after,before));
   }
-  if(row.path==='supabase/migrations/20261120002521_messenger_direct_reopen_intents_v2.sql'&&sha(current)==='61789ecdf60c55f953ab234dc6a61f42e83dc86e414e7373f2d8af9f8b3d0848'){
+  if(row.path===archivePath428('20261120002521_messenger_direct_reopen_intents_v2.sql')&&sha(current)==='61789ecdf60c55f953ab234dc6a61f42e83dc86e414e7373f2d8af9f8b3d0848'){
    const tail=readFileSync(resolve(root,'proposals/messenger-direct-open-recovery.sql'));
    assert.equal(sha(tail),'48a7c9a2e807654a514134b1e469210d12e5cb0a075d86cf021c8207035a00c1');
    assert.ok(current.subarray(current.length-tail.length-1).equals(Buffer.concat([Buffer.from('\n'),tail])));
    current=current.subarray(0,current.length-tail.length-1);
   }
   assert.equal(sha(current),row.current_sha256);}
- const extra=new Set(overlay.map(r=>r.path.slice('supabase/migrations/'.length)));
+ const extra=new Set(overlay.filter(r=>r.path.startsWith('supabase/migrations/')).map(r=>r.path.slice('supabase/migrations/'.length)));
+ assert.equal(extra.size+archived.length,overlay.length);
  assert.ok([...extra].every(n=>names.includes(n)),'all exact forward overlay members required');
  return names.filter(n=>!extra.has(n));
 }

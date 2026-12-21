@@ -1,5 +1,7 @@
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
+import {archivePath428} from './current428-archive.mjs';
+import {readDatabaseInventory} from './fixtures/database-checkout-sources.mjs';
 import {historicalMigrationNames} from './fixtures/reminder-timing-source-successor.mjs';
 // Current Express router and real loopback HTTP, synthetic auth/DB dependencies.
 import assert from 'node:assert/strict';
@@ -44,7 +46,7 @@ try{
 // Source/recovery dependency proof only. Full original-owner SQL remains mandatory.
 {
  const sha=b=>createHash('sha256').update(b).digest('hex'),root=new URL('../',import.meta.url);
- const migration=readFileSync(new URL('supabase/migrations/20261120002521_messenger_direct_reopen_intents_v2.sql',root));
+ const migration=readFileSync(new URL(archivePath428('20261120002521_messenger_direct_reopen_intents_v2.sql'),root));
  const tail=readFileSync(new URL('proposals/messenger-direct-open-recovery.sql',root));
  assert.equal(sha(tail),'48a7c9a2e807654a514134b1e469210d12e5cb0a075d86cf021c8207035a00c1');
  assert.ok(migration.subarray(-tail.length-1).equals(Buffer.concat([Buffer.from('\n'),tail])));
@@ -54,7 +56,11 @@ try{
  profile.deferred[0].sha256=sha(previous);profile.deferred[0].bytes=previous.length;
  assert.equal(sha(JSON.stringify(profile,null,2)+'\n'),'46077a4a1905a8249de45d3440011d0b16f294ead973ece82dfdc14ddcd4b37e');
  const {readdirSync}=await import('node:fs');const names=readdirSync(new URL('supabase/migrations/',root)).filter(n=>n.endsWith('.sql')).sort();
- assert.equal(names.length,323);assert.equal(historicalMigrationNames(root.pathname,names).length,315);
+ // Independently verify the entire 323-file historical foundation and
+ // the five separate Scheduler sources, then the original 315-file subset.
+ const all=readDatabaseInventory();
+ assert.equal(all.length,328);
+ assert.equal(names.length,325);assert.equal(historicalMigrationNames(root.pathname,names).length,315);
  assert.doesNotMatch(tail.toString(),/\b(?:insert into|update|delete from|truncate) public\.msg_/i);
  console.log(JSON.stringify({status:'PASS_EXACT_MESSENGER_RECOVERY_SOURCE_DEPENDENCY',originalMigrationPreserved:true,historicalForwardFixturePreserved:true,actualSQL:false,production:false}));
 }

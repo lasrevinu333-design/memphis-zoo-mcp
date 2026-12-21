@@ -1,4 +1,5 @@
 """Check the roster compatibility proposal in a disposable, network-isolated PostgreSQL instance."""
+import hashlib
 import io
 import json
 import re
@@ -44,7 +45,11 @@ def quoted_fixture(fixtures, name):
     assert "$fixture$" not in text
     return "$fixture$" + text + "$fixture$::jsonb"
 
-accepted = json.loads(migration("20261115205201").split("$target_defs$")[1])
+historical = root / "scripts/fixtures/current428-archive/20261115205201_accepted_seven_pattern_update_reuse_existing_capacity.sql.fixture"
+assert historical.resolve() == historical and historical.stat().st_nlink == 1
+archived = historical.read_bytes()
+assert hashlib.sha256(archived).hexdigest() == 'ebbf6b7ff9c2c11d711be7e222c3b27c176cd22993de2ae1cd295cd3991f35bd'
+accepted = json.loads(archived.decode().split("$target_defs$")[1])
 routine = "public.static_weekly_assert_manual_roster_transition"
 caller = "public.static_weekly_coverall_assert_activation_data"
 source = {row["identity"].split("(")[0]: row for row in accepted}
