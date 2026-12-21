@@ -15,15 +15,23 @@ const PREDECESSORS_SHA='fb4ce1a406eb82c7cf619d695847aa42505207ff9f64858e8558efdb
 const inverseBytes=readFileSync(new URL('./canonical304-events-coverall-inverse.json',import.meta.url));
 assert.equal(sha(inverseBytes),'d212fb435559579cbc3b0f704fd0f53ae18c369c93a35859185e828986110c00','Unexpected canonical304 inverse');
 const inverse=JSON.parse(inverseBytes);
-export function selectCanonical304Source(path,current){
- if(!Object.hasOwn(inverse,path))return restoreAcceptedSevenHistoricalSource(path,current);
- const row=inverse[path];
+// Reconstruct only the known changes since the protected source revisions.
+// Live code and the original 304 plan remain independent of this fixture.
+const changes=readFileSync(new URL('./canonical304-checkout-inverse.json',import.meta.url));
+assert.equal(sha(changes),'b33d1c2363290177eb61354b98a48b1cf3166e45e2e3bac8f579c03c129cf031','Unexpected checkout inverse');
+const checkout=JSON.parse(changes);
+function undoChange(path,current,row){
  assert.equal(sha(current),row.current,'Unknown current source: '+path);
  const lines=current.match(/[^\n]*\n|[^\n]+$/g);
  for(const [start,count,original] of row.undo)lines.splice(start,count,...original);
  const prior=lines.join('');
  assert.equal(sha(prior),row.original,'Genuine canonical304 source required: '+path);
  return prior;
+}
+export function selectCanonical304Source(path,current){
+ if(Object.hasOwn(checkout,path))current=undoChange(path,current,checkout[path]);
+ if(Object.hasOwn(inverse,path))return undoChange(path,current,inverse[path]);
+ return Object.hasOwn(checkout,path)?current:restoreAcceptedSevenHistoricalSource(path,current);
 }
 function regular(root,path){
  assert.equal(root,resolve(root));const file=resolve(root,path),rel=relative(root,file);
@@ -75,7 +83,7 @@ export async function withSealedCanonical304SourceFixture(root,run){
     assert.ok(target.startsWith(fixture+'/'));
     if(existsSync(target))continue; // Already-selected genuine304 closure wins.
     mkdirSync(dirname(target),{recursive:true});copyFileSync(source,target);
-    if(path.startsWith('src/')&&path.endsWith('.js')){
+    if(Object.hasOwn(checkout,path) || (path.startsWith('src/')&&path.endsWith('.js'))){
      const current=readFileSync(source,'utf8'),historical=selectCanonical304Source(path,current);
      if(historical!==current)writeFileSync(target,historical);
     }

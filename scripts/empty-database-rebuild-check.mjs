@@ -2,6 +2,7 @@ import { randomUUID, createHash } from "node:crypto";
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { readdirSync, readFileSync, mkdtempSync, rmSync, chmodSync, openSync, closeSync, writeFileSync, fsyncSync, existsSync, lstatSync, realpathSync } from "node:fs";
 import { tmpdir } from "node:os";
+import { readEmptyDatabaseSource } from "./empty-database-source.mjs";
 import { loadCiFreshOnlyReplay } from "./ci-fresh-only-replay.mjs";
 import {normalizeDataStorage,assertOwnedDiskStorage,diskMountArgs,assertStorageMounts,observeOwnedDiskBudget,OWNED_DISK_SETTINGS,HOSTED_SETTINGS_SHA256,ownedDiskSettingsSql,assertOwnedDiskSettings} from "./ci-fresh-owned-disk.mjs";
 import { resolve } from "node:path";
@@ -27,7 +28,6 @@ if (adminUrl && !/(localhost|127\.0\.0\.1|memphis-rebuild|schema-rebuild|test|ci
 
 const root = resolve(new URL("..", import.meta.url).pathname);
 const migrationsDir = resolve(root, "supabase/migrations");
-const migrationFiles = readdirSync(migrationsDir).filter((name) => name.endsWith(".sql")).sort();
 if (process.env.SCHEMA_REBUILD_FRESH_ONLY !== undefined && process.env.SCHEMA_REBUILD_FRESH_ONLY !== '1')
   throw new Error('SCHEMA_REBUILD_FRESH_ONLY must be the explicit value 1.');
 const freshOnly = process.env.SCHEMA_REBUILD_FRESH_ONLY === '1';
@@ -79,7 +79,12 @@ if (fixtureSocket) {
     || Buffer.byteLength(fixtureSocket + '/.s.PGSQL.5432') >= 108)
     throw new Error('Host socket requires a short empty owned socket leaf inside its private runtime/tmp parent.');
 }
-const freshSelection = freshOnly ? loadCiFreshOnlyReplay(root, dockerImage, migrationFiles, { noAutoTableGrants }) : null;
+// Select the complete input before starting Docker or opening a database.
+// Directory order is only an inventory for the explicit fresh-only reader.
+const ordinarySource = freshOnly ? null : readEmptyDatabaseSource(root);
+const freshSelection = freshOnly ? loadCiFreshOnlyReplay(root, dockerImage,
+  readdirSync(migrationsDir).filter(name => name.endsWith(".sql")).sort(), { noAutoTableGrants }) : null;
+const migrationFiles = freshOnly ? freshSelection.entries.map(entry => entry.name) : ordinarySource.names;
 let freshConstructionCompleted = false;
 let freshInitDirectory = null;
 let freshChecksPassed = false;
@@ -1517,7 +1522,7 @@ if (dockerContainer) {
     for (let index = 0; index < migrationFiles.length; index++) {
       const file = migrationFiles[index];
       const selected = freshSelection?.entries[index];
-      const sql = selected ? selected.sql : readFileSync(resolve(migrationsDir, file), "utf8");
+      const sql = selected ? selected.sql : ordinarySource.sql(file);
       if (noAutoTableGrants && index === 226) {
         const rows = JSON.parse(dockerPsql(targetDatabase, `select coalesce(jsonb_agg(jsonb_build_object(
           'object_kind',object_kind,'object_identity',object_identity,'restore_order',restore_order,
@@ -1785,7 +1790,7 @@ try {
   try {
     await db.query("set statement_timeout = 0");
     for (const file of migrationFiles) {
-      const sql = readFileSync(resolve(migrationsDir, file), "utf8");
+      const sql = ordinarySource.sql(file);
       await db.query(sql);
       console.log(`applied ${file}`);
     }

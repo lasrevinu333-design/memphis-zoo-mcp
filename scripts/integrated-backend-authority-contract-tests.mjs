@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 
 import {resolveReleaseSchemaTarget} from './production-target-schema-profile.mjs';
-import {assertReleaseWorkflowSource} from './release-migration-workflow-preflight.mjs';
-import {readMigrationReplayPlan} from './migration-replay-order.mjs';
+import {assertBackupCaptureLineage} from './backup-capture-lineage.mjs';
+import {checkHistoricalReplay} from './fixtures/database-checkout-sources.mjs';
 import {resolveReleaseMigrationSource} from './production-forward-source.mjs';
 
+import {authorityHttpFailure, rpcFailure, sqlStateHttpStatus} from "../src/offline-authority-http.js";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFileSync, readdirSync } from "node:fs";
@@ -79,10 +80,14 @@ const visitorAttendanceFile = "20260923121151_visitor_attendance_reader.sql";
 
 const schemaTarget = resolveReleaseSchemaTarget(process.cwd());
 const currentProductionProfile = schemaTarget.profile;
-const currentReplayPlan = currentProductionProfile ? readMigrationReplayPlan(process.cwd()) : null;
+const currentReplayPlan = currentProductionProfile ? await checkHistoricalReplay() : null;
 if (currentProductionProfile) {
-  // Full source/preimage/forward-image/capture provenance validation; no SQL.
-  assertReleaseWorkflowSource(process.cwd());
+  // The captured plan is checked in full. Its workflow must refuse the real
+  // checkout, which includes 17 files outside that capture.
+  assert.equal(productionMigrationState.source_binding.source_replay_manifest_sha256,currentReplayPlan.manifestSha256);
+  assert.equal(productionMigrationState.observed_production.source_authority_migration_count,currentReplayPlan.baseCount);
+  assert.equal(productionMigrationState.target.source_authority_migration_count,currentReplayPlan.files.length);
+  assert.equal(productionMigrationState.target.pending_migration_count,currentReplayPlan.forwardCount);
   assert.equal(productionMigrationState.target.canonical_source_schema_fingerprint, schemaTarget.deploymentFingerprint);
   assert.deepEqual(productionMigrationState.target.expected_catalog_counts, schemaTarget.deploymentCounts);
   assert.equal(productionMigrationState.target.production_ledger_count, currentProductionProfile.capture.target_ledger_count);
@@ -181,7 +186,20 @@ assert.doesNotMatch(index, /runPreparedScanRpc|prepared\?\.fallback|accepted leg
 assert.match(index, /tool_finish_session/);
 assert.match(index, /custodial_finish_historical_session_authoritative/);
 assert.match(index, /Exact UUID session and finish operation identities are required/);
-assert.match(index, /sqlStateHttpStatus/);
+assert.match(index, /import \{[^}]*authorityHttpFailure[^}]*rpcFailure[^}]*\} from "\.\/offline-authority-http\.js"/);
+assert.match(index, /if \(error\) throw rpcFailure\(error, functionName\)/);
+assert.match(index, /authorityHttpFailure\(error, "Scan RPC failed\."\)/);
+for (const [status, codes] of [
+  [403, ["42501","28000"]], [404, ["P0002"]], [422, ["22023","22003","22007","22008","22P02"]],
+  [409, ["23505","23514","23P01","0A000","40901"]], [503, ["40001","40P01","55P03"]], [500, ["unknown"]]
+]) {
+  for (const sqlstate of codes) {
+    assert.equal(sqlStateHttpStatus(sqlstate),status);
+    const result = authorityHttpFailure(rpcFailure({sqlstate,message:"test"},"test"));
+    assert.equal(result.status,status);
+    assert.deepEqual(result.body,{ok:false,error:"test",code:sqlstate,retryable:status===503});
+  }
+}
 assert.match(index, /scanRpcHttpOutcome/);
 assert.match(index, /executeScanRpcTransport/);
 assert.match(index, /collectBackendAuthorityHealth/);
@@ -203,7 +221,8 @@ assert.doesNotMatch(index, /run_application_write|force-close-session/);
 const ownerActions = readFileSync("src/owner-access-api.js", "utf8");
 const ownerOutcomeSql = readFileSync("supabase/migrations/20261006172928_custodial_manager_scheduler_permissions.sql", "utf8");
 assert.ok(index.includes('import { installOwnerAccessRoutes } from "./owner-access-api.js";'));
-assert.ok(index.includes('installOwnerAccessRoutes(app, { store: opsTrustedDeviceStore, runRpc, backendSecret: offlineAuthoritySecret });'));
+assert.ok(index.includes(`installOwnerAccessRoutes(app, { store: opsTrustedDeviceStore, runRpc, backendSecret: offlineAuthoritySecret,
+  leadershipTicketBridge:createCustodialLeadershipTicketBridge({env:process.env}) });`));
 assert.ok(ownerActions.includes("const close = makeOpsAccessMiddleware({ env, trustedDeviceStore: store, requiredPermission: 'close_scan_tickets' });"));
 const closeRouteStart = ownerActions.indexOf("app.post(['/admin-api/close-ticket', '/dashboard-api/close-ticket'], close, respond(async req => {");
 assert.ok(closeRouteStart >= 0);
@@ -211,6 +230,8 @@ const closeRouteEnd = ownerActions.indexOf("\n  app.get(", closeRouteStart);
 assert.ok(closeRouteEnd > closeRouteStart);
 const closeRoute = ownerActions.slice(closeRouteStart, closeRouteEnd);
 assert.ok(closeRoute.includes('assertServerAssignedActor(req.body);'));
+assert.ok(closeRoute.includes("if (isCustodialLeadershipManagementSession(req.memphisAuth)) return cohortTicket(req,'close_outcome',"));
+assert.ok(closeRoute.includes("if(!['mark_fixed','work_order_sent'].includes(body.outcome))"));
 assert.ok(closeRoute.includes("exactBody(req.body, ['ticket_id', 'outcome', 'external_work_order_reference', 'close_notes'])"));
 assert.ok(closeRoute.includes("return runRpc('custodial_close_scan_ticket_outcome_v1', { ...managerActionArguments(req),"));
 assert.ok(closeRoute.includes('p_backend_execution_secret: backendSecret()'));
@@ -234,7 +255,16 @@ assert.match(auth, /deviceCredentialSecretKeyId/);
 assert.match(auth, /device_credential_recovery_required/);
 assert.match(index, /getDeviceCredentialSecretReadiness/);
 assert.doesNotMatch(scheduleApi, /maybeAutoRestroomRebalance|setInterval\([\s\S]{0,300}restroomRebalance/);
-assert.match(scheduleApi, /owner:\s*"static_weekly_authority"/);
+// The old generation handler and its owner label are gone. Verify the
+// current reader, the inactive routes and the database's dated write fence.
+assert.ok(scheduleApi.includes('runRpc("static_weekly_v24_read_device_schedule_delivery", {'));
+assert.ok(scheduleApi.includes('return assertManualScheduleDeliveryOrigin(result);'));
+assert.match(scheduleApi, /function retiredScheduleGeneration\(_req, res\) \{\s*return res\.status\(410\)\.json\(\{\s*ok: false,\s*code: "schedule_generation_retired"/);
+for (const path of ['/generate-daily','/sch2/preview','/sch2/publish']) {
+  assert.equal(scheduleApi.split(`router.post("${path}",`).length,2);
+  assert.ok(scheduleApi.includes(`router.post("${path}", requireSchedulePin, retiredScheduleGeneration);`));
+}
+assert.match(legacyScheduleWriterRetirement,/from public\.static_weekly_v6_schedule_authority_state\(v_date\);\s*if v_authority\.governed then\s*raise exception using errcode='55000'/i);
 assert.equal(releaseEvidence.backend_contract.authority, "offline-authority.v5");
 assert.match(releaseInput.backend_contract.device_credential_secret_gate, /Every active employee-device credential.*manager-code phone recovery.*legacy secret fallback is forbidden/i);
 assert.equal(packageManifest.scripts["release:populated-schema:preflight"], "node scripts/refresh-schema-fingerprint.mjs --preflight");
@@ -337,10 +367,10 @@ assert.equal(productionMigrationState.backup_evidence.last_verified.restore_veri
   const backup = productionMigrationState.backup_evidence;
   const capture = productionMigrationState.target.normal_source_capture;
   assert.equal(backup.state, "AUTHENTIC_SOURCE_A_BACKUP_AND_REVIEWED_ROLLBACK_CAPTURE_FULL_REHEARSAL_STILL_REQUIRED");
-  assert.equal(backup.last_verified.workflow_run_id, capture.original_backup_run_id);
-  assert.equal(backup.last_verified.archive_digest, currentProductionProfile.archive_digest);
+  // The ancestor backup and the later role-order capture have distinct
+  // verified inputs. Use the same lineage checks as the cutover consumer.
+  assertBackupCaptureLineage(productionMigrationState,currentProductionProfile,path=>readFileSync(path));
   assert.equal(backup.last_verified.restore_verification, "SIGNED_ARCHIVE_VERIFIED_AND_REVIEWED_ROLLBACK_TARGET_CAPTURE_NOT_FULL_CANDIDATE");
-  assert.deepEqual(backup.last_verified.reviewed_target_report, capture.report);
   assert.equal(capture.rollback_evidence.committed, false);
   assert.equal(capture.rollback_evidence.rollback_verified, true);
   for (const key of ["production_authorized", "candidate_migration_admission", "runtime_admission", "full_rehearsal_attestation"]) assert.equal(capture[key], false);
@@ -356,7 +386,11 @@ let exactAppliedReleaseMigrations, exactUnappliedReleaseMigrations;
 if (currentProductionProfile) {
   exactAppliedReleaseMigrations = currentReplayPlan.files.slice(0,currentReplayPlan.baseCount);
   exactUnappliedReleaseMigrations = currentReplayPlan.files.slice(currentReplayPlan.baseCount);
-  assert.deepEqual([...currentReplayPlan.files].sort(), exactMigrationFiles);
+  const capturedNames = new Set(currentReplayPlan.files);
+  assert.deepEqual([...currentReplayPlan.files].sort(), exactMigrationFiles.filter(name => capturedNames.has(name)));
+  assert.equal(exactMigrationFiles.length - capturedNames.size,17);
+  assert.equal(exactAppliedReleaseMigrations.length,productionMigrationState.observed_production.source_authority_migration_count);
+  assert.deepEqual(exactUnappliedReleaseMigrations,exactPendingReleaseMigrations);
 } else {
 exactAppliedReleaseMigrations = exactMigrationFiles.filter(
   (file) => file.slice(0, 14) <= productionMigrationState.observed_production.ledger_head,
@@ -400,7 +434,9 @@ assert.match(outlookEventSyncAuthority, /revoke all privileges on table public\.
 assert.doesNotMatch(outlookEventSyncAuthority, /grant\s+[^;]+\s+to\s+(?:anon|authenticated|custodial_application_reader)\b/i);
 assert.equal(releaseEvidence.compatibility_window.accepted_engine.scan, "scan.v2");
 assert.equal(releaseEvidence.compatibility_window.required_engine.scan, "scan.v4.snapshot-bound-authority");
-assert.equal(releaseEvidence.migrations.at(-1).name, exactPendingReleaseMigrations.at(-1));
+// The generated path inventory is lexical. Only the capture defines replay order.
+assert.deepEqual(releaseEvidence.migrations,exactMigrationFiles.map(name=>({name})));
+assert.equal(exactUnappliedReleaseMigrations.at(-1),exactPendingReleaseMigrations.at(-1));
 assert.match(applicationReaderReleaseRecovery, /application_reader_identity_projection_bounded/i);
 assert.match(applicationReaderReleaseRecovery, /custodial_application_reader_device_identity/i);
 assert.match(applicationReaderReleaseRecovery, /' grant '\|\|g\.privilege_type\|\|' \('\|\|quote_ident\(a\.attname\)/i);
@@ -461,7 +497,7 @@ assert.equal(releaseEvidence.authority_content_identity.expected_tree_inventory.
 assert.equal(releaseEvidence.authority_content_identity.authority_path_count, releaseEvidence.authority_content_identity.expected_tree_inventory.length);
 assert.equal(releaseEvidence.authority_content_identity.migration_path_count, exactMigrationCount);
 assert.equal(releaseEvidence.migrations.length, exactMigrationCount);
-assert.equal(releaseEvidence.migrations.at(-1).name, exactPendingReleaseMigrations.at(-1));
+assert.equal(releaseEvidence.migrations.at(-1).name, exactMigrationFiles.at(-1));
 assert.match(releaseEvidence.compatibility_window.credential_replacement_lineage_phase,
   /append-only same-device predecessor-to-successor transport lineage.*original actor, device, credential, or work evidence/i);
 assert.equal(Object.hasOwn(releaseEvidence.authority_content_identity, "value"), false, "generated evidence must not self-assert a worktree-derived content hash");

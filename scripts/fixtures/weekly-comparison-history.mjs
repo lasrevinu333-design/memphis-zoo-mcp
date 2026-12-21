@@ -20,7 +20,21 @@ export function checkedWeeklyFiles(files){
  }
  return copy;
 }
+// Exact source comparisons only. Never import, write or run the old tests.
+const comparisons=readFileSync(new URL('./checkout-test-comparisons.json',import.meta.url));
+assert.equal(sha(comparisons),'b711d405ae5a63303e4726c40006aa70fc026e29c19f7b134d4e5d7234796382');
+const checkoutTests=new Map(Object.entries(JSON.parse(comparisons)));
+export function previousTestText(path,text){
+ const row=checkoutTests.get(path);
+ if(!row||sha(text)!==row.current)return text;
+ const lines=text.toString().match(/[^\n]*\n|[^\n]+$/g);
+ for(const [start,count,old] of row.undo)lines.splice(start,count,...old);
+ const prior=lines.join('');
+ assert.equal(sha(prior),row.original,'Exact previous test: '+path);
+ return prior;
+}
 export function previousWeeklyText(path,text){
+ text=previousTestText(path,text);
  const row=records.get(path);
  if(!row||sha(text)!==row.current)return text;
  const lines=text.match(/[^\n]*\n|[^\n]+$/g);

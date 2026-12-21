@@ -1,9 +1,10 @@
 // Foundation is testing a pre-apply checkout. Its 311-file release capture
-// belongs to the old release, never to the current 323-file source directory.
+// belongs to the old release, never to the current 328-file source directory.
+import {readDatabaseInventory} from './fixtures/database-checkout-sources.mjs';
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
-import {lstatSync, readFileSync, readdirSync, realpathSync} from 'node:fs';
+import {lstatSync, readFileSync, realpathSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -25,14 +26,11 @@ function input(name) {
   return readFileSync(file);
 }
 function verifyCheckout() {
-  const directory = 'supabase/migrations';
-  const files = readdirSync(directory).sort();
-  assert.equal(files.length,323);
-  const inventory = files.map(name => {
-    assert.match(name,/^[0-9]{14}_[a-zA-Z0-9_]+\.sql$/);
-    return [name,sha(input(directory+'/'+name))];
-  });
-  assert.equal(sha(JSON.stringify(inventory)),'929378a3c19875768cc9868f70ac3c4527781884796e80a963655c8d72c66b82');
+  const allInputs = readDatabaseInventory();
+  // The full digest, the previous 322 and 323 digests and all five separate
+  // Scheduler inputs were checked before selecting the foundation prefix.
+  const inventory = allInputs.slice(0,323);
+  const files = inventory.map(([file])=>file);
   const capture = input('release/production-migration-state.json');
   assert.equal(sha(capture),'3862997b6ef4c68614adca4e137c7ad34fceafa6122551e3c70d0a067ca9765f');
   const state = JSON.parse(capture);
@@ -77,5 +75,5 @@ assert.deepEqual(receipts[1],{scope:'sealed_historical_Build52_profile',current_
 const original = stageHistoricalReleasePlan(root,process.argv[2]);
 assert.equal(verifyCheckout(),plan);
 console.log(JSON.stringify({status:'HISTORICAL_SQL_INPUTS_SELECTED',...original,
-  checkout_files:323,retained_source_files:311,old_capture_rejected_on_checkout:true,
+  checkout_files:328,foundation_files:323,separate_scheduler_files:5,retained_source_files:311,old_capture_rejected_on_checkout:true,
   current_plan_sha256:plan,current_plan_applied:false,production_authorized:false}));

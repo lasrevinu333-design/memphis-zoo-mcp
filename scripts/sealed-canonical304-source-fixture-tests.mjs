@@ -36,7 +36,9 @@ try{
  try{assert.throws(()=>verifyCanonical304Predecessors(scratch));checks++;}finally{rmSync(source);renameSync(moved,source);}
  verifyCanonical304Predecessors(scratch);checks++;
 }finally{rmSync(scratch,{recursive:true});}
-const protectedPaths=['src/shared-events-feed.js','src/static-weekly-coverall-access.js','src/static-weekly-coverall-print.js'];
+const checkoutChanges=JSON.parse(readFileSync(resolve(root,'scripts/fixtures/canonical304-checkout-inverse.json')));
+const protectedPaths=['src/shared-events-feed.js','src/static-weekly-coverall-access.js',...Object.keys(checkoutChanges)];
+assert.equal(new Set(protectedPaths).size,29);
 const currentSources=protectedPaths.map(path=>readFileSync(resolve(root,path),'utf8'));
 for(const [i,path] of protectedPaths.entries()){
  const current=currentSources[i],original=selectCanonical304Source(path,current);
@@ -44,7 +46,7 @@ for(const [i,path] of protectedPaths.entries()){
  assert.equal(Buffer.byteLength(original),refs.get(path).bytes);
  assert.throws(()=>selectCanonical304Source(path,current+' '),/Unknown current source/);
  assert.throws(()=>selectCanonical304Source(path,original),/Unknown current source/);
- assert.throws(()=>selectCanonical304Source(path,currentSources[(i+1)%3]),/Unknown current source/);
+ assert.throws(()=>selectCanonical304Source(path,currentSources[(i+1)%protectedPaths.length]),/Unknown current source/);
  checks+=5;
 }
 let fixturePath;

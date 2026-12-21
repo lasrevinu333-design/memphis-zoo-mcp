@@ -24,8 +24,9 @@ change('unknown phase kind rejected',f=>{f.doc.phases[1].kind='skip_missing';f.s
 change('empty phase rejected',f=>{f.doc.phases[1].files=[];f.save();});
 change('symlink migration rejected',f=>{const file=join(f.root,'supabase/migrations',names[0]),target=join(f.root,'target.sql');writeFileSync(target,readFileSync(file));rmSync(file);symlinkSync(target,file);});
 change('symlink manifest rejected',f=>{const target=join(f.root,'manifest-copy.json');writeFileSync(target,readFileSync(f.file));rmSync(f.file);symlinkSync(target,f.file);});
-test('actual integrated source covers every migration without duplicates',()=>{
- const p=readMigrationReplayPlan(),doc=JSON.parse(readFileSync('supabase/canonical/migration-replay-order.json'));
+test('actual integrated source covers every migration without duplicates',async()=>{
+ const {checkHistoricalReplay}=await import('./fixtures/database-checkout-sources.mjs');
+ const p=await checkHistoricalReplay(),doc=JSON.parse(readFileSync('supabase/canonical/migration-replay-order.json'));
  // This exact134-file prefix was already present in frozen f42b425c. Do not
  // drop its delegated-CoverAll authority to satisfy the older133 assertion.
  assert.equal(p.baseCount,134);

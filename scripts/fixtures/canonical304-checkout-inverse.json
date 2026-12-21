@@ -1,0 +1,1721 @@
+{
+ "scripts/empty-database-rebuild-check.mjs": {
+  "current": "d1bdc503f1be1ea4b0e757c96bcfa21352bba789d6466dfeba93c7d581cbb227",
+  "original": "68d36f0dfadf6ce807a92af1c162dc03b4f991b04c32ad4b47bbdbac7c45644a",
+  "undo": [
+   [
+    1792,
+    1,
+    [
+     "      const sql = readFileSync(resolve(migrationsDir, file), \"utf8\");\n"
+    ]
+   ],
+   [
+    1524,
+    1,
+    [
+     "      const sql = selected ? selected.sql : readFileSync(resolve(migrationsDir, file), \"utf8\");\n"
+    ]
+   ],
+   [
+    81,
+    6,
+    [
+     "const freshSelection = freshOnly ? loadCiFreshOnlyReplay(root, dockerImage, migrationFiles, { noAutoTableGrants }) : null;\n"
+    ]
+   ],
+   [
+    30,
+    0,
+    [
+     "const migrationFiles = readdirSync(migrationsDir).filter((name) => name.endsWith(\".sql\")).sort();\n"
+    ]
+   ],
+   [
+    4,
+    1,
+    []
+   ]
+  ]
+ },
+ "src/static-weekly-coverall-print.js": {
+  "current": "f6a0ef9bf06e87cad4bf067e34ea9613c483809f28bc8bf049a4d13d7127dbea",
+  "original": "ee61384004e1a69d6160211cfbf289b4d1fc2a439185de2911d3fd72772c1c9d",
+  "undo": [
+   [
+    171,
+    1,
+    [
+     "  show0945:keep0945,contractors,contractorCompletionRecorder:'ERIC_OPERLE_PERSONAL_VERIFICATION',\n"
+    ]
+   ],
+   [
+    157,
+    1,
+    [
+     "   if(prior&&canonicalJson(prior.areas)===canonicalJson(unique)&&!(keep0945&&start===585))prior.end=clock(end);\n"
+    ]
+   ],
+   [
+    151,
+    1,
+    [
+     "  const times=[...new Set([c.shift.startMinute,c.shift.endMinute,...own.flatMap(s=>[s.start,s.end]),...(keep0945&&c.shift.startMinute<585&&585<c.shift.endMinute?[585]:[])])].sort((a,b)=>a-b);\n"
+    ]
+   ],
+   [
+    138,
+    0,
+    [
+     " const globalSignature=minute=>canonicalJson(segments.filter(s=>s.start<=minute&&minute<s.end)\n",
+     "  .flatMap(s=>coverageKeys(s).map(key=>`${key}|${s.owner}|${s.purpose}`)).sort());\n",
+     " const keep0945=globalSignature(584)!==globalSignature(585);\n"
+    ]
+   ],
+   [
+    135,
+    1,
+    [
+     "    purpose:loans.length?'lunch_coverage':w.serviceMode==='reminder_only'?'reminder_only':'area_owner'});\n"
+    ]
+   ],
+   [
+    123,
+    1,
+    [
+     "  const overrides=list(lunch.responsibilities).filter(x=>x.service_date===serviceDate&&x.normal_owner_slot_id===r.owner_slot_id)\n"
+    ]
+   ],
+   [
+    108,
+    5,
+    []
+   ],
+   [
+    16,
+    38,
+    []
+   ]
+  ]
+ },
+ "src/approved-manual-absence.js": {
+  "current": "379c0bfd3ecbf1250158876ae6e3abce947a160a913295dd507f642a95949cef",
+  "original": "d655be1cc33d911c91797cf8550001d54271112cf8f04f41d85d5f1ef885ebad",
+  "undo": [
+   [
+    789,
+    1,
+    []
+   ],
+   [
+    782,
+    3,
+    [
+     "    issues.push(fail(item.serviceDate,plan.status));return result('COVERAGE_CONSTRAINTS_UNRESOLVED');\n"
+    ]
+   ],
+   [
+    772,
+    1,
+    [
+     "   formulaObjectiveDigest:digest(proposal),days,issues,solvedDates,reusedDates,solverInvoked:solvedDates.length>0,\n"
+    ]
+   ],
+   [
+    761,
+    9,
+    []
+   ],
+   [
+    747,
+    11,
+    [
+     "  }else prepared.push({serviceDate,kind:'ABSENCE',input});\n"
+    ]
+   ],
+   [
+    741,
+    1,
+    []
+   ],
+   [
+    739,
+    1,
+    [
+     "  const input=prepareApprovedManualAbsenceDay({week,source,ownerConfig,serviceDate,absentPersonIds:absent,preStartPersonIds:change?.preStartPersonIds||[]});\n"
+    ]
+   ],
+   [
+    735,
+    1,
+    []
+   ],
+   [
+    729,
+    1,
+    [
+     "   const basis=prepareApprovedManualAbsenceDay({week,source,ownerConfig,serviceDate,absentPersonIds:prior.input.absentPersonIds,preStartPersonIds:prior.input.preStartPersonIds||[]});\n"
+    ]
+   ],
+   [
+    694,
+    2,
+    [
+     "  byDate=new Map(),previous=new Map(),issues=[],prepared=[],days=[],solvedDates=[],reusedDates=[];\n"
+    ]
+   ],
+   [
+    688,
+    1,
+    [
+     "export async function solveApprovedManualAbsencePeriod({week,source,ownerConfig,frameStart,changes=[],priorDays=[]},\n"
+    ]
+   ],
+   [
+    629,
+    54,
+    []
+   ],
+   [
+    589,
+    6,
+    [
+     "    assert.ok(input.reliefEligibility.includes(`${sourcePhaseIndex}:${group.code}:${actual.slotId}`),'The named helper cannot inherit this area');\n"
+    ]
+   ],
+   [
+    569,
+    1,
+    []
+   ],
+   [
+    469,
+    1,
+    [
+     "   if(onLunch)assert.ok(input.reliefEligibility.includes(`${slice.phase}:${group.code}:${actual}`),'Helper lacks inherited custody eligibility');\n"
+    ]
+   ],
+   [
+    423,
+    1,
+    []
+   ],
+   [
+    316,
+    1,
+    [
+     "    if(!relief.has(key(slice.phase,area.code,coverer))){constraint([[1,y],[1,h]],'<=',1);continue;}\n"
+    ]
+   ],
+   [
+    232,
+    22,
+    [
+     " const reliefEligibility=[];\n",
+     " for(const phase of phases)for(const area of phase.areas)for(const p of remaining)\n",
+     "  if(eligible(p,area.work,inherited))reliefEligibility.push(`${phase.index}:${area.code}:${p.slotId}`);\n",
+     " const body={...common,status:issues.length?'COVERAGE_CONSTRAINTS_UNRESOLVED':'PREPARED_FOR_EXPLICIT_OBJECTIVE',\n",
+     "  roster:remaining,groups,phases,lunches,slices,reliefEligibility,issues,access:prepareApprovedManualAccessProposal(week),\n",
+     "  conservedRatingTotal:136,priorityWeight:0,weeklyBaselineChanged:false,solverInvoked:false};\n"
+    ]
+   ],
+   [
+    193,
+    38,
+    [
+     " const lunches=remaining.map(p=>{\n",
+     "  const candidates=remaining.filter(c=>c.slotId!==p.slotId&&contains(c.shift,p.lunch)&&!overlaps(c.lunch,p.lunch));\n",
+     "  if(!candidates.length)issues.push({code:'NO_FULL_HOUR_LUNCH_HELPER',window:p.lunch,recipientSlotId:p.slotId,\n",
+     "   constraint:'A named helper must be on shift and outside their own lunch for the entire scheduled hour'});\n",
+     "  return{recipientSlotId:p.slotId,window:structuredClone(p.lunch),candidateSlotIds:candidates.map(c=>c.slotId).sort()};\n",
+     " });\n",
+     " const boundaries=new Set([minute(checkedWindow.start),minute(checkedWindow.end)]);\n",
+     " for(const phase of phases){boundaries.add(minute(phase.window.start));boundaries.add(minute(phase.window.end));}\n",
+     " for(const p of remaining){for(const window of [p.shift,p.lunch]){boundaries.add(minute(window.start));boundaries.add(minute(window.end));}}\n",
+     " const edges=[...boundaries].filter(m=>m>=minute(checkedWindow.start)&&m<=minute(checkedWindow.end)).sort((a,b)=>a-b),slices=[];\n",
+     " for(let i=0;i<edges.length-1;i++){\n",
+     "  const start=edges[i],end=edges[i+1],phase=phases.find(p=>activeAt(p.window,start)),\n",
+     "   available=remaining.filter(p=>activeAt(p.shift,start)&&!activeAt(p.lunch,start));\n",
+     "  assert.ok(phase);if(!available.length)issues.push({code:'NO_AVAILABLE_EMPLOYEE',window:{start:time(start),end:time(end)},groups:groups.map(g=>g.code),constraint:'All remaining employees are off shift or on their static lunches'});\n",
+     "  slices.push({index:i,phase:phase.index,window:{start:time(start),end:time(end)},minutes:end-start,\n",
+     "   availableSlotIds:available.map(p=>p.slotId).sort(),lunchRecipientSlotIds:remaining.filter(p=>activeAt(p.lunch,start)).map(p=>p.slotId).sort()});\n"
+    ]
+   ],
+   [
+    154,
+    1,
+    [
+     "  const b=groupBinding.get(r.group);return{code:b.referenceCode,name:r.group,points:r.score,locationId:b.primaryLocationId};\n"
+    ]
+   ],
+   [
+    41,
+    78,
+    [
+     "export function prepareApprovedManualAbsenceDay({week,source,ownerConfig,serviceDate,absentPersonIds,preStartPersonIds=[]}){\n"
+    ]
+   ],
+   [
+    25,
+    4,
+    [
+     " const objective=JSON.parse(readFileSync(new URL('../config/schedules/manual-approved-20261030/absence-objective-proposal.json',import.meta.url),'utf8'));\n"
+    ]
+   ],
+   [
+    20,
+    4,
+    []
+   ],
+   [
+    4,
+    1,
+    []
+   ],
+   [
+    0,
+    3,
+    []
+   ]
+  ]
+ },
+ "src/approved-manual-compiler-data.js": {
+  "current": "0c74f527f2b88822dd0e657aa4f367b5ea1184b8acd301ed654d8d4293da2f52",
+  "original": "2af9f8f984e23861222a2e6c727e5e262e4bf456667e01a6fb440e7b5dd316d4",
+  "undo": [
+   [
+    56,
+    1,
+    [
+     "    groups=new Map(week.referenceBindings.groups.map(g=>[g.approvedGroup,g])),\n"
+    ]
+   ],
+   [
+    10,
+    39,
+    []
+   ]
+  ]
+ },
+ "src/approved-manual-coverall-management.js": {
+  "current": "6d24b33a1b41b8a2bdc8caa0eec55ca53265f24f2edcc39d0ec42a98fb96429f",
+  "original": "0de434a2b469214164adefaeab07a913b540ad51635a058e84daf043573d8606",
+  "undo": [
+   [
+    138,
+    3,
+    []
+   ],
+   [
+    134,
+    3,
+    []
+   ],
+   [
+    131,
+    2,
+    [
+     "     const o=options.days.find(x=>x.serviceDate===d.serviceDate),capacity=o.capacities.find(x=>x.capacityId===d.capacityId),helper=o.lunchCoverers.find(x=>x.slotId===d.lunchCovererSlotId);\n",
+     "     // The capacity template identifies eligible source-bound work. Confirmed\n",
+     "     // vendor hours may differ (e.g. a 05:00 Tammy replacement); the maintained\n",
+     "     // overlay checks every required segment without extending employee hours.\n"
+    ]
+   ],
+   [
+    127,
+    1,
+    [
+     "    const basis=await read(client,actor,manager,operation),options=readOptions(basis,actor,operation);current();\n"
+    ]
+   ],
+   [
+    119,
+    1,
+    [
+     "   return transaction(async client=>{await lockAuthority(client);return readOptions(await read(client,actor,manager,operation),actor,operation);});\n"
+    ]
+   ],
+   [
+    114,
+    2,
+    []
+   ],
+   [
+    90,
+    7,
+    [
+     "   });\n",
+     "  const lunchCoverers=r.dayBasis.input.roster.filter(p=>p.personId!==third).map(p=>({slotId:p.slotId,label:p.name,\n",
+     "   shift:{...p.shift},lunch:{...p.lunch}}));\n",
+     "  return {serviceDate:r.serviceDate,sourceId:r.sourceId,publicationId:r.publicationId,retainedProjectionId:r.projectionId,\n",
+     "   retainedEnvelopeIdentity:r.envelopeIdentity,retainedPlanDigest:r.dayBasis.plan.planDigest,capacities,lunchCoverers};\n",
+     " });\n"
+    ]
+   ],
+   [
+    87,
+    1,
+    [
+     "   &&s.incumbencies.length===0).flatMap(s=>{\n"
+    ]
+   ],
+   [
+    61,
+    25,
+    [
+     "   &&x.source.serviceDate<=r.serviceDate&&r.serviceDate<=new Date(Date.parse(x.source.serviceDate+'T12:00Z')+6*86400000).toISOString().slice(0,10))?.source;\n",
+     "  if(!source||r.dayBasis?.kind!=='ABSENCE'||r.dayBasis.input?.absentPersonIds?.length!==2)fail('static_manual_coverall_basis_invalid');\n",
+     "  const weekday=new Date(r.serviceDate+'T12:00Z').getUTCDay(),third=basis.originalCommand?.semanticBody.employeeId;\n"
+    ]
+   ],
+   [
+    54,
+    6,
+    [
+     " const days=basis.retainedDays.map(r=>{\n"
+    ]
+   ],
+   [
+    49,
+    1,
+    [
+     "function readOptions(basis,actor,operationId){\n"
+    ]
+   ],
+   [
+    29,
+    2,
+    [
+     "  if(minute(lunch.end)-minute(lunch.start)!==60||!within(shift,lunch))fail('static_manual_coverall_full_hour_lunch_required');\n"
+    ]
+   ],
+   [
+    3,
+    1,
+    []
+   ],
+   [
+    0,
+    1,
+    []
+   ]
+  ]
+ },
+ "src/approved-manual-employment-admission.js": {
+  "current": "094074bdf1676b48aceb6a445f6dc18d015f778817cf8d3a4ed25c91854b676b",
+  "original": "13851f7205d7f65f668c6bd87643b136f270748a90ef7842a53e477bc086b9b5",
+  "undo": [
+   [
+    38,
+    10,
+    [
+     " assert.equal(data.admitted,false);assert.equal(data.normalSchedulesMayChange,false);return data;\n"
+    ]
+   ],
+   [
+    35,
+    1,
+    [
+     " const bytes=readFileSync(new URL('../release/worker1-employment-admission-20261030/OWNER_APPROVED_EIGHT_ACTIVE_20261031.json',import.meta.url));\n"
+    ]
+   ],
+   [
+    5,
+    1,
+    [
+     "const DATA_SHA256='fd0b4a2ee4b6dfdf5287b774999abdebf269ba4527fc3802c7c425679cb2c192';\n"
+    ]
+   ]
+  ]
+ },
+ "src/approved-manual-gps.js": {
+  "current": "2ef6b7c8884f3521f059187537e9e27234d48b923f01b67b94e5d5e42928c39d",
+  "original": "e89a9b437089ab0a050779136c39255faea02ce7fd841121cd9cb9a65a7f7cca",
+  "undo": [
+   [
+    6,
+    1,
+    [
+     "const GPS_FILE=new URL('../config/schedules/manual-approved-20261030/gps-reference-20261030.json',import.meta.url);\n"
+    ]
+   ]
+  ]
+ },
+ "src/approved-manual-manager-view.js": {
+  "current": "f436a40d3b2259319fa1f47a64125d5fac5cc78689c43cdd83262c7439479f1a",
+  "original": "628faf608337abaca219f0f5480dde860a196b38733e3e3bad11bf37c24108f6",
+  "undo": [
+   [
+    138,
+    5,
+    [
+     "  view.days.push({serviceDate:date,phases});\n"
+    ]
+   ],
+   [
+    127,
+    1,
+    [
+     "    if(kind==='FULL_HOUR_LUNCH_RELIEF')owner.lunchGroups.push(group.code);\n"
+    ]
+   ],
+   [
+    118,
+    4,
+    [
+     "    if(row.status!=='assigned'||!slotId)continue;\n"
+    ]
+   ],
+   [
+    89,
+    28,
+    [
+     "    const row=active[0];let slotId=row.owner_slot_id,personId=row.owner_person_id,kind='NORMAL_OR_INHERITED';\n",
+     "    for(const loan of liveLoans){\n",
+     "     if(loan.normal_owner_slot_id!==slotId)continue;\n",
+     "     const relief=responsibilities.filter(r=>r.loan_id===loan.loan_id&&(r.segments||[]).some(s=>codesByWorkId.get(s.workId)===group.code));\n",
+     "     assert.equal(relief.length,1,'Full-hour display requires the accepted named coverer');\n",
+     "     slotId=relief[0].coverer_slot_id;personId=relief[0].coverer_person_id;kind='FULL_HOUR_LUNCH_RELIEF';\n"
+    ]
+   ],
+   [
+    87,
+    1,
+    [
+     "    if(!active.length&&!completeSiteCoverageRequired){notYetStartedGroups.push(group.code);continue;}\n"
+    ]
+   ],
+   [
+    69,
+    1,
+    []
+   ],
+   [
+    68,
+    0,
+    [
+     " assert.ok(Array.isArray(projected)&&projected.length>0);\n"
+    ]
+   ],
+   [
+    55,
+    11,
+    [
+     " const projected=snapshot.latest_projection.assignments,\n",
+     "  availabilityRows=projectionAvailability===null?(snapshot.availability||[]):projectionAvailability.map(a=>({\n"
+    ]
+   ],
+   [
+    47,
+    7,
+    [
+     " if(snapshot.projection_status!=='current'||!view.projectionId||lunchDocument?.persistence_status!=='PERSISTED')return view;\n"
+    ]
+   ],
+   [
+    31,
+    3,
+    [
+     "export function approvedManualManagerView({snapshot,source,lunchDocument,projectionAvailability=null}){\n",
+     " const version=source?.version||source?.versions?.[0],ratings=version?.manualGroupRatingAuthority;\n"
+    ]
+   ],
+   [
+    9,
+    19,
+    []
+   ],
+   [
+    2,
+    2,
+    []
+   ],
+   [
+    0,
+    1,
+    []
+   ]
+  ]
+ },
+ "src/approved-manual-period-projection.js": {
+  "current": "d95e9f91a67002371f220cc45b8644ba9b2c1bd921b2499e8baee1ef8c5d2735",
+  "original": "f123aa2f05dfc4663048a0c7e8dee0db45450add538159aba3c9255438a9a330",
+  "undo": [
+   [
+    202,
+    27,
+    [
+     "  lunchProblem={...problem,work:problem.work.map(w=>approvedManualInheritedEligibility(w,ownerConfig,'INHERITED_ALERTS_AND_ISSUES_ONLY'))},\n",
+     "  lunch=deriveLunchCoverageFromPreparedProblem(lunchProblem,witness.assignments);\n"
+    ]
+   ],
+   [
+    195,
+    2,
+    [
+     " const problem=prepareStaticWeeklySchedulingProblem(wire,deadline);\n"
+    ]
+   ],
+   [
+    100,
+    1,
+    [
+     "  const fresh=prepareApprovedManualAbsenceDay({week,source,ownerConfig,serviceDate:item.serviceDate,absentPersonIds:item.input.absentPersonIds,preStartPersonIds:item.input.preStartPersonIds||[]});\n"
+    ]
+   ],
+   [
+    48,
+    20,
+    []
+   ],
+   [
+    13,
+    1,
+    [
+     "import {prepareApprovedManualAbsenceDay,validateApprovedManualAbsenceProposal,readApprovedManualAbsenceObjective,\n"
+    ]
+   ],
+   [
+    0,
+    1,
+    []
+   ]
+  ]
+ },
+ "src/approved-manual-period-worker.js": {
+  "current": "d304bf349afecdea40e8244b3ed22f2b56345dd49a31587611754393feeea263",
+  "original": "fdae3609b4b9b085dfedc9b6117645587c8fd068d47173426408f76545929fb9",
+  "undo": [
+   [
+    69,
+    2,
+    [
+     "   frameStart:captured.frameStart,changes,priorDays:captured.priorDays},{deadline});\n"
+    ]
+   ],
+   [
+    64,
+    2,
+    [
+     " const captured=captureApprovedManualPeriodWorkerInput(input),week=readApprovedManualWeek(),\n"
+    ]
+   ],
+   [
+    17,
+    2,
+    [
+     " exact(v,['schema','source','ownerConfig','frameStart','changes','priorDays','acceptedExceptions','priorProjection','actor','expectedRevision','idempotencyKey',...(employmentVersion?['employmentByDate']:[])]);\n"
+    ]
+   ],
+   [
+    4,
+    1,
+    [
+     "import {readApprovedManualWeek} from './approved-manual-week.js';\n"
+    ]
+   ],
+   [
+    0,
+    1,
+    []
+   ]
+  ]
+ },
+ "src/approved-manual-recurring-transport.js": {
+  "current": "b66ffc7133bab605a7c6774c7509d1ccf8210ea5edd5d7f5ca2a3ec6b2464085",
+  "original": "a0a9773ee28c2a967597ac86d5e54c812214dbae569b070e284310e3902fe61e",
+  "undo": [
+   [
+    61,
+    1,
+    []
+   ],
+   [
+    30,
+    1,
+    [
+     " const week=readApprovedManualWeek(),employment=approvedManualEmploymentPeriod({frameStart:basis.frameStart,expectedRevision:basis.authorityRevision,employmentByDate:basis.employmentByDate});\n"
+    ]
+   ],
+   [
+    7,
+    1,
+    [
+     "import {readApprovedManualWeek} from './approved-manual-week.js';\n"
+    ]
+   ],
+   [
+    0,
+    1,
+    []
+   ]
+  ]
+ },
+ "src/approved-manual-source-draft.js": {
+  "current": "546789bc8d50bf91ab1d8b55bf67837972e6190e00c65318d689ebecb1777cfb",
+  "original": "0a3542a5685010b796bf03a86f596c5848d8dede4c8cc6ad1736a1b9d7d41b73",
+  "undo": [
+   [
+    141,
+    1,
+    [
+     "  },slots:clone(source.slots),exceptions:[],proximity:clone(source.proximity)};\n"
+    ]
+   ],
+   [
+    74,
+    3,
+    [
+     "    const seed=seeds.find(r=>r.window.start==='09:45')||seeds[0],eligibility=fields(seed,ELIGIBILITY);\n"
+    ]
+   ],
+   [
+    24,
+    42,
+    [
+     "  const reference=JSON.parse(bytes),source=reference.template.source,version=source.version||source.versions?.[0],\n"
+    ]
+   ],
+   [
+    21,
+    1,
+    [
+     "  const parts=prepareApprovedManualCompilerData(week),bytes=Buffer.from(referenceBytes);\n"
+    ]
+   ],
+   [
+    7,
+    1,
+    [
+     "import {prepareApprovedManualCompilerData} from './approved-manual-compiler-data.js';\n"
+    ]
+   ],
+   [
+    0,
+    2,
+    []
+   ]
+  ]
+ },
+ "src/approved-manual-staffing-transport.js": {
+  "current": "cf966114616853aec923aa5ea0bdb8363cf92a1adcc2e298e24a981fcbbfd9e5",
+  "original": "0c734ec2692f0dd9121da91b496a4d056594ae18a7bceed20ac4c0cd46a48bec",
+  "undo": [
+   [
+    171,
+    1,
+    [
+     " const facts=approvedManualPeriodStaffingFacts({week:readApprovedManualWeekForInitial(),source:basis.normalSource,exceptions:basis.preparedExceptions});\n"
+    ]
+   ],
+   [
+    58,
+    1,
+    []
+   ],
+   [
+    44,
+    10,
+    []
+   ],
+   [
+    3,
+    1,
+    [
+     "import {readApprovedManualWeek as readApprovedManualWeekForInitial} from './approved-manual-week.js';\n"
+    ]
+   ],
+   [
+    0,
+    1,
+    []
+   ]
+  ]
+ },
+ "src/gps-map-context-route.js": {
+  "current": "eff3962343c22a33e45b168bcbba9cd6b5fdc241ef4a76e84273a8c9fb44b57e",
+  "original": "508bf8b50886363233b846c930514bf20ead2b812ea4b14def594b4ac9f555f7",
+  "undo": [
+   [
+    73,
+    1,
+    [
+     "    makeGpsMapContextHandler({ runReadOnlyQuery, now }));\n"
+    ]
+   ],
+   [
+    63,
+    2,
+    []
+   ],
+   [
+    61,
+    1,
+    [
+     "      return res.status(503).json({ ok: false, code: 'GPS_MAP_CONTEXT_UNAVAILABLE',\n"
+    ]
+   ],
+   [
+    57,
+    1,
+    [
+     "        manager_id: principal.managerId, credential_id: principal.credentialId,\n"
+    ]
+   ],
+   [
+    43,
+    5,
+    [
+     "      if (!samePrincipal(principal, namedPrincipal(req.memphisAuth)))\n",
+     "        return res.status(403).json({ ok: false, error: 'Manager read authority changed.' });\n"
+    ]
+   ],
+   [
+    34,
+    7,
+    [
+     "        assertNamedManager: async () => samePrincipal(principal, namedPrincipal(req.memphisAuth)),\n",
+     "        runReadOnlySql: async sql => completeGpsHistoryRows(await runReadOnlyQuery(sql)),\n"
+    ]
+   ],
+   [
+    30,
+    1,
+    []
+   ],
+   [
+    28,
+    1,
+    []
+   ],
+   [
+    23,
+    2,
+    [
+     "    const principal = namedPrincipal(req?.memphisAuth);\n",
+     "    if (!principal) return res.status(403).json({ ok: false, error: 'A current named manager read session is required.' });\n"
+    ]
+   ],
+   [
+    18,
+    3,
+    [
+     "export function makeGpsMapContextHandler({ runReadOnlyQuery, now = Date.now } = {}) {\n",
+     "  if (typeof runReadOnlyQuery !== 'function' || typeof now !== 'function')\n",
+     "    throw new Error('Existing dedicated read-only query and server clock are required.');\n"
+    ]
+   ],
+   [
+    5,
+    0,
+    [
+     "const UUID = /^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;\n",
+     "const namedPrincipal = session => session?.role === 'ops_manager'\n",
+     "  && UUID.test(session.manager_id || '') && UUID.test(session.credential_id || '')\n",
+     "  && hasManagerPermission(session, 'read')\n",
+     "    ? Object.freeze({ managerId: session.manager_id, credentialId: session.credential_id,\n",
+     "      deviceId: session.device_id }) : null;\n",
+     "const samePrincipal = (a, b) => !!a && !!b && a.managerId === b.managerId\n",
+     "  && a.credentialId === b.credentialId && a.deviceId === b.deviceId;\n"
+    ]
+   ],
+   [
+    1,
+    1,
+    [
+     "import { hasManagerPermission } from './auth/manager-permissions.js';\n"
+    ]
+   ]
+  ]
+ },
+ "src/gps-map-history.js": {
+  "current": "d63364c1bb3bfd1d7cd2394bcc1d31360a6f56f97173ba5b45acf480696f8937",
+  "original": "9c6c43cfdb4147951bb2449922f0677f5f4b443dd8333ea65436dae956402727",
+  "undo": [
+   [
+    163,
+    10,
+    [
+     "    const coordinatesValid = [payload.client_latitude, payload.client_longitude, payload.accuracy_m]\n",
+     "      .every(value => typeof value === 'number' && Number.isFinite(value)) &&\n",
+     "      Math.abs(payload.client_latitude) <= 90 && Math.abs(payload.client_longitude) <= 180 && payload.accuracy_m > 0;\n",
+     "    const measured = validCapture && coordinatesValid && measuredQuality.has(row.event_result);\n",
+     "    const safePayload = {session_uuid: payload.session_uuid, client_session_id: payload.client_session_id,\n",
+     "      observed_at: payload.observed_at};\n"
+    ]
+   ],
+   [
+    160,
+    1,
+    [
+     "      observed <= instant && Number.isFinite(received) && observed <= received;\n"
+    ]
+   ],
+   [
+    109,
+    4,
+    []
+   ],
+   [
+    89,
+    0,
+    [
+     "function captureTime(value) {\n",
+     "  return typeof value === 'string' && /^\\d{4}-\\d{2}-\\d{2}T.*(?:Z|[+-]\\d{2}:\\d{2})$/.test(value)\n",
+     "    ? Date.parse(value) : NaN;\n",
+     "}\n"
+    ]
+   ],
+   [
+    75,
+    3,
+    [
+     "      ) as payload_json\n"
+    ]
+   ],
+   [
+    70,
+    3,
+    []
+   ],
+   [
+    57,
+    2,
+    []
+   ],
+   [
+    2,
+    3,
+    []
+   ],
+   [
+    0,
+    1,
+    []
+   ]
+  ]
+ },
+ "src/schedule-display-order.js": {
+  "current": "485b5c5ceff36dae90f5f7d61ae1529fc5d97de3ff16821269ee418230f5ff7d",
+  "original": "a01892e2fa3ef3da4fa1baaab265790d4e492efa0eb4e7f72b86d728005b9a1e",
+  "undo": [
+   [
+    14,
+    2,
+    [
+     "  ||String(left?.coverage_start||left?.window?.start||'').localeCompare(String(right?.coverage_start||right?.window?.start||''))\n",
+     "  ||String(left?.coverage_end||left?.window?.end||'').localeCompare(String(right?.coverage_end||right?.window?.end||''));\n"
+    ]
+   ],
+   [
+    5,
+    6,
+    []
+   ]
+  ]
+ },
+ "src/schedule-display.js": {
+  "current": "7f950bcc41ea6741644633dea019f77d5543b905677e4b3a9363e2bd0cc414f2",
+  "original": "420d5bb0486bf03cc68215aadff28af3d585d181f4dd1c7bd646418d73b7f1c7",
+  "undo": [
+   [
+    85,
+    1,
+    [
+     "    return \"rebalance\";\n"
+    ]
+   ],
+   [
+    83,
+    0,
+    [
+     "  if (start != null && start < REBALANCE_START_MINUTES) return \"morning\";\n"
+    ]
+   ],
+   [
+    11,
+    0,
+    [
+     "\n",
+     "const REBALANCE_START_MINUTES = 9 * 60 + 45;\n"
+    ]
+   ],
+   [
+    4,
+    1,
+    [
+     "  rebalance: { order: 20, title: \"Restroom Rebalance Schedule\" },\n"
+    ]
+   ]
+  ]
+ },
+ "src/static-weekly-dated-transition-manager-router.js": {
+  "current": "ed54d40461c8e888b1eaa512db9f22fd0ca8a75d2e917a1dc2c01c4d2ae244c1",
+  "original": "b1269c9bb88628f56eac8387b6a37410c10c84b5e101e20be311c40029425237",
+  "undo": [
+   [
+    26,
+    0,
+    [
+     " router.post('/preview',dispatch('preview',async(req,actor)=>{\n",
+     "  exact(req.body,['expected_revision']);return controller.preview({manager:actor,expectedRevision:req.body.expected_revision});\n",
+     " }));\n",
+     " router.post('/confirm',dispatch('confirm',async(req,actor)=>{\n",
+     "  exact(req.body,['expected_revision','idempotency_key','preview_digest']);\n",
+     "  return controller.confirm({manager:actor,expectedRevision:req.body.expected_revision,\n",
+     "   idempotencyKey:req.body.idempotency_key,previewDigest:req.body.preview_digest});\n",
+     " }));\n"
+    ]
+   ]
+  ]
+ },
+ "src/static-weekly-dated-transition-postgres.js": {
+  "current": "1c9811bde69f2b3981448d1c7e9717625396888c01a108ffa7740392f2eafef7",
+  "original": "0e34338d502fe036d63384951927083aac123c6d9e919de06d83541a127e80bb",
+  "undo": [
+   [
+    62,
+    2,
+    [
+     " return createOctoberDatedMaterializationController({plan,store:createOctoberDatedPostgresStore({database,plan,bindRequest})});\n"
+    ]
+   ],
+   [
+    60,
+    1,
+    [
+     "export function createConfiguredOctoberDatedController(database,{bindRequest=null}={}){\n"
+    ]
+   ]
+  ]
+ },
+ "src/static-weekly-lunch-derivation.js": {
+  "current": "b19e05d329336efffb7e2c6569f4b6f1d6b16065ad03d3c517f4dee8cbe7ddc8",
+  "original": "cee564fabe167ea0906b2a8ce3f923c7b99862c33965c7237bf32cc3472db24c",
+  "undo": [
+   [
+    237,
+    5,
+    [
+     "          const proximity=costForArea(areas[i],slot.id,context,anchors,problem.edges);\n"
+    ]
+   ],
+   [
+    235,
+    1,
+    [
+     "        contexts.set(slot.id,{...context,person});\n"
+    ]
+   ],
+   [
+    182,
+    2,
+    []
+   ],
+   [
+    176,
+    1,
+    [
+     "export function deriveLunchCoverageFromPreparedProblem(problem, weeklyAssignments) {\n"
+    ]
+   ],
+   [
+    125,
+    6,
+    [
+     "    if ((entry.work.restrictedSlotIds||[]).includes(slotId)\n"
+    ]
+   ],
+   [
+    122,
+    2,
+    []
+   ],
+   [
+    120,
+    1,
+    [
+     "function costForArea(area, slotId, context, anchors, edges) {\n"
+    ]
+   ],
+   [
+    9,
+    1,
+    []
+   ]
+  ]
+ },
+ "src/static-weekly-recurring-operation-child.js": {
+  "current": "0a632e949a726f325fcd51d292bd4741e234eeacf2d373070236c389049ecd6f",
+  "original": "9447e57d3af93a34c2d14ff367eb5bf9c0a9f92898723be1856f251d494e7d6b",
+  "undo": [
+   [
+    84,
+    0,
+    [
+     "\n",
+     "if (typeof process.send === \"function\" && process.env.STATIC_WEEKLY_RECURRING_OPERATION_CHILD === \"1\") {\n",
+     "  const receive = createRecurringOperationChildProtocol({\n",
+     "    send: (message) => new Promise((resolve, reject) => process.send(message, (error) => error ? reject(error) : resolve())),\n",
+     "    close: () => { process.disconnect(); },\n",
+     "  });\n",
+     "  process.on(\"message\", (message) => { void receive(message).catch(() => { process.exitCode = 70; process.disconnect(); }); });\n",
+     "}\n"
+    ]
+   ],
+   [
+    17,
+    1,
+    []
+   ],
+   [
+    11,
+    1,
+    [
+     "  execute = executeRecurringOperationInChild,\n"
+    ]
+   ],
+   [
+    9,
+    0,
+    [
+     "export async function executeRecurringOperationInChild(input, { signal, remainingMilliseconds } = {}) {\n",
+     "  const request = assertClosedRecurringOperationInput(input);\n",
+     "  if (!Number.isSafeInteger(remainingMilliseconds) || remainingMilliseconds < 1 || remainingMilliseconds > 60_000) {\n",
+     "    throw privateError(\"static_weekly_operation_deadline_invalid\");\n",
+     "  }\n",
+     "  const deadlineAt = performance.now() + remainingMilliseconds;\n",
+     "  // Lazy imports keep the pre-work source/nonce gate before any CP, database,\n",
+     "  // solver or provider initialization. The isolated runtime inherits this\n",
+     "  // exact child process group; the HTTP parent owns group reaping.\n",
+     "  const [{ createStaticWeeklyControlPlane, createStaticWeeklyControlPlaneDatabase },\n",
+     "    { createStaticWeeklyCompilerRuntime }] = await Promise.all([\n",
+     "    import(\"./static-weekly-control-plane.js\"),\n",
+     "    import(\"./static-weekly-schedule-compiler-runtime.js\"),\n",
+     "  ]);\n",
+     "  if (signal?.aborted) throw privateError(\"static_weekly_operation_aborted\");\n",
+     "  const compiler = createStaticWeeklyCompilerRuntime({ workerDetached: false });\n",
+     "  const database = createStaticWeeklyControlPlaneDatabase({ maxConnections: 1 });\n",
+     "  const controlPlane = createStaticWeeklyControlPlane({ database,\n",
+     "    compiler: compiler.compile,\n",
+     "    compilerPreparer: compiler.compileAndPrepare,\n",
+     "    recurringCandidatePreparer: compiler.prepareRecurringCandidate,\n",
+     "    recurringAdmissionPreparer: compiler.prepareRecurringAdmissionCandidate,\n",
+     "    initializeSolver: compiler.initialize,\n",
+     "    getSolverReadiness: compiler.getReadiness,\n",
+     "    shutdownCompiler: compiler.shutdown,\n",
+     "    transactionConcurrency: 1,\n",
+     "    maxQueuedTransactions: 1,\n",
+     "  });\n",
+     "  let result;\n",
+     "  let operationError = null;\n",
+     "  try {\n",
+     "    const common = { manager: request.manager, effectiveStart: request.body.effective_start,\n",
+     "      expectedRevision: request.body.expected_revision, fullNineSourceId: request.body.full_nine_source_id ?? null,\n",
+     "      signal, deadlineAt };\n",
+     "    result = request.kind === \"preview\"\n",
+     "      ? await controlPlane.previewRecurringStaffing(common)\n",
+     "      : await controlPlane.confirmRecurringStaffing({ ...common,\n",
+     "        confirmationKey: request.body.confirmation_key, previewDigest: request.body.preview_digest });\n",
+     "  } catch (error) { operationError = error; }\n",
+     "  // An unsettled pg client or compiler shutdown is not success. The parent\n",
+     "  // retains custody and kills/reaps this exact group by its original deadline.\n",
+     "  try { await controlPlane.close(); } catch (error) { operationError ||= error; }\n",
+     "  if (operationError) throw operationError;\n",
+     "  if (signal?.aborted || performance.now() >= deadlineAt) throw privateError(\"static_weekly_operation_outcome_unknown\");\n",
+     "  return assertClosedRecurringOperationReceipt({ kind: request.kind, data: result }, request);\n",
+     "}\n",
+     "\n"
+    ]
+   ],
+   [
+    0,
+    1,
+    [
+     "// Executed only as the private detached child of the recurring HTTP owner.\n",
+     "// No database/compiler work is initialized before nonce and source agreement.\n"
+    ]
+   ]
+  ]
+ },
+ "src/static-weekly-recurring-operation-runner.js": {
+  "current": "ca6bce63efe26d472fad6fee384e6b9b56c518fe115890cadcd16f1c75cae0b5",
+  "original": "033b003ea64e5a46d6626999e699a4e61d9210c45b9014047d3cf725f61205db",
+  "undo": [
+   [
+    24,
+    1,
+    [
+     "      launch: (file) => fork(file, [], { detached: true, serialization: \"advanced\",\n",
+     "        stdio: [\"ignore\", \"ignore\", \"ignore\", \"ipc\"],\n",
+     "        env: { ...process.env, STATIC_WEEKLY_RECURRING_OPERATION_CHILD: \"1\" } }),\n"
+    ]
+   ],
+   [
+    11,
+    1,
+    []
+   ],
+   [
+    8,
+    1,
+    [
+     "  run = runOwnedRecurringOperation,\n"
+    ]
+   ],
+   [
+    0,
+    1,
+    [
+     "import { fork } from \"node:child_process\";\n",
+     "import { runOwnedRecurringOperation } from \"./static-weekly-recurring-operation-owner.js\";\n"
+    ]
+   ]
+  ]
+ },
+ "src/static-weekly-schedule-compiler-runtime.js": {
+  "current": "201d37dfbc14df6fb15a0465f670bf6f45ecf01a084ad12f888a6f7f506f5942",
+  "original": "dea2750193ebcee43d222bc4e6ee273fab3d3fadd636236f93b3dbc7d7b4f7e2",
+  "undo": [
+   [
+    667,
+    1,
+    []
+   ],
+   [
+    662,
+    0,
+    [
+     "export const prepareRecurringCandidateIsolated = productionRuntime.prepareRecurringCandidate;\n",
+     "export const prepareRecurringAdmissionCandidateIsolated = productionRuntime.prepareRecurringAdmissionCandidate;\n"
+    ]
+   ],
+   [
+    653,
+    1,
+    [
+     "  return { compile, compileAndPrepare, prepareRecurringCandidate, prepareRecurringAdmissionCandidate,\n"
+    ]
+   ],
+   [
+    646,
+    1,
+    [
+     "      await tail;\n"
+    ]
+   ],
+   [
+    629,
+    2,
+    []
+   ],
+   [
+    614,
+    3,
+    [
+     "    return outstanding ? tail.then(() => {\n"
+    ]
+   ],
+   [
+    611,
+    0,
+    [
+     "  function prepareRecurringCandidate(input = {}, options = {}) {\n",
+     "    return enqueue(input, null, options, \"recurring-candidate\");\n",
+     "  }\n",
+     "\n",
+     "  function prepareRecurringAdmissionCandidate(input = {}, options = {}) {\n",
+     "    // Private same-process call for the transaction owner. The public preview\n",
+     "    // path never receives canonical source bytes or draft mutation inputs.\n",
+     "    return enqueue(input, null, options, \"recurring-admission-candidate\");\n",
+     "  }\n",
+     "\n"
+    ]
+   ],
+   [
+    580,
+    7,
+    []
+   ],
+   [
+    547,
+    26,
+    [
+     "    const run = () => send(input, preparation, deadline, workDeadline, requestType, signal);\n",
+     "    const queued = tail.then(run, run);\n",
+     "    tail = queued.then(() => undefined, () => undefined);\n",
+     "    return queued.finally(() => { outstanding -= 1; });\n"
+    ]
+   ],
+   [
+    544,
+    0,
+    [
+     "    outstanding += 1;\n"
+    ]
+   ],
+   [
+    532,
+    2,
+    [
+     "    if (outstanding >= maxOutstandingRequests) return Promise.reject(runtimeError(\"static_weekly_compiler_busy\", \"The isolated compiler already has its maximum bounded request queue.\"));\n",
+     "    const fixed = ['approved-pending-staffing','approved-manual-period'].includes(requestType);\n"
+    ]
+   ],
+   [
+    516,
+    14,
+    []
+   ],
+   [
+    502,
+    1,
+    [
+     "          ...(['approved-pending-staffing','approved-manual-period'].includes(requestType) ? {remainingMilliseconds: Math.max(1,Math.floor(workDeadline-monotonicNowMilliseconds()))} : {}) }, (error) => {\n"
+    ]
+   ],
+   [
+    413,
+    4,
+    [
+     "          }else clearPending(active,active.resolve,captureApprovedManualPeriodWorkerResult(message.result,active.input));\n"
+    ]
+   ],
+   [
+    402,
+    1,
+    [
+     "      if(active.requestType==='approved-manual-period'){\n"
+    ]
+   ],
+   [
+    214,
+    2,
+    [
+     "  let tail = Promise.resolve();\n",
+     "  let outstanding = 0;\n"
+    ]
+   ],
+   [
+    0,
+    1,
+    []
+   ]
+  ]
+ },
+ "src/static-weekly-schedule-compiler-worker.js": {
+  "current": "ff59b64554227d8c2aec2783a436ee25362da596a7f619451574b403ca38210e",
+  "original": "086e385abab4729be8148e82c8948c9049cadfcc48cbda318c533b36293f1ea5",
+  "undo": [
+   [
+    149,
+    1,
+    [
+     "    if(message.type==='approved-manual-period'){\n"
+    ]
+   ],
+   [
+    147,
+    0,
+    [
+     "    } else {\n",
+     "      const request = message.input || {};\n",
+     "      // The current 323-row handout and retained 312/313 historical packet\n",
+     "      // have separate exact source lineages. Their own adapters validate every\n",
+     "      // tuple; count only selects which closed template to attempt, never a\n",
+     "      // permissive fallback when either lineage is altered.\n",
+     "      const publishedAssignmentCount = request.publishedSource?.compiler_input?.version?.assignments?.length;\n",
+     "      const datedTargetSlots = publishedAssignmentCount === 313\n",
+     "        ? targetSlotsFromManagerRoster({templateConfig:currentHandoutRecurringTemplate,\n",
+     "          managerSnapshot:request.managerSnapshot,effectiveDate:request.effectiveDate,\n",
+     "          expectedRevision:request.expectedRevision}) : null;\n",
+     "      const reducingHistoricalNine = datedTargetSlots && Object.values(datedTargetSlots)\n",
+     "        .filter(slot => slot.vacancy !== true).length < 9;\n",
+     "      const recurringTemplate = publishedAssignmentCount === 323 || reducingHistoricalNine\n",
+     "        ? currentHandoutRecurringTemplate : historicalRecurringTemplate;\n",
+     "      const bound = currentPatternFromPublishedReadback({\n",
+     "        publishedSource: request.publishedSource,\n",
+     "        managerSnapshot: request.managerSnapshot,\n",
+     "        templateConfig: recurringTemplate,\n",
+     "        fullConfig: fullNineTemplate,\n",
+     "        fullOwners: fullNineOwners,\n",
+     "        fullNineSource: request.fullNineSource || null,\n",
+     "        correctionSource:request.correctionSource||null,\n",
+     "        correctionWitness:request.correctionWitness||null,\n",
+     "        effectiveDate: request.effectiveDate,\n",
+     "        expectedRevision: request.expectedRevision,\n",
+     "      });\n",
+     "      const solveHistoricalPattern = () => deriveRecurringStaffingPattern({\n",
+     "        currentConfig: bound.currentConfig,\n",
+     "        targetSlots: bound.currentConfig.slots,\n",
+     "        fullOwners: fullNineOwners,\n",
+     "        fullConfig: fullNineTemplate,\n",
+     "        highs: { solve: (lp, options) => solverEngine.solve(lp, {\n",
+     "          timeLimitSeconds: options?.time_limit || 30,\n",
+     "        }).result },\n",
+     "      });\n",
+     "      const staffedPositions = Object.values(bound.currentConfig.slots)\n",
+     "        .filter((slot) => slot.vacancy !== true).length;\n",
+     "      if (staffedPositions === 9 && request.fullNineSource?.source_id !== fullNineIdentity.baseSourceId) {\n",
+     "        throw Object.assign(new Error(\"The exact approved nine-position source is not registered for this preview.\"),\n",
+     "          { code: \"static_weekly_recurring_full_source_not_approved\" });\n",
+     "      }\n",
+     "      let candidate, changes, phaseSourceBasis = null, finalPattern = null;\n",
+     "      let weekProof = null,morningBasis=null,morningWeek=null;\n",
+     "      if (staffedPositions === 9) {\n",
+     "        const solved=solveHistoricalPattern();\n",
+     "        // The exact historical full-nine source retains its split-family\n",
+     "        // template. It is not a seven-day ordinary-phase minimum.\n",
+     "        candidate = adaptRegisteredRecurringSource({\n",
+     "          registeredSource: request.publishedSource.compiler_input,\n",
+     "          patternConfig: solved.config,\n",
+     "          fullNineSource: request.fullNineSource?.compiler_input || null,\n",
+     "          allowSplitSource: bound.sourcePatternKind === \"FULL_NINE\",\n",
+     "        });\n",
+     "        changes = solved.preview;\n",
+     "      } else {\n",
+     "        if (bound.sourcePatternKind !== \"UNSPLIT\"\n",
+     "          && !(bound.sourcePatternKind === \"FULL_NINE\" && bound.reductionContext)) {\n",
+     "          throw Object.assign(new Error(\"The accepted recurring source has no complete canonical phase transition basis.\"),\n",
+     "            { code: \"static_weekly_recurring_phase_source_unsupported\" });\n",
+     "        }\n",
+     "        if(bound.sourcePatternKind==='FULL_NINE'&&(!request.correctionSource||!request.correctionWitness\n",
+     "          || bound.reductionContext?.correctionWitness?.digest!==request.correctionWitness.digest))\n",
+     "          throw Object.assign(new Error('The distinct registered current correction source is unavailable for this historical transition.'),\n",
+     "            {code:'static_weekly_recurring_correction_binding_required'});\n",
+     "        morningBasis=createRecurringMorningWeekSourceBasis({registeredSource:request.publishedSource.compiler_input,currentConfig:bound.currentConfig,\n",
+     "          reductionContext:bound.reductionContext||null,targetEffectiveDate:request.effectiveDate});\n",
+     "        morningWeek=deriveVerifiedRecurringMorningWeekCandidate({basis:morningBasis,fullOwners:fullNineOwners,solver:solverEngine});\n",
+     "        if(morningWeek.status!=='UNREGISTERED_VERIFIED_RECURRING_MORNING_WEEK')throw Object.assign(\n",
+     "          new Error(`The complete original-source morning proof is unavailable at ${morningWeek.stage} day ${morningWeek.dayOfWeek}.`),\n",
+     "          {code:'static_weekly_recurring_morning_proof_unavailable'});\n",
+     "        phaseSourceBasis = createRecurringPhaseSourceBasis({\n",
+     "          registeredSource: request.publishedSource.compiler_input,\n",
+     "          patternConfig: bound.currentConfig,\n",
+     "          reductionContext:bound.reductionContext||null,\n",
+     "          morningWeek,morningBasis,fullOwners:fullNineOwners,\n",
+     "        });\n",
+     "        weekProof = deriveScalableCanonicalRecurringWeekCandidate({\n",
+     "          source: phaseSourceBasis.source,\n",
+     "          currentConfig: phaseSourceBasis.ownerConfig,\n",
+     "          fullOwners: fullNineOwners,\n",
+     "          phaseSourceBasis,\n",
+     "          solver: { solve: (lp, options) => solverEngine.solve(lp, {\n",
+     "            ...options,\n",
+     "            timeLimitSeconds: options?.timeLimitSeconds || options?.time_limit || 30,\n",
+     "          }) },\n",
+     "        });\n",
+     "        if (weekProof?.status !== \"UNREGISTERED_CANONICAL_RECURRING_WEEK_CANDIDATE\") {\n",
+     "          const failedDay = Number.isInteger(weekProof?.dayOfWeek) ? ` day ${weekProof.dayOfWeek}` : \"\";\n",
+     "          throw Object.assign(new Error(`The complete seven-day recurring phase proof is unavailable at ${weekProof?.stage || \"source\"}${failedDay}.`),\n",
+     "            { code: \"static_weekly_recurring_week_proof_unavailable\" });\n",
+     "        }\n",
+     "        finalPattern = recurringPatternFromFinalPhaseSource({\n",
+     "          phaseSourceBasis, finalSource: weekProof.candidateSource,\n",
+     "        });\n",
+     "        candidate = { compilerInput: weekProof.candidateSource,\n",
+     "          patternFingerprint: finalPattern.configDigest };\n",
+     "        changes = createRecurringFinalManagerChanges({\n",
+     "          preliminaryChanges: recurringManagerChangesFromSources({originalSource:morningBasis.source,finalSource:candidate.compilerInput,currentConfig:finalPattern.config}),\n",
+     "          phaseSource: phaseSourceBasis.source,\n",
+     "          finalSource: candidate.compilerInput,\n",
+     "          ownerConfig: finalPattern.config,\n",
+     "        });\n",
+     "      }\n",
+     "      const compileInput = structuredClone(candidate.compilerInput);\n",
+     "      compileInput.versions = [compileInput.version];\n",
+     "      delete compileInput.version;\n",
+     "      const compiled = await compileStaticWeeklySchedule(compileInput);\n",
+     "      if (compiled?.status !== \"FEASIBLE\" || compiled?.publicationAuthority !== \"ACCEPTABLE\"\n",
+     "        || compiled?.verifier?.ok !== true || compiled.reviewWork?.length !== 0) {\n",
+     "        throw Object.assign(new Error(\"Recurring staffing candidate failed the canonical compiler.\"),\n",
+     "          { code: \"static_weekly_recurring_candidate_rejected\" });\n",
+     "      }\n",
+     "      const lunch = createFreshVerifiedStaticWeeklyLunchPreviewDocument(compiled);\n",
+     "      const lunchFacts = { loans: lunch.loans, responsibilities: lunch.responsibilities,\n",
+     "        notificationIntents: lunch.notification_intents };\n",
+     "      const decision = createRecurringManagerDecision({ candidateInput: candidate.compilerInput,\n",
+     "        compiled, lunch, changes });\n",
+     "      const decisionDigest = postgresJsonbContentDigest(decision);\n",
+     "      const openingCoverageReport = createOpeningCoverageReport({source:candidate.compilerInput,\n",
+     "        assignments:compiled.weeklyAssignments,lunch,decisionDigest,\n",
+     "        context:{publicationId:bound.publicationId,authorityRevision:bound.authorityRevision}});\n",
+     "      const publishedSourceDigest = postgresJsonbContentDigest(request.publishedSource.compiler_input);\n",
+     "      const managerSnapshotDigest = postgresJsonbContentDigest(request.managerSnapshot);\n",
+     "      const fullNineSourceDigest = request.fullNineSource?.compiler_input\n",
+     "        ? postgresJsonbContentDigest(request.fullNineSource.compiler_input) : null;\n",
+     "      const correctionSourceDigest=request.correctionSource?.compiler_input\n",
+     "        ?postgresJsonbContentDigest(request.correctionSource.compiler_input):null;\n",
+     "      const correctionWitnessDigest=request.correctionWitness?.digest||null;\n",
+     "      const readbackPatternDigest = postgresJsonbContentDigest(bound.currentConfig);\n",
+     "      const binding = { sourceId: bound.sourceId, publicationId: bound.publicationId,\n",
+     "        authorityRevision: bound.authorityRevision, effectiveWeek: request.effectiveDate,\n",
+     "        publishedSourceDigest, managerSnapshotDigest, readbackPatternDigest,\n",
+     "        fullNineSourceDigest, fullNineSourceId:request.fullNineSource?.source_id || null,\n",
+     "        sourcePatternKind:bound.sourcePatternKind,correctionSourceDigest,correctionWitnessDigest };\n",
+     "      const weekCommitment = weekProof && createRecurringWeekCommitment({\n",
+     "        week: weekProof, source: phaseSourceBasis.source,\n",
+     "        ownerConfig: phaseSourceBasis.ownerConfig, fullOwners: fullNineOwners,\n",
+     "        phaseSourceBasis,\n",
+     "        sourceBasisDigest: phaseSourceBasis.basisDigest,\n",
+     "        finalSource: candidate.compilerInput, finalPatternConfig: finalPattern.config,\n",
+     "        compiled, implementationDigest: RECURRING_IMPLEMENTATION_DIGEST,\n",
+     "        binding,\n",
+     "      });\n",
+     "      const morningCommitment=morningWeek&&createRecurringMorningCommitment({morningWeek,morningBasis,phaseSourceBasis,fullOwners:fullNineOwners,\n",
+     "        finalSource:candidate.compilerInput,lateCommitment:weekCommitment,binding});\n",
+     "      const staticTemplateCommitment = staffedPositions === 9\n",
+     "        ? createRecurringFullNineTemplateCommitment({\n",
+     "          registeredFullNineSource: request.fullNineSource.compiler_input,\n",
+     "          finalSource: candidate.compilerInput, compiled,\n",
+     "          implementationDigest: RECURRING_IMPLEMENTATION_DIGEST,\n",
+     "          patternFingerprint: candidate.patternFingerprint,\n",
+     "          binding: { ...binding, registeredFullNineSourceId: request.fullNineSource.source_id,\n",
+     "            registeredFullNineSourceDigest: fullNineSourceDigest },\n",
+     "          approvedIdentity: fullNineIdentity,\n",
+     "        }) : undefined;\n",
+     "      const publicCandidate = {\n",
+     "        status: \"CANDIDATE_ONLY\", sourceId: bound.sourceId,\n",
+     "        publicationId: bound.publicationId, authorityRevision: bound.authorityRevision,\n",
+     "        ...(bound.repairContext ? {patternPublicationId:bound.patternPublicationId,\n",
+     "          repairContext:bound.repairContext,repairContextDigest:bound.repairContextDigest} : {}),\n",
+     "        sourcePatternKind: bound.sourcePatternKind,\n",
+     "        weekOptimizationScope: staffedPositions === 9 ? RECURRING_FULL_NINE_SCOPE : RECURRING_PHASE_SCOPE,\n",
+     "        ...(weekCommitment ? { weekCommitment,\n",
+     "          morningCommitment,morningOptimizationScope:RECURRING_MORNING_SCOPE,morningSourceBasisDigest:morningBasis.basisDigest,\n",
+     "          phaseSourceBasisDigest: phaseSourceBasis.basisDigest,\n",
+     "          ...(phaseSourceBasis.reductionContext\n",
+     "            ? {reductionContextDigest:phaseSourceBasis.reductionContext.contextDigest} : {})\n",
+     "        } : { staticTemplateCommitment }),\n",
+     "        publishedSourceDigest, managerSnapshotDigest,\n",
+     "        fullNineSourceDigest,\n",
+     "        ...(correctionWitnessDigest?{correctionSourceDigest,correctionWitnessDigest}:{}),\n",
+     "        readbackPatternDigest,\n",
+     "        effectiveDate: request.effectiveDate, staffedPositions,\n",
+     "        candidateSourceDigest: postgresJsonbContentDigest(candidate.compilerInput),\n",
+     "        patternFingerprint: candidate.patternFingerprint,\n",
+     "        assignmentCount: candidate.compilerInput.version.assignments.length,\n",
+     "        compilerVersion: compiled.compilerVersion,\n",
+     "        modelBasisDigest: compiled.certificate?.modelBasisDigest,\n",
+     "        assignmentWitnessDigest: compiled.certificate?.assignmentDigest,\n",
+     "        finalWitnessDigest: compiled.certificate?.finalWitness?.digest,\n",
+     "        weeklyAssignmentsDigest: postgresJsonbContentDigest(compiled.weeklyAssignments),\n",
+     "        metricsDigest: postgresJsonbContentDigest(compiled.metrics),\n",
+     "        lunchFactsDigest: postgresJsonbContentDigest(lunchFacts),\n",
+     "        lunchLoanCount: lunch.loans.length,\n",
+     "        openWorkDigest: postgresJsonbContentDigest(compiled.openWork),\n",
+     "        openWorkCount: compiled.openWork.length,\n",
+     "        shiftEndDerivationDigest: postgresJsonbContentDigest(compiled.canonicalAuthority.shiftEndDerivation || null),\n",
+     "        decision, decisionDigest, openingCoverageReport,\n",
+     "        compilerStatus: compiled.status, publicationAuthority: compiled.publicationAuthority,\n",
+     "        verifierOk: compiled.verifier.ok, reviewWorkCount: compiled.reviewWork.length,\n",
+     "        changes, registrationRequired: true, managerConfirmationRequired: true,\n",
+     "      };\n",
+     "      if(morningCommitment)assertRecurringMorningCommitmentCandidate(publicCandidate);\n",
+     "      send({ type: \"result\", id: message.id, result: message.type === \"recurring-admission-candidate\"\n",
+     "        ? { schema: \"static-weekly.recurring-admission-candidate.v1\",\n",
+     "          candidate: publicCandidate, canonicalSource: candidate.compilerInput }\n",
+     "        : publicCandidate });\n"
+    ]
+   ],
+   [
+    127,
+    2,
+    [
+     "      const result=await prepareApprovedManualPeriodWorkerData(message.input,deadline);\n"
+    ]
+   ],
+   [
+    123,
+    1,
+    [
+     "        ||message.preparation?.kind!=='approved-manual-period'||Object.keys(message.preparation).join(',')!=='kind'\n"
+    ]
+   ],
+   [
+    120,
+    1,
+    [
+     "    if(message.type==='approved-manual-period'){\n"
+    ]
+   ],
+   [
+    112,
+    1,
+    [
+     "  if (!message || !new Set([\"compile\", \"recurring-candidate\", \"recurring-admission-candidate\", \"approved-pending-staffing\", \"approved-manual-period\"]).has(message.type)) return;\n"
+    ]
+   ],
+   [
+    27,
+    0,
+    [
+     "\n",
+     "const historicalRecurringTemplate = JSON.parse(readFileSync(new URL(\"../config/custodial-six-person-static-20260926.json\", import.meta.url)));\n",
+     "const currentHandoutRecurringTemplate = JSON.parse(readFileSync(new URL(\"../config/custodial-six-person-static-20261005.json\", import.meta.url)));\n",
+     "const fullNineTemplate = JSON.parse(readFileSync(new URL(\"../config/custodial-recurring-schedule-20260924.json\", import.meta.url)));\n",
+     "const fullNineIdentity = JSON.parse(readFileSync(new URL(\"../config/custodial-full-nine-family-owners-20260926.json\", import.meta.url)));\n",
+     "const fullNineOwners = fullNineIdentity.owners;\n"
+    ]
+   ],
+   [
+    9,
+    1,
+    [
+     "import { createStaticWeeklyProjectionWithLunchRpcInput, createStaticWeeklyLunchPreviewDocument, createFreshVerifiedStaticWeeklyLunchPreviewDocument } from \"./static-weekly-lunch-publication.js\";\n",
+     "import { createRecurringManagerDecision, createRecurringFinalManagerChanges,\n",
+     "  RECURRING_IMPLEMENTATION_DIGEST } from \"./static-weekly-recurring-preview.js\";\n",
+     "import { createRecurringWeekCommitment, createRecurringFullNineTemplateCommitment,\n",
+     "  createRecurringMorningCommitment,assertRecurringMorningCommitmentCandidate,RECURRING_MORNING_SCOPE,\n",
+     "  RECURRING_PHASE_SCOPE, RECURRING_FULL_NINE_SCOPE } from \"./static-weekly-recurring-week-commitment.js\";\n"
+    ]
+   ],
+   [
+    5,
+    1,
+    [
+     "import { postgresJsonbContentDigest } from \"./static-weekly-schedule-compiler.js\";\n",
+     "import { adaptRegisteredRecurringSource, currentPatternFromPublishedReadback,\n",
+     "  deriveRecurringStaffingPattern, targetSlotsFromManagerRoster, createRecurringPhaseSourceBasis,\n",
+     "  recurringPatternFromFinalPhaseSource,\n",
+     "  createRecurringMorningWeekSourceBasis,deriveVerifiedRecurringMorningWeekCandidate,recurringManagerChangesFromSources,\n",
+     "  deriveScalableCanonicalRecurringWeekCandidate,prepareApprovedPendingStaffingWeekProjection } from \"./static-weekly-recurring-staffing-adaptation.js\";\n"
+    ]
+   ],
+   [
+    4,
+    0,
+    [
+     "import { readFileSync } from \"node:fs\";\n"
+    ]
+   ],
+   [
+    0,
+    1,
+    []
+   ]
+  ]
+ },
+ "scripts/approved-manual-activation-database-tests.mjs": {
+  "current": "309b37c83f31e9fdb28d9244215ef9cb8f1e5e7dbef95cc8932b8dd5d24ae90f",
+  "original": "4c78622cd0490ec37e55e8b85c3e673c4d5783e0c24258bd9995b39bc31164c2",
+  "undo": [
+   [
+    290,
+    1,
+    [
+     " const week=readApprovedManualWeek(),required=[fileURLToPath(import.meta.url),resolve(B,'scripts/prepare-approved-manual-release-packet.mjs'),resolve(W,'fixtures/derive-recorded-predecessor.mjs'),resolve(B,'scripts/ci-fresh-only-replay.mjs'),resolve(B,'scripts/fixtures/event-static-authority-fixture.mjs'),resolve(B,'scripts/schema-fingerprint-catalog.mjs'),resolve(B,'src/static-weekly-control-plane.js'),resolve(B,'src/approved-manual-coverall-management.js'),resolve(B,'src/approved-manual-recurring-transport.js'),resolve(B,'src/approved-manual-period-worker.js'),resolve(B,'src/approved-manual-employment-admission.js'),resolve(B,'src/approved-manual-employment-integration.js'),resolve(B,'release/worker1-employment-admission-20261030/OWNER_APPROVED_EIGHT_ACTIVE_20261031.json')];\n"
+    ]
+   ],
+   [
+    17,
+    0,
+    [
+     "import {prepareApprovedManualCoverAllActivation} from '../src/approved-manual-coverall-workflow.js';\n"
+    ]
+   ],
+   [
+    11,
+    1,
+    [
+     "import {PREPARATION_SQL} from './prepare-approved-manual-release-packet.mjs';\n"
+    ]
+   ],
+   [
+    0,
+    1,
+    []
+   ]
+  ]
+ },
+ "src/static-weekly-schedule-verifier.js": {
+  "current": "427601ed119023b17684347aa28b550d129168d92cf7e81bb3f21ae8e4e738aa",
+  "original": "1700488fafa6e7683aed9ba11e1d6b0eb9800ed4a19d2713410a987417bfcabf",
+  "undo": [
+   [
+    266,
+    1,
+    [
+     "  else if ([\"nine_forty_five_rebalance\", \"manager_correction\"].includes(item.type)) for (const lock of array(payload.locks || payload.assignments || (payload.workId ? [payload] : []))) state.locks.set(text(lock.workId || lock.id), text(lock.slotId || lock.ownerSlotId));\n"
+    ]
+   ]
+  ]
+ },
+ "src/supabase/read.js": {
+  "current": "3cbf5058eb3717921920c5f6e80df5d84fbf4dea1513e0a98bbf5ce217fdcf31",
+  "original": "3f89330cc737efc9164e7807e5a77299c353d56a00efac8468b0b79e64523e08",
+  "undo": [
+   [
+    341,
+    1,
+    [
+     "  const data = await executeInReadOnlyTransaction(pool, wrappedSql);\n"
+    ]
+   ],
+   [
+    333,
+    1,
+    [
+     "export async function runReadOnlySql({ pool, sql, maxRows, max_rows, maxResponseBytes, max_response_bytes } = {}) {\n"
+    ]
+   ],
+   [
+    293,
+    6,
+    [
+     "    client.release(reusable ? undefined : new Error(\"read-only database transaction failed\"));\n"
+    ]
+   ],
+   [
+    290,
+    1,
+    [
+     "    await rollbackQuietly(client);\n"
+    ]
+   ],
+   [
+    286,
+    2,
+    [
+     "    return result.rows;\n"
+    ]
+   ],
+   [
+    284,
+    1,
+    [
+     "    const result = await client.query(sql);\n"
+    ]
+   ],
+   [
+    278,
+    1,
+    []
+   ],
+   [
+    265,
+    12,
+    []
+   ],
+   [
+    261,
+    2,
+    [
+     "async function executeInReadOnlyTransaction(pool, sql) {\n"
+    ]
+   ],
+   [
+    148,
+    6,
+    []
+   ],
+   [
+    140,
+    1,
+    [
+     "  return new PoolClass({\n"
+    ]
+   ]
+  ]
+ }
+}

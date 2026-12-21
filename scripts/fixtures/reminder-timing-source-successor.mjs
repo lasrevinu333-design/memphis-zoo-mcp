@@ -1,3 +1,4 @@
+import {previousTestText} from './weekly-comparison-history.mjs';
 import {gunzipSync} from 'node:zlib';
 import {restoreUnifiedQualifiedSource} from './unified-backup-ci-source-successor.mjs';
 import {restoreBasecampCiProofSource} from './basecamp-ci-input-successor.mjs';
@@ -60,6 +61,7 @@ function checkWeeklyInputs(root){
 
 
 export function restoreReminderHistoricalSource(path,source){
+ source=previousTestText(path,source);
  const revision=currentFiles.get(path);
  if(revision&&sha(source)===revision.current)source=originalWeeklyInput(path,source);
  if(path==='scripts/reviewed-regression-execution-tests.mjs')source=restoreUnifiedQualifiedSource(path,source);

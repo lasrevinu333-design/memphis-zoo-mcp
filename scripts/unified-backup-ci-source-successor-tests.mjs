@@ -78,3 +78,18 @@ test('the fresh backup projection accepts only complete reviewed file pairs', ()
   }
   assert.equal(withRehearsalContext(beforeContextCleanupBackup(workflow)),beforeContextCleanupBackup(expanded));
 });
+
+test('both current jobs pin the fixed-week test package and every reviewed file',()=>{
+ const pkg=JSON.parse(readFileSync(new URL('package.json',root)));
+ assert.equal(pkg.scripts['test:schedule-fixed-week-route'],'node scripts/schedule-fixed-week-route-tests.mjs');
+ assert.ok(!Object.hasOwn(pkg.scripts,'test:restroom-rebalance-route'));
+ for(const name of ['foundation-security-gate.yml','custodial-production-repair.yml']){
+  const source=readFileSync(new URL('.github/workflows/'+name,root),'utf8');
+  const rows=[...source.matchAll(/^          ([a-f0-9]{64})  (\S+)$/gm)];
+  assert.equal(rows.length,7);
+  assert.equal(rows[0][2],'package.json');
+  for(const [,digest,path] of rows)assert.equal(sha(readFileSync(new URL(path,root))),digest,path);
+  const mutant=source.replace(rows[0][1],'0'.repeat(64));
+  assert.equal(restoreUnifiedBackupWorkflow(mutant,name),mutant);
+ }
+});

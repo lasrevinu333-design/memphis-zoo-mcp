@@ -30,7 +30,22 @@ export const recoveryFoundationSha='c557fe7ab889074d4bb18d50874c939cbaded2cbeb8e
 // The secondary disk check, private directory creation and all original
 // commands must remain byte-exact. Reconstruct only the known predecessor.
 export const foundationTempSha='50ee720f88f0924b9d3ed933748063e4a33b35cf926da444dca67edb3aa7b0f6';
+// Only the fixed-week test command changed. Reconstruct its historical
+// spelling for comparison only after checking the complete current input.
+const fixedWeekPackage = 'd9504a4597e6573a58cb694f7747a6a9e4fadecbcc3cd4196832205e7944d542';
+const priorPackage = 'e5a9a68367a1d81cdd0342be1c4db10b7b9d457f147fbf85726d4961c4a490ba';
+const fixedWeekWorkflows = new Map([
+  ['foundation-security-gate.yml','602ec49ba7145ce4d88ecdab613b0da816897ed9ed896ce6dd0a0749b278932d'],
+  ['custodial-production-repair.yml','f051208b7e2fa9ce437b65391eb47db40dfc2f8d9da76fe0839ac4c3540b9b52'],
+]);
+function beforeFixedWeekWorkflow(source,name) {
+  if (sha(source)!==fixedWeekWorkflows.get(name)) return source;
+  const prior=source.replace(fixedWeekPackage+'  package.json',priorPackage+'  package.json');
+  assert.equal(sha(prior),name==='foundation-security-gate.yml'?foundationTempSha:securityWorkflowPins[name][0]);
+  return prior;
+}
 export function beforeFoundationTemp(source,name) {
+  source = beforeFixedWeekWorkflow(source,name);
   if (name !== 'foundation-security-gate.yml' || sha(source) !== foundationTempSha) return source;
   const added = `          # Source-only fixtures also use Node's default temporary directory.
           test "$(realpath -e "$ci_sql_parent")" = "$ci_sql_parent"
@@ -61,6 +76,11 @@ export function beforeCrossSpawnUpdate(source, name) {
   return prior;
 }
 export function historicalInput(path,source){
+ if(path==='package.json' && sha(source)===fixedWeekPackage){
+  source=source.replace('"test:schedule-fixed-week-route": "node scripts/schedule-fixed-week-route-tests.mjs"',
+    '"test:restroom-rebalance-route": "node scripts/restroom-rebalance-route-tests.mjs"');
+  assert.equal(sha(source),priorPackage);
+ }
  if (path.startsWith('.github/workflows/')) source=beforeCrossSpawnUpdate(source,path.slice('.github/workflows/'.length));
  if(path==='.github/workflows/production-backup-migration-rehearsal.yml')source=beforeCurrent429CommitReceipts(source);
  const revision=revisions[path];

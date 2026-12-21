@@ -150,7 +150,7 @@
       {
         "path": ".github/workflows/custodial-production-repair.yml",
         "mode": "100644",
-        "object_id": "bc5dcd0177ff6decb451dc23615eb69af8888f01"
+        "object_id": "4d2c51a435ced33eddf80b9a980bd3f03591b09f"
       },
       {
         "path": ".github/workflows/device-credential-foundation.yml",
@@ -165,7 +165,7 @@
       {
         "path": ".github/workflows/foundation-security-gate.yml",
         "mode": "100644",
-        "object_id": "d7b95128d8090017a6dc77335a68fe3241d9c375"
+        "object_id": "d5e45208a80d68bdd3074d1bc13b4dc7935b6953"
       },
       {
         "path": ".github/workflows/integrated-release-attestation.yml",
@@ -5425,7 +5425,17 @@
       {
         "path": "scripts/empty-database-rebuild-check.mjs",
         "mode": "100644",
-        "object_id": "bd7f28b67af15c490fa6fc946c14a28b8adec15d"
+        "object_id": "eddc9ff0b88a486bc6f7c32f55276d913426f1d8"
+      },
+      {
+        "path": "scripts/empty-database-source-tests.mjs",
+        "mode": "100644",
+        "object_id": "8420b39bf8bb234596bec1b4d9d3aa4e1b2277cc"
+      },
+      {
+        "path": "scripts/empty-database-source.mjs",
+        "mode": "100644",
+        "object_id": "238817a760ad42ec5cd00e023ef1a84b42fe5597"
       },
       {
         "path": "scripts/equal-content-storage-provider-tests.mjs",
@@ -5783,6 +5793,11 @@
         "object_id": "63ec5dda47bfebc13ffc15efd6edb17e672270b3"
       },
       {
+        "path": "scripts/fixtures/canonical304-checkout-inverse.json",
+        "mode": "100644",
+        "object_id": "7151d69aeb8776eb6ced41993e1a70c9ccdaf28b"
+      },
+      {
         "path": "scripts/fixtures/canonical304-events-coverall-inverse.json",
         "mode": "100644",
         "object_id": "569f7bc809ac9ee8cb9f291a108aef854182413e"
@@ -5796,6 +5811,11 @@
         "path": "scripts/fixtures/captured311-release.mjs",
         "mode": "100644",
         "object_id": "a73ab60e240aa28154e9091383d1ccda1e5783a3"
+      },
+      {
+        "path": "scripts/fixtures/checkout-test-comparisons.json",
+        "mode": "100644",
+        "object_id": "6cb7ddc27235aad1eb109f504f5e7050cba3e888"
       },
       {
         "path": "scripts/fixtures/closure-304/current311-canary.mjs.patch",
@@ -6286,6 +6306,11 @@
         "path": "scripts/fixtures/dashboard-reader-live-catalog-20261021.json",
         "mode": "100644",
         "object_id": "adbe0cc2f4ba1d1be7371b2592d55e820cba9a55"
+      },
+      {
+        "path": "scripts/fixtures/database-checkout-sources.mjs",
+        "mode": "100644",
+        "object_id": "aa3042b2facede2a0d4560b8b3720bee09a19b60"
       },
       {
         "path": "scripts/fixtures/dated-consumer-cycle1-probes.mjs",
@@ -6870,7 +6895,7 @@
       {
         "path": "scripts/fixtures/reminder-timing-source-successor.mjs",
         "mode": "100644",
-        "object_id": "22659a54efe4ec24dd9b1f74760a2c1d1715577e"
+        "object_id": "eed0fea46e53160d400a9c901439bef7a64e28ec"
       },
       {
         "path": "scripts/fixtures/resource-observation-r44-source.mjs",
@@ -6945,7 +6970,7 @@
       {
         "path": "scripts/fixtures/sealed-canonical304-source-fixture.mjs",
         "mode": "100644",
-        "object_id": "2cd7acbbad79f3186e425fb6f84076bbc6e60ae5"
+        "object_id": "481d70786f7fc333b4ba300d4e85d70dbaff9bf3"
       },
       {
         "path": "scripts/fixtures/sealed-repair/CANONICAL304_PLAN.json",
@@ -7520,7 +7545,7 @@
       {
         "path": "scripts/fixtures/unified-backup-ci-source-successor.mjs",
         "mode": "100644",
-        "object_id": "af5b8e9ed92eabc6a5b918cdeb7af844db8ecb71"
+        "object_id": "6ac1bda8108c720da78080b8fbdb7c4d51e4895c"
       },
       {
         "path": "scripts/fixtures/unified-backup-rehearsal-successors.json",
@@ -7545,7 +7570,7 @@
       {
         "path": "scripts/fixtures/weekly-comparison-history.mjs",
         "mode": "100644",
-        "object_id": "f681cfd694f1751b1e6a35fdc301533c704bbcfc"
+        "object_id": "aa39734c0a4505f057adb16c445e1c4c301e6679"
       },
       {
         "path": "scripts/fixtures/weekly-source-comparison.json.gz",
@@ -7565,7 +7590,7 @@
       {
         "path": "scripts/foundation-current429-plan-tests.mjs",
         "mode": "100644",
-        "object_id": "4c6348f4bf1f3b16f71d69972f458f549ba0993b"
+        "object_id": "e9a8eb871d8dd91d9fd9e3005d577d538ace9b3d"
       },
       {
         "path": "scripts/foundation-repair-tests.mjs",
@@ -8085,7 +8110,7 @@
       {
         "path": "scripts/integrated-backend-authority-contract-tests.mjs",
         "mode": "100644",
-        "object_id": "32b21942d8fb0219e13b5bfb7cfded0a0eec5056"
+        "object_id": "f3b38c03af66f6c01baf4d4c28f8ce7a835f4d16"
       },
       {
         "path": "scripts/integrated-backend-authority-cutover-check.mjs",
@@ -8570,7 +8595,7 @@
       {
         "path": "scripts/migration-replay-order-tests.mjs",
         "mode": "100644",
-        "object_id": "c6b3a6066df44a047d1fe3cdebd3ef490ad6bb6b"
+        "object_id": "29b7e4bfc4c1b41262a7600cdb12f69b5a24f5b6"
       },
       {
         "path": "scripts/migration-replay-order.mjs",
@@ -9360,7 +9385,7 @@
       {
         "path": "scripts/paired-alert-replay-order-tests.mjs",
         "mode": "100644",
-        "object_id": "4e14ff845ab36ffda344fad6e9d5857e4e945185"
+        "object_id": "9118381baed5a986b190a60cbb5fb0a042592f0e"
       },
       {
         "path": "scripts/paired-replay-cutover-region-tests.mjs",
@@ -10605,7 +10630,7 @@
       {
         "path": "scripts/sealed-canonical304-source-fixture-tests.mjs",
         "mode": "100644",
-        "object_id": "f2995c0c38eafb3be6dc3063a8016b0d36e47ff6"
+        "object_id": "4ecd94379d366331d3283bba3ce624b2ee9b11a5"
       },
       {
         "path": "scripts/sealed-repair-canonical-database-tests.mjs",
@@ -11790,7 +11815,7 @@
       {
         "path": "scripts/unified-backup-ci-source-successor-tests.mjs",
         "mode": "100644",
-        "object_id": "ec0d3e23fe365f92cadf476c6ff9de3d345a2e82"
+        "object_id": "329ca0915b6b5af9fa28c74171381b45077bd260"
       },
       {
         "path": "scripts/verified-visit-completion-integration-tests.mjs",
@@ -16073,7 +16098,7 @@
         "object_id": "301b988bbb50ead2ae1ca6fada6147d07ba82f35"
       }
     ],
-    "authority_path_count": 3189,
+    "authority_path_count": 3194,
     "migration_path_count": 328,
     "generated_evidence_excluded_path": "release/integrated-backend-authority-evidence.json",
     "binding": "The executable cutover gate verifies one external Ed25519-signed release attestation, deterministically enumerates every tracked entry in its exact backend tree, rejects non-regular or symlink authority entries and forbidden index flags, compares every worktree byte sequence and mode with its exact tree blob and mode, and separately verifies this generated evidence file against the signed digest and exact tree blob."

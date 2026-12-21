@@ -1,0 +1,79 @@
+{
+ "scripts/migration-replay-order-tests.mjs": {
+  "current": "a572b6354b4bf85dce63553786a4b78e75b77260ac5484e4e71494d2ef770d89",
+  "original": "7c7f23e6d3fbfb07b195354e21b61e025889a640465014abf43a9d7c1723ba88",
+  "undo": [
+   [
+    26,
+    3,
+    [
+     "test('actual integrated source covers every migration without duplicates',()=>{\n",
+     " const p=readMigrationReplayPlan(),doc=JSON.parse(readFileSync('supabase/canonical/migration-replay-order.json'));\n"
+    ]
+   ]
+  ]
+ },
+ "scripts/native-schedule-dispatch-tests.mjs": {
+  "current": "a27b2ab764d3f6f316839fd346a22c8efb18bd67918412ee3976bb7a86497f8c",
+  "original": "c95dd163de140b86a3daea84c970970e93f2889e7e54a3e29ac17bb3ec02cd62",
+  "undo": [
+   [
+    64,
+    7,
+    []
+   ],
+   [
+    59,
+    1,
+    [
+     "    return{data:{schema:'custodial.native-schedule-outcome-receipt.v1',binding:args.p_binding,evidence:stored,server_received_at:'2026-10-08T14:48:00.000000Z',replayed:false,dispatch_authorized:false,delivery_admitted:false}};\n"
+    ]
+   ],
+   [
+    34,
+    1,
+    [
+     " const sent=JSON.parse(requests[0].opts.body);eq('exact data payload',sent,{message:{token,data:p,android:{priority:'high',ttl:'779s',restricted_package_name:'org.memphiszoo.custodial'}}});\n"
+    ]
+   ],
+   [
+    19,
+    1,
+    [
+     " provider_outcome:e?.outcome??'prepared',evidence:e,server_received_at:e?'2026-10-08T14:48:00.000000Z':null}:null});\n"
+    ]
+   ],
+   [
+    11,
+    1,
+    [
+     "const attempt={attempt_id:id(2),outcome_operation_id:id(3),attempt_reserved_at:'2026-10-08T14:47:00.999999Z',binding,payload:p,wire:canonicalNativeLocation(p),ttl_seconds:779};\n"
+    ]
+   ],
+   [
+    4,
+    2,
+    [
+     "const f=JSON.parse(readFileSync(new URL('./fixtures/native-schedule-wire.json',import.meta.url))),token='synthetic-schedule-private-target-token',p={...f.payload,token_digest:sha(token)};\n"
+    ]
+   ]
+  ]
+ },
+ "scripts/static-weekly-control-plane-runtime-tests.mjs": {
+  "current": "00926bdef8e6309676d1259eb7c8c5d9441a4bcb20fe1ce6a3ba63353e7741f9",
+  "original": "2727a76da85f7fecfa4e808e0f6fefa8d13f397d5cfd73b3e9e0a081fb9831ae",
+  "undo": [
+   [
+    302,
+    7,
+    [
+     "  const forbiddenLegacy=await fetch(previewUrl,{method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${session.token}`},\n",
+     "    body:JSON.stringify({...previewBody,full_nine_source_id:'22222222-2222-4222-8222-222222222222'})});\n",
+     "  assert.equal(forbiddenLegacy.status,409,'the retired optimizer source selector cannot enter fixed-pattern preview');\n",
+     "  assert.equal((await forbiddenLegacy.json()).code,'static_template_legacy_source_selector_not_supported');\n",
+     "  assert.equal(recurringPreviewRequest,fixedPreviewRequest,'no approved-template call or solver fallback occurs');\n"
+    ]
+   ]
+  ]
+ }
+}
