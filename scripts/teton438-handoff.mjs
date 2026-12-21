@@ -1,4 +1,4 @@
-import {checkScheduleJobs} from './teton438-calendar.mjs';
+import {checkScheduleJobs,memphisDates} from './teton438-calendar.mjs';
 // Read-only reconciliation of original, independently authenticated GitHub
 // responses and downloads. No credential, remote call, activation or signing.
 import assert from 'node:assert/strict';
@@ -23,15 +23,7 @@ const when=text=>{const ms=Date.parse(text);assert.ok(Number.isFinite(ms));retur
 // Link the database's civil and operational dates to the original job.
 // A job can cross midnight or the 04:00 operational boundary.
 function checkReadbackDates(record,started,finished){
-  const zone=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Chicago',
-    year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',hourCycle:'h23'});
-  function dates(ms){
-    const {year,month,day,hour}=Object.fromEntries(zone.formatToParts(ms).map(p=>[p.type,p.value]));
-    const today=year+'-'+month+'-'+day;
-    const operational=Number(hour)<4?new Date(Date.parse(today)-86400000).toISOString().slice(0,10):today;
-    return {today,operational};
-  }
-  const first=dates(started),last=dates(finished);
+  const first=memphisDates(started),last=memphisDates(finished);
   const today=record.sql_employee_week_civil_chicago.today;
   const service=record.sql_operational_day_0400_chicago.service_date;
   assert.ok(first.today<=today&&today<=last.today&&first.operational<=service&&service<=last.operational,

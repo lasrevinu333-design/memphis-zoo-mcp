@@ -204,3 +204,74 @@ test('the 437 source is required for the new Storage path and refused on the his
   for (const size of [82,83,84])assert.throws(()=>checkTetonMigrations(Array.from({length:size},(_,id)=>({
     name:'fixture',hash:'a'.repeat(40),id:String(id),executed_at:'2026-12-15 19:47:34.650021'}))));
 });
+
+function frozenScheduleFixture(at,{missingWeek=false,missingDay=false,foreignClock=false,wrongDay=false}={}){
+ const calls=[];
+ // Fixed date examples keep the fixture independent of the release clock.
+ const cases={
+  '2026-12-28T05:44:59.999Z':['2026-12-27','2026-12-27','2026-12-27','2026-12-27'],
+  '2026-12-28T05:45:00.000Z':['2026-12-27','2026-12-27','2026-12-28','2026-12-27'],
+  '2026-12-28T05:59:30.000Z':['2026-12-27','2026-12-27','2026-12-28','2026-12-27'],
+  '2026-12-28T06:00:00.000Z':['2026-12-28','2026-12-27','2026-12-28','2026-12-27'],
+  '2026-12-28T09:45:00.000Z':['2026-12-28','2026-12-27','2026-12-28','2026-12-28'],
+  '2026-12-28T10:00:00.000Z':['2026-12-28','2026-12-28','2026-12-28','2026-12-28'],
+  '2027-01-01T05:59:30.000Z':['2026-12-31','2026-12-31','2027-01-01','2026-12-31'],
+  '2027-03-14T08:59:59.000Z':['2027-03-14','2027-03-13','2027-03-14','2027-03-14'],
+  '2027-11-07T09:46:00.000Z':['2027-11-07','2027-11-06','2027-11-07','2027-11-07']
+ };
+ const [today,service,last,closing]=cases[at];
+ async function query(text){
+  const end=text.includes("interval '15 minutes'");
+  if(text.includes('public.custodial_memphis_schedule_day(')){
+   calls.push(end?'next day':'day');
+   return {rowCount:1,rows:[{service_date:wrongDay?today:end?closing:service,
+    status:end&&missingDay?'missing':'current',roster_rows:4,published:true,projection_bound:true}]};
+  }
+  assert.match(text,/public\.static_weekly_v5_read_employee_day\(/);
+  calls.push(end?'next week':'week');
+  const date=end?last:today;
+  const monday=Date.parse(date)-((new Date(date).getUTCDay()+6)%7)*86400000;
+  return {rowCount:7,rows:Array.from({length:7},(_,i)=>({
+   transaction_at:foreignClock&&end&&i===6?'2026-12-28T06:00:00.000Z':at,
+   today:date,service_date:new Date(monday+i*86400000).toISOString().slice(0,10),
+   governed:true,projection_status:end&&missingWeek&&i===4?'missing':'current',
+   roster_employees:7,current_employees:7,normal_assignments:3,assignment_differences:0,
+   employees_missing_assignments:0,lunch_coverage_current:true,employee_days_sha256:'a'.repeat(64),
+   reader_execute:true,coverage_version:2,capacity_rows:0,invalid_capacity_rows:0,explicit_off_day:false}))};
+ }
+ return {calls,query};
+}
+
+test('Sunday apply refuses a missing January 1 or a mixed read before starting the plan',async()=>{
+ const {readFrozenApplySchedule}=await import('./apply-teton438-plan.mjs');
+ for(const opts of [{missingWeek:true},{foreignClock:true}]){
+  const f=frozenScheduleFixture('2026-12-28T05:59:30.000Z',opts);
+  await assert.rejects(readFrozenApplySchedule(f.query));
+  assert.deepEqual(f.calls,['week','day','next week']);
+ }
+});
+test('apply reads the next employee week only when the job can reach Monday',async()=>{
+ const {readFrozenApplySchedule}=await import('./apply-teton438-plan.mjs');
+ const workflow=readFileSync(new URL('../.github/workflows/production-backup-teton438-rehearsal.yml',import.meta.url),'utf8');
+ const job=workflow.split('\n  apply_current429:\n')[1].split(/\n  [a-zA-Z_]+:/)[0];
+ assert.match(job,/^    timeout-minutes: 15$/m);
+ for(const [at,crosses] of [['2026-12-28T05:44:59.999Z',false],['2026-12-28T05:45:00.000Z',true],
+   ['2026-12-28T06:00:00.000Z',false],['2026-12-28T10:00:00.000Z',false],['2027-01-01T05:59:30.000Z',false]]){
+  const f=frozenScheduleFixture(at);
+  const result=await readFrozenApplySchedule(f.query);
+  assert.equal(result.status,'current');
+  assert.deepEqual(f.calls,crosses?['week','day','next week']:['week','day']);
+ }
+});
+test('apply checks the next operational day across 04:00 in winter and both clock changes',async()=>{
+ const {readFrozenApplySchedule}=await import('./apply-teton438-plan.mjs');
+ for(const at of ['2026-12-28T09:45:00.000Z','2027-03-14T08:59:59.000Z','2027-11-07T09:46:00.000Z']){
+  const f=frozenScheduleFixture(at);
+  const before=await readFrozenApplySchedule(f.query);
+  assert.equal(before.status,'current');
+  assert.deepEqual(f.calls,['week','day','next day']);
+  for(const opts of [{missingDay:true},{wrongDay:true}]){
+   await assert.rejects(readFrozenApplySchedule(frozenScheduleFixture(at,opts).query));
+  }
+ }
+});

@@ -580,6 +580,15 @@ evidence. Never add a timestamp to an old record.
 A readable week can still belong to an earlier publication. Before starting
 a long run, check the current civil week through Sunday and any dates the
 run could cross. Separately check the operational day that starts at 04:00.
+The foundation apply job checks the transaction's employee week and
+operational day before the first change. It also checks the upcoming week
+when the job's 15-minute limit can reach Monday at midnight in Memphis, or
+the next service day when it can reach 04:00. The extra reads use the same
+frozen snapshot. They cannot substitute for the independent, current
+readback after commit. If a required date is unavailable, the job stops
+before applying the plan. Check the dated schedule and original job result
+before any further action.
+
 A missing projection needs reconciliation. It does not establish an off
 day or an approved gap. After publication compare each dated shift, lunch,
 assignment, handoff and uncovered interval with the approved revision.

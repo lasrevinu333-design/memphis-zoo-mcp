@@ -4,7 +4,18 @@
 import assert from 'node:assert/strict';
 
 const civil=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Chicago',
-  year:'numeric',month:'2-digit',day:'2-digit'});
+  year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',hourCycle:'h23'});
+
+// Use the full existing apply job limit from the database snapshot. The
+// actual time left in the job is shorter, including time spent on setup.
+export const applyMinutes=15;
+
+export function memphisDates(ms){
+  const {year,month,day,hour}=Object.fromEntries(civil.formatToParts(ms).map(p=>[p.type,p.value]));
+  const today=year+'-'+month+'-'+day;
+  const operational=Number(hour)<4?new Date(Date.parse(today)-86400000).toISOString().slice(0,10):today;
+  return {today,operational};
+}
 const jobLimit=1140*60*1000; // production-backup-teton438-rehearsal.yml, secondary VM
 
 function instant(text){
@@ -16,13 +27,17 @@ function instant(text){
   return ms;
 }
 
+export function applyCalendarWindow(transactionAt){
+  const start=instant(transactionAt);
+  return {first:memphisDates(start),last:memphisDates(start+applyMinutes*60_000)};
+}
+
 export function checkScheduleClock(result){
   const week=result.teton438_target_capture.target.current_chicago_week;
   assert.ok(Array.isArray(week)&&week.length===7);
   const observed=instant(week[0].transaction_at),completed=instant(result.completed_at);
   assert.ok(observed<=completed&&completed-observed<=jobLimit,'Schedule transaction outside rehearsal');
-  const {year,month,day}=Object.fromEntries(civil.formatToParts(observed).map(part=>[part.type,part.value]));
-  const date=year+'-'+month+'-'+day;
+  const {today:date}=memphisDates(observed);
   for(const row of week){
     assert.equal(row.transaction_at,week[0].transaction_at,'Mixed schedule transactions');
     assert.equal(row.today,date,'Employee week differs from the Memphis transaction date');

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import pg from 'pg';
+import {applyMinutes} from './teton438-calendar.mjs';
 import { stableJsonFileSha256 } from './disaster-recovery-crypto.mjs';
 import { NATIVE_TEXT_PRESERVATION_SETTINGS } from './isolated-release-data-preservation.mjs';
 import { captureCatalogFromSnapshot } from './schema-catalog-readonly-client.mjs';
@@ -68,9 +69,11 @@ const reconciliationSql = `select current_database() db, current_user actor, ses
 // The role catalog deliberately denies SET ROLE to the migration owner for
 // the application reader. Observe its existing EXECUTE grants alongside the
 // actual security-definer results. Only counts, statuses and hashes leave SQL.
-export const currentWeekReadbackSql = `with week as (
- select (transaction_timestamp() at time zone 'America/Chicago')::date today,
-        date_trunc('week',transaction_timestamp() at time zone 'America/Chicago')::date monday
+// Only these two fixed, database-relative expressions can select dates.
+// The observation timestamp always identifies the original transaction.
+const weekReadbackSql = at => `with week as (
+ select (${at} at time zone 'America/Chicago')::date today,
+        date_trunc('week',${at} at time zone 'America/Chicago')::date monday
 ), days as (
  select today,monday+i service_date from week cross join generate_series(0,6) i
 ), authority_days as materialized (
@@ -81,7 +84,7 @@ export const currentWeekReadbackSql = `with week as (
   and publication_id is not null and projection_id is not null and service_date>=today
 ), employee_days as materialized (
  select d.service_date,r.employee_id,r.working,
-        public.static_weekly_v5_read_employee_day(d.service_date,r.employee_id,transaction_timestamp()) payload
+        public.static_weekly_v5_read_employee_day(d.service_date,r.employee_id,${at}) payload
  from current_days d
  cross join lateral (
   select roster.employee_id,bool_or(roster.active) working
@@ -168,6 +171,9 @@ left join contractor_checks c on c.service_date=d.service_date
 group by d.today,d.service_date,d.governed,d.projection_status,c.capacity_rows,c.invalid_capacity_rows
 order by d.service_date`;
 
+export const currentWeekReadbackSql=weekReadbackSql('transaction_timestamp()');
+export const applyEndSql=`(transaction_timestamp() + interval '${applyMinutes} minutes')`;
+
 export function summarizeCurrentWeekCoverage(rows, {requireVersion2=false}={}) {
   assert.equal(rows.length, 7, 'Schedule authority must report all seven Chicago calendar days');
   const today = rows[0].today;
@@ -212,8 +218,18 @@ export function summarizeCurrentWeekCoverage(rows, {requireVersion2=false}={}) {
     ...(version2?{coverage_version:2,explicit_off_days:remaining.filter(row=>row.explicit_off_day).map(row=>row.service_date)}:{}) };
 }
 
-export async function readCurrentWeek(query,options) {
-  const result = await query(currentWeekReadbackSql);
+export function readCurrentWeek(query,options) {
+  return readWeek(query,currentWeekReadbackSql,options);
+}
+
+// Additional, provisional check only. This never supplies the signed
+// rehearsal or the independent readback after the production commit.
+export function readApplyEndWeek(query) {
+  return readWeek(query,weekReadbackSql(applyEndSql),{requireVersion2:true});
+}
+
+async function readWeek(query,sql,options) {
+  const result = await query(sql);
   assert.equal(result.rowCount, 7);
   return { days: result.rows, coverage: summarizeCurrentWeekCoverage(result.rows,options) };
 }

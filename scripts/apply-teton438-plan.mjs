@@ -17,7 +17,8 @@ import {release as current429} from './teton438-release.mjs';
 import {readCurrent437TetonPlan,assertCurrent438TetonAppend} from './current437-teton-forward-source.mjs';
 import {catalogCounts,assertManagerRegistry,assertTeton438Catalog,readTeton438Registry,executeTeton438Plan} from './teton438-target.mjs';
 
-import {readCurrentWeek} from './capture-teton438.mjs';
+import {readCurrentWeek,readApplyEndWeek,applyEndSql} from './capture-teton438.mjs';
+import {applyCalendarWindow} from './teton438-calendar.mjs';
 import {acknowledgedCommit,recordTeton438Readback} from './teton438-outcome.mjs';
 import {verifyCurrent429Result} from './verify-teton438-rehearsal.mjs';
 
@@ -93,8 +94,8 @@ export async function releaseCurrent429ApplicationLocks(query) {
   }
 }
 
-async function readScheduleDay(query){
-  const result=await query(`with day as (select public.sch_service_date(now()) as service_date), readback as (
+async function readScheduleDay(query,at='now()'){
+  const result=await query(`with day as (select public.sch_service_date(${at}) as service_date), readback as (
     select service_date, public.custodial_memphis_schedule_day(service_date)::jsonb as data from day
   ) select service_date::text,data->>'status' as status,jsonb_array_length(data->'rows') as roster_rows,
     data->>'publication_id' is not null as published,data->>'projection_id' is not null as projection_bound from readback`);
@@ -103,6 +104,30 @@ async function readScheduleDay(query){
   assert.ok(schedule.status==='current'&&schedule.published&&schedule.projection_bound
     &&Number.isSafeInteger(schedule.roster_rows)&&schedule.roster_rows>0,'Usable published service day required');
   return schedule;
+}
+
+// Require the dates the independent readback can reach before running
+// the first change. The current week already checks every day to Sunday.
+export async function readFrozenApplySchedule(query){
+  const week=await readCurrentWeek(query,{requireVersion2:true});
+  const observed=week.days[0].transaction_at;
+  const {first,last}=applyCalendarWindow(observed);
+  function requireWeek(result,today){
+    assert.ok(result.days.every(r=>r.transaction_at===observed)&&result.coverage.today===today,
+      'Employee calendar differs from the frozen transaction');
+    assert.ok(result.coverage.working_coverage,'Employee calendar unavailable before apply');
+  }
+  requireWeek(week,first.today);
+  const day=await readScheduleDay(query);
+  assert.equal(day.service_date,first.operational,'Operational date differs from the frozen transaction');
+  if(!week.coverage.dates_checked.includes(last.today)){
+    requireWeek(await readApplyEndWeek(query),last.today);
+  }
+  if(first.operational!==last.operational){
+    const next=await readScheduleDay(query,applyEndSql);
+    assert.equal(next.service_date,last.operational,'Next operational date unavailable before apply');
+  }
+  return day;
 }
 
 export async function commitPreparedCurrent429({db,attempt,directory,createObserver,assertIdentity=assertProductionDatabaseIdentity,timeoutMs}){
@@ -201,9 +226,7 @@ async function apply(){
     assert.equal(registryBefore.all_sha256,target.registry_sha256);
     assert.equal(registryBefore.event_guard_sha256,target.event_guard_sha256);
     enter('verify_frozen_schedule_before_apply');
-    const weekBefore=await readCurrentWeek(query,{requireVersion2:true});
-    assert.equal(weekBefore.coverage.working_coverage,true,'Production Chicago week unavailable before apply');
-    const scheduleBefore=await readScheduleDay(query);
+    const scheduleBefore=await readFrozenApplySchedule(query);
     enter('execute_reviewed_migrations');
     await executeTeton438Plan(query,plan,'Custodial signed migration workflow '+process.env.GITHUB_RUN_ID);
     enter('verify_target_before_commit');

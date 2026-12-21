@@ -685,7 +685,7 @@
       {
         "path": "docs/regular-week-review.md",
         "mode": "100644",
-        "object_id": "6d545d5ebb12c02d9f0cd4f1e4f77a9968e366d4"
+        "object_id": "bdc7d6e12148f0f0ab3bde26082edfc1ee242407"
       },
       {
         "path": "docs/reminder-aware-location-policy.md",
@@ -4330,7 +4330,7 @@
       {
         "path": "scripts/apply-teton438-plan.mjs",
         "mode": "100644",
-        "object_id": "198f074fa13ed01c207958940281c6eee3723db6"
+        "object_id": "cc713c3f79f48fcc4fb591944c4a556215739d86"
       },
       {
         "path": "scripts/approved-initial-current-predecessor-tests.mjs",
@@ -4715,7 +4715,7 @@
       {
         "path": "scripts/capture-teton438.mjs",
         "mode": "100644",
-        "object_id": "607e289f65b7f738f225d65e3dc47b3c4c9e2316"
+        "object_id": "883a48f5f1d1f0ec0d6f2422533b5d20990b1fa5"
       },
       {
         "path": "scripts/ci-fresh-only-replay.mjs",
@@ -11870,12 +11870,12 @@
       {
         "path": "scripts/teton438-calendar.mjs",
         "mode": "100644",
-        "object_id": "3051937a8867e3e9fb6ffe0c149b4e09b7c552b5"
+        "object_id": "dbe94d73e8e5bcc890caa9f019830fa8e65def76"
       },
       {
         "path": "scripts/teton438-handoff.mjs",
         "mode": "100644",
-        "object_id": "865f2ab96c092f3dfb9c4f6cec3bdacb95a44c81"
+        "object_id": "2a65a51fc9533464d808b157e25284c48ba7a9d6"
       },
       {
         "path": "scripts/teton438-outcome.mjs",
@@ -11905,7 +11905,7 @@
       {
         "path": "scripts/teton438-release-tests.mjs",
         "mode": "100644",
-        "object_id": "8bd822e44048bdbfa1af5d43451f3d8c14701eb3"
+        "object_id": "864943ece1ae08ddf6e24450a70d34bbb97d4f29"
       },
       {
         "path": "scripts/teton438-release.mjs",
