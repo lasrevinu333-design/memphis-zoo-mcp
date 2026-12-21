@@ -191,6 +191,37 @@ function vmProbe(mode,entry='open_current429_vm_scratch') {
       [[ $mode != findmnt ]]
     }
     stat() {
+      if [[ $2 == %r:%F ]]; then
+        [[ $1 == -Lc && $3 == /dev/mapper/custodial-rehearsal-123 ]] || return 1
+        if [[ $mode == other_volume ]]; then echo '44:block special file'
+        else echo '33:block special file'; fi
+        [[ $mode != uncertain_volume ]]
+        return
+      fi
+      if [[ $2 == %d:%i:%F ]]; then
+        local device=33 inode kind=directory
+        case $3 in
+          /fixture/docker) inode=100 ;;
+          /fixture/containerd) inode=200 ;;
+          /fixture/work) inode=300 ;;
+          /fixture/process-tmp) inode=400 ;;
+          /mnt/docker) inode=100 ;;
+          /var/lib/containerd) inode=200 ;;
+          *) return 1 ;;
+        esac
+        case "$mode:$3" in
+          wrong_mount:/var/lib/containerd|temp_elsewhere:/fixture/process-tmp) device=22 ;;
+          aliases:/fixture/containerd|aliases:/var/lib/containerd) inode=100 ;;
+          crossed:/mnt/docker) inode=200 ;;
+          crossed:/var/lib/containerd) inode=100 ;;
+          shared_work:/fixture/process-tmp) inode=300 ;;
+          other_docker:/mnt/docker|other_containerd:/var/lib/containerd) inode=900 ;;
+          redirect:/fixture/work) kind='symbolic link' ;;
+        esac
+        echo "$device:$inode:$kind"
+        [[ $mode != partial_mount ]]
+        return
+      fi
       if [[ $3 != / && $3 != /mnt/actions-runner ]]; then
         if [[ $mode == wrong_mount && $3 == /var/lib/containerd ]]; then echo 22; else echo 33; fi
         [[ $mode != partial_mount ]]
@@ -228,6 +259,7 @@ function vmProbe(mode,entry='open_current429_vm_scratch') {
     mountpoint() { if [[ $mode == bound ]]; then return 0; fi; return 32; }
     systemctl() { [[ $mode != stopped ]]; }
     vm_mount=/fixture
+    vm_mapper=custodial-rehearsal-123
     node() { [[ $mode != memory && $mode != combined ]]; }
   `;
   return spawnSync('bash',['-uc',readOnlyVm+doubles+'\n'+entry,'fixture',mode],
@@ -271,3 +303,17 @@ test('verify both engine mounts and all containers before exposing scratch to th
   }
   assert.match(vmScript,/sudo -n systemctl start containerd.service docker.socket docker.service\n  require_current429_bound_storage \|\| return 1\n  export RUNNER_TEMP=/);
 });
+
+test('refuse a memory shortfall after download before allocating the scratch volume',()=>{
+  const result=vmProbe('memory');
+  assert.equal(result.status,1);
+  assert.match(result.stderr,/memory/i);
+});
+for(const mode of ['other_docker','other_containerd','crossed','aliases','temp_elsewhere',
+                   'shared_work','redirect','other_volume','uncertain_volume','memory']){
+  test('withhold the backup workspace after engine restart for '+mode,()=>{
+    const result=vmProbe(mode,'require_current429_bound_storage');
+    assert.equal(result.status,1);
+    assert.match(result.stderr,mode==='memory'?/memory/i:/scratch/i);
+  });
+}

@@ -135,12 +135,9 @@ require_current429_scratch_storage() {
   return "$refused"
 }
 
-# Pre-download only. A capacity failure must not mask a retained workspace,
-# or change the meaning of the independent post-cleanup check.
-verify_current429_vm_ready() {
-  local refused=0
-  require_current429_runner_identity || return 1
-  require_current429_scratch_storage || refused=1
+# Reuse the Storage verifier's memory floor. A completed download and a
+# restart of the engines can each change the memory available to the job.
+require_current429_restore_memory() {
   if ! node --input-type=module <<'NODE'
 import {requirePinnedPgRestoreMemory} from './scripts/run-official-local-storage-rehearsal.mjs';
 requirePinnedPgRestoreMemory('immutable-private-fresh-postgres', observed => {
@@ -149,30 +146,59 @@ requirePinnedPgRestoreMemory('immutable-private-fresh-postgres', observed => {
 NODE
   then
     echo 'Cannot confirm sufficient VM memory for the Storage verifier.' >&2
-    refused=1
+    return 1
   fi
+}
+
+# Report both failures before download. Neither the free space nor the
+# memory needed for a new run is required to verify cleanup of a prior run.
+verify_current429_vm_ready() {
+  local refused=0
+  require_current429_runner_identity || return 1
+  require_current429_scratch_storage || refused=1
+  require_current429_restore_memory || refused=1
   return "$refused"
 }
 
+# A bind mount has the same device and inode as its source directory.
+# Checking the filesystem alone would accept swapped or shared directories.
+require_current429_scratch_directories() {
+  local volume workspace dir identity
+  local -A ids=() seen=()
+  volume="$(LC_ALL=C stat -Lc %r:%F "/dev/mapper/$vm_mapper")" || return 1
+  [[ "$volume" =~ ^([1-9][0-9]*):block\ special\ file$ ]] || return 1
+  volume="${BASH_REMATCH[1]}"
+  workspace="$(stat -c %d /mnt/actions-runner)" || return 1
+  [[ "$workspace" =~ ^[0-9]+$ && "$workspace" != "$volume" ]] || return 1
+  for dir in docker containerd work process-tmp; do
+    identity="$(LC_ALL=C stat -c %d:%i:%F "$vm_mount/$dir")" || return 1
+    [[ "$identity" =~ ^[0-9]+:[1-9][0-9]*:directory$ && "${identity%%:*}" == "$volume" ]] || return 1
+    [[ -z "${seen[$identity]:-}" ]] || return 1
+    seen[$identity]=1
+    ids[$dir]="$identity"
+  done
+  identity="$(LC_ALL=C stat -c %d:%i:%F /mnt/docker)" || return 1
+  [[ "$identity" == "${ids[docker]}" ]] || return 1
+  identity="$(LC_ALL=C stat -c %d:%i:%F /var/lib/containerd)" || return 1
+  [[ "$identity" == "${ids[containerd]}" ]]
+}
+
 require_current429_bound_storage() {
-  local all work docker_device containerd_device workspace
+  local all
   require_current429_docker_root || return 1
   if ! all="$(docker ps -aq)" || [[ -n "$all" ]]; then
     echo 'Could not confirm an empty Docker inventory on scratch.' >&2
     return 1
   fi
-  if ! work="$(stat -c %d "$vm_mount/work")" || ! docker_device="$(stat -c %d /mnt/docker)" ||
-     ! containerd_device="$(stat -c %d /var/lib/containerd)" || ! workspace="$(stat -c %d /mnt/actions-runner)" ||
-     [[ ! "$work" =~ ^[0-9]+$ || ! "$workspace" =~ ^[0-9]+$ || "$work" == "$workspace" ||
-        "$work" != "$docker_device" || "$work" != "$containerd_device" ]]; then
-    echo 'Could not verify both engine directories on isolated scratch.' >&2
+  if ! require_current429_scratch_directories; then
+    echo 'Cannot verify the exact engine, work and temporary directories on isolated scratch.' >&2
     return 1
   fi
+  require_current429_restore_memory || return 1
 }
 
 open_current429_vm_scratch() {
-  require_current429_runner_identity || return 1
-  require_current429_scratch_storage || return 1
+  verify_current429_vm_ready || return 1
   ulimit -c 0
 
   vm_scratch="$(mktemp -d /mnt/actions-runner/.signed-current429."$GITHUB_RUN_ID".XXXXXXXX)"
