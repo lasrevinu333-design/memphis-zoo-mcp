@@ -164,6 +164,8 @@ export function openFollowOnPackage(bytes){
     readPredecessor(observed,transition);
     const result=await bound[method](owner);
     assert.ok(result.result==='ROLLED_BACK'&&result.rollbackVerified===true&&result.executionAuthorized===false);
+    assert.ok(Number.isSafeInteger(result.scheduleTablesCompared)&&result.scheduleTablesCompared>0,
+      'Missing schedule comparison');
     assert.equal(result.planHash,target.planSha256);
     assert.equal(result.targetMetadata,target.ledgerSha256);
     return {...result,stage,packageSha256:summary.packageSha256,verifiedSources:previous.sources};

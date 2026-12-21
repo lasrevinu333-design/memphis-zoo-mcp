@@ -41,6 +41,18 @@ const definitions=[
   frame_start:date frame_end:date created_at:timestamptz regular_week_publication_id:uuid`],
 ];
 
+// Read the column layout without reopening files while the schedule is locked.
+export function regularWeekDataTables(){
+ return definitions.map(([table_name,key,fields])=>({
+  schema_name:schema,table_name,primary_key:key.split(','),
+  columns:fields.trim().split(/\s+/).map(field=>{
+   const [name,type]=field.split(':');
+   return {name,generated:'',identity:'',data_type:type==='timestamptz'?'timestamp with time zone':type};
+  }),
+  data_file:'database/'+schema+'.'+table_name+'.jsonl',data_encoding:productionBackupTextColumnsDataEncoding,
+ }));
+}
+
 export function regularWeekPreservationInventory(){
  const {predecessor,additionalTables,units}=reviewWeekInputs();
  assert.equal(predecessor.expectedLedgerCount,462);
@@ -51,14 +63,7 @@ export function regularWeekPreservationInventory(){
   'manager-repeat','calendar','issuance','initial-calendar','roster','employee-day'
  ].map(s=>'regular-week-'+s+'.review.sql'));
  assert.deepEqual(additionalTables,definitions.slice(0,-1).map(([name])=>schema+'.'+name));
- const tables=definitions.map(([table_name,key,fields])=>({
-  schema_name:schema,table_name,primary_key:key.split(','),
-  columns:fields.trim().split(/\s+/).map(field=>{
-   const [name,type]=field.split(':');
-   return {name,generated:'',identity:'',data_type:type==='timestamptz'?'timestamp with time zone':type};
-  }),
-  data_file:'database/'+schema+'.'+table_name+'.jsonl',data_encoding:productionBackupTextColumnsDataEncoding,
- }));
+ const tables=regularWeekDataTables();
  return {schema:'custodial.regular-week-preservation.v1',executionAuthorized:false,
   recoveryBound:false,installedState:'UNVERIFIED',predecessor,
   inputs:reviewed.map(({file,sha256})=>({file,sha256})),tables};

@@ -1,3 +1,4 @@
+import {fixtureRecords} from './release-rollback-cases.mjs';
 // Independent, synthetic observations. Nothing here reads a hosted database,
 // opens a backup, executes a SQL body or creates an installed-source copy.
 import assert from 'node:assert/strict';
@@ -52,6 +53,7 @@ function ownerFixture(plan,observation,called){
     async beginSerializable(){events.push('begin');},
     async context(){return {...context};},
     async ledger(){return ledger;},
+    async scheduleRecords(){return fixtureRecords(ledger.length);},
     async settings(){return {...settings};},
     async body(text){
       const u=plan.pending[step++];
@@ -107,6 +109,7 @@ export function checkFollowOnPackage(){
       const {events,owner}=ownerFixture(pkg.plans[index].plan,observation,called);
       const answer=await reader.checkIsolated(stage,observation,owner);
       assert.equal(answer.units,end-start);assert.equal(answer.verifiedSources,start-230);
+      assert.ok(answer.scheduleTablesCompared>0);
       assert.equal(answer.executionAuthorized,false);assert.equal(answer.rollbackVerified,true);
       assert.equal(answer.stage,stage);assert.equal(answer.packageSha256,reader.summary.packageSha256);
       assert.deepEqual(events,[...Array(4).fill('lock'),'begin',...Array(end-start).fill('body'),'rollback',...Array(4).fill('unlock')]);

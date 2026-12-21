@@ -1,5 +1,35 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
+import {regularWeekDataTables} from '../regular-week-preservation.mjs';
+const tables=regularWeekDataTables();
+const empty='e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855';
+export function fixtureRecords(count){
+  const snapshot=[];
+  function add(name,fields,rows=0){
+    snapshot.push({name,fields,rows,unlinked:true,digest:rows?'1'.repeat(64):empty});
+  }
+  for(const name of ['employees','weekly_schedule_publications','weekly_schedule_versions',
+    'weekly_schedule_compiled_projections','weekly_schedule_lunch_documents','weekly_schedule_projection_assignments',
+    'weekly_roster_slots','weekly_roster_slot_incumbencies','weekly_roster_slot_incumbency_closures',
+    'weekly_roster_slot_staffing_states','weekly_schedule_authority_revisions','static_weekly_staffing_absences','static_weekly_authority_source_documents'])
+    add('public.'+name,[['id','uuid']],1);
+  for(const t of tables){
+    const binding=t.table_name==='manual_application_bindings';
+    if(!binding&&count<482)continue;
+    const cols=t.columns.map(c=>[c.name,c.data_type]);
+    if(binding&&count<482)cols.pop();
+    add('custodial_coverall.'+t.table_name,cols,binding?1:0);
+  }
+  if(count>=462){
+    const dated=[
+      ['dated_staffing_baselines','operation_id:uuid envelope:jsonb lunch:jsonb'],
+      ['dated_staffing_lunch_proofs','projection_id:uuid document_identity:text projection_json:jsonb document_json:jsonb validator_fingerprint:text'],
+      ['absence_alert_observations','service_date:date authority_revision:bigint operation_id:uuid accepted_at:timestamptz prior_day:jsonb accepted_day:jsonb']
+    ];
+    for(const [name,shape] of dated)add('custodial_coverall.'+name,shape.split(' ').map(c=>c.replace('timestamptz','timestamp with time zone').split(':')));
+  }
+  return snapshot;
+}
 
 export function checkRollbackCases(label,bound,fixture){
   function probe(fault){
@@ -62,4 +92,78 @@ export function checkRollbackCases(label,bound,fixture){
       assert.equal(trace.filter(e=>e==='rollback').length,1);
     });
   }
+}
+
+export function checkRecordCases(label,bound,fixture){
+  for(const phase of ['target','rollback','interrupted']){
+    test(label+' rejects a changed lunch with the same row count at '+phase,async()=>{
+      const {owner}=fixture(),read=owner.scheduleRecords;
+      let rolled=false,reads=0,unlocks=0,discard=0;
+      const rollback=owner.rollback;
+      owner.rollback=async()=>{await rollback();rolled=true;};
+      owner.releaseSessionLock=async()=>{unlocks++;return true;};
+      owner.discard=async()=>{discard++;};
+      if(phase==='interrupted')owner.body=async()=>{throw Error('partial body');};
+      owner.scheduleRecords=async()=>{
+        const rows=await read();reads++;
+        if(phase==='target'?(!rolled&&reads===2):rolled)
+          rows.find(row=>row.name==='public.weekly_schedule_lunch_documents').digest='2'.repeat(64);
+        return rows;
+      };
+      await assert.rejects(bound.checkIsolated(owner),/Schedule records changed/);
+      assert.equal(rolled,true);
+      assert.equal(reads,phase==='interrupted'?2:3);
+      assert.equal(unlocks,phase==='target'?4:0);
+      assert.equal(discard,phase==='target'?0:1);
+    });
+  }
+  test(label+' refuses an incomplete employee comparison before the first unit',async()=>{
+    const {owner}=fixture(),read=owner.scheduleRecords;
+    let bodies=0;
+    owner.scheduleRecords=async()=>(await read()).filter(row=>row.name!=='public.employees');
+    owner.body=async()=>{bodies++;throw Error('unexpected body');};
+    await assert.rejects(bound.checkIsolated(owner),/Missing schedule table/);
+    assert.equal(bodies,0);
+  });
+  test(label+' refuses a changed assignment even when a reader reuses its first response',async()=>{
+    const {owner}=fixture(),read=owner.scheduleRecords;
+    let first,reads=0;
+    owner.scheduleRecords=async()=>{
+      const observed=await read();
+      if(++reads===1)first=observed.find(t=>t.name==='public.weekly_schedule_projection_assignments');
+      if(reads===2){
+        first.fields[0][0]='changed';
+        observed.find(t=>t.name===first.name).fields=first.fields;
+      }
+      return observed;
+    };
+    await assert.rejects(bound.checkIsolated(owner),/Schedule records changed/);
+  });
+  test(label+' requires the correct table changes for the stage',async()=>{
+    const {owner}=fixture(),read=owner.scheduleRecords;
+    let reads=0;
+    owner.scheduleRecords=async()=>{
+      const rows=await read();
+      if(++reads===2){
+        if(label==='Manager')rows.find(r=>r.name.endsWith('.manual_application_bindings')).unlinked=false;
+        else if(label==='Scheduler')rows.find(r=>r.name.endsWith('.dated_staffing_baselines')).fields.pop();
+        else rows.find(r=>r.name.endsWith('.regular_hires')).fields.pop();
+      }
+      return rows;
+    };
+    await assert.rejects(bound.checkIsolated(owner),/unexpectedly linked|Unexpected (Scheduler|Manager) table/);
+  });
+  test(label+' requires independent roster assignments and their ending dates',async()=>{
+    for(const name of ['weekly_roster_slots','weekly_roster_slot_incumbencies','weekly_roster_slot_incumbency_closures',
+      'weekly_roster_slot_staffing_states']){
+      const {owner}=fixture(),read=owner.scheduleRecords;
+      owner.scheduleRecords=async()=>(await read()).filter(r=>r.name!=='public.'+name);
+      await assert.rejects(bound.checkIsolated(owner),/Missing schedule table/);
+    }
+  });
+  test(label+' rejects a missing observer without claiming data preservation',async()=>{
+    const {owner}=fixture();
+    delete owner.scheduleRecords;
+    await assert.rejects(bound.checkIsolated(owner),/Schedule record reader/);
+  });
 }

@@ -70,6 +70,26 @@ interrupted unit as well as a successful one. It closes the session on an
 uncertain outcome, a lost connection or any discrepancy during cleanup.
 A failed visit still fails after a verified rollback.
 
-The rollback result covers the transaction, ledger metadata and settings.
-Catalog, data preservation and the installed workflow require separate
+### Schedule records during the isolated check
+
+The owner reads the schedule in the original transaction before any unit
+and after the last ledger addition. It checks the original data again in a
+fresh read-only snapshot after rollback, before releasing the session locks.
+This last check runs even when an individual unit fails. If it fails, close
+the client and reconcile the original result.
+
+The PostgreSQL reader covers employees, the weekly schedule and roster
+tables, staffing, recurring approvals, authority source documents and the private CoverAll tables. It
+uses the backup writer’s text encoding for every column. It compares the
+column layout, row count and a digest of the sorted row hashes. Physical
+row order can change. Duplicates, nulls and empty strings remain distinct.
+The result contains only the number of original tables compared.
+
+Scheduler must add three empty tables. Manager must add six empty tables
+and append an empty regular-week publication reference to each existing
+manual binding. Viewer must preserve the entire checked set. An unexpected
+change fails the check even when the migration history is correct.
+
+These comparisons protect the schedule subset. The full catalog, other
+application records, recovery and installed workflow require separate
 evidence. The production operator still selects only the foundation.

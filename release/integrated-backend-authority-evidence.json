@@ -720,7 +720,7 @@
       {
         "path": "docs/scheduler-post438-plan.md",
         "mode": "100644",
-        "object_id": "1e5e0d47ea94225e463f4bca4205fd875e19e880"
+        "object_id": "0547c93fcab0506dce7eb2dcfb8a69482d037535"
       },
       {
         "path": "docs/static-schedule-publishing-pipeline.md",
@@ -6950,12 +6950,12 @@
       {
         "path": "scripts/fixtures/release-rollback-cases.mjs",
         "mode": "100644",
-        "object_id": "fedbac1bb60a2fc42e94d05e65609d27445b58cf"
+        "object_id": "396bc8b214698213a040804624f9600fa4e084a1"
       },
       {
         "path": "scripts/fixtures/release-selection-cases.mjs",
         "mode": "100644",
-        "object_id": "55a63861940ec231f82693f9eb3f921ec475b2f8"
+        "object_id": "a266dcb917d2abd930d5a6e30b4d5fca6bd51517"
       },
       {
         "path": "scripts/fixtures/reminder-timing-source-successor.json",
@@ -9990,7 +9990,7 @@
       {
         "path": "scripts/regular-week-plan-tests.mjs",
         "mode": "100644",
-        "object_id": "1cfa6f7896c8f3ed6c302d9c6a33a411d5795ee5"
+        "object_id": "ecf2343ee7c94952a43ea38a9ff58a75a43903d3"
       },
       {
         "path": "scripts/regular-week-plan.mjs",
@@ -10005,7 +10005,7 @@
       {
         "path": "scripts/regular-week-preservation.mjs",
         "mode": "100644",
-        "object_id": "94da45ae78cdaf5969fc45bf7e9920f774adc7ad"
+        "object_id": "f396688f8d701f8ea221acfd82b6a2fded6ff797"
       },
       {
         "path": "scripts/regular-week-recovery-review-tests.mjs",
@@ -10095,7 +10095,7 @@
       {
         "path": "scripts/release-boundaries.mjs",
         "mode": "100644",
-        "object_id": "b3592df47035cd5d0a407d763fcf0abfe8b26eb7"
+        "object_id": "5d790ef965223905789865dedd4f784c1db09e83"
       },
       {
         "path": "scripts/release-canary-recovery-database-tests.mjs",
@@ -10578,6 +10578,11 @@
         "object_id": "1246f21289c9def15755177ab573dd7f8c9be64b"
       },
       {
+        "path": "scripts/schedule-stage-records.mjs",
+        "mode": "100644",
+        "object_id": "9397597495344c0d1f601a36f5ce376a41440484"
+      },
+      {
         "path": "scripts/scheduler-alerts-gps-foundation-tests.mjs",
         "mode": "100644",
         "object_id": "82eed0d27dc64f1dd67f168f8bbd13c5d638721f"
@@ -10625,12 +10630,12 @@
       {
         "path": "scripts/scheduler-post438-transaction-tests.mjs",
         "mode": "100644",
-        "object_id": "15596ac92300a2f4453c07771180057ff7edb456"
+        "object_id": "ce973d278c40fdaa2c8da761f079c972172be73d"
       },
       {
         "path": "scripts/scheduler-post438-transaction.mjs",
         "mode": "100644",
-        "object_id": "99a6ce93a12639f66f11848b922fbc3330b7c447"
+        "object_id": "c7ac4f5e28eae436eef67ee278021cefd23900ea"
       },
       {
         "path": "scripts/scheduler-reported-boundaries-tests.mjs",
@@ -12035,7 +12040,7 @@
       {
         "path": "scripts/viewer-plan-tests.mjs",
         "mode": "100644",
-        "object_id": "3991af3d726c3daf7b1db820f9a7f3a53230c8c3"
+        "object_id": "b5ee402f8a24a41d77f7b39ced2323d9a5a3e376"
       },
       {
         "path": "scripts/viewer-plan.mjs",
@@ -16228,7 +16233,7 @@
         "object_id": "301b988bbb50ead2ae1ca6fada6147d07ba82f35"
       }
     ],
-    "authority_path_count": 3220,
+    "authority_path_count": 3221,
     "migration_path_count": 325,
     "generated_evidence_excluded_path": "release/integrated-backend-authority-evidence.json",
     "binding": "The executable cutover gate verifies one external Ed25519-signed release attestation, deterministically enumerates every tracked entry in its exact backend tree, rejects non-regular or symlink authority entries and forbidden index flags, compares every worktree byte sequence and mode with its exact tree blob and mode, and separately verifies this generated evidence file against the signed digest and exact tree blob."

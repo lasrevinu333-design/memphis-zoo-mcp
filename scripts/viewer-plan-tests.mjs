@@ -1,6 +1,6 @@
 import {checkFollowOnPackage} from './fixtures/release-selection-cases.mjs';
 import {test} from 'node:test';
-import {checkRollbackCases} from './fixtures/release-rollback-cases.mjs';
+import {checkRollbackCases,fixtureRecords,checkRecordCases} from './fixtures/release-rollback-cases.mjs';
 import {reviewReleaseBoundaries} from './release-boundaries.mjs';
 import {checkLedgerCases} from './fixtures/release-ledger-cases.mjs';
 import assert from 'node:assert/strict';
@@ -117,6 +117,7 @@ function fixture(fault){
     async beginSerializable(){log.push('begin');},
     async context(){return {backend:99,transaction:'113',currentRole:'postgres',sessionRole:'postgres',isolation:'serializable'};},
     async ledger(){return fault==='early'?rows.slice(0,462):rows;},
+    async scheduleRecords(){return fixtureRecords(rows.length);},
     async settings(stmt){assert.equal(stmt,plan.transaction.captureSettings);return {...settings};},
     async body(text){
       log.push('body');assert.equal(text,u.body);
@@ -193,3 +194,5 @@ test('offline review links the pinned foundation and all 45 later proposals with
 checkRollbackCases('Viewer',bound,fixture);
 
 checkFollowOnPackage();
+
+checkRecordCases('Viewer',bound,fixture);

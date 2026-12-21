@@ -6,6 +6,8 @@ import {createHash} from 'node:crypto';
 import {readOriginalMigrationCommitStatus,watchMigrationTransport} from './original-release-migration-commit.mjs';
 import {readSchedulerPlan} from './scheduler-post438-plan.mjs';
 import {ledgerMetadataDigest} from './backup-ledger-binding-v2.mjs';
+import {NATIVE_TEXT_PRESERVATION_SETTINGS} from './isolated-release-data-preservation.mjs';
+import {scheduleSnapshot,compareScheduleRecords,readScheduleRecords} from './schedule-stage-records.mjs';
 
 const locks=['memphis-zoo-release-migration-plan','memphis-zoo-application-mutation-admission',
  'memphis-zoo-application-mutation-fence','memphis-static-weekly-authority'];
@@ -48,6 +50,11 @@ function bindValidated(bytes,plan){
  assert.ok(plan.transaction.ledgerWithinTransaction&&plan.transaction.isolation==='serializable');
  const planHash=createHash('sha256').update(bytes).digest('hex');
  const capture=plan.transaction.captureSettings;
+ const source=plan.source_ledger_count,target=plan.expected_target_ledger_count;
+ async function observe(owner,expected){
+  assert.ok(typeof owner.scheduleRecords==='function','Schedule record reader required');
+  return scheduleSnapshot(await owner.scheduleRecords(source,expected),source,expected);
+ }
  async function visit(owner,proof){
   const context=checkIdentity(await owner.context());
   proof.context=context;
@@ -55,6 +62,7 @@ function bindValidated(bytes,plan){
   checkLedger(await owner.ledger(),plan.source_ledger_count,plan.source_ledger_sha256);
   const baseline=checkSettings(await owner.settings(capture));
   proof.baseline=baseline;
+  proof.records=await observe(owner,source);
   let restored=0;
   for(const u of plan.pending){
    await sameSession();
@@ -76,12 +84,15 @@ function bindValidated(bytes,plan){
   checkLedger(await owner.ledger(),plan.expected_target_ledger_count,plan.expected_target_ledger_sha256);
   await sameSession();
   assert.deepEqual(checkSettings(await owner.settings(capture)),baseline);
-  return {units:plan.pending.length,restored,planHash,targetMetadata:plan.expected_target_ledger_sha256};
+  compareScheduleRecords(proof.records,await observe(owner,target));
+  await sameSession();
+  return {units:plan.pending.length,restored,planHash,targetMetadata:plan.expected_target_ledger_sha256,
+    scheduleTablesCompared:proof.records.size};
  }
  // A command tag alone does not establish the outcome of the original
  // transaction. Keep every session lock through the independent readback,
  // including after a partially executed body or a failed ledger append.
- async function verifyRollback(owner,{context,baseline}){
+ async function verifyRollback(owner,{context,baseline,records}){
   if(!context)return; // Failed before identifying the transaction or executing any body.
   const {backend,currentRole,sessionRole,transaction}=context;
   const {outcome,...session}=await owner.rollbackSession(transaction);
@@ -90,6 +101,7 @@ function bindValidated(bytes,plan){
   if(!baseline)return; // Invalid predecessor or settings, before any body.
   checkLedger(await owner.ledger(),plan.source_ledger_count,plan.source_ledger_sha256);
   assert.deepEqual(checkSettings(await owner.settings(capture)),baseline,'Rollback settings changed');
+  if(records)compareScheduleRecords(records,await observe(owner,source));
  }
  async function checkIsolated(owner){
   let discard=true;
@@ -151,6 +163,10 @@ function isolatedOwner(client,transport){
     // Session settings are discarded with this one-use connection.
     await query("set lock_timeout='5s'");
     await query("set statement_timeout='180s'");
+    for(const [key,value] of NATIVE_TEXT_PRESERVATION_SETTINGS){
+     const setting=await query("set "+key+"='"+value+"'");
+     assert.equal(setting.command,'SET','Schedule comparison settings unavailable');
+    }
    }
    await one('select pg_catalog.pg_advisory_lock(pg_catalog.hashtextextended($1,0))',[name]);
    return true;
@@ -171,6 +187,23 @@ function isolatedOwner(client,transport){
     statement_sha256:statements.map(v=>createHash('sha256').update(v).digest('hex'))}));
   },
   settings:one,
+  async scheduleRecords(source,target){
+   // After the original rollback, both reads need one fresh snapshot under
+   // the still-held session locks. A failed read discards the connection.
+   const state=client.getTransactionStatus();
+   assert.ok(state==='T'||state==='I','Schedule transaction unavailable');
+   if(state==='I'){
+    assert.equal((await query('begin isolation level repeatable read read only')).command,'BEGIN');
+    assert.equal(client.getTransactionStatus(),'T');
+   }
+   const result=await readScheduleRecords(query,source,target);
+   assert.equal(client.getTransactionStatus(),'T','Schedule snapshot changed');
+   if(state==='I'){
+    assert.equal((await query('rollback')).command,'ROLLBACK');
+    assert.equal(client.getTransactionStatus(),'I','Schedule snapshot still open');
+   }
+   return result;
+  },
   async body(sql){
    const result=await query(sql);
    const parts=Array.isArray(result)?result:[result];
