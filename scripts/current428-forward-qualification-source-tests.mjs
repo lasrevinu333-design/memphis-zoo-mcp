@@ -39,7 +39,7 @@ test('exact current source files and historical235 target gate remain separately
  assert.ok(historical.toString().includes('Signed archive must match the finite observed235 source declaration'));
 });
 
-test('classifies the full 322-file checkout with exact installed statement aliases', () => {
+test('classifies the historical 322-file inventory with exact installed statement aliases', () => {
  const active=JSON.parse(readFileSync(new URL('../release/production-backup-source-extension-v2.native428.active.json',import.meta.url)));
  const inventory=readCurrent428SourceInventory(active);
  assert.equal(inventory.source_files,322);
@@ -56,6 +56,62 @@ test('classifies the full 322-file checkout with exact installed statement alias
  const changedLedger=structuredClone(active);
  changedLedger.ledger.find(row=>row.version==='20261111161430').statement_sha256[0]='0'.repeat(64);
  assert.throws(()=>readCurrent428SourceInventory(changedLedger));
+});
+
+test('later numbered files stay checked but cannot enter either historical or foundation work',async t=>{
+ const active=JSON.parse(readFileSync(new URL('../release/production-backup-source-extension-v2.native428.active.json',import.meta.url)));
+ const {readCurrent437TetonPlan}=await import('./current437-teton-forward-source.mjs');
+ const selected=readCurrent437TetonPlan();
+ assert.deepEqual(selected.pending.map(f=>f.file),['20261214131300_teton_weekly_and_manager_browser.sql']);
+ assert.equal(selected.expected_target_ledger_count,438);
+
+ // Use the real reader on private copies. Only its existing module dependencies
+ // are shared. No archive is opened and no SQL is executed.
+ const root=fs.mkdtempSync(join(tmpdir(),'custodial-numbered-inventory-'));
+ t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+ const manifest='release/scheduler-post438-prospective-versions.json';
+ const reader='scripts/current428-forward-qualification-source.mjs';
+ for(const name of [reader,manifest,'scripts/fixtures/accepted-seven-current-week-forward.json',
+  'supabase/canonical/migration-replay-order.json','supabase/migrations']){
+  fs.cpSync(new URL('../'+name,import.meta.url),join(root,name),{recursive:true});
+ }
+ for(const name of ['disaster-recovery-archive.mjs','immutable-private-owner-profile.mjs',
+  'backup-ledger-binding-v2.mjs','isolated-event-owner-schema.mjs']){
+  fs.symlinkSync(fileURLToPath(new URL('./'+name,import.meta.url)),join(root,'scripts',name));
+ }
+ const isolated=await import(pathToFileURL(join(root,reader)).href);
+ const read=()=>isolated.readCurrent428SourceInventory(active);
+ const files=fs.readdirSync(join(root,'supabase/migrations')).sort();
+ const later=files.slice(322);
+ assert.equal(files.length,328);
+ assert.deepEqual(later,[selected.pending[0].file,...JSON.parse(readFileSync(join(root,manifest))).entries
+  .filter(row=>row.sourceVersion!==null).map(row=>row.source.slice('supabase/migrations/'.length))]);
+ const snapshot=read();
+ assert.deepEqual(Object.keys(snapshot).sort(),['historical_files','installed','pending','source_files']);
+ assert.equal(snapshot.source_files,322);
+ assert.equal(snapshot.pending.length,3);
+ assert.equal(snapshot.installed.length,8);
+ assert.ok(later.every(file=>!snapshot.pending.includes(file)&&!snapshot.installed.some(item=>item.file===file)));
+ for(const name of later){
+  const file=join(root,'supabase/migrations',name),saved=join(root,'saved.sql');
+  fs.renameSync(file,saved);
+  assert.throws(read,undefined,'missing '+name);
+  fs.symlinkSync(saved,file);
+  assert.throws(read,undefined,'linked '+name);
+  fs.unlinkSync(file);
+  const changed=readFileSync(saved);changed[changed.length-1]^=1;
+  fs.writeFileSync(file,changed);
+  assert.throws(read,undefined,'altered '+name);
+  fs.renameSync(saved,file);
+ }
+ const extra=join(root,'supabase/migrations/20261216175501_unclassified.sql');
+ fs.writeFileSync(extra,'SELECT 1;\n');
+ assert.throws(read);
+ fs.unlinkSync(extra);
+ assert.deepEqual(read(),snapshot);
+ fs.appendFileSync(join(root,manifest),'\n');
+ assert.throws(read);
+ assert.deepEqual(readCurrent437TetonPlan(),selected);
 });
 
 test('the three exact forwards leave commit and rollback to the caller', () => {

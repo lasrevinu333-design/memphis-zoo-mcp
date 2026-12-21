@@ -60,6 +60,40 @@ function sourceFile(ref){
  }finally{closeSync(fd);}
 }
 
+// Source inventory only. The checkout also contains the separately selected
+// 437 -> 438 foundation and five reviewed numbered Scheduler inputs. Verify
+// their original bytes without adding them to the historical 428 plan.
+function checkLaterSources(present,declared){
+ const manifest=new URL('../release/scheduler-post438-prospective-versions.json',import.meta.url);
+ const fd=openSync(manifest,constants.O_RDONLY|constants.O_NOFOLLOW|constants.O_NONBLOCK);
+ let bytes;
+ try{
+  const stat=fstatSync(fd);
+  assert.ok(stat.isFile()&&stat.nlink===1&&stat.size>0&&stat.size<=65536);
+  bytes=readFileSync(fd);
+  assert.equal(bytes.length,stat.size);
+ }finally{closeSync(fd);}
+ assert.equal(sha(bytes),'f56c1dd2f2c3428b349d807cc8b74b01e8c3928197088eac7e8e03edb569c4df',
+  'Expected the exact reviewed Scheduler source list');
+ const allocation=JSON.parse(bytes);
+ assert.equal(allocation.schema,'custodial.scheduler.post438.prospective-versions.v1');
+ assert.equal(allocation.executionAuthorized,false);
+ assert.equal(allocation.entries.length,24);
+ const later=[{file:'20261214131300_teton_weekly_and_manager_browser.sql',
+  sha256:'b2c77ff04067be2f38a15062624276b7cc47dad7118da5315c99e392c9a48343'}];
+ for(const {source,sourceVersion,rawSha256} of allocation.entries){
+  if(sourceVersion===null)continue;
+  const match=/^supabase\/migrations\/(\d{14})_[a-z0-9_]+\.sql$/.exec(source);
+  assert.equal(match?.[1],sourceVersion);
+  assert.ok(sourceVersion>later.at(-1).file.slice(0,14));
+  later.push({file:source.slice('supabase/migrations/'.length),sha256:rawSha256});
+ }
+ assert.equal(later.length,6);
+ assert.deepEqual(present,[...declared,...later.map(item=>item.file)].sort(),
+  'Current source inventory contains a missing or unclassified migration');
+ for(const ref of later)sourceFile(ref);
+}
+
 // Source inventory only. The authenticated reader below is still responsible
 // for checking that these bindings actually came from the signed backup.
 export function readCurrent428SourceInventory(ledgerContract) {
@@ -76,12 +110,13 @@ export function readCurrent428SourceInventory(ledgerContract) {
  assert.equal(forward[0].sha256,legacy.at(-1).sha256);
  const appended=[...forward.slice(1),...deferred];
  const declared=[...legacy,...appended].map(file=>file.name).sort();
- const present=readdirSync(new URL('../supabase/migrations/',import.meta.url)).filter(name=>name.endsWith('.sql')).sort();
+ const present=readdirSync(new URL('../supabase/migrations/',import.meta.url),{withFileTypes:true}).map(entry=>{
+  assert.ok(entry.isFile(),'Expected a regular migration file: '+entry.name);
+  return entry.name;
+ }).sort();
  assert.equal(legacy.length,311);
  assert.equal(new Set(declared).size,322);
- const successor='20261214131300_teton_weekly_and_manager_browser.sql';
- sourceFile({file:successor,sha256:'b2c77ff04067be2f38a15062624276b7cc47dad7118da5315c99e392c9a48343'});
- assert.deepEqual(present,[...declared,successor].sort(),'Current source inventory contains a missing or unclassified migration');
+ checkLaterSources(present,declared);
  for(const file of legacy)sourceFile({file:file.name,sha256:file.sha256});
  const installed=[];
  const pending=[];
