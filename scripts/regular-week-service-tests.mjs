@@ -408,6 +408,31 @@ try{
  }
  entry.receipt.authorityRevision=accepted;
  assert.deepEqual(await lookup(),published);
+ // Recovery must check the approved plan even when the stored digest and
+ // receipt agree with each other. A missing lunch or gap cannot disappear.
+ const missed=[];
+ for(const [label,alter] of [
+  ['missing lunch',b=>b.lunches.pop()],
+  ['lost gap',b=>{
+   const i=b.coverage.findIndex(c=>c.kind==='uncovered'&&c.weekday!==1);
+   assert.ok(i>=0);b.coverage.splice(i,1);
+  }],
+  ['changed service window',b=>b.windows[0].end='18:00'],
+  ['exchanged positions',b=>{
+   const [a,c]=b.people;[a.position,c.position]=[c.position,a.position];
+  }]
+ ]){
+  const changed=structuredClone(entry),b=changed.request;
+  alter(b);
+  const {request,coverage,lunches}=b;
+  b.reviewedDigest=changed.receipt.reviewedDigest=jsonDigest({request,coverage,lunches});
+  saved.set(key,changed);
+  const result=await get('/outcome?key='+key);
+  if(result.status!==409||result.ok||Object.hasOwn(result,'data'))missed.push(label);
+  assert.equal(writes,1);
+ }
+ saved.set(key,entry);
+ assert.deepEqual(await lookup(),published);
  // Use internally consistent saved inputs. A later replacement may start
  // after all prior dates, but must cover the entire remaining prior horizon.
  for(const [last,weeks,ok] of [[-8,1,true],[6,1,true],[7,2,true],[13,2,true],[14,3,true],
@@ -543,6 +568,38 @@ try{
  }
  console.log('PASS inherited lunch duty retains its actual normal owner across a handoff');
  reset();
+ // Both positions can also be filled in one publication. Feed the
+ // appointments in reverse slot order and keep the requested identities.
+ {
+  const before=writes;
+  eligible=ordinary.map((slotId,i)=>({
+   hireId:id(830+i),employeeId:id(840+i),slotId,displayName:'New person '+i,effectiveStart:date
+  })).sort((a,b)=>b.slotId.localeCompare(a.slotId));
+  assert.equal(eligible.length,2);
+  const opened=await get('?effective_start='+date);
+  assert.equal(opened.status,200);
+  const draft=body(opened.data),day=draft.plan.days[0];
+  for(const [i,h] of eligible.entries()){
+   day.shifts.push({id:h.employeeId,start:'08:00',end:'17:00',lunch:'12:00',relief:peopleByName('Karen')});
+   day.areas[i?'AQUARIUM':'EXPO'][0].owner=h.employeeId;
+  }
+  const checked=await verify(draft);
+  assert.equal(checked.publicationAvailable,true);
+  const cmd={key:'regular-week-'+id(499),request:draft,reviewedDigest:checked.reviewedDigest,
+   qualifiedHireIds:eligible.map(p=>p.hireId).sort()};
+  const both=await issue(cmd);
+  assert.equal(both.receipt.authorityRevision,draft.binding.authorityRevision+6);
+  const packet=saved.get(cmd.key).request;
+  for(const h of eligible){
+   const person=packet.people.find(p=>p.id===h.employeeId);
+   assert.equal(person.position,h.slotId);assert.equal(person.hireId,h.hireId);
+   assert.ok(packet.lunches.some(l=>l.owner===person.id));
+  }
+  assert.deepEqual(await cp.readRegularWeekOutcome({manager:publisher,key:cmd.key}),both);
+  assert.deepEqual(await issue(cmd),both);
+  assert.equal(writes,before+1);
+  console.log('PASS two hires in one publication, both positions and lunches retained on retry');
+ }
  // Exercise a second admission against an edited publication. Retaining
  // the original plan for eligibility must not reset the first hire's work.
  const startCount=writes;
@@ -569,6 +626,32 @@ try{
   const published=await issue(cmd);
   assert.equal(published.receipt.authorityRevision,entry.binding.authorityRevision+5);
   const acceptedEntry=saved.get(cmd.key);
+  // Positions and hire markers aren't in the draft's employee list. An
+  // invalid match must never turn a retry into another publication.
+  for(const [label,alter] of [
+   ['duplicate position',p=>p.at(-1).position=p[0].position],
+   ['missing position',p=>delete p.at(-1).position],
+   ['hire on original employee',p=>{p[0].hireId=p.at(-1).hireId;delete p.at(-1).hireId;}],
+   ...(n?[['hire on previously placed employee',p=>{p[7].hireId=p[8].hireId;delete p[8].hireId;}]]:[])
+  ]){
+   const changed=structuredClone(acceptedEntry);
+   alter(changed.request.people);
+   saved.set(cmd.key,changed);
+   const result=await get('/outcome?key='+cmd.key);
+   const what=(8+n)+' people, '+label;
+   if(result.status!==409||result.ok||Object.hasOwn(result,'data'))missed.push(what+' lookup');
+   try{await issue(cmd);missed.push(what+' retry');}
+   catch(error){assert.equal(error.code,'regular_week_publication_conflict');}
+   assert.equal(writes,startCount+n+1);
+  }
+  saved.set(cmd.key,acceptedEntry);
+  assert.deepEqual(await cp.readRegularWeekOutcome({manager:publisher,key:cmd.key}),published);
+  assert.deepEqual(await issue(cmd),published);
+  assert.equal(writes,startCount+n+1);
+  if(n===1){
+   assert.deepEqual(missed,[]);
+   console.log('PASS recovered seven, eight and nine people, no lost gaps, lunches, swapped positions or transferred appointments');
+  }
   const duplicate=structuredClone(acceptedEntry);
   duplicate.request.people.find(person=>!person.hireId).hireId=hire.hireId;
   duplicate.request.qualifiedHireIds.push(hire.hireId);
@@ -599,6 +682,7 @@ try{
   const nextFrame=plus(edited.request.binding.publishedThrough,1);
   for(const change of [
    b=>b.openings.pop(),b=>b.windows[0].end='18:00',b=>b.people.at(-1).position=b.people[0].position,
+   b=>{b.people[n?7:0].hireId=b.people.at(-1).hireId;delete b.people.at(-1).hireId;},
    (_,s)=>s.version.slotAvailability[0].shift.start='03:00',
    (_,s)=>s.version.slotAvailability.pop(),(_,s)=>s.version.assignments[0].window.end='23:00',
    (_,s)=>s.version.slotAvailability[0].lunch.start='04:00',(_,s)=>s.exceptions.push({}),

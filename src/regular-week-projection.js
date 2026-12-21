@@ -233,30 +233,50 @@ export function openings(coverage){
   return first.start<='07:00'?[]:[{date:first.date,weekday:1,area,start:'07:00',end:first.start,owner:null,kind:'uncovered'}];
  });
 }
+// Recheck the original approval even when recovering a superseded week.
+// Previously placed employees keep their positions. Only newly admitted
+// hires are appended by this publication and advance its revision.
+export function checkRegularApproval(packet,week){
+ const {request,people,coverage,lunches,qualifiedHireIds:hires}=packet;
+ const seed=regularWeekSeed(week,request.effectiveStart);
+ const uuid=v=>typeof v==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(v);
+ check(Array.isArray(people)&&people.length>=seed.people.length&&people.length<=9&&
+  equal(people.slice(0,seed.people.length),seed.people)&&Array.isArray(hires)&&
+  hires.length<=people.length-seed.people.length&&hires.every(uuid)&&new Set(hires).size===hires.length);
+ const placed=people.length-hires.length;
+ const confirmed=people.map(({id,name,position})=>({id,name,position}));
+ check(confirmed.every(p=>uuid(p.id)&&uuid(p.position)&&typeof p.name==='string'&&p.name.trim().length>=2&&p.name.length<=160)&&
+  new Set(confirmed.map(p=>p.position)).size===people.length&&new Set(confirmed.map(p=>p.id)).size===people.length&&
+  equal(people.slice(0,placed),confirmed.slice(0,placed))&&
+  equal(hires,people.slice(placed).map(p=>p.hireId).sort())&&
+  equal(request.people,confirmed.map(({id,name})=>({id,name})))&&request.sourceDigest===seed.sourceDigest&&
+  equal(packet.windows,seed.windows)&&packet.reviewedDigest===digest({request,coverage,lunches}));
+ const reviewed=reviewRegularWeek({...seed,people},request.plan);
+ check(!reviewed.issues.length&&equal(reviewed.coverage,coverage)&&equal(reviewed.lunches,lunches)&&
+  equal(packet.openings,openings(coverage))&&people.slice(placed).every(p=>lunches.some(l=>l.owner===p.id)));
+ return {confirmed,seed};
+}
+
 // Rebuild both initially issued and later frames from the original approval.
 // Reviewed coverage does not itself bind the opening gaps, slots or shifts.
 // Derive those again so they cannot disappear on a subsequent read.
 export function rebuildRegularFrame(packet,source,frameStart){
- const {request,people,coverage,lunches,reviewedDigest}=packet;
+ const {request,reviewedDigest}=packet;
  const {serviceDate:origin,version:v}=source,marker=v.regularWeekRevision;
  dateForWeekday(frameStart,1);
  const end=plus(frameStart,6);
  check(packet.schema==='custodial.regular-week-publication.v1'&&request.schema==='custodial.regular-week-draft.v1'&&
   marker?.schema==='custodial.regular-week-revision.v1'&&marker.reviewedDigest===reviewedDigest&&
-  reviewedDigest===digest({request,coverage,lunches})&&origin===request.effectiveStart&&origin===request.binding.effectiveStart&&
+  origin===request.effectiveStart&&origin===request.binding.effectiveStart&&
   origin===v.effectiveStart&&v.status==='published'&&(!v.effectiveEnd||end<v.effectiveEnd)&&equal(source.exceptions,[])&&
   frameStart>=origin&&(Date.parse(frameStart)-Date.parse(origin))%604800000===0);
- const {week,fixed,proximity}=readCurrentWeekSource(),seed=regularWeekSeed(week,origin);
+ const {week,fixed,proximity}=readCurrentWeekSource();
  const hash=value=>createHash('sha256').update(canonicalJson(value)).digest('hex');
  check(hash(marker.referenceRatings)===fixed.manualGroupRatingAuthority&&hash(marker.qualificationReference)===fixed.slotAvailability&&
   hash(source.proximity)===proximity&&hash([...v.vacancyCapableSlotIds].sort())===fixed.vacancyCapableSlotIds&&
   ['manualPolicyDeltaSha256','manualNormalRestrictionAuthority','manualAreaScopeDefinitions','namedAbsentSlotIds'].every(k=>hash(v[k])===fixed[k]));
- const confirmed=people.map(({id,name,position})=>({id,name,position}));
- check(request.sourceDigest===seed.sourceDigest&&equal(packet.windows,seed.windows)&&equal(packet.openings,openings(coverage))&&
-  equal(marker.people,confirmed)&&confirmed.length>=seed.people.length&&confirmed.length<=9&&
-  equal(confirmed.slice(0,seed.people.length),seed.people)&&new Set(confirmed.map(p=>p.position)).size===confirmed.length&&
-  new Set(confirmed.map(p=>p.id)).size===confirmed.length&&equal(request.people,confirmed.map(({id,name})=>({id,name})))&&
-  equal(packet.qualifiedHireIds,people.filter(p=>p.hireId).map(p=>p.hireId).sort()));
+ const {confirmed}=checkRegularApproval(packet,week);
+ check(equal(marker.people,confirmed));
  for(const p of confirmed){
   const slot=source.slots.find(s=>s.id===p.position);
   check(slot&&!slot.contractorCapacity&&v.vacancyCapableSlotIds.includes(p.position));
@@ -264,8 +284,6 @@ export function rebuildRegularFrame(packet,source,frameStart){
   check(active.length===1&&active[0].personId===p.id&&active[0].displayName===p.name&&active[0].effectiveStart<=frameStart&&
    (!active[0].effectiveEnd||active[0].effectiveEnd>end));
  }
- const reviewed=reviewRegularWeek({...seed,people},request.plan);
- check(!reviewed.issues.length&&equal(reviewed.coverage,coverage)&&equal(reviewed.lunches,lunches));
  // Already appointed hires have real incumbencies. Do not insert them twice.
  const person=id=>confirmed.find(p=>p.id===id);
  const {source:rebuilt,issued}=scheduleSource({...packet,people:confirmed},source,

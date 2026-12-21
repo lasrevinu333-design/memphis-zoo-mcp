@@ -1,8 +1,7 @@
 import {isDeepStrictEqual as equal} from 'node:util';
-import {postgresJsonbContentDigest as digest} from './static-weekly-schedule-program.js';
 import {readCurrentWeekSource} from './accepted-seven-manual-week.js';
 import {dateForWeekday} from './regular-week-model.mjs';
-import {openings,prepareRegularProjection} from './regular-week-projection.js';
+import {checkRegularApproval,openings,prepareRegularProjection} from './regular-week-projection.js';
 
 const uuid=v=>typeof v==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(v);
 const hash=v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
@@ -45,18 +44,15 @@ function original(row,managerId,key,command=null){
    ||q.binding.publishedThrough!==r.publishedThrough||!Number.isSafeInteger(r.authorityRevision)
    ||!Number.isSafeInteger(q.binding.authorityRevision)||q.binding.authorityRevision<0
    ||!['versionId','publicationId','sourceId'].every(k=>uuid(r[k])&&r[k]!==q.binding[k])
-   ||!Array.isArray(b.coverage)||!Array.isArray(b.lunches)||!Array.isArray(b.people)
-   ||!equal(q.people,b.people.map(({id,name})=>({id,name})))
-   ||!equal(b.openings,openings(b.coverage))||digest({request:q,coverage:b.coverage,lunches:b.lunches})!==b.reviewedDigest
-   ||!equal(b.qualifiedHireIds,b.people.filter(p=>p.hireId).map(p=>p.hireId).sort())
    ||(command&&(!equal(command.qualifiedHireIds,b.qualifiedHireIds)||command.reviewedDigest!==b.reviewedDigest||!equal(q,command.request))))reject();
  // Only the original transaction belongs here. Appointments, draft,
  // publication and each initial frame advance the same locked revision.
  // A retry after staffing edits must still return that original receipt.
- const weeks=originalWeeks(q.binding),hires=b.qualifiedHireIds;
- if(hires.some(id=>!uuid(id))||new Set(hires).size!==hires.length||
-    r.authorityRevision!==q.binding.authorityRevision+hires.length+2+weeks)reject();
- const groups=new Map(readCurrentWeekSource().week.referenceBindings.groups.map(g=>[g.referenceCode,g.approvedGroup]));
+ let approval;
+ try{approval=checkRegularApproval(b,readCurrentWeekSource().week);}catch{reject();}
+ const weeks=originalWeeks(q.binding);
+ if(r.authorityRevision!==q.binding.authorityRevision+b.qualifiedHireIds.length+2+weeks)reject();
+ const groups=new Map(approval.seed.groups.map(g=>[g.code,g.name]));
  const gaps=b.coverage.filter(c=>c.kind==='uncovered'),issuedGaps=[];
  for(let offset=0;offset<weeks*7;offset+=7){
   for(const gap of [...gaps,...b.openings]){
