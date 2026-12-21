@@ -254,7 +254,12 @@ and compare their full hashes.
 
 The original signed catalog and external comparison remain necessary.
 A consistent shorter sequence alone cannot show that a trailing week and
-its receipt were both omitted. These checks do not qualify the importer.
+its receipt were both omitted. The series removes one or all three added
+weeks with their matching receipts. In both cases the remaining history
+is internally valid. The original snapshot counts must reject both files.
+The planner tests preserve those counts and require refusal before any
+insert request. A separate comparison detects an altered earlier lunch.
+These checks do not qualify the importer.
 The active importer remains unchanged.
 
 For a future qualified backup, compare the original same-snapshot namespace

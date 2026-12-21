@@ -372,6 +372,25 @@ test('same dates on two publications stay separate across batches and file order
   }
  }
 });
+test('original counts detect lost trailing weeks even when their receipts are also gone',async()=>{
+ for(const splitRows of [false,true])for(const missing of [1,3]){
+  const shorten=raw=>{
+   const tail=new Set(raw[frame].splice(-missing).map(row=>row.frame_start));
+   raw[receipt]=raw[receipt].filter(row=>!tail.has(row.frame_start));
+   assert.equal(raw[receipt].length,3-missing);
+  };
+  const full=fixture({calendarCount:3,splitRows});
+  shorten(full.raw);
+  await assert.rejects(full.plan(),/refused/);
+  assert.deepEqual(full.calls,[]);
+  // Recomputing metadata after the loss would incorrectly make this look
+  // like a legitimate shorter publication. The original catalog is vital.
+  const shorter=fixture({calendarCount:3,splitRows,history:shorten});
+  assert.deepEqual(shorter.raw,full.raw);
+  await shorter.plan();
+  assert.deepEqual(shorter.calls,[]);
+ }
+});
 test('a week omitted together with its own matching receipt still leaves a detectable gap',async()=>{
  const f=fixture({calendarCount:3,history(v){
   const [removed]=v[frame].splice(3,1);

@@ -162,7 +162,7 @@ function check(people,series){
  const input=readFileSync(0,'utf8').trim().split('\n').map(l=>JSON.parse(l));
  const phases=series?[2,3,5]:[3];
  assert.equal(input.length,tables.length*phases.length);
- let earlier=null,last;
+ let earlier=null,last,rejected=0,truncated=0;
  for(const [i,weeks] of phases.entries()){
   last=checkSnapshot(people,input.slice(i*tables.length,(i+1)*tables.length),weeks);
   if(earlier)unchanged(earlier,last.verified);
@@ -182,19 +182,47 @@ function check(people,series){
    (f,r)=>{r[0].projection_id=r[1].projection_id;},
    (f,r)=>{r[2].approving_manager_id=r[2].manager_id;},
    (f,r)=>{r[0].device_id='null';},
+   (f,r)=>{
+    const [removed]=f.splice(3,1);
+    const i=r.findIndex(row=>row.frame_start===removed.frame_start);
+    assert.ok(i>=0);
+    r.splice(i,1);
+   },
   ]){
    const [f,r]=structuredClone([frames,receipts]);
    change(f,r);
    assert.throws(()=>checkHistory(f,r,pub,manager,5));
    assert.throws(()=>checkRecovery(verified[3],f,r),/Inconsistent regular week history/);
+   rejected++;
+  }
+  assert.equal(rejected,10);
+  // A valid shorter sequence is indistinguishable from a lost tail without
+  // the independent per-table counts from the original five-week snapshot.
+  const snapshot=input.slice(-tables.length);
+  for(const missing of [1,3]){
+   const f=frames.slice(0,-missing),dates=new Set(f.map(w=>w.frame_start));
+   const r=receipts.filter(row=>dates.has(row.frame_start));
+   assert.equal(r.length,receipts.length-missing);
+   checkHistory(f,r,pub,manager,5-missing);
+   checkRecovery(verified[3],f,r);
+   for(const index of [4,5]){
+    const ref=snapshot[index];
+    const rows=ref.rows.map(row=>row.raw).filter(raw=>dates.has(JSON.parse(raw).frame_start));
+    assert.equal(rows.length,ref.count-missing);
+    assert.throws(()=>verify(tables[index],rows,ref),{code:'ERR_ASSERTION',actual:rows.length,expected:ref.count});
+   }
+   truncated++;
   }
   const altered=structuredClone(verified);
   altered[4][0].lunch_digest='changed';
   assert.throws(()=>unchanged(verified,altered));
  }
  console.log(`PASS ${people} employees, 7 tables, 83 columns, ${last.rows} rows, typed values, byte equality and damaged copies rejected`);
- if(series)console.log('PASS proposed recovery checks on the original 2, 3 and 5 weeks and ten rejected copies');
- if(series)console.log('PASS exact earlier records at weeks 2, 3 and 5, unordered receipts and ten inconsistent histories rejected');
+ if(series){
+  console.log('PASS proposed recovery checks at weeks 2, 3 and 5, rejected histories',rejected);
+  console.log('PASS original counts rejected shortened histories',truncated);
+  console.log('PASS earlier records preserved, unordered receipts accepted, changed lunch rejected separately');
+ }
 }
 
 if(process.argv[2]==='--projection' && process.argv.length===3){
