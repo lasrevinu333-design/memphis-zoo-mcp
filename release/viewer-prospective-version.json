@@ -2,7 +2,7 @@
   "schema": "custodial.viewer.prospective-version.v1",
   "scope": "separate_ordered_candidate_only",
   "executionAuthorized": false,
-  "predecessorSha256": "d09ce222863d24d74db49c889eafd41bd6c2fdada338414fed4a31fd93e6b7f7",
+  "predecessorSha256": "b54234c8b210b258a23da0d5609b483ba0f1fd68fcff557c90661167c7c5454a",
   "createdUtc": "2026-12-21T05:33:49.625Z",
   "version": "20261221053349",
   "forward": {

@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {isDeepStrictEqual} from 'node:util';
+import {createWeekHistoryReview} from '../../regular-week-recovery-review.mjs';
 import {regularWeekPreservationInventory} from '../../regular-week-preservation.mjs';
 import {nativeTextColumnProjection} from '../../isolated-release-data-preservation.mjs';
 import {productionBackupSnapshotStatements,productionBackupTextColumnsDataEncoding,
@@ -62,6 +63,16 @@ function verify(t,rows,reference){
  return values;
 }
 
+// Read the same native text fields as the proposed ordinary-table planner.
+// The test deliberately supplies receipts first and out of date order.
+function checkRecovery(admissions,frames,receipts){
+ const history=createWeekHistoryReview();
+ for(const row of receipts.toReversed())history.observe(tables[5].table_name,row);
+ for(const row of frames.toReversed())history.observe(tables[4].table_name,row);
+ for(const row of admissions)history.observe(tables[3].table_name,row);
+ history.finish();
+}
+
 function checkSnapshot(people,input,weeks){
  const counts=[people-7,people-7,people===9?2:1,1,weeks,weeks-2,1];
  assert.equal(input.length,tables.length);
@@ -94,6 +105,7 @@ function checkSnapshot(people,input,weeks){
  assert.ok(binding.regular_week_publication_id===pub);
  for(const record of [...confirmations,...receipts])assert.ok(typeof record.empty_delivery_dates==='string');
  checkHistory(frames,receipts,pub,confirmed.manager_id,weeks);
+ checkRecovery([admission],frames,receipts);
  if(receipts.length){
   const lostNull=JSON.stringify({...receipts[0],device_id:'null'});
   assert.throws(()=>verify(tables[5],[lostNull,...input[5].rows.slice(1).map(r=>r.raw)],input[5]));
@@ -174,12 +186,14 @@ function check(people,series){
    const [f,r]=structuredClone([frames,receipts]);
    change(f,r);
    assert.throws(()=>checkHistory(f,r,pub,manager,5));
+   assert.throws(()=>checkRecovery(verified[3],f,r),/Inconsistent regular week history/);
   }
   const altered=structuredClone(verified);
   altered[4][0].lunch_digest='changed';
   assert.throws(()=>unchanged(verified,altered));
  }
  console.log(`PASS ${people} employees, 7 tables, 83 columns, ${last.rows} rows, typed values, byte equality and damaged copies rejected`);
+ if(series)console.log('PASS proposed recovery checks on the original 2, 3 and 5 weeks and ten rejected copies');
  if(series)console.log('PASS exact earlier records at weeks 2, 3 and 5, unordered receipts and ten inconsistent histories rejected');
 }
 

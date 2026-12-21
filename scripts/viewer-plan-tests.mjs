@@ -21,23 +21,31 @@ const after=[...before,row];
 const targetBindings=[...prior.bindings,{ledger_version:row.version,ledger_name:row.name,statement_index:0,
   source_location:'retained_installed',source_file:u.version+'_viewer_cleaning_counts.sql',sql_sha256:sha(sql)}];
 
-test('week link checks change only the recovery proposal and its two Viewer references',()=>{
-  const earlierManager=JSON.parse(prior.bytes);
-  const earlierViewer=JSON.parse(bytes);
-  const earlierAllocation=JSON.parse(read('release/viewer-prospective-version.json'));
-  assert.equal(earlierManager.recovery.consumer.successor,'eac5dcebb063ce58ceffa9f576fe8e29eeb16e865f1c5e20c3711562ac5a2cbd');
-  earlierManager.recovery.consumer.successor='3470e261ada91532b7fce4cad2d9e0b513f9de161bd1b6fe3dae9792e920f2d0';
-  const predecessor=sha(JSON.stringify(earlierManager)+'\n');
-  assert.equal(predecessor,'9f864b1b7780563c04bdcdeaea3804a7089adddf9ed10f59b9aea8e146ec4705');
-  earlierAllocation.predecessorSha256=predecessor;
-  earlierViewer.predecessorSha256=predecessor;
-  earlierViewer.allocationSha256=sha(JSON.stringify(earlierAllocation,null,2)+'\n');
-  assert.equal(earlierViewer.allocationSha256,'12254ef9be1e5fba3783ea33a9a94846280272793b6695292ea6b0bbd3d9bb89');
-  assert.equal(sha(JSON.stringify(earlierViewer)+'\n'),'4c205ef99fd0d1265e19c3b60562a72b959bb4aeb5c87f9cd4b01f203a127a81');
+test('week history checks preserve both earlier Manager and Viewer plans',()=>{
+  const manager=JSON.parse(prior.bytes),viewer=JSON.parse(bytes);
+  const allocation=JSON.parse(read('release/viewer-prospective-version.json'));
+  assert.equal(manager.recovery.consumer.successor,'9cf4a0c07794a1af15ecd0b6c5e947db546fa200a353bafa0a4df1f419e36c76');
+  function verifyPrevious(consumer,predecessor,allocationHash,viewerHash){
+    manager.recovery.consumer.successor=consumer;
+    assert.equal(sha(JSON.stringify(manager)+'\n'),predecessor);
+    allocation.predecessorSha256=predecessor;
+    viewer.predecessorSha256=predecessor;
+    viewer.allocationSha256=sha(JSON.stringify(allocation,null,2)+'\n');
+    assert.equal(viewer.allocationSha256,allocationHash);
+    assert.equal(sha(JSON.stringify(viewer)+'\n'),viewerHash);
+  }
+  verifyPrevious('eac5dcebb063ce58ceffa9f576fe8e29eeb16e865f1c5e20c3711562ac5a2cbd',
+    'd09ce222863d24d74db49c889eafd41bd6c2fdada338414fed4a31fd93e6b7f7',
+    'a004fd10638487543190b17acf23f095dd835eff0525f7aabe2b76c46ec70dce',
+    'b45a3f2c8c0178797a6f68b7957bdb0725e9f16c7e8c18102d7924f0612d6842');
+  verifyPrevious('3470e261ada91532b7fce4cad2d9e0b513f9de161bd1b6fe3dae9792e920f2d0',
+    '9f864b1b7780563c04bdcdeaea3804a7089adddf9ed10f59b9aea8e146ec4705',
+    '12254ef9be1e5fba3783ea33a9a94846280272793b6695292ea6b0bbd3d9bb89',
+    '4c205ef99fd0d1265e19c3b60562a72b959bb4aeb5c87f9cd4b01f203a127a81');
 });
 
 test('Viewer follows the reviewed Manager target and includes only the forward function',()=>{
-  assert.equal(sha(prior.bytes),'d09ce222863d24d74db49c889eafd41bd6c2fdada338414fed4a31fd93e6b7f7');
+  assert.equal(sha(prior.bytes),'b54234c8b210b258a23da0d5609b483ba0f1fd68fcff557c90661167c7c5454a');
   assert.equal(plan.predecessorSha256,sha(prior.bytes));
   assert.equal(before.length,482);assert.equal(after.length,483);
   assert.equal(plan.source_ledger_sha256,ledgerMetadataDigest(before));

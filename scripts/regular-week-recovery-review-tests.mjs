@@ -117,6 +117,47 @@ function fixture(options={}){
   raw[receipt].reverse();
   for(const table of tables)table.row_count=String(raw[table.table_name].length);
  }
+ const clock='2601a2c9-6815-479f-95bc-7ce692ad1f45',manual=options.calendarCount===undefined;
+ const digest='c'.repeat(64),source_id='00000000-0000-4000-8000-000000000090',version_id='00000000-0000-4000-8000-000000000091';
+ const date=(d,n)=>new Date(Date.parse(d+'T00:00Z')+86400000*n).toISOString().slice(0,10);
+ const start=raw[frame][0].frame_start;
+ const body={schema:'custodial.regular-week-publication.v1',reviewedDigest:digest,
+  request:{effectiveStart:start,binding:{publishedThrough:date(start,manual?6:13)}}};
+ Object.assign(raw[admission][0],{manager_id:manager,source_id,version_id,source_digest:digest,body:JSON.stringify(body)});
+ for(const [i,w] of raw[frame].entries()){
+  w.continuation_xid=w.continuation_key?String(i+99):null;
+  if(!manual&&w.continuation_key)w.continuation_manager_id=clock;
+ }
+ for(const [i,row] of raw[receipt].entries()){
+  if(!manual)row.manager_id=clock;
+  const d=row.frame_start,prior=date(d,-1),basisDigest=row.idempotency_key.slice(-64);
+  const common={publicationId:publication_id,sourceId:source_id,versionId:version_id,reviewedDigest:digest,
+   frameStart:d,frameEnd:date(d,6)};
+  const ref={...common,authorityRevision:90-i,sourceDigest:digest,...(manual?
+   {schema:'custodial.regular-week-continuation.v1',managerId:manager,previousPublishedThrough:prior}:
+   {schema:'custodial.approved-calendar.v1',state:'DUE',pattern:'REGULAR_WEEK',publishedThrough:prior,
+    reviewDigest:digest,basisDigest})};
+  const operation_id='00000000-0000-4000-8000-00000000004'+i,projection_id='00000000-0000-4000-8000-00000000005'+i;
+  const outcome={...common,status:'PERSISTED_CURRENT',key:row.idempotency_key,authorityRevision:ref.authorityRevision+1,
+   operationId:operation_id,projectionId:projection_id,publishedThrough:common.frameEnd,...(manual?
+    {schema:'custodial.regular-week-continuation-receipt.v1',managerId:manager}:
+    {schema:'custodial.approved-calendar-receipt.v1',executionId:clock,approvedBy:manager,basisDigest,pattern:'REGULAR_WEEK'})};
+  Object.assign(row,{operation_id,projection_id,approving_manager_id:manager,
+   credential_id:manual?'00000000-0000-4000-8000-000000000094':null,device_id:manual?'fixture':null,claimed_account_id:null,
+   reference_json:JSON.stringify(ref),receipt_json:JSON.stringify(outcome)});
+ }
+ for(const t of tables){
+  const extra=t.table_name===admission?'manager_id:uuid source_id:uuid version_id:uuid source_digest:text body:jsonb':
+   t.table_name===frame?'continuation_xid:xid8':'operation_id:uuid projection_id:uuid approving_manager_id:uuid credential_id:uuid device_id:text claimed_account_id:uuid reference_json:jsonb receipt_json:jsonb';
+  for(const field of extra.split(' ')){
+   const [name,data_type]=field.split(':');t.columns.push({name,data_type,generated:'',identity:''});
+  }
+ }
+
+ if(options.history){
+  options.history(raw);
+  for(const t of tables)t.row_count=String(raw[t.table_name].length);
+ }
  const guard={oid:'501',name:'custodial_disaster_restore_mutation_fence',function_oid:'500',type:62,enabled:'A',internal:false,
   argument_count:0,arguments_hex:'',when_expression:null,columns:'',constraint_oid:'0',deferrable:false,
   initially_deferred:false,parent_oid:'0',old_table:null,new_table:null};
@@ -132,20 +173,21 @@ function fixture(options={}){
    const table=tables.find(t=>t.table_name===name);
    const round=(opens.get(name)??0)+1;opens.set(name,round);
    const bytes=Buffer.from(raw[name].map(r=>JSON.stringify(JSON.stringify(r))+'\n').join(''));
-   const stream=Readable.from(bytes.length?[bytes.subarray(0,11),bytes.subarray(11)]:[]);
+   const stream=Readable.from(options.splitRows?raw[name].map(row=>Buffer.from(JSON.stringify(JSON.stringify(row))+'\n')):bytes.length?[bytes.subarray(0,11),bytes.subarray(11)]:[]);
    const verified=new Promise((resolve,reject)=>{
     stream.once('end',()=>{
-     if(round===2&&options.badEOF===name)return reject(Error('bad EOF'));
+     if(round===2&&options.badEOF===name||round===1&&options.planEOF===name)return reject(Error('bad EOF'));
      resolve({data_file:table.data_file,bytes:bytes.length,sha256:sha(bytes)});
     });
    });verified.catch(()=>{});
    return {table,stream,get verified(){return verified.then(value=>{events.push(['eof',name,round]);return value;});},async close(){
     events.push(['close',name,round]);
-    if(round===2&&options.badClose===name)throw Error('bad close');
+    if(round===2&&options.badClose===name||round===1&&options.planClose===name)throw Error('bad close');
    }};
   }
  });
  const result=rows=>({rows,rowCount:rows.length});
+ const offsets=new Map();
  const sql=async(statement,args)=>{
   if(statement.includes('as foreign_keys'))return result(tables.map(({schema_name,table_name})=>({
    schema_name,table_name,relation_oid:ids[table_name],relation_kind:'r',persistence:'p',is_partition:false,foreign_keys:edges[table_name]})));
@@ -158,8 +200,11 @@ function fixture(options={}){
   assert.equal(args.length,2);
   assert.ok(['71','72'].includes(constraint_oid));
   const reverse=constraint_oid==='71';
-  assert.deepEqual(rows,raw[reverse?frame:receipt].map(r=>JSON.stringify(r)));
-  const active=reverse?raw[frame].filter(r=>r.continuation_key!==null&&r.continuation_manager_id!==null).length:rows.length;
+  const start=offsets.get(constraint_oid)??0;
+  const values=raw[reverse?frame:receipt].slice(start,start+rows.length);
+  offsets.set(constraint_oid,start+rows.length);
+  assert.deepEqual(rows,values.map(r=>JSON.stringify(r)));
+  const active=reverse?values.filter(r=>r.continuation_key!==null&&r.continuation_manager_id!==null).length:rows.length;
   return result([{constraint_oid,row_count:String(rows.length),active_rows:String(active),partial_rows:String(rows.length-active)}]);
  };
  const effect=async(statement,args)=>{
@@ -170,6 +215,7 @@ function fixture(options={}){
  let selected;
  return {calls,events,raw,async plan(){
   selected=await api.planVerifiedOrdinaryTables(archive,original,sql,context);
+  for(const [oid,n] of offsets)assert.equal(n,raw[oid==='71'?frame:receipt].length);
   return selected.map(t=>t.table_name);
  },consume:name=>api.consumeVerifiedOrdinaryTable(archive,original,selected.find(t=>t.table_name===name),effect,context)};
 }
@@ -200,8 +246,8 @@ test('two original weeks and an empty receipt file retain ordinary routing and v
  for(const name of order)assert.equal(await f.consume(name),f.raw[name].length);
  assert.equal(f.calls.length,3);
  assert.ok(f.calls.every(c=>c.statement.includes('insert_immutable_ordinary_row(')&&!c.args.includes(receipt)));
- // No child rows to order. The consumer still opens, verifies and closes the file once.
- assert.deepEqual(f.events.filter(e=>e[1]===receipt),[['eof',receipt,1],['close',receipt,1]]);
+ // No child rows to order. Both the planner and the consumer verify the original empty file.
+ assert.deepEqual(f.events.filter(e=>e[1]===receipt),[['eof',receipt,1],['close',receipt,1],['eof',receipt,2],['close',receipt,2]]);
 });
 test('a receipt in the declared empty file is refused before its first insert',async()=>{
  const f=fixture({calendarCount:0});
@@ -233,12 +279,118 @@ test('wrong row totals for either calendar file stop planning before any effect'
   assert.equal(f.calls.length,0);
  }
 });
-test('inactive reverse keys retain ordinary single-table routing',async()=>{
- const f=fixture({inactive:true});assert.deepEqual(await f.plan(),[admission,frame,receipt]);
- await f.consume(frame);await f.consume(receipt);
- assert.equal(f.calls.length,3);
- assert.ok(f.calls.every(c=>c.statement.includes('insert_immutable_ordinary_row(')));
+test('a continuation without its reverse link must never become an ordinary insert',async()=>{
+ const f=fixture({inactive:true});
+ await assert.rejects(f.plan(),/refused/);
+ assert.deepEqual(f.calls,[]);
 });
+const another='00000000-0000-4000-8000-000000000098';
+for(const [name,changes] of [
+ ['publication history',[
+  v=>v[admission][0].publication_id=another,
+  v=>v[admission][0].version_id=another,
+  v=>v[admission][0].source_id=another,
+  v=>v[admission][0].manager_id=another,
+  v=>v[admission][0].body=v[admission][0].body.replace('2027-01-18','2027-01-25'),
+  v=>v[admission][0].body=v[admission][0].body.replace('2027-01-05','2027-01-06'),
+  v=>v[frame][0].publication_id=another,
+  v=>v[frame][1].frame_start=v[frame][0].frame_start,
+  v=>v[frame][0].continuation_xid='100',
+  v=>v[frame][2].continuation_xid=null,
+  v=>v[frame][3].continuation_key=null,
+  v=>{v[frame][4].frame_start=v[receipt][0].frame_start='2027-02-09';},
+  v=>Object.assign(v[frame][4],{continuation_key:null,continuation_manager_id:null,continuation_xid:null})
+ ]],
+ ['calendar outcome',[
+  v=>v[receipt][1].publication_id=another,
+  v=>v[receipt][0].manager_id=another,
+  v=>v[receipt][0].operation_id=another,
+  v=>v[receipt][0].projection_id=another,
+  v=>v[receipt][2].approving_manager_id=another,
+  v=>v[receipt][1].receipt_json=v[receipt][0].receipt_json,
+  v=>v[receipt][2].reference_json=v[receipt][1].reference_json,
+  v=>v[receipt][1]={...v[receipt][0]},
+  v=>[v[receipt][1].idempotency_key,v[receipt][0].idempotency_key]=[v[receipt][0].idempotency_key,v[receipt][1].idempotency_key],
+  v=>v[receipt][0].receipt_json=v[receipt][0].receipt_json.replace('"authorityRevision":91','"authorityRevision":92'),
+  v=>v[receipt][0].reference_json=v[receipt][0].reference_json.replace('"state":"DUE"','"state":"CURRENT"')
+ ]]
+])test('check actual '+name+' in every typed row before requesting an insert',async()=>{
+ for(const change of changes){
+  const f=fixture({calendarCount:3}),before=structuredClone(f.raw);
+  change(f.raw);assert.notDeepEqual(f.raw,before);
+  await assert.rejects(f.plan(),/refused/,String(change));assert.deepEqual(f.calls,[]);
+ }
+});
+test('zero receipts do not excuse a missing original week or an unfinished link',async()=>{
+ for(const change of [v=>v[frame][1].frame_start='2027-01-19',v=>v[frame][0].continuation_manager_id=another,
+   v=>v[frame][1].continuation_key='regular-week-next-'+'b'.repeat(64)]){
+  const f=fixture({calendarCount:0});change(f.raw);
+  await assert.rejects(f.plan(),/refused/);assert.deepEqual(f.calls,[]);
+ }
+});
+test('a Manager receipt must retain its own operation, manager and preceding week',async()=>{
+ for(const change of [
+  r=>r.approving_manager_id=another,r=>r.operation_id=another,
+  r=>r.reference_json=r.reference_json.replace('2027-01-03','2027-01-02'),
+  r=>r.receipt_json=r.receipt_json.replace('PERSISTED_CURRENT','DRAFT')
+ ]){
+  const f=fixture();change(f.raw[receipt][0]);
+  await assert.rejects(f.plan(),/refused/);assert.deepEqual(f.calls,[]);
+ }
+});
+test('all three publication streams finish and close during planning, even when empty',async()=>{
+ for(const calendarCount of [0,3]){
+  const f=fixture({calendarCount});await f.plan();
+  for(const name of [admission,frame,receipt]){
+   assert.deepEqual(f.events.filter(e=>e[1]===name),[['eof',name,1],['close',name,1]]);
+   for(const error of ['planEOF','planClose']){
+    const g=fixture({calendarCount,[error]:name});await assert.rejects(g.plan(),/bad EOF|bad close/);assert.deepEqual(g.calls,[]);
+   }
+  }
+ }
+});
+
+test('same dates on two publications stay separate across batches and file order',async()=>{
+ for(const swap of [false,true]){
+  const f=fixture({splitRows:true,history(raw){
+   for(const name of [admission,frame,receipt]){
+    const other=JSON.parse(JSON.stringify(raw[name])
+     .replaceAll(raw[admission][0].publication_id,another)
+     .replaceAll('000000000040','000000000044').replaceAll('000000000050','000000000055')
+     .replaceAll('regular-week-next-'+'a'.repeat(64),'regular-week-next-'+'b'.repeat(64)));
+    if(name===frame)raw[name].unshift(...other.reverse());
+    else raw[name].push(...other);
+   }
+   if(swap)[raw[receipt][0].publication_id,raw[receipt][1].publication_id]=[another,raw[receipt][0].publication_id];
+  }});
+  if(swap){
+   await assert.rejects(f.plan(),/refused/);assert.deepEqual(f.calls,[]);
+  }else{
+   const order=await f.plan();assert.deepEqual(order,[admission,frame,receipt]);
+   for(const name of order)assert.equal(await f.consume(name),f.raw[name].length);
+   assert.equal(f.calls.filter(c=>c.statement.includes('insert_staged_immutable_ordinary_cohort')).length,1);
+  }
+ }
+});
+test('a week omitted together with its own matching receipt still leaves a detectable gap',async()=>{
+ const f=fixture({calendarCount:3,history(v){
+  const [removed]=v[frame].splice(3,1);
+  v[receipt]=v[receipt].filter(r=>r.frame_start!==removed.frame_start);
+ }});
+ await assert.rejects(f.plan(),/refused/);assert.deepEqual(f.calls,[]);
+});
+test('row order does not change the original publication range or claim a continuation too early',async()=>{
+ for(const change of [false,true]){
+  const f=fixture({calendarCount:0,history(v){
+   v[frame].reverse();
+   if(change)v[admission][0].body=v[admission][0].body.replace('2027-01-18','2027-01-11');
+  }});
+  if(change)await assert.rejects(f.plan(),/refused/);
+  else await f.plan();
+  assert.deepEqual(f.calls,[]);
+ }
+});
+
 // The catalog must prove the publication links even before a later week exists.
 // Otherwise a missing edge can look like an inactive cycle and take the ordinary path.
 for(const calendarCount of [0,3]){

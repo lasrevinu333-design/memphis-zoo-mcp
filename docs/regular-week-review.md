@@ -230,16 +230,32 @@ must return its initial outcome without advancing the revision. A changed
 request using the same key must fail. The Manager comparison checks the
 exact dated gaps against the reviewed week, including opening hours.
 
-The separate recovery planner tests use synthetic streams and simulated
-database responses. They cover an empty receipt file, five frames with
-three receipts in reverse order and mismatched row counts. The proposed
-planner checks the link to the original publication and both references
-between weeks and receipts even when there is no receipt yet. It requires
-the three original statement guards before staging any rows. A completely
-empty set of tables remains valid when its catalog matches. The Viewer
-tests reconstruct the previous Manager and Viewer plans and compare their
-full hashes. The active importer remains unchanged. Full backup recovery
-still needs qualification.
+The proposed planner reads the exact text columns for the original
+publication, each week and each continuation before requesting inserts.
+It verifies the end and close of all three input streams, including empty
+files. It uses the existing read for cyclic foreign keys and preserves
+the original bytes for database comparison. An empty set of tables
+remains valid when the catalog and the three statement guards match.
+
+Within each publication, the first and last approved dates determine the
+original weeks. Those weeks cannot claim a continuation. Later weeks must
+be contiguous and have one matching receipt each. The planner checks the
+reference and result against the recorded publication, source, version,
+manager, request, operation, projection, dates and revision. It distinguishes
+a Manager request from an automatic extension approved by the original
+manager. File order and receipt UUID order do not determine the schedule.
+
+The planner tests use synthetic streams and simulated database responses.
+They include two publications on the same dates and an omitted middle week
+with its receipt. The five-week PostgreSQL fixture also passes the actual
+text columns from each snapshot through the same history checks. The
+Viewer tests reconstruct both preceding pairs of Manager and Viewer plans
+and compare their full hashes.
+
+The original signed catalog and external comparison remain necessary.
+A consistent shorter sequence alone cannot show that a trailing week and
+its receipt were both omitted. These checks do not qualify the importer.
+The active importer remains unchanged.
 
 For a future qualified backup, compare the original same-snapshot namespace
 and private relation census with the complete signed DATA catalog using

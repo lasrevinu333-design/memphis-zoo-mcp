@@ -13,7 +13,7 @@ import {compileTeton438CompletionAuthority} from './immutable-current429-check-e
 const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
 const serialize=value=>JSON.stringify(value,null,2)+'\n';
 const inventoryPin='5ec43164e2a11919369209fa924fde8270c8f7cefa01eab697f5ff1cb901cbb6';
-const consumerPins=['d3091675885a12a1442504ca0f15ffb9d19df9b09b93643af3cb61eef8b0db23','eac5dcebb063ce58ceffa9f576fe8e29eeb16e865f1c5e20c3711562ac5a2cbd'];
+const consumerPins=['d3091675885a12a1442504ca0f15ffb9d19df9b09b93643af3cb61eef8b0db23','9cf4a0c07794a1af15ecd0b6c5e947db546fa200a353bafa0a4df1f419e36c76'];
 const programPins=[
  ['current','182e83ddb0565c4637dc039cae1ae64187b189cf2962c6e5afffff0d1d16476b','e624acd39fa6297742d139c57b35f61b7189eefdb86e69b3b9b5dfd2f42bd88a'],
  ['recurring','45dc2e07168d8fbaa8b58fc8077148465888251919660c1af4e3c2154bfbcfc9','32857abdd37d99a3d72104967b3a006c2aa2bd2a927246be16d8a99d6438409a'],
@@ -68,7 +68,138 @@ const requireGuards=`  // The original publication and both week tables require 
     .map(name=>identity('custodial_coverall',name)).filter(key=>originals.has(key)));
   if(requiredFences.size&&(!typedCurrent||requiredFences.size!==3||[...requiredFences].some(key=>selfTables.has(key))))fail();
 `;
+// Compare identifiers from already decoded PostgreSQL text columns. Keep only
+// link fields across batches. Never normalize or serialize a DATA row for SQL.
+export function createWeekHistoryReview(){
+  const publications=new Map(),operations=new Set(),projections=new Set(),requests=new Set();
+  function refuse(){throw new Error('Inconsistent regular week history');}
+  const uuid=x=>typeof x==='string'&&/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(x);
+  const digest=x=>typeof x==='string'&&/^[0-9a-f]{64}$/.test(x);
+  function once(values,key){
+    if(values.has(key))refuse();
+    values.add(key);
+  }
+  function day(s){
+    if(typeof s!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(s))refuse();
+    const ms=Date.parse(s+'T00:00Z');
+    if(!Number.isFinite(ms)||new Date(ms).toISOString().slice(0,10)!==s)refuse();
+    return ms/86400000;
+  }
+  function document(text){
+    let v;
+    try{v=JSON.parse(text);}catch{refuse();}
+    if(!v||typeof v!=='object'||Array.isArray(v))refuse();
+    return v;
+  }
+  function observe(name,row){
+    const pub=row.publication_id;
+    if(!uuid(pub))refuse();
+    if(!publications.has(pub))publications.set(pub,{weeks:new Map(),receipts:new Map()});
+    const history=publications.get(pub);
+    if(name==='regular_week_native_admissions'){
+      const body=document(row.body);
+      const start=day(body.request?.effectiveStart),end=day(body.request?.binding?.publishedThrough);
+      if(history.origin||body.schema!=='custodial.regular-week-publication.v1'||end<start||(end-start+1)%7
+        ||!uuid(row.manager_id)||!uuid(row.version_id)||!uuid(row.source_id)
+        ||!digest(row.source_digest)||!digest(body.reviewedDigest))refuse();
+      history.origin={start,end,manager:row.manager_id,version:row.version_id,source:row.source_id,
+        sourceDigest:row.source_digest,review:body.reviewedDigest};
+      return;
+    }
+    const date=day(row.frame_start);
+    if(name==='regular_week_native_frames'){
+      const {continuation_manager_id:actor,continuation_key:key,continuation_xid:xid}=row;
+      if(history.weeks.has(date))refuse();
+      if(actor===null&&key===null&&xid===null)history.weeks.set(date,null);
+      else{
+        if(!uuid(actor)||typeof key!=='string'||typeof xid!=='string'||!/^[1-9][0-9]{0,19}$/.test(xid)
+          ||BigInt(xid)>18446744073709551615n)refuse();
+        history.weeks.set(date,{actor,key});
+      }
+      return;
+    }
+    if(name!=='regular_week_continuations'||history.receipts.has(date))refuse();
+    const result=document(row.receipt_json),reference=document(row.reference_json);
+    const {manager_id:actor,approving_manager_id:owner,idempotency_key:key}=row;
+    const calendar=reference.schema==='custodial.approved-calendar.v1';
+    if(!uuid(actor)||!uuid(owner)||!uuid(row.operation_id)||!uuid(row.projection_id)||typeof key!=='string'
+      ||result.operationId!==row.operation_id||result.projectionId!==row.projection_id
+      ||result.status!=='PERSISTED_CURRENT'||result.key!==key
+      ||!Number.isSafeInteger(reference.authorityRevision)||reference.authorityRevision<0
+      ||!Number.isSafeInteger(result.authorityRevision)||result.authorityRevision!==reference.authorityRevision+1
+      ||result.publishedThrough!==result.frameEnd||day(result.frameEnd)!==date+6
+      ||day(calendar?reference.publishedThrough:reference.previousPublishedThrough)!==date-1)refuse();
+    for(const value of [reference,result]){
+      if(value.publicationId!==pub||value.frameStart!==row.frame_start||value.frameEnd!==result.frameEnd
+        ||value.versionId!==result.versionId||value.sourceId!==result.sourceId
+        ||value.reviewedDigest!==result.reviewedDigest)refuse();
+    }
+    if(calendar){
+      if(actor!=='2601a2c9-6815-479f-95bc-7ce692ad1f45'||owner===actor
+        ||row.credential_id!==null||row.device_id!==null||row.claimed_account_id!==null
+        ||result.schema!=='custodial.approved-calendar-receipt.v1'||result.executionId!==actor||result.approvedBy!==owner
+        ||reference.state!=='DUE'||reference.pattern!=='REGULAR_WEEK'||result.pattern!==reference.pattern
+        ||reference.reviewDigest!==result.reviewedDigest||!digest(reference.basisDigest)
+        ||result.basisDigest!==reference.basisDigest||key!=='regular-week-calendar-'+reference.basisDigest)refuse();
+    }else if(reference.schema!=='custodial.regular-week-continuation.v1'
+      ||result.schema!=='custodial.regular-week-continuation-receipt.v1'
+      ||!uuid(row.credential_id)||typeof row.device_id!=='string'
+      ||actor!==owner||actor!==reference.managerId||actor!==result.managerId||!/^regular-week-next-[0-9a-f]{64}$/.test(key))refuse();
+    once(operations,row.operation_id);once(projections,row.projection_id);once(requests,actor+'/'+key);
+    history.receipts.set(date,{actor,key,calendar,owner,version:result.versionId,source:result.sourceId,
+      review:result.reviewedDigest,sourceDigest:reference.sourceDigest});
+  }
+  function finish(){
+    for(const {origin,weeks,receipts} of publications.values()){
+      if(!origin||weeks.size!==(origin.end-origin.start+1)/7+receipts.size)refuse();
+      // Neither a receipt UUID nor the order of input files defines a date.
+      for(let i=0;i<weeks.size;i++){
+        const date=origin.start+i*7,link=weeks.get(date),receipt=receipts.get(date);
+        if(date<=origin.end){
+          if(link!==null||receipt)refuse();
+        }else if(!link||!receipt||receipt.actor!==link.actor||receipt.key!==link.key
+          ||receipt.source!==origin.source||receipt.version!==origin.version||receipt.review!==origin.review
+          ||receipt.sourceDigest!==origin.sourceDigest||(receipt.calendar&&receipt.owner!==origin.manager))refuse();
+      }
+    }
+  }
+  return {observe,finish};
+}
+
+// Reuse the authenticated source stream, typed classification and cleanup for
+// both cyclic members. When a member has no cyclic FK, only check its DATA.
+const reader='async function inactiveOriginalForeignKeys(verifiedArchive,original,table,foreignKeys,sql,assertContext){';
+const rowAnchor='        rows.push(decodeRestoreTableRowLine(line,table));count++;';
+const queryAnchor='      const result=await sql(statement,[rows,...foreignKeys.map(fk=>fk.constraint_oid)]);';
+const plannerAnchor='  const candidates=new Map(),inactive=new Set();';
+const incoming='    const observed=await inactiveOriginalForeignKeys(verifiedArchive,original,originals.get(child),fks,sql,assertContext);';
+const plannerHistory=plannerAnchor+String.raw`
+  const weekTables=['regular_week_native_admissions','regular_week_native_frames','regular_week_continuations']
+    .map(name=>identity('custodial_coverall',name));
+  let history=null;
+  if(weekTables.some(key=>originals.has(key))){
+    if(weekTables.some(key=>originals.get(key)?.data_encoding!==postgresTextColumnsLineEncoding)
+      ||!isDeepStrictEqual(readVerifiedImmutableArchiveOwnerProfile(verifiedArchive),
+        {id:'immutable-private-current-postgres',actor:'postgres'}))fail();
+    history=createWeekHistoryReview();
+    for(const key of weekTables)candidates.set(key,[]);
+  }`;
 const consumerEdits=[
+ [reader,createWeekHistoryReview.toString()+'\n\n'+reader.replace('assertContext){','assertContext,history){')],
+ ["||!decimal(table.row_count)||table.row_count==='0')fail();",
+  "||!decimal(table.row_count)||(!history&&table.row_count==='0'))fail();"],
+ [rowAnchor,rowAnchor+`
+        if(history){
+          try{history.observe(table.table_name,JSON.parse(rows.at(-1)));}catch{fail();}
+        }`],
+ [queryAnchor,'      if(!foreignKeys.length)continue;\n'+queryAnchor],
+ [plannerAnchor,plannerHistory],
+ [incoming,incoming.replace('assertContext);','assertContext,weekTables.includes(child)?history:null);')],
+ ["  importValidation='PLANNER_TOPOLOGY';",`  if(history){
+    try{history.finish();}catch{fail();}
+    history=null;
+  }
+  importValidation='PLANNER_TOPOLOGY';`],
  ['// Collapse only two fixed active original SCCs.', '// Collapse only three fixed active original SCCs.'],
  [orderAnchor,dependencyCheck+orderAnchor],
  ['      members.sort();if(members.length>1&&!allowed.some(keys=>isDeepStrictEqual(keys,members)))fail();',pairOrder],
