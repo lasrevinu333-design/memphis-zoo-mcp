@@ -2,7 +2,7 @@
   "schema": "custodial.regular-week.prospective-versions.v1",
   "scope": "separate_ordered_candidate_only",
   "executionAuthorized": false,
-  "sourceBoundariesSha256": "d09733d52eac07c08463b4730436d907588654a1f68673d8dc67a050a711bed4",
+  "sourceBoundariesSha256": "03c6f96fbb1fb13946c9691e8e7af78ef22c17d80158aedd4d3279269ee51ed4",
   "entries": [
     {
       "step": 1,
@@ -129,6 +129,13 @@
       "version": "20261220162519",
       "source": "proposals/regular-week-initial-calendar.review.sql",
       "rawSha256": "186b09349fae4000e1753cefb650e879ac098e192c064dd93eb2c0c7e1d6ca41"
+    },
+    {
+      "step": 19,
+      "createdUtc": "2026-12-21T02:40:31.305Z",
+      "version": "20261221024031",
+      "source": "proposals/regular-week-roster.review.sql",
+      "rawSha256": "8235434a67afc78640dedfde96b44c9151044b9714c7762c165e14357ace2bfb"
     }
   ]
 }

@@ -685,7 +685,7 @@
       {
         "path": "docs/regular-week-review.md",
         "mode": "100644",
-        "object_id": "7437845b032f41f7a4a646811501cd863987cd70"
+        "object_id": "e1259a45bcc1b0ae5444b04dfca0e583e3ca2d5a"
       },
       {
         "path": "docs/reminder-aware-location-policy.md",
@@ -1226,6 +1226,11 @@
         "path": "proposals/regular-week-publication.review.sql",
         "mode": "100644",
         "object_id": "53718aed6981efdb468372c2a5d4a55fa9ddce1f"
+      },
+      {
+        "path": "proposals/regular-week-roster.review.sql",
+        "mode": "100644",
+        "object_id": "55e890b7bd641101f07d6bda352ea0a3a3f93cf0"
       },
       {
         "path": "proposals/retained-credentials-and-offline-notices.sql",
@@ -3615,7 +3620,7 @@
       {
         "path": "release/regular-week-prospective-versions.json",
         "mode": "100644",
-        "object_id": "8449f24136896970c3166db0051e122d872d8857"
+        "object_id": "9a4c04e11e8724b13e421d143e3129a5abc61b3b"
       },
       {
         "path": "release/restore-dispositions/20261029-backup-40960771863.json",
@@ -6843,6 +6848,11 @@
         "object_id": "e02290dbdb39f0c3918567334d9984826913e454"
       },
       {
+        "path": "scripts/fixtures/regular-week-roster.sql",
+        "mode": "100644",
+        "object_id": "60fd0442a30c14b4a754771503d6e617383ae28b"
+      },
+      {
         "path": "scripts/fixtures/regular-week-stage-refusals.sql",
         "mode": "100644",
         "object_id": "c8ceccad0e2971a01f9abd0b0fb5d2324c8f1908"
@@ -9935,12 +9945,12 @@
       {
         "path": "scripts/regular-week-plan-tests.mjs",
         "mode": "100644",
-        "object_id": "789e0df92fccce074c77d635502e4ec5285fbca5"
+        "object_id": "e90d0622475aa4d29daaf80bec7b0fc2fc83e780"
       },
       {
         "path": "scripts/regular-week-plan.mjs",
         "mode": "100644",
-        "object_id": "66d73c1045d9f691153086ed859f4ec9811e8b54"
+        "object_id": "b7698f1aa070b3d5b8e5d40608203e5907f80510"
       },
       {
         "path": "scripts/regular-week-preservation-tests.mjs",
@@ -9950,7 +9960,7 @@
       {
         "path": "scripts/regular-week-preservation.mjs",
         "mode": "100644",
-        "object_id": "6c0094c5ddf9e2c81a7c97f0ba46d9aa962fb56d"
+        "object_id": "6a292ef17989f94a647cef5cf5011dcb38216a14"
       },
       {
         "path": "scripts/regular-week-recovery-review-tests.mjs",
@@ -9960,17 +9970,17 @@
       {
         "path": "scripts/regular-week-recovery-review.mjs",
         "mode": "100644",
-        "object_id": "170d3a4e28a24e93ae8b02e58f39f3bd627c116c"
+        "object_id": "44331ec932f67a6369269bf7cc36a16cc60b2d86"
       },
       {
         "path": "scripts/regular-week-review-inventory-tests.mjs",
         "mode": "100644",
-        "object_id": "508972afe5cae63bbbb469443eb24a8eec6fe505"
+        "object_id": "d6bf54f15a6ab9e2d47e132835a7f792934b4922"
       },
       {
         "path": "scripts/regular-week-review-inventory.mjs",
         "mode": "100644",
-        "object_id": "952cb692fd45d598bfb86510df86201e481384f4"
+        "object_id": "ffb00a17272efcfdd3433e11d13497700420bfbd"
       },
       {
         "path": "scripts/regular-week-service-tests.mjs",
@@ -10015,7 +10025,7 @@
       {
         "path": "scripts/regular_week_package_fixture.py",
         "mode": "100644",
-        "object_id": "a12137c0b90e6540695d7a480482cf5cb8a845df"
+        "object_id": "84606512adc930530a2df10c251a5ecac2ef136b"
       },
       {
         "path": "scripts/regular_week_repeat_fixture.py",
@@ -11895,7 +11905,7 @@
       {
         "path": "scripts/verify-original-week-calendar.py",
         "mode": "100644",
-        "object_id": "67657f68f452a5e5122fde3aa82baff94ace1e3d"
+        "object_id": "b265e6ff8df14986dc84ba6b468ef591c9f6195d"
       },
       {
         "path": "scripts/verify-personal-schedule-reads.py",
@@ -11910,7 +11920,7 @@
       {
         "path": "scripts/verify-regular-week-continuation.py",
         "mode": "100644",
-        "object_id": "fe55b320bc3f5bf024a46967bab400af463a920d"
+        "object_id": "edd2a43e497226e6734b63c8f5331aa965376774"
       },
       {
         "path": "scripts/verify-regular-week-native.py",
@@ -16113,7 +16123,7 @@
         "object_id": "301b988bbb50ead2ae1ca6fada6147d07ba82f35"
       }
     ],
-    "authority_path_count": 3197,
+    "authority_path_count": 3199,
     "migration_path_count": 325,
     "generated_evidence_excluded_path": "release/integrated-backend-authority-evidence.json",
     "binding": "The executable cutover gate verifies one external Ed25519-signed release attestation, deterministically enumerates every tracked entry in its exact backend tree, rejects non-regular or symlink authority entries and forbidden index flags, compares every worktree byte sequence and mode with its exact tree blob and mode, and separately verifies this generated evidence file against the signed digest and exact tree blob."
