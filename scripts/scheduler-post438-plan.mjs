@@ -2,6 +2,7 @@
 // independent. Neither Supabase's migration directory nor backup admission
 // is changed by this file. Never combine the five old IDs with this plan.
 import assert from 'node:assert/strict';
+import {compareReleaseLedger} from './release-ledger-comparison.mjs';
 import {createHash} from 'node:crypto';
 import {closeSync,constants,fstatSync,linkSync,mkdtempSync,openSync,readFileSync,
   readdirSync,rmSync,writeFileSync} from 'node:fs';
@@ -33,6 +34,9 @@ const projectedBinding=x=>({ledger_version:x.version,ledger_name:x.file.slice(15
   source_location:'retained_installed',source_file:x.file,sql_sha256:x.sha256});
 
 export function prepareSchedulerPlan(sourceBytes){
+  return schedulerTarget(sourceBytes).bytes;
+}
+function schedulerTarget(sourceBytes){
   const receipt=verifySchedulerPackage(sourceBytes);
   const packet=JSON.parse(sourceBytes);
   const manifest=releaseFile('scheduler-post438-prospective-versions.json');
@@ -89,6 +93,8 @@ export function prepareSchedulerPlan(sourceBytes){
       step:a.step,createdUtc:a.createdUtc,source:a.source,sourceVersion:a.sourceVersion,
       bodySha256:u.bodySha256,statementCount:u.statementCount,saveLocal:u.saveLocal,restore:u.restore};
   });
+  const targetRows=[...rows,...pending.map(metadata)];
+  const targetBindings=[...bindings,...pending.map(projectedBinding)];
   const plan={
     schema:'custodial.scheduler.post438.prospective-plan.v1',status:'PROPOSED_ONLY',
     executionAuthorized:false,production_mutation_authorized:false,
@@ -98,14 +104,15 @@ export function prepareSchedulerPlan(sourceBytes){
     source_ledger_sha256:ledgerMetadataDigest(rows),excluded_source_versions:numbered.map(x=>x.version),
     plan_sha256:sha(JSON.stringify(pending.map(({file,version,sha256})=>[file,version,sha256]))),
     expected_target_ledger_count:rows.length+pending.length,expected_target_ledger_head:pending.at(-1).version,
-    expected_target_ledger_sha256:ledgerMetadataDigest([...rows,...pending.map(metadata)]),
-    expected_target_bindings_sha256:sourceBindingsDigest([...bindings,...pending.map(projectedBinding)]),
+    expected_target_ledger_sha256:ledgerMetadataDigest(targetRows),
+    expected_target_bindings_sha256:sourceBindingsDigest(targetBindings),
     transaction:packet.transaction,pending
   };
   const bytes=Buffer.from(JSON.stringify(plan)+'\n');
   assert.ok(bytes.length<=maxBytes);
-  return bytes;
+  return {bytes,rows:targetRows,bindings:targetBindings};
 }
+const projectSchedulerTarget=()=>schedulerTarget(compileSchedulerPackage());
 
 export function readSchedulerPlan(bytes){
   const expected=prepareSchedulerPlan(compileSchedulerPackage());
@@ -113,14 +120,11 @@ export function readSchedulerPlan(bytes){
   return JSON.parse(expected);
 }
 
-// Operates only on the ordered metadata projection from the normal collector.
+// Compare the exact ordered ledger projection and its original-file bindings.
 // This proves no catalog, permissions, freshness, data preservation or delivery.
-export function compareSchedulerLedger(bytes,rows){
+export function compareSchedulerLedger(bytes,rows,bindings){
   assert.ok(Array.isArray(rows)&&[438,462].includes(rows.length),'Unexpected ledger length');
-  const plan=readSchedulerPlan(bytes),before=rows.length===plan.source_ledger_count;
-  const target=before?plan.source_ledger_sha256:plan.expected_target_ledger_sha256;
-  assert.equal(ledgerMetadataDigest(rows),target,'Scheduler ledger metadata mismatch');
-  return {match:before?'FOUNDATION_METADATA':'TARGET_METADATA',executionAuthorized:false};
+  return compareReleaseLedger(bytes,rows,bindings,projectSchedulerTarget,'Scheduler','FOUNDATION_METADATA');
 }
 
 function save(source,target){

@@ -1,4 +1,6 @@
 import {test} from 'node:test';
+import {reviewReleaseBoundaries} from './release-boundaries.mjs';
+import {checkLedgerCases} from './fixtures/release-ledger-cases.mjs';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
@@ -150,4 +152,30 @@ test('a skipped Manager plan, short apply, wrong ledger or lost rollback cannot 
     assert.ok(f.log.includes('rollback'));
     assert.equal(f.log.includes('discard'),fault==='lost');
   }
+});
+
+const earlier=prior.bindings,later=targetBindings;
+checkLedgerCases('Viewer',compareViewerLedger,{bytes,before,after,earlier,later});
+
+test('offline review links the pinned foundation and all 45 later proposals without selecting them',()=>{
+  assert.throws(()=>reviewReleaseBoundaries({execute:true}),/no inputs/);
+  const review=reviewReleaseBoundaries();
+  assert.equal(review.scope,'OFFLINE_PROJECTIONS');
+  assert.equal(review.backupRun,'49631473940');
+  assert.equal(review.executionAuthorized,false);
+  assert.equal(review.recoveryQualified,false);
+  assert.equal(review.foundationEndsAt,438);
+  assert.equal(review.proposedAfterFoundation,45);
+  assert.deepEqual(review.stages.map(s=>[s.stage,s.entries,s.sources]),[
+    ['Backup declaration',437,207],['Foundation',438,208],['Scheduler',462,232],
+    ['Manager',482,252],['Viewer',483,253]
+  ]);
+  for(const stage of review.stages){
+    assert.equal(stage.ledgerSha256,ledgerMetadataDigest(after.slice(0,stage.entries)));
+    assert.equal(stage.bindingsSha256,sourceBindingsDigest(targetBindings.slice(0,stage.sources)));
+  }
+  assert.equal(review.stages[2].planSha256,JSON.parse(prior.bytes).predecessorSha256);
+  assert.equal(review.stages[3].planSha256,sha(prior.bytes));
+  assert.equal(review.stages[4].planSha256,sha(bytes));
+  assert.doesNotMatch(JSON.stringify(review),/"(?:sql|source_file|project_ref|body|pending)"\s*:/);
 });

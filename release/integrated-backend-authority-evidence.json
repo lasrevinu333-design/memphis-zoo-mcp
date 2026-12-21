@@ -685,7 +685,7 @@
       {
         "path": "docs/regular-week-review.md",
         "mode": "100644",
-        "object_id": "34d8cb433745b336168dd4fcd8f3beacda6b6543"
+        "object_id": "f08dc2db41e5a23694b69040a2620f537fa560c5"
       },
       {
         "path": "docs/reminder-aware-location-policy.md",
@@ -720,7 +720,7 @@
       {
         "path": "docs/scheduler-post438-plan.md",
         "mode": "100644",
-        "object_id": "29d7f6b488432d5f620eff80cdfda12b67b6b8a6"
+        "object_id": "6f7051b63d20f4f79ea18fbdfc37be04a4836fe2"
       },
       {
         "path": "docs/static-schedule-publishing-pipeline.md",
@@ -6893,6 +6893,11 @@
         "object_id": "7d3a68416a58a8ed86b1d22b6ff35f638682220d"
       },
       {
+        "path": "scripts/fixtures/release-ledger-cases.mjs",
+        "mode": "100644",
+        "object_id": "094cca676faccab842bbae0809396ce2f585087c"
+      },
+      {
         "path": "scripts/fixtures/release-migration-original23-literal.txt",
         "mode": "100644",
         "object_id": "589a907cfedf3ce6f4624e2111c18a73b245a161"
@@ -9970,12 +9975,12 @@
       {
         "path": "scripts/regular-week-plan-tests.mjs",
         "mode": "100644",
-        "object_id": "0fb2dc72a99d19bbfb8c1e3b81fd82a64b6376aa"
+        "object_id": "f77490855ea32ac017eba1bace2b51b24af9eddd"
       },
       {
         "path": "scripts/regular-week-plan.mjs",
         "mode": "100644",
-        "object_id": "0fa0e20ea812ea16f8189f0a1cee9a21fb10cc79"
+        "object_id": "c7e7d9c9612bc77165802a644b2082b4bf5ea4c2"
       },
       {
         "path": "scripts/regular-week-preservation-tests.mjs",
@@ -10073,6 +10078,11 @@
         "object_id": "94a78f5d86ed9aa3cb80f867b5c8f2a2f0772df7"
       },
       {
+        "path": "scripts/release-boundaries.mjs",
+        "mode": "100644",
+        "object_id": "275a92b0be4b147aa3694ccbdf197652d3ac0139"
+      },
+      {
         "path": "scripts/release-canary-recovery-database-tests.mjs",
         "mode": "100644",
         "object_id": "a6ba48dadc5cea45d1e000604c031700b54913e6"
@@ -10081,6 +10091,11 @@
         "path": "scripts/release-closure-contract-tests.mjs",
         "mode": "100644",
         "object_id": "fed2af21710e37422a5ef4bcdbf95355c7e60b7a"
+      },
+      {
+        "path": "scripts/release-ledger-comparison.mjs",
+        "mode": "100644",
+        "object_id": "75f5c7a98955c4951563549973cf3624eb69c5e5"
       },
       {
         "path": "scripts/release-ledger-head-order-tests.mjs",
@@ -10560,12 +10575,12 @@
       {
         "path": "scripts/scheduler-post438-plan-tests.mjs",
         "mode": "100644",
-        "object_id": "6095a940bd86fc59908d6ec52cf5f7957270fe6b"
+        "object_id": "6fbe0644eb70ae07d5576a83b0cfab5b03165e31"
       },
       {
         "path": "scripts/scheduler-post438-plan.mjs",
         "mode": "100644",
-        "object_id": "203b6581399c8527e6db1116a0de17f8abb6bf3c"
+        "object_id": "d29ea5343e1ea0939acb917275c2c4fd8be67a95"
       },
       {
         "path": "scripts/scheduler-post438-settings-fixture.mjs",
@@ -11975,12 +11990,12 @@
       {
         "path": "scripts/viewer-plan-tests.mjs",
         "mode": "100644",
-        "object_id": "116de2a0bf3c7a96567d51f25b1d0e9957045431"
+        "object_id": "5564c2d33a51833c9c70848a1ada55cd66899a4c"
       },
       {
         "path": "scripts/viewer-plan.mjs",
         "mode": "100644",
-        "object_id": "aaac5827b76a7abea5052ff026fb230c8becb6d5"
+        "object_id": "3aa20474d464eb4f808d0ea48745e6dc48d02d30"
       },
       {
         "path": "scripts/visitor-attendance-boundary-tests.mjs",
@@ -16168,7 +16183,7 @@
         "object_id": "301b988bbb50ead2ae1ca6fada6147d07ba82f35"
       }
     ],
-    "authority_path_count": 3208,
+    "authority_path_count": 3211,
     "migration_path_count": 325,
     "generated_evidence_excluded_path": "release/integrated-backend-authority-evidence.json",
     "binding": "The executable cutover gate verifies one external Ed25519-signed release attestation, deterministically enumerates every tracked entry in its exact backend tree, rejects non-regular or symlink authority entries and forbidden index flags, compares every worktree byte sequence and mode with its exact tree blob and mode, and separately verifies this generated evidence file against the signed digest and exact tree blob."

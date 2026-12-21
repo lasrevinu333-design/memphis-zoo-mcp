@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
+import {checkLedgerCases} from './fixtures/release-ledger-cases.mjs';
 import {createHash} from 'node:crypto';
 import {spawnSync} from 'node:child_process';
 import {chmodSync,mkdtempSync,readFileSync,rmSync,statSync,writeFileSync} from 'node:fs';
@@ -52,11 +53,13 @@ test('all 24 prospective files preserve v1 ordering, raw SQL and in-transaction 
     assert.equal(x.body,u.body);assert.deepEqual(x.restore,u.restore);assert.deepEqual(x.saveLocal,u.saveLocal);
   }
 });
+const earlier=[...prior.source_bindings,binding(foundation)];
+const later=[...earlier,...plan.pending.map(binding)];
 test('full and partial metadata are distinguished without claiming an installation',()=>{
   assert.equal(plan.source_ledger_sha256,ledgerMetadataDigest(before));
   assert.equal(plan.expected_target_ledger_sha256,ledgerMetadataDigest(after));
   assert.equal(plan.expected_target_bindings_sha256,sourceBindingsDigest([...prior.source_bindings,binding(foundation),...plan.pending.map(binding)]));
-  const check=rows=>compareSchedulerLedger(bytes,rows);
+  const check=rows=>compareSchedulerLedger(bytes,rows,rows.length===before.length?earlier:later);
   assert.deepEqual(check(before),{match:'FOUNDATION_METADATA',executionAuthorized:false});
   assert.deepEqual(check(after),{match:'TARGET_METADATA',executionAuthorized:false});
   for(let n=1;n<24;n++)assert.throws(()=>check(after.slice(0,438+n)),/Unexpected ledger length/);
@@ -94,3 +97,4 @@ test('CLI publishes one private plan, refuses overwrite and never prints SQL or 
   chmodSync(broad,0o644);assert.equal(run('--verify',broad).status,1);
   writeFileSync(file,'invalid');assert.equal(run('--verify',file).status,1);
 });
+checkLedgerCases('Scheduler',compareSchedulerLedger,{bytes,before,after,earlier,later});

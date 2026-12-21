@@ -25,7 +25,17 @@ The unchanged source report describes the original five numbered files and 19 un
 
 `readSchedulerPlan(bytes)` rechecks the entire package against the pinned manifest and current sources before returning candidate data. Each entry contains the original `sql` for identity and ledger comparison and a distinct `body` for the reviewed single-transaction model. Preserve the transaction information and per-step capture and restoration instructions. The old one-file operator cannot consume these entries. The full plan digest binds the additional instructions.
 
-`compareSchedulerLedger(bytes, rows)` compares ordered version, name and statement-hash metadata with the projected predecessor or target. It rejects every partial prefix. A metadata match establishes only those fields. A mismatch or lost acknowledgement requires reconciliation before any retry.
+After an uncertain response, call `compareSchedulerLedger(bytes, rows, bindings)`
+with the captured ledger metadata and ordered original-file bindings from
+the same reviewed state. The 438-entry predecessor requires 208 bindings.
+The 462-entry projection requires 232. The comparison rejects partial
+histories, omitted or misplaced bindings, extra fields and body-only hashes.
+Never fill missing observations with the expected projection. A match
+establishes metadata agreement only. Reconcile before retrying.
+
+For all four stages together, run `node scripts/release-boundaries.mjs`
+offline. See [the release sequence](regular-week-review.md#release-sequence)
+for its limits.
 
 Before any authorized installation, bind the actual predecessor ledger, protected catalog, inventory, owner, grants, release revision, signed backup and recovery evidence. Review the replacement mapping and its effect on every install path. Use a dedicated selector with the established authority lock order, one transaction, the accepted settings, ledger and failure checks, and post-commit readback. A matching future backup contract and preservation proof remain required. No existing release hold changes.
 

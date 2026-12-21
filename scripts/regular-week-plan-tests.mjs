@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
+import {checkLedgerCases} from './fixtures/release-ledger-cases.mjs';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {prepareRegularWeekPlan,readRegularWeekPlan,compareRegularWeekLedger} from './regular-week-plan.mjs';
@@ -128,15 +129,21 @@ test('operating notes track the release order, rollback exclusions and transacti
   assert.ok(text.includes(sum(u=>u.statementCount)+' statements and '+sum(u=>u.restore.length)+' local settings'));
 });
 
+const after=[...before,...plan.pending.map(row)];
+const binding=u=>({ledger_version:u.version,ledger_name:u.file.slice(15,-4),statement_index:0,
+  source_location:'retained_installed',source_file:u.file,sql_sha256:hash(u.sql)});
+const earlier=[...JSON.parse(raw('release/production-backup-source-extension-v2.active.json')).source_bindings,
+  binding(readCurrent437TetonPlan().pending[0]),...previous.pending.map(binding)];
+const later=[...earlier,...plan.pending.map(binding)];
 test('a later read must match one complete boundary, including ordered statement hashes',()=>{
-  const after=[...before,...plan.pending.map(row)];
-  assert.deepEqual(compareRegularWeekLedger(bytes,before),{match:'SCHEDULER_METADATA',executionAuthorized:false});
-  assert.deepEqual(compareRegularWeekLedger(bytes,after),{match:'TARGET_METADATA',executionAuthorized:false});
+  assert.deepEqual(compareRegularWeekLedger(bytes,before,earlier),{match:'SCHEDULER_METADATA',executionAuthorized:false});
+  assert.deepEqual(compareRegularWeekLedger(bytes,after,later),{match:'TARGET_METADATA',executionAuthorized:false});
   for(let n=before.length+1;n<after.length;n++)
-    assert.throws(()=>compareRegularWeekLedger(bytes,after.slice(0,n)),/Unexpected ledger length/);
+    assert.throws(()=>compareRegularWeekLedger(bytes,after.slice(0,n),later),/Unexpected ledger length/);
   for(const rows of [before.slice(0,-1),[...after,after.at(-1)]])
-    assert.throws(()=>compareRegularWeekLedger(bytes,rows),/Unexpected ledger length/);
+    assert.throws(()=>compareRegularWeekLedger(bytes,rows,rows.length===before.length?earlier:later),/Unexpected ledger length/);
   for(const rows of [before.toReversed(),after.with(-1,after.at(-2)),
     after.with(-1,{...after.at(-1),statement_sha256:[hash(plan.pending.at(-1).body)]})])
-    assert.throws(()=>compareRegularWeekLedger(bytes,rows),/ledger metadata mismatch/);
+    assert.throws(()=>compareRegularWeekLedger(bytes,rows,rows.length===before.length?earlier:later),/ledger metadata mismatch/);
 });
+checkLedgerCases('Regular week',compareRegularWeekLedger,{bytes,before,after,earlier,later});

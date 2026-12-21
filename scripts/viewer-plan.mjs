@@ -1,5 +1,6 @@
 // Offline review only. No connection, activation, migration output or commit.
 import assert from 'node:assert/strict';
+import {compareReleaseLedger} from './release-ledger-comparison.mjs';
 import {createHash} from 'node:crypto';
 import {closeSync,constants,fstatSync,lstatSync,openSync,readdirSync,readFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
@@ -54,6 +55,10 @@ function reviewedSql(entry){
 // pending list, the projected ledger, or a source binding for an installed file.
 export function prepareViewerPlan(){
   assert.equal(arguments.length,0);
+  return projectViewerTarget().bytes;
+}
+export function projectViewerTarget(){
+  assert.equal(arguments.length,0);
   const meta=JSON.parse(read('release/viewer-prospective-version.json',allocation));
   assert.equal(meta.schema,'custodial.viewer.prospective-version.v1');
   assert.equal(meta.scope,'separate_ordered_candidate_only');
@@ -101,7 +106,7 @@ export function prepareViewerPlan(){
     expected_target_ledger_count:rows.length,expected_target_ledger_head:version,
     expected_target_ledger_sha256:ledgerMetadataDigest(rows),expected_target_bindings_sha256:sourceBindingsDigest(bindings),
     recovery:{...recoveryOnly,selected:false,recoveryQualified:false},transaction:prior.transaction,pending};
-  return Buffer.from(JSON.stringify(plan)+'\n');
+  return {bytes:Buffer.from(JSON.stringify(plan)+'\n'),rows,bindings};
 }
 export function readViewerPlan(bytes){
   assert.ok(Buffer.isBuffer(bytes)&&bytes.length>0&&bytes.length<64*1024,'Invalid Viewer plan');
@@ -110,12 +115,9 @@ export function readViewerPlan(bytes){
   return JSON.parse(expected);
 }
 export function compareViewerLedger(bytes,rows,bindings){
-  assert.ok(Array.isArray(rows)&&[482,483].includes(rows.length)&&Array.isArray(bindings),'Unexpected Viewer ledger');
-  const plan=readViewerPlan(bytes);
-  const prefix=rows.length===plan.source_ledger_count?'source':'expected_target';
-  assert.equal(ledgerMetadataDigest(rows),plan[prefix+'_ledger_sha256'],'Viewer ledger mismatch');
-  assert.equal(sourceBindingsDigest(bindings),plan[prefix+'_bindings_sha256'],'Viewer source mismatch');
-  return {match:prefix==='source'?'MANAGER_METADATA':'TARGET_METADATA',executionAuthorized:false};
+  assert.ok(Array.isArray(rows)&&[482,483].includes(rows.length),'Unexpected Viewer ledger');
+  return compareReleaseLedger(bytes,rows,bindings,projectViewerTarget,'Viewer','MANAGER_METADATA',
+    'Viewer ledger mismatch');
 }
 if(process.argv[1]===fileURLToPath(import.meta.url)){
   assert.equal(process.argv.length,2,'Review takes no arguments');

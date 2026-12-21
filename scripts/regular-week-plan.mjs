@@ -1,6 +1,7 @@
 // Offline proposal after the separate Scheduler plan. No dispatch, selection,
 // migration-directory output, active backup declaration, connection or commit.
 import assert from 'node:assert/strict';
+import {compareReleaseLedger} from './release-ledger-comparison.mjs';
 import {createHash} from 'node:crypto';
 import {closeSync,constants,fstatSync,openSync,readdirSync,readFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
@@ -142,12 +143,9 @@ export function readRegularWeekPlan(bytes){
 }
 // Compare only metadata supplied by the separately qualified reader. A lost
 // acknowledgement or a partial result must never be treated as permission.
-export function compareRegularWeekLedger(bytes,rows){
+export function compareRegularWeekLedger(bytes,rows,bindings){
   assert.ok(Array.isArray(rows)&&[462,482].includes(rows.length),'Unexpected ledger length');
-  const plan=readRegularWeekPlan(bytes),before=rows.length===plan.source_ledger_count;
-  const digest=before?plan.source_ledger_sha256:plan.expected_target_ledger_sha256;
-  assert.equal(ledgerMetadataDigest(rows),digest,'Regular week ledger metadata mismatch');
-  return {match:before?'SCHEDULER_METADATA':'TARGET_METADATA',executionAuthorized:false};
+  return compareReleaseLedger(bytes,rows,bindings,projectRegularWeekTarget,'Regular week','SCHEDULER_METADATA');
 }
 if(process.argv[1]===fileURLToPath(import.meta.url)){
   assert.equal(process.argv.length,2,'Review takes no arguments');

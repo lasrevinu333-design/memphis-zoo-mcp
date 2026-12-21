@@ -76,10 +76,11 @@ The Manager proposal keeps the original source intact for the ledger. For
 each unit, the transaction check uses only the reviewed statements inside
 its wrappers, then restores and verifies all session settings. It checks
 the resulting ledger inside the transaction and always rolls back.
-For recovery after an uncertain response, `compareRegularWeekLedger(bytes,rows)`
-compares the ordered versions, names and statement digests with the full
-predecessor or target. Every partial sequence fails. A matching result
-carries no permission to retry or proceed.
+For recovery after an uncertain response, use
+`compareRegularWeekLedger(bytes,rows,bindings)`. Supply the full ordered ledger
+metadata and ordered original-file bindings captured for the same state.
+A partial sequence, an extra field or a stale list of original files fails.
+A match grants no permission to retry or proceed.
 
 The test doubles cannot establish the permissions, data or installed
 identities of a real target.
@@ -142,6 +143,36 @@ by these checks. Before acceptance, verify the installed function, owner,
 permissions and recovery evidence on the qualified target. Confirm the
 same service-day totals through the hosted Viewer and the API after a
 real cleaning, a check-only visit and a delayed synchronization.
+
+## Release sequence
+
+Run `node scripts/release-boundaries.mjs` from Database without arguments.
+It checks the source selection against the pinned backup metadata, compares
+each ordered ledger and source list against the final projection, and prints
+counts, versions and digests. The foundation digest identifies its selected
+file, version and hash. The later digests identify complete proposal files.
+
+| Stage | Ledger entries | Ordered source bindings |
+| --- | ---: | ---: |
+| Pinned backup declaration | 437 | 207 |
+| Foundation | 438 | 208 |
+| Scheduler proposal | 462 | 232 |
+| Manager proposal | 482 | 252 |
+| Viewer proposal | 483 | 253 |
+
+Only the first row describes the active declaration. The foundation
+operator ends at 438. The three proposals add 45 separate inputs beyond
+that point. Keep the four plans separate. Each new entry binds the original
+file with its transaction wrappers. The 230 older entries without retained
+files have historical statement hashes only.
+
+When using the three comparison functions, pass the exact metadata shapes
+from the reviewed ledger and source list. The ledger fields are `version`,
+`name` and `statement_sha256`. The source fields are `ledger_version`,
+`ledger_name`, `statement_index`, `source_location`, `source_file` and
+`sql_sha256`. Never substitute projected lists for missing recovery evidence.
+The command opens no connection and reads no signed backup. A local match
+cannot establish deployment, actual source retention or successful recovery.
 
 ## Recovery and delivery
 
