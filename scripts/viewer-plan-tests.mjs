@@ -1,3 +1,4 @@
+import {checkFollowOnPackage} from './fixtures/release-selection-cases.mjs';
 import {test} from 'node:test';
 import {checkRollbackCases} from './fixtures/release-rollback-cases.mjs';
 import {reviewReleaseBoundaries} from './release-boundaries.mjs';
@@ -186,3 +187,5 @@ test('offline review links the pinned foundation and all 45 later proposals with
 });
 
 checkRollbackCases('Viewer',bound,fixture);
+
+checkFollowOnPackage();

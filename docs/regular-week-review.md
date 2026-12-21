@@ -174,6 +174,56 @@ from the reviewed ledger and source list. The ledger fields are `version`,
 The command opens no connection and reads no signed backup. A local match
 cannot establish deployment, actual source retention or successful recovery.
 
+### Select one follow-on stage
+
+Use a clean Database checkout with its locked dependencies. Run these
+commands with an existing owner-only directory outside the checkout. The
+private package includes SQL and must stay out of logs and public artifacts.
+
+```sh
+node scripts/release-boundaries.mjs --prepare "$PRIVATE/schedule.package"
+node scripts/release-boundaries.mjs --verify "$PRIVATE/schedule.package"
+```
+
+The default command without arguments still prints the review. Preparation
+creates a new private file and refuses overwrite. Verification reconstructs
+the package against the clean commit, tree and release inventory. Both
+commands print the same summary, including the package digest and length.
+A different commit requires a fresh package even when the SQL is unchanged.
+
+The package carries three separate plans. The existing foundation operator
+is still required for 437 to 438. This selection has no connection options,
+automatic dispatch, deployment, installation, recovery or commit path.
+
+After the independent isolation and recovery checks, an owner can use
+`openFollowOnPackage(bytes)` from `scripts/release-boundaries.mjs` with
+bytes from `readSelectionFile(path)` in `scripts/release-selection-file.mjs`.
+Call `checkLocalClient(stage, observed, client)` on the result for a single
+disposable transaction. The same selector exposes `checkIsolated(stage,
+observed, owner)` for the dedicated test adapter. The stage is required.
+
+| Requested stage | Prior ledger entries | Prior original files | Proposed changes |
+| --- | ---: | ---: | ---: |
+| Scheduler | 438 | 208 | 24 |
+| Manager | 462 | 232 | 20 |
+| Viewer | 482 | 252 | 1 |
+
+Supply `observed.rows` and `observed.bindings` from the same independently
+verified capture, in the metadata shapes above. The synchronous
+`observed.readSource(filename, location)` must return a Buffer of the
+captured original for each binding, including earlier additions. Missing
+evidence blocks the check. Never synthesize an observation from this
+package. A target already recorded, a skipped stage or a partial history
+must be reconciled before any further attempt. The owner retains the
+client on a refusal before handoff. Once the transaction adapter accepts
+the idle client, it closes the connection.
+
+The underlying adapter reads the real transaction ledger under its locks
+and always rolls back. A successful check does not advance the database
+to the next stage. The full signed backup, original catalog and data,
+physical target, authority and release checks remain independently required.
+
+
 ## Recovery and delivery
 
 Account for the additional tables in the private custodial_coverall schema,

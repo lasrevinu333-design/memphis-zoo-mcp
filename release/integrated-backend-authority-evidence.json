@@ -685,7 +685,7 @@
       {
         "path": "docs/regular-week-review.md",
         "mode": "100644",
-        "object_id": "f08dc2db41e5a23694b69040a2620f537fa560c5"
+        "object_id": "dae677897eece9b0e2a4ce9358578d170b210447"
       },
       {
         "path": "docs/reminder-aware-location-policy.md",
@@ -6953,6 +6953,11 @@
         "object_id": "fedbac1bb60a2fc42e94d05e65609d27445b58cf"
       },
       {
+        "path": "scripts/fixtures/release-selection-cases.mjs",
+        "mode": "100644",
+        "object_id": "563074ee5531b03b63d00dad721293d0dacdd2eb"
+      },
+      {
         "path": "scripts/fixtures/reminder-timing-source-successor.json",
         "mode": "100644",
         "object_id": "8c21ff41255b8e79f44ef1f247dd0aa30da29516"
@@ -10085,7 +10090,7 @@
       {
         "path": "scripts/release-boundaries.mjs",
         "mode": "100644",
-        "object_id": "275a92b0be4b147aa3694ccbdf197652d3ac0139"
+        "object_id": "f2f27f3674510a9014e96192f83d42820c59a833"
       },
       {
         "path": "scripts/release-canary-recovery-database-tests.mjs",
@@ -10271,6 +10276,11 @@
         "path": "scripts/release-pair-consumer-regression-tests.mjs",
         "mode": "100644",
         "object_id": "5e457ebf63a71f33d0636d02d5ced31a3a66f0e6"
+      },
+      {
+        "path": "scripts/release-selection-file.mjs",
+        "mode": "100644",
+        "object_id": "0be682fb6170dee6690e42ff6724aa6624210a0d"
       },
       {
         "path": "scripts/render-october-candidate-pdfs.mjs",
@@ -11995,7 +12005,7 @@
       {
         "path": "scripts/viewer-plan-tests.mjs",
         "mode": "100644",
-        "object_id": "6a5f75e561ac10595f0792f5265f4635361661c6"
+        "object_id": "5cb40f92120ebc977cf70409c55f4252748b4a1e"
       },
       {
         "path": "scripts/viewer-plan.mjs",
@@ -16188,7 +16198,7 @@
         "object_id": "301b988bbb50ead2ae1ca6fada6147d07ba82f35"
       }
     ],
-    "authority_path_count": 3212,
+    "authority_path_count": 3214,
     "migration_path_count": 325,
     "generated_evidence_excluded_path": "release/integrated-backend-authority-evidence.json",
     "binding": "The executable cutover gate verifies one external Ed25519-signed release attestation, deterministically enumerates every tracked entry in its exact backend tree, rejects non-regular or symlink authority entries and forbidden index flags, compares every worktree byte sequence and mode with its exact tree blob and mode, and separately verifies this generated evidence file against the signed digest and exact tree blob."

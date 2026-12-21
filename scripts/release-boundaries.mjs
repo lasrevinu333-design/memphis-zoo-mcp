@@ -11,11 +11,14 @@ import {compileSchedulerPackage} from './scheduler-post438-package.mjs';
 import {prepareSchedulerPlan} from './scheduler-post438-plan.mjs';
 import {prepareRegularWeekPlan} from './regular-week-plan.mjs';
 import {projectViewerTarget} from './viewer-plan.mjs';
+import {readSelectionFile,saveSelectionFile,selectionIdentity,verifiedSelectionIdentity}
+  from './release-selection-file.mjs';
+import {bindSchedulerTransaction,bindRegularWeekTransaction,bindViewerTransaction}
+  from './scheduler-post438-transaction.mjs';
 
 const sha=data=>createHash('sha256').update(data).digest('hex');
 
-export function reviewReleaseBoundaries(){
-  assert.equal(arguments.length,0,'Offline review takes no inputs');
+function projectSequence(){
   const pins=witnessedPins(),foundation=readCurrent437TetonPlan();
   const scheduler=prepareSchedulerPlan(compileSchedulerPackage());
   const manager=prepareRegularWeekPlan();
@@ -80,10 +83,98 @@ export function reviewReleaseBoundaries(){
   }
   assert.equal(i,rows.length);
   assert.equal(j,bindings.length);
-  return {scope:'OFFLINE_PROJECTIONS',backupRun:release.runId,foundationEndsAt:selected.entries,
+  const review={scope:'OFFLINE_PROJECTIONS',backupRun:release.runId,foundationEndsAt:selected.entries,
     proposedAfterFoundation:i-selected.entries,stages,executionAuthorized:false,recoveryQualified:false};
+  return {review,plans,rows,bindings};
 }
+
+export function reviewReleaseBoundaries(){
+  assert.equal(arguments.length,0,'Offline review takes no inputs');
+  return projectSequence().review;
+}
+
+function assemble(){
+  const candidate=selectionIdentity();
+  const {review,plans,rows,bindings}=projectSequence();
+  assert.deepEqual(verifiedSelectionIdentity(),candidate,'Candidate changed during assembly');
+  const pkg={schema:'custodial.schedule.post438.selection.v1',candidate,review,
+    executionAuthorized:false,production_mutation_authorized:false,
+    plans:plans.map(([stage,bytes])=>{
+      const plan=JSON.parse(bytes);
+      assert.ok(bytes.equals(Buffer.from(JSON.stringify(plan)+'\n')),'Noncanonical plan');
+      return {stage,plan};
+    })};
+  const bytes=Buffer.from(JSON.stringify(pkg)+'\n');
+  const summary={...review,candidate,packageSha256:sha(bytes),packageBytes:bytes.length};
+  return {bytes,plans,rows,bindings,summary};
+}
+
+export function prepareFollowOnPackage(){
+  assert.equal(arguments.length,0);
+  return assemble().bytes;
+}
+
+// Each call selects one explicitly requested rollback-only check. No stage
+// is ever inferred from a count, selected by default, or automatically retried.
+export function openFollowOnPackage(bytes){
+  assert.ok(Buffer.isBuffer(bytes)&&bytes.length>0&&bytes.length<=8*1024*1024,'Invalid selection');
+  const {bytes:original,plans,rows,bindings,summary}=assemble();
+  assert.ok(original.equals(bytes),'Schedule release package mismatch');
+  const binders=new Map([['Scheduler',bindSchedulerTransaction],['Manager',bindRegularWeekTransaction],
+    ['Viewer',bindViewerTransaction]]);
+  async function run(method,stage,observed,owner){
+    const index=plans.findIndex(([name])=>name===stage);
+    assert.ok(index>=0&&binders.has(stage),'Expected Scheduler, Manager or Viewer');
+    const previous=summary.stages[index+1],target=summary.stages[index+2];
+    assert.ok(observed&&Array.isArray(observed.rows)&&Array.isArray(observed.bindings)
+      &&typeof observed.readSource==='function','Complete captured predecessor required');
+    const expectedRows=rows.slice(0,previous.entries);
+    const expectedSources=bindings.slice(0,previous.sources);
+    function checkPredecessor(){
+      assert.ok(isDeepStrictEqual(observed.rows,expectedRows),'Wrong starting ledger. Reconcile before retrying');
+      assert.ok(isDeepStrictEqual(observed.bindings,expectedSources),'Wrong starting source records');
+    }
+    checkPredecessor();
+    const bound=await binders.get(stage)(plans[index][1]);
+    assert.deepEqual(verifiedSelectionIdentity(),summary.candidate,'Stale release candidate');
+    // Manager and Viewer load their own reviewed modules asynchronously.
+    // The caller may have changed observations before those promises settled.
+    // Keep the final comparisons and file reads synchronous up to owner entry.
+    checkPredecessor();
+    for(const source of expectedSources){
+      // Use only known filenames. Read actual prior originals from the
+      // independent capture, never the proposed SQL as a missing-file fallback.
+      const data=observed.readSource(source.source_file,source.source_location);
+      assert.ok(Buffer.isBuffer(data)&&sha(data)===source.sql_sha256,'Captured original SQL mismatch');
+    }
+    checkPredecessor();
+    const result=await bound[method](owner);
+    assert.ok(result.result==='ROLLED_BACK'&&result.rollbackVerified===true&&result.executionAuthorized===false);
+    assert.equal(result.planHash,target.planSha256);
+    assert.equal(result.targetMetadata,target.ledgerSha256);
+    return {...result,stage,packageSha256:summary.packageSha256,verifiedSources:previous.sources};
+  }
+  return Object.freeze({summary:structuredClone(summary),
+    checkIsolated:(stage,observed,owner)=>run('checkIsolated',stage,observed,owner),
+    checkLocalClient:(stage,observed,client)=>run('checkLocalClient',stage,observed,client)});
+}
+
 if(process.argv[1]===fileURLToPath(import.meta.url)){
-  assert.equal(process.argv.length,2,'Review takes no arguments');
-  console.log(JSON.stringify(reviewReleaseBoundaries(),null,2));
+  try{
+    const [action,file]=process.argv.slice(2);
+    if(process.argv.length===2)console.log(JSON.stringify(reviewReleaseBoundaries(),null,2));
+    else{
+      assert.ok(process.argv.length===4&&['--prepare','--verify'].includes(action));
+      if(action==='--prepare'){
+        const {bytes,summary}=assemble();
+        saveSelectionFile(file,bytes);
+        console.log(JSON.stringify(summary,null,2));
+      }else console.log(JSON.stringify(openFollowOnPackage(readSelectionFile(file)).summary,null,2));
+    }
+  }catch(e){
+    // Suppress private paths, database identities, expected values and raw SQL.
+    console.error(e.code==='EEXIST'?'Destination already exists':
+      'Release selection refused. Check the clean revision, original inputs and private package.');
+    process.exitCode=1;
+  }
 }
