@@ -198,11 +198,28 @@ function check(people,series){
   }
   assert.equal(rejected,10);
   // Keep the real order, PostgreSQL text and original counts. Change just
-  // one approval link or one revision pair in a separate in-memory copy.
+  // the named condition in a separate in-memory copy. When changing the
+  // request, change both copies together to isolate the logical checks.
   const revise=(row,name,fields)=>{
    row[name]=JSON.stringify({...JSON.parse(row[name]),...fields});
   };
+  const changeRequest=edit=>(c,a)=>{
+   const body=JSON.parse(a.body);
+   edit(body,c);
+   c.request_json=a.body=JSON.stringify(body);
+  };
   for(const change of [
+   changeRequest((b,c)=>{b.request.binding.managerId=c.credential_id;}),
+   changeRequest(b=>{b.request.binding.effectiveStart=plus(b.request.effectiveStart,1);}),
+   changeRequest(b=>{b.request.binding.previousPublishedThrough=plus(b.request.binding.publishedThrough,1);}),
+   changeRequest(b=>{b.request.people[0].id=b.people[1].id;}),
+   changeRequest(b=>{b.people[0].position=b.people[1].position;}),
+   changeRequest(b=>{b.qualifiedHireIds=[b.people[0].id];}),
+   changeRequest(b=>{b.request.plan.days[0].shifts[0].id=b.people[0].position;}),
+   c=>revise(c,'receipt_json',{authorityRevision:JSON.parse(c.receipt_json).authorityRevision-1}),
+   c=>{c.empty_delivery_dates='{'+frames[0].frame_start+'}';},
+   (c,a,r)=>{r[0].empty_delivery_dates='{'+r[0].frame_start+'}';},
+   (c,a,r)=>{r[0].empty_delivery_dates='{'+r[1].frame_start+'}';},
    c=>{c.manager_id=c.credential_id;},
    c=>{c.idempotency_key+='-different';},
    c=>{c.request_json+=' ';},
@@ -226,7 +243,7 @@ function check(people,series){
    assert.throws(()=>checkRecovery(c,a,f,r),/Inconsistent regular week history/);
    approvalFailures++;
   }
-  assert.equal(approvalFailures,10);
+  assert.equal(approvalFailures,21);
   // A valid shorter sequence is indistinguishable from a lost tail without
   // the independent per-table counts from the original five-week snapshot.
   const snapshot=input.slice(-tables.length);
@@ -251,7 +268,7 @@ function check(people,series){
  console.log(`PASS ${people} employees, 7 tables, 83 columns, ${last.rows} rows, typed values, byte equality and damaged copies rejected`);
  if(series){
   console.log('PASS proposed recovery checks at weeks 2, 3 and 5, rejected histories',rejected);
-  console.log('PASS original approvals and ascending revisions, rejected changes',approvalFailures);
+  console.log('PASS approvals, rosters, revisions and empty dates, rejected changes',approvalFailures);
   console.log('PASS original counts rejected shortened histories',truncated);
   console.log('PASS earlier records preserved, unordered receipts accepted, changed lunch rejected separately');
  }

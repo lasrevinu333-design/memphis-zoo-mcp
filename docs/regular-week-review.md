@@ -399,11 +399,26 @@ publication key, version, source, review identity, start and end dates must
 agree with the original receipt. An older appointment record without a
 native week cannot authorize a current publication.
 
-The original receipt must advance the revision used for the draft. Each
-extension must advance the last issued revision for that publication.
-Dated edits can consume intermediate revisions. A later Manager request
-does not change the original approver. Automatic extensions retain that
-approver separately from the calendar actor.
+The draft must name the approving manager and the effective start. Its
+original horizon must match the publisher's calculation from the prior
+end date. The approved roster and requested names and identities must
+agree. A position cannot be filled twice. Each new appointment must
+match one accepted hire on this roster. Each shift needs a person on
+the roster, with at most one shift per person per weekday.
+
+Inside the original publication transaction the revision advances once
+per new hire, once for the draft, once for publication and once per
+initial week. Extensions must advance the last issued revision for that
+publication. Dated edits can consume intermediate revisions. A later
+Manager request preserves the original approver. Automatic extensions
+keep that approver separate from the calendar actor.
+
+The two writers record dates without schedule recipients in ascending
+order. Check each date against its own receipt and the approved weekday.
+A day with any shifts needs recipients even if an area is uncovered.
+An unstaffed day can still have an OFF recipient. Never manufacture a
+claim of no recipients from missing data. Checking these claims cannot
+prove that employees actually received their schedules.
 
 Within each publication, the first and last approved dates determine the
 original weeks. Those weeks cannot claim a continuation. Later weeks must
@@ -416,9 +431,10 @@ manager. File order and receipt UUID order do not determine the schedule.
 The planner tests use synthetic streams and simulated database responses.
 They include two publications on the same dates and an omitted middle week
 with its receipt. The five-week PostgreSQL fixture also passes the actual
-text columns from each snapshot through the same history checks. Ten
-additional cases per roster change an approval or repeat a revision. The
-Viewer tests reconstruct three preceding pairs of Manager and Viewer plans
+text columns from each snapshot through the same history checks. Each
+roster includes 21 additional cases covering approvals, employee and
+hire identities, revisions and dates without recipients. The Viewer
+tests reconstruct four preceding pairs of Manager and Viewer plans
 and compare their full hashes.
 
 The original signed catalog and external comparison remain necessary.

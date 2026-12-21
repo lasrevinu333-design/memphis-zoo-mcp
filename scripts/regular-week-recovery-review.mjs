@@ -13,7 +13,7 @@ import {compileTeton438CompletionAuthority} from './immutable-current429-check-e
 const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
 const serialize=value=>JSON.stringify(value,null,2)+'\n';
 const inventoryPin='5ec43164e2a11919369209fa924fde8270c8f7cefa01eab697f5ff1cb901cbb6';
-const consumerPins=['d3091675885a12a1442504ca0f15ffb9d19df9b09b93643af3cb61eef8b0db23','2245f8188e0176f16ecf79ee2138c0a70380f29bb99b08f3961e2bd2dce1fc80'];
+const consumerPins=['d3091675885a12a1442504ca0f15ffb9d19df9b09b93643af3cb61eef8b0db23','012106034baa5ec1149885d4e5909e8390e7a15a341e25baf79e70bb0e070a2a'];
 const programPins=[
  ['current','182e83ddb0565c4637dc039cae1ae64187b189cf2962c6e5afffff0d1d16476b','e624acd39fa6297742d139c57b35f61b7189eefdb86e69b3b9b5dfd2f42bd88a'],
  ['recurring','45dc2e07168d8fbaa8b58fc8077148465888251919660c1af4e3c2154bfbcfc9','32857abdd37d99a3d72104967b3a006c2aa2bd2a927246be16d8a99d6438409a'],
@@ -88,6 +88,65 @@ export function createWeekHistoryReview(){
     if(!Number.isFinite(ms)||new Date(ms).toISOString().slice(0,10)!==s)refuse();
     return ms/86400000;
   }
+  // The two writers append real service dates in ascending order. A date
+  // outside this receipt cannot excuse missing schedule recipients elsewhere.
+  // Keep only the weekdays and leave the original PostgreSQL date[] untouched.
+  function emptyWeekdays(text,start,end){
+    const days=new Set();
+    if(text==='{}')return days;
+    if(typeof text!=='string'||!text.startsWith('{')||!text.endsWith('}'))refuse();
+    let previous=start-1;
+    for(const value of text.slice(1,-1).split(',')){
+      const date=day(value);
+      if(date<=previous||date>end)refuse();
+      days.add(new Date(date*86400000).getUTCDay());
+      previous=date;
+    }
+    return days;
+  }
+  // One staffed area is enough to rule out a no-recipient date. A weekday
+  // without shifts can still require an OFF view. Never infer an empty date.
+  function originalWeek(body,manager,start,end){
+    const {people,qualifiedHireIds:hires,request}=body;
+    const {binding,plan}=request;
+    if(request.schema!=='custodial.regular-week-draft.v1'||binding.managerId!==manager
+      ||binding.effectiveStart!==request.effectiveStart||!uuid(binding.publicationId)
+      ||!uuid(binding.versionId)||!uuid(binding.sourceId)||!digest(binding.sourceDigest)
+      ||!digest(binding.admissionsDigest)||!Number.isSafeInteger(binding.authorityRevision)
+      ||binding.authorityRevision<0)refuse();
+    // Match the approved horizon, including a future start beyond the prior week.
+    const weeks=1+Math.max(0,Math.floor((day(binding.previousPublishedThrough)-start)/7));
+    if(end!==start+7*weeks-1||!Array.isArray(people)||people.length<7||people.length>9
+      ||!Array.isArray(request.people)||request.people.length!==people.length
+      ||!Array.isArray(hires)||hires.length>people.length||!Array.isArray(plan?.days)||plan.days.length!==7)refuse();
+    const employees=new Set(),positions=new Set(),appointments=new Set();
+    for(const [i,person] of people.entries()){
+      if(!uuid(person?.id)||!uuid(person.position)||typeof person.name!=='string'
+        ||person.id!==request.people[i]?.id||person.name!==request.people[i].name)refuse();
+      once(employees,person.id);
+      once(positions,person.position);
+      if(Object.hasOwn(person,'hireId')){
+        if(!uuid(person.hireId))refuse();
+        once(appointments,person.hireId);
+      }
+    }
+    if(appointments.size!==hires.length||hires.some(id=>!appointments.delete(id)))refuse();
+    const staffed=new Set();
+    for(const [i,entry] of plan.days.entries()){
+      if(entry?.weekday!==(i+1)%7||!Array.isArray(entry.shifts)||entry.shifts.length>employees.size)refuse();
+      const assigned=new Set();
+      for(const shift of entry.shifts){
+        if(!employees.has(shift?.id))refuse();
+        once(assigned,shift.id);
+      }
+      if(assigned.size)staffed.add(entry.weekday);
+    }
+    // Each new appointment, draft, publication and initial frame increments
+    // the same locked counter. Later dated edits run in separate transactions.
+    const revision=binding.authorityRevision+hires.length+2+weeks;
+    if(!Number.isSafeInteger(revision))refuse();
+    return {revision,staffed};
+  }
   function document(text){
     let v;
     try{v=JSON.parse(text);}catch{refuse();}
@@ -116,7 +175,8 @@ export function createWeekHistoryReview(){
         ||typeof row.request_json!=='string'||!digest(row.request_digest))refuse();
       once(approvalKeys,row.manager_id+'/'+key);
       if(!publications.has(pub))publications.set(pub,{weeks:new Map(),receipts:new Map()});
-      publications.get(pub).approval={start:day(result.effectiveStart),end:day(result.publishedThrough),
+      const start=day(result.effectiveStart),end=day(result.publishedThrough);
+      publications.get(pub).approval={start,end,empty:emptyWeekdays(row.empty_delivery_dates,start,end),
         manager:row.manager_id,version:result.versionId,source:result.sourceId,review:result.reviewedDigest,
         revision:result.authorityRevision,digest:row.request_digest,body:textIdentity(row.request_json)};
       return;
@@ -126,12 +186,12 @@ export function createWeekHistoryReview(){
     if(name==='regular_week_native_admissions'){
       const body=document(row.body);
       const start=day(body.request?.effectiveStart),end=day(body.request?.binding?.publishedThrough);
-      const basis=body.request?.binding?.authorityRevision;
-      if(!Number.isSafeInteger(basis)||basis<0||!digest(row.body_digest))refuse();
+      if(!digest(row.body_digest))refuse();
       if(history.origin||body.schema!=='custodial.regular-week-publication.v1'||end<start||(end-start+1)%7
         ||!uuid(row.manager_id)||!uuid(row.version_id)||!uuid(row.source_id)
         ||!digest(row.source_digest)||!digest(body.reviewedDigest))refuse();
-      history.origin={start,end,basis,digest:row.body_digest,body:textIdentity(row.body),manager:row.manager_id,version:row.version_id,source:row.source_id,
+      history.origin={start,end,...originalWeek(body,row.manager_id,start,end),digest:row.body_digest,
+        body:textIdentity(row.body),manager:row.manager_id,version:row.version_id,source:row.source_id,
         sourceDigest:row.source_digest,review:body.reviewedDigest};
       return;
     }
@@ -175,12 +235,14 @@ export function createWeekHistoryReview(){
       ||!uuid(row.credential_id)||typeof row.device_id!=='string'
       ||actor!==owner||actor!==reference.managerId||actor!==result.managerId||!/^regular-week-next-[0-9a-f]{64}$/.test(key))refuse();
     once(operations,row.operation_id);once(projections,row.projection_id);once(requests,actor+'/'+key);
-    history.receipts.set(date,{actor,key,calendar,owner,revision:result.authorityRevision,version:result.versionId,source:result.sourceId,
+    history.receipts.set(date,{actor,key,calendar,owner,empty:emptyWeekdays(row.empty_delivery_dates,date,date+6),
+      revision:result.authorityRevision,version:result.versionId,source:result.sourceId,
       review:result.reviewedDigest,sourceDigest:reference.sourceDigest});
   }
   function finish(){
     for(const {approval,origin,weeks,receipts} of publications.values()){
-      if(!origin||!approval||approval.revision<=origin.basis
+      if(!origin||!approval||approval.revision!==origin.revision
+        ||[...approval.empty].some(weekday=>origin.staffed.has(weekday))
         ||['start','end','manager','version','source','review','digest','body'].some(key=>approval[key]!==origin[key])
         ||weeks.size!==(origin.end-origin.start+1)/7+receipts.size)refuse();
       let revision=approval.revision;
@@ -194,7 +256,7 @@ export function createWeekHistoryReview(){
         if(!link||!receipt||receipt.actor!==link.actor||receipt.key!==link.key
           ||receipt.source!==origin.source||receipt.version!==origin.version||receipt.review!==origin.review
           ||receipt.sourceDigest!==origin.sourceDigest||(receipt.calendar&&receipt.owner!==origin.manager)
-          ||receipt.revision<=revision)refuse();
+          ||receipt.revision<=revision||[...receipt.empty].some(weekday=>origin.staffed.has(weekday)))refuse();
         // Dated edits can use intermediate revisions. Only compare in week order.
         revision=receipt.revision;
       }

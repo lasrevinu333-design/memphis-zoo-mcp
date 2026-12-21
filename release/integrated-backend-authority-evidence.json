@@ -685,7 +685,7 @@
       {
         "path": "docs/regular-week-review.md",
         "mode": "100644",
-        "object_id": "4f32eba3bb0794a1b442d26fd7cc89ade80c2d71"
+        "object_id": "34c591c7b685f547c2578d5855cf83ad6c0185f0"
       },
       {
         "path": "docs/reminder-aware-location-policy.md",
@@ -4160,7 +4160,7 @@
       {
         "path": "release/viewer-prospective-version.json",
         "mode": "100644",
-        "object_id": "071965ecdd3b6456f00db55fd0a27eca45ddf508"
+        "object_id": "541907f644fd5048a2400b1cfc75055bb343ed2c"
       },
       {
         "path": "release/worker1-canonical-manual-roster-snapshot-source01-20261031/BEFORE_COVERALL_IMPORT_COUNTERPART.mjs",
@@ -5790,7 +5790,7 @@
       {
         "path": "scripts/fixtures/backup-text/regular-week-rows.mjs",
         "mode": "100644",
-        "object_id": "e52d0ff6f74fa735eb53d6f453ad50e9d0528abb"
+        "object_id": "87802a8858fd30bb447da01d2194cae88beb3aa4"
       },
       {
         "path": "scripts/fixtures/backup-text/release-row.json",
@@ -9995,7 +9995,7 @@
       {
         "path": "scripts/regular-week-plan.mjs",
         "mode": "100644",
-        "object_id": "c7e7d9c9612bc77165802a644b2082b4bf5ea4c2"
+        "object_id": "b1ea6de03209b80740ca104e744591036fda4eaf"
       },
       {
         "path": "scripts/regular-week-preservation-tests.mjs",
@@ -10010,12 +10010,12 @@
       {
         "path": "scripts/regular-week-recovery-review-tests.mjs",
         "mode": "100644",
-        "object_id": "2a62031cea5ef3543d96d93d13ae8b0997c37bac"
+        "object_id": "9407e1be404fda1f4fd78e58ee75cdd16ccb1278"
       },
       {
         "path": "scripts/regular-week-recovery-review.mjs",
         "mode": "100644",
-        "object_id": "0dfb76a32a1888f5823cd062e140a452414692f8"
+        "object_id": "5f4bf373eac10a7f2e18af2a4c2c3a87fb469012"
       },
       {
         "path": "scripts/regular-week-review-inventory-tests.mjs",
@@ -12030,12 +12030,12 @@
       {
         "path": "scripts/viewer-plan-tests.mjs",
         "mode": "100644",
-        "object_id": "5cb40f92120ebc977cf70409c55f4252748b4a1e"
+        "object_id": "3991af3d726c3daf7b1db820f9a7f3a53230c8c3"
       },
       {
         "path": "scripts/viewer-plan.mjs",
         "mode": "100644",
-        "object_id": "3aa20474d464eb4f808d0ea48745e6dc48d02d30"
+        "object_id": "01ff763bab3e46bdd9d9709374884fe0bc05787d"
       },
       {
         "path": "scripts/visitor-attendance-boundary-tests.mjs",

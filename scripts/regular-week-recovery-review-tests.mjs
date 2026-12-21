@@ -124,14 +124,23 @@ function fixture(options={}){
  const digest='c'.repeat(64),source_id='00000000-0000-4000-8000-000000000090',version_id='00000000-0000-4000-8000-000000000091';
  const date=(d,n)=>new Date(Date.parse(d+'T00:00Z')+86400000*n).toISOString().slice(0,10);
  const start=raw[frame][0].frame_start;
- const body={schema:'custodial.regular-week-publication.v1',reviewedDigest:digest,
-  request:{effectiveStart:start,binding:{authorityRevision:80,publishedThrough:date(start,manual?6:13)}}};
+ const people=Array.from({length:7},(_,i)=>({
+  id:'00000000-0000-4000-8000-00000000010'+i,position:'00000000-0000-4000-8000-00000000011'+i,name:'Person '+i
+ }));
+ const body={schema:'custodial.regular-week-publication.v1',reviewedDigest:digest,people,
+  qualifiedHireIds:[],request:{schema:'custodial.regular-week-draft.v1',effectiveStart:start,
+   binding:{authorityRevision:80,managerId:manager,effectiveStart:start,previousPublishedThrough:date(start,manual?0:8),
+    publicationId:'00000000-0000-4000-8000-000000000080',versionId:'00000000-0000-4000-8000-000000000081',
+    sourceId:'00000000-0000-4000-8000-000000000082',sourceDigest:digest,admissionsDigest:digest,
+    publishedThrough:date(start,manual?6:13)},
+   people:people.map(({id,name})=>({id,name})),
+   plan:{days:[1,2,3,4,5,6,0].map(weekday=>({weekday,shifts:[{id:people[weekday].id}]}))}}};
  const approvalKey='regular-week-00000000-0000-4000-8000-000000000020';
  const approval={schema:'custodial.regular-week-receipt.v1',managerId:manager,key:approvalKey,
   reviewedDigest:digest,publicationId:publication_id,sourceId:source_id,versionId:version_id,
-  authorityRevision:83,effectiveStart:start,publishedThrough:body.request.binding.publishedThrough};
+  authorityRevision:manual?83:84,effectiveStart:start,publishedThrough:body.request.binding.publishedThrough};
  Object.assign(raw[confirmation][0],{manager_id:manager,idempotency_key:approvalKey,request_json:JSON.stringify(body),
-  request_digest:digest,receipt_json:JSON.stringify(approval)});
+  empty_delivery_dates:'{}',request_digest:digest,receipt_json:JSON.stringify(approval)});
  Object.assign(raw[admission][0],{manager_id:manager,source_id,version_id,source_digest:digest,body:JSON.stringify(body),body_digest:digest});
  for(const [i,w] of raw[frame].entries()){
   w.continuation_xid=w.continuation_key?String(i+99):null;
@@ -151,14 +160,14 @@ function fixture(options={}){
    operationId:operation_id,projectionId:projection_id,publishedThrough:common.frameEnd,...(manual?
     {schema:'custodial.regular-week-continuation-receipt.v1',managerId:manager}:
     {schema:'custodial.approved-calendar-receipt.v1',executionId:clock,approvedBy:manager,basisDigest,pattern:'REGULAR_WEEK'})};
-  Object.assign(row,{operation_id,projection_id,approving_manager_id:manager,
+  Object.assign(row,{operation_id,projection_id,approving_manager_id:manager,empty_delivery_dates:'{}',
    credential_id:manual?'00000000-0000-4000-8000-000000000094':null,device_id:manual?'fixture':null,claimed_account_id:null,
    reference_json:JSON.stringify(ref),receipt_json:JSON.stringify(outcome)});
  }
  for(const t of tables){
-  const extra=t.table_name===confirmation?'manager_id:uuid idempotency_key:text request_json:jsonb request_digest:text receipt_json:jsonb':
+  const extra=t.table_name===confirmation?'manager_id:uuid idempotency_key:text request_json:jsonb request_digest:text receipt_json:jsonb empty_delivery_dates:date[]':
    t.table_name===admission?'manager_id:uuid source_id:uuid version_id:uuid source_digest:text body:jsonb body_digest:text':
-   t.table_name===frame?'continuation_xid:xid8':'operation_id:uuid projection_id:uuid approving_manager_id:uuid credential_id:uuid device_id:text claimed_account_id:uuid reference_json:jsonb receipt_json:jsonb';
+   t.table_name===frame?'continuation_xid:xid8':'operation_id:uuid projection_id:uuid approving_manager_id:uuid credential_id:uuid device_id:text claimed_account_id:uuid reference_json:jsonb receipt_json:jsonb empty_delivery_dates:date[]';
   for(const field of extra.split(' ')){
    const [name,data_type]=field.split(':');t.columns.push({name,data_type,generated:'',identity:''});
   }
@@ -308,6 +317,13 @@ const another='00000000-0000-4000-8000-000000000098';
 function revise(row,name,fields){
  row[name]=JSON.stringify({...JSON.parse(row[name]),...fields});
 }
+// Keep both PostgreSQL copies identical. The approval still has to agree
+// with the original request, even if every external link was copied together.
+function reviseBody(v,change){
+ const a=v[admission][0],b=JSON.parse(a.body);
+ change(b);
+ v[confirmation][0].request_json=a.body=JSON.stringify(b);
+}
 function changeRevision(row,revision){
  revise(row,'reference_json',{authorityRevision:revision});
  revise(row,'receipt_json',{authorityRevision:revision+1});
@@ -335,6 +351,109 @@ for(const [problem,change] of [
  await assert.rejects(f.plan(),/refused/);
  assert.deepEqual(f.calls,[]);
 });
+function includeHires(b,ids){
+ b.qualifiedHireIds=ids;
+ for(const [n,hireId] of ids.entries()){
+  const person={id:'00000000-0000-4000-8000-00000000012'+n,name:'Hire '+n};
+  b.people.push({...person,hireId,position:'00000000-0000-4000-8000-00000000013'+n});
+  b.request.people.push(person);
+ }
+}
+function thursdayOff(v){
+ reviseBody(v,b=>b.request.plan.days[3].shifts=[]);
+}
+for(const [problem,change] of [
+ ['another bound manager',b=>b.request.binding.managerId=another],
+ ['another bound start',b=>b.request.binding.effectiveStart='2027-01-04'],
+ ['a prior horizon needing a third week',b=>b.request.binding.previousPublishedThrough='2027-01-19'],
+ ['an extra original week',b=>b.request.binding.previousPublishedThrough='2027-01-11'],
+ ['a missing prior version',b=>delete b.request.binding.versionId],
+ ['a missing prior source',b=>delete b.request.binding.sourceId],
+ ['an invalid prior publication',b=>b.request.binding.publicationId=''],
+ ['an invalid admissions digest',b=>b.request.binding.admissionsDigest='x'],
+ ['an invalid prior source digest',b=>b.request.binding.sourceDigest='x'],
+ ['a non-draft request',b=>b.request.schema='other'],
+ ['an uncounted appointment',b=>includeHires(b,[another])],
+ ['a hire without a matching person',b=>b.qualifiedHireIds=[another]],
+ ['an unlisted hire',b=>b.people[0].hireId=another],
+ ['one position filled twice',b=>b.people[0].position=b.people[1].position],
+ ['a changed employee identity',b=>b.request.people[0].id=another],
+ ['a different employee name',b=>b.request.people[0].name='Other'],
+ ['a shift without an employee',b=>b.request.plan.days[0].shifts[0].id=another],
+ ['a duplicate shift',b=>b.request.plan.days[0].shifts.push(b.request.plan.days[0].shifts[0])],
+ ['a missing appointment list',b=>delete b.qualifiedHireIds],
+ ['a missing weekday',b=>b.request.plan.days.pop()],
+ ['a repeated weekday',b=>b.request.plan.days[6].weekday=1],
+ ['a missing shift list',b=>delete b.request.plan.days[2].shifts]
+])test('both copies agree but reject '+problem,async()=>{
+ const f=fixture({calendarCount:3,splitRows:true,history(v){reviseBody(v,change);}});
+ await assert.rejects(f.plan(),/refused/);
+ assert.deepEqual(f.calls,[]);
+});
+for(const revision of [83,85])test('reject original revision '+revision+' for two weeks with no new appointment',async()=>{
+ const f=fixture({calendarCount:3,history(v){revise(v[confirmation][0],'receipt_json',{authorityRevision:revision});}});
+ await assert.rejects(f.plan(),/refused/);
+ assert.deepEqual(f.calls,[]);
+});
+test('a duplicate hire cannot justify a second revision',async()=>{
+ const f=fixture({calendarCount:3,history(v){
+  reviseBody(v,b=>includeHires(b,[another,another]));
+  revise(v[confirmation][0],'receipt_json',{authorityRevision:86});
+ }});
+ await assert.rejects(f.plan(),/refused/);
+ assert.deepEqual(f.calls,[]);
+});
+test('count new appointments only inside the original transaction',async()=>{
+ for(const hires of [[another],[another,'00000000-0000-4000-8000-000000000099']]){
+  const f=fixture({calendarCount:3,history(v){
+   reviseBody(v,b=>includeHires(b,hires));
+   revise(v[confirmation][0],'receipt_json',{authorityRevision:84+hires.length});
+  }});
+  assert.deepEqual(await f.plan(),[confirmation,admission,frame,receipt]);
+ }
+});
+for(const [table,value] of [
+ [confirmation,'{2026-12-31}'],[confirmation,'{2027-01-21}'],[confirmation,'{2027-01-05}'],
+ [confirmation,'{2027-01-07,2027-01-07}'],[confirmation,'{2027-01-14,2027-01-07}'],
+ [confirmation,'{2027-01-07,NULL}'],[confirmation,'{2027-01-07,}'],[confirmation,null],
+ [receipt,'{2027-01-28}'],[receipt,'{2027-02-11}'],[receipt,'{2027-02-03}'],
+ [receipt,'{2027-02-04,2027-02-04}'],[receipt,'{2027-02-30}'],[receipt,'2027-02-04'],
+ [receipt,'{{2027-02-04}}'],[receipt,'{2027-02-04,2027-02-05}'],[receipt,'']
+])test('reject incorrect empty dates in '+table+' '+String(value),async()=>{
+ const f=fixture({calendarCount:3,splitRows:true,history(v){
+  thursdayOff(v);
+  v[table][0].empty_delivery_dates=value;
+ }});
+ await assert.rejects(f.plan(),/refused/);
+ assert.deepEqual(f.calls,[]);
+});
+test('preserve empty Thursdays and keep OFF recipients possible on another unstaffed Thursday',async()=>{
+ const f=fixture({calendarCount:3,splitRows:true,history(v){
+  thursdayOff(v);
+  v[confirmation][0].empty_delivery_dates='{2027-01-07,2027-01-14}';
+  v[receipt][0].empty_delivery_dates='{2027-02-04}';
+  v[receipt][2].empty_delivery_dates='{2027-01-21}';
+ }});
+ for(const name of await f.plan())assert.equal(await f.consume(name),f.raw[name].length);
+ const args=f.calls.flatMap(c=>c.args.flat());
+ for(const row of [...f.raw[confirmation],...f.raw[receipt]])assert.equal(args.filter(x=>x===JSON.stringify(row)).length,1);
+});
+test('an empty Sunday is valid at both ends of a manual extension boundary',async()=>{
+ const f=fixture({history(v){
+  reviseBody(v,b=>{
+   b.request.binding.previousPublishedThrough='2026-12-20';
+   b.request.plan.days[6].shifts=[];
+  });
+  v[confirmation][0].empty_delivery_dates='{2027-01-03}';
+  v[receipt][0].empty_delivery_dates='{2027-01-10}';
+ }});
+ assert.deepEqual(await f.plan(),[confirmation,admission,frame,receipt]);
+});
+test('reject a staffed date marked empty by a manual requester',async()=>{
+ const f=fixture({history(v){v[receipt][0].empty_delivery_dates='{2027-01-04}';}});
+ await assert.rejects(f.plan(),/refused/);
+ assert.deepEqual(f.calls,[]);
+});
 test('intervening dated edits can advance the revision between weeks',async()=>{
  const f=fixture({calendarCount:3,history(v){changeRevision(v[receipt][0],112);}});
  assert.deepEqual(await f.plan(),[confirmation,admission,frame,receipt]);
@@ -343,6 +462,7 @@ test('a later manager may request a week without becoming its original approver'
  const f=fixture({history(v){
   const c=v[confirmation][0];
   c.manager_id=v[admission][0].manager_id=another;
+  reviseBody(v,b=>b.request.binding.managerId=another);
   revise(c,'receipt_json',{managerId:another});
  }});
  assert.deepEqual(await f.plan(),[confirmation,admission,frame,receipt]);
