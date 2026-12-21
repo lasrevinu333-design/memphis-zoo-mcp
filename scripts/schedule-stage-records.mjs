@@ -9,7 +9,7 @@ const empty=createHash('sha256').update('').digest('hex');
 const prefix='custodial_coverall.';
 const binding=prefix+'manual_application_bindings';
 const link='regular_week_publication_id';
-const required=['employees','weekly_schedule_versions','weekly_schedule_publications',
+const required=['employees','weekly_schedule_versions','weekly_schedule_publications','weekly_schedule_exception_commands',
   'weekly_schedule_compiled_projections','weekly_schedule_projection_assignments','weekly_schedule_lunch_documents',
   'weekly_roster_slots','weekly_roster_slot_incumbencies','weekly_roster_slot_incumbency_closures',
   'weekly_roster_slot_staffing_states','weekly_schedule_authority_revisions','static_weekly_staffing_absences',

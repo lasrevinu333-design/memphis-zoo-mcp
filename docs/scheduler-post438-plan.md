@@ -114,6 +114,13 @@ always-enabled triggers and owner-only access. Compare the existing grants
 and original objects across each change. Viewer can replace only its
 dashboard function and must match both reviewed definition digests.
 
+Include the schedule exception commands in every record comparison. Before
+and after each step, check the PostgreSQL 17 definitions for the retired
+rebalance command and its projection, the original manual publication and
+the regular week. A regular week must reference its own publication and
+retain the original projection. The delivery reference must point to a
+native admission. Preserve earlier manual records without that reference.
+
 These checks cover the schedule records and selected structural changes.
 They do not independently certify every new routine body, index or check
 expression. The exact target catalog still needs independent qualification.

@@ -15,6 +15,8 @@ export function fixtureRecords(count){
     'weekly_roster_slot_staffing_states','weekly_schedule_authority_revisions','static_weekly_staffing_absences','static_weekly_authority_source_documents',
     'static_weekly_coverall_access_links'])
     add('public.'+name,[['id','uuid']],1);
+  add('public.weekly_schedule_exception_commands',[['id','uuid'],['exception_type','text']],1);
+  snapshot.find(r=>r.name==='public.weekly_schedule_compiled_projections').fields.push(['projection_envelope','jsonb']);
   for(const t of tables){
     const binding=t.table_name==='manual_application_bindings';
     if(!binding&&count<482)continue;
@@ -135,6 +137,18 @@ export function checkRecordCases(label,bound,fixture){
     };
     owner.body=async()=>{bodies++;throw Error('unexpected body');};
     await assert.rejects(bound.checkIsolated(owner),/Missing schedule table static_weekly_coverall_access_links/);
+    assert.equal(bodies,0);
+  });
+  test(label+' requires schedule exception commands before checking any change',async()=>{
+    const {owner}=fixture(),read=owner.scheduleRecords;
+    let bodies=0;
+    owner.scheduleRecords=async()=>{
+      const state=await read();
+      state.records=state.records.filter(row=>row.name!=='public.weekly_schedule_exception_commands');
+      return state;
+    };
+    owner.body=async()=>{bodies++;throw Error('unexpected body');};
+    await assert.rejects(bound.checkIsolated(owner),/Missing schedule table weekly_schedule_exception_commands/);
     assert.equal(bodies,0);
   });
   test(label+' refuses an incomplete employee comparison before the first unit',async()=>{

@@ -20,6 +20,38 @@ const nameOf=r=>r.schema_name+'.'+r.function_name;
 const tableOf=r=>r.schema_name+'.'+r.table_name;
 const check=(ok,reason)=>assert.ok(ok,'Schedule catalog '+reason);
 
+// pg_get_constraintdef(oid,true) under the release reader's PostgreSQL 17
+// search path. A name and validation flag do not identify the rule.
+const retired=[
+  ['public.weekly_schedule_exception_commands','weekly_schedule_exception_no_retired_rebalance',
+    "CHECK (exception_type <> 'nine_forty_five_rebalance'::text) NOT VALID"],
+  ['public.weekly_schedule_compiled_projections','weekly_schedule_projection_no_retired_rebalance',
+    "CHECK (NOT (projection_envelope -> 'applied_exceptions'::text) @> jsonb_build_array(jsonb_build_object('type', 'nine_forty_five_rebalance'))) NOT VALID"]
+];
+const initial="CHECK (origin = 'MANUAL_INITIAL'::text)";
+const regular="CHECK (origin = 'MANUAL_INITIAL'::text AND regular_week_publication_id IS NULL"+
+  " OR origin = 'REGULAR_WEEK'::text AND regular_week_publication_id IS NOT NULL"+
+  " AND regular_week_publication_id = publication_id AND predecessor_publication_id IS NOT NULL"+
+  " AND initial_projection_id = original_projection_id AND activation_operation_id IS NULL"+
+  " AND activation_receipt_json IS NULL AND activation_receipt_digest IS NULL)";
+const link='FOREIGN KEY (regular_week_publication_id) REFERENCES custodial_coverall.regular_week_native_admissions(publication_id)';
+const originName='manual_application_bindings_origin_check';
+const linkName='manual_application_bindings_regular_week_publication_id_fkey';
+const constraint=(row,table,name)=>tableOf(row)===table&&row.constraint_name===name;
+
+// Check both sides of every transition. A later stage must also reject an
+// incorrect starting rule, even if it would preserve that rule unchanged.
+function checkScheduleRules(c,count){
+  function requireRule(table,name,definition,type,validated,present=true){
+    const rows=c.constraints.filter(r=>constraint(r,table,name));
+    check(present?rows.length===1&&rows[0].constraint_type===type&&rows[0].validated===validated&&
+      rows[0].definition===definition:rows.length===0,'unexpected schedule rule '+name);
+  }
+  for(const [table,name,definition] of retired)requireRule(table,name,definition,'c',false,count>=462);
+  requireRule(binding,originName,count>=482?regular:initial,'c',true);
+  requireRule(binding,linkName,link,'f',true,count>=482);
+}
+
 function checkTable(c,name,immutable,records){
   const table='custodial_coverall.'+name;
   const match=r=>tableOf(r)===table;
@@ -60,6 +92,7 @@ export function scheduleCatalog(input,count,records){
   check(c.private_schema_owners.length===3&&c.recovery_schema_owners.length===1&&
     c.recovery_schema_owners[0].schema_name==='custodial_recovery'&&
     [...c.private_schema_owners,...c.recovery_schema_owners].every(r=>r.owner_name===owner),'schema ownership changed');
+  checkScheduleRules(c,count);
   const tables=new Set(c.tables.map(tableOf));
   check(records.every(r=>tables.has(r.name))&&c.columns.length>0&&c.routine_grants.length>0,'incomplete schedule metadata');
   for(const end of [462,482]){
@@ -88,26 +121,15 @@ export function compareScheduleCatalog(before,after,plan){
   const added=r=>r.schema_name==='custodial_coverall'&&Object.hasOwn(guards[end]??{},r.table_name);
   const helper=r=>Object.hasOwn(routines[end]??{},nameOf(r));
   const reference=r=>tableOf(r)===binding&&r.column_name==='regular_week_publication_id';
-  const origin=r=>tableOf(r)===binding&&r.constraint_name==='manual_application_bindings_origin_check';
-  const foreign=r=>tableOf(r)===binding&&r.constraint_type==='f'&&r.validated===true&&
-    r.definition==='FOREIGN KEY (regular_week_publication_id) REFERENCES custodial_coverall.regular_week_native_admissions(publication_id)';
+  const origin=r=>constraint(r,binding,originName);
   const skip=new Set();
-  if(end===462){
-    for(const [table,which] of [['weekly_schedule_exception_commands','exception'],['weekly_schedule_compiled_projections','projection']]){
-      const matches=b.constraints.filter(r=>tableOf(r)==='public.'+table&&r.constraint_type==='c'&&
-        r.constraint_name==='weekly_schedule_'+which+'_no_retired_rebalance'&&r.validated===false);
-      check(matches.length===1,'missing exception restriction');
-      skip.add(matches[0]);
-    }
-  }
+  // Exclude only the exact changes already checked on each snapshot.
+  if(end===462)for(const [table,name] of retired)skip.add(b.constraints.find(r=>constraint(r,table,name)));
   if(end===482){
-    const cols=b.columns.filter(reference),origins=b.constraints.filter(origin),links=b.constraints.filter(foreign);
+    const cols=b.columns.filter(reference);
     check(cols.length===1&&cols[0].data_type==='uuid'&&cols[0].not_null===false&&cols[0].default_expression===null,
       'unexpected publication reference');
-    check(a.constraints.filter(origin).length===1&&origins.length===1&&origins[0].validated===true&&
-      origins[0].constraint_type==='c'&&origins[0].definition.includes('REGULAR_WEEK')&&
-      origins[0].definition.includes('regular_week_publication_id')&&links.length===1,'unexpected binding constraints');
-    skip.add(cols[0]);skip.add(origins[0]);skip.add(links[0]);
+    skip.add(cols[0]);skip.add(b.constraints.find(origin));skip.add(b.constraints.find(r=>constraint(r,binding,linkName)));
   }
   for(const section of sections){
     let left=a[section],right=b[section];

@@ -26,7 +26,12 @@ export function fixtureCatalog(count,records){
     for(const [column_name,data_type] of fields)c.columns.push({...t,column_name,data_type,not_null:false,default_expression:null});
     if(table_name==='manual_application_bindings'){
       c.constraints.push({...t,constraint_name:'manual_application_bindings_origin_check',constraint_type:'c',
-        validated:true,definition:count>=482?'CHECK (origin IN (MANUAL_INITIAL, REGULAR_WEEK) AND regular_week_publication_id IS NULL)':'CHECK (origin = MANUAL_INITIAL)'});
+        validated:true,definition:count>=482?
+          "CHECK (origin = 'MANUAL_INITIAL'::text AND regular_week_publication_id IS NULL OR origin = 'REGULAR_WEEK'::text"+
+          " AND regular_week_publication_id IS NOT NULL AND regular_week_publication_id = publication_id"+
+          " AND predecessor_publication_id IS NOT NULL AND initial_projection_id = original_projection_id"+
+          " AND activation_operation_id IS NULL AND activation_receipt_json IS NULL AND activation_receipt_digest IS NULL)":
+          "CHECK (origin = 'MANUAL_INITIAL'::text)"});
       if(count>=482)c.constraints.push({...t,constraint_name:'manual_application_bindings_regular_week_publication_id_fkey',
         constraint_type:'f',validated:true,definition:'FOREIGN KEY (regular_week_publication_id) REFERENCES custodial_coverall.regular_week_native_admissions(publication_id)'});
     }
@@ -42,7 +47,9 @@ export function fixtureCatalog(count,records){
   }
   if(count>=462)for(const [table_name,which] of [['weekly_schedule_exception_commands','exception'],['weekly_schedule_compiled_projections','projection']])
     c.constraints.push({schema_name:'public',table_name,constraint_name:'weekly_schedule_'+which+'_no_retired_rebalance',
-      constraint_type:'c',definition:'CHECK (fixture) NOT VALID',validated:false});
+      constraint_type:'c',definition:which==='exception'?
+        "CHECK (exception_type <> 'nine_forty_five_rebalance'::text) NOT VALID":
+        "CHECK (NOT (projection_envelope -> 'applied_exceptions'::text) @> jsonb_build_array(jsonb_build_object('type', 'nine_forty_five_rebalance'))) NOT VALID",validated:false});
   c.functions.push({schema_name:'public',function_name:'public_viewer_dashboard_snapshot',identity_arguments:'',
     definition:count===483?viewer:oldViewer,owner_name:owner});
   c.routine_grants.push({schema_name:'public',function_name:'public_viewer_dashboard_snapshot',identity_arguments:'',
@@ -73,6 +80,28 @@ export function checkCatalogCases(label,bound,fixture){
       ['target','disabled guard',c=>{c.triggers.find(r=>r.table_name===name).enabled='O';}],
       ['target','unrestricted table',c=>{c.tables.find(r=>r.table_name===name).rls_enabled=false;}],
       ['target','direct access',c=>{c.table_grants.find(r=>r.table_name===name).grantee=manager;}]);
+  }
+  function changeRule(name,part,replacement){
+    return c=>{
+      const row=c.constraints.find(x=>x.constraint_name===name);
+      assert.ok(row.definition.includes(part));
+      row.definition=row.definition.replace(part,replacement);
+    };
+  }
+  const origin='manual_application_bindings_origin_check';
+  const when=label==='Scheduler'?'target':'source';
+  cases.push([when,'retirement of the wrong command',changeRule('weekly_schedule_exception_no_retired_rebalance',
+      'nine_forty_five_rebalance','manager_correction')],
+    [when,'wrong projection field',changeRule('weekly_schedule_projection_no_retired_rebalance',
+      'applied_exceptions','apply')],
+    ['source','missing manual origin',changeRule(origin,'MANUAL_INITIAL','UNRELATED')]);
+  if(label!=='Scheduler'){
+    const phase=label==='Manager'?'target':'source';
+    cases.push([phase,'unlinked regular week',changeRule(origin,'regular_week_publication_id IS NOT NULL','regular_week_publication_id IS NULL')],
+      [phase,'link to a different publication',changeRule(origin,' = publication_id',' <> publication_id')],
+      [phase,'missing projection match',changeRule(origin,' AND initial_projection_id = original_projection_id','')],
+      [phase,'wrong activation proof',changeRule(origin,'activation_receipt_digest IS NULL','activation_receipt_digest IS NOT NULL')],
+      [phase,'missing publication foreign key',c=>{c.constraints=c.constraints.filter(r=>r.constraint_type!=='f');}]);
   }
   for(const [phase,desc,mutate] of cases)test(label+' catalog refuses '+desc+' at '+phase,async()=>{
     const {owner}=fixture(),read=owner.scheduleRecords,rollback=owner.rollback,body=owner.body;

@@ -720,7 +720,7 @@
       {
         "path": "docs/scheduler-post438-plan.md",
         "mode": "100644",
-        "object_id": "29a386d8a170eae9ffd1da4dd121cdc864f2c2e1"
+        "object_id": "73c640d6ef42089924e691f24ac1b08449d0156a"
       },
       {
         "path": "docs/static-schedule-publishing-pipeline.md",
@@ -6895,7 +6895,7 @@
       {
         "path": "scripts/fixtures/release-catalog-cases.mjs",
         "mode": "100644",
-        "object_id": "b715b417c8ef03bf5ef91ec0d3855ffaebe9ca43"
+        "object_id": "2ef380f49a438ccd72630f6581fe00c1b9da28cd"
       },
       {
         "path": "scripts/fixtures/release-ledger-cases.mjs",
@@ -6955,7 +6955,7 @@
       {
         "path": "scripts/fixtures/release-rollback-cases.mjs",
         "mode": "100644",
-        "object_id": "66548adfe0048687271877ab25e56b797dd51e6f"
+        "object_id": "14c2c77b969243e8e32b96b9246b697412b555ec"
       },
       {
         "path": "scripts/fixtures/release-selection-cases.mjs",
@@ -10585,12 +10585,12 @@
       {
         "path": "scripts/schedule-stage-catalog.mjs",
         "mode": "100644",
-        "object_id": "f1fae995e91099b8f2e50ab1de4dcad61f027b33"
+        "object_id": "b66bc6f8d404d8b1e8fb81ba224a5f664ec8a445"
       },
       {
         "path": "scripts/schedule-stage-records.mjs",
         "mode": "100644",
-        "object_id": "62f00543be3cfc772d98ce1c13674b95e1b92b22"
+        "object_id": "1bcc16089ff92a4f43323f6d11deeeb15fc863d2"
       },
       {
         "path": "scripts/schedule-stage-routines.json",
