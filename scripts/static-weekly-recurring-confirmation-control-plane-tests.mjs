@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {createStaticWeeklyControlPlane} from '../src/static-weekly-control-plane.js';
-import {RECURRING_DECISION_SCHEMA,RECURRING_IMPLEMENTATION_DIGEST} from '../src/static-weekly-recurring-preview.js';
+import {RECURRING_DECISION_SCHEMA,RECURRING_IMPLEMENTATION_DIGEST} from './fixtures/historical-recurring-preview.mjs';
 import {postgresJsonbContentDigest as digest} from '../src/static-weekly-schedule-compiler.js';
 import {createOpeningCoverageReport} from '../src/static-weekly-opening-coverage-report.js';
 import {loadOpeningCoverageFixture} from './static-weekly-opening-coverage-report-tests.mjs';
@@ -19,7 +19,7 @@ installStaticWeeklySha256HexAccelerator(x=>createHash('sha256').update(x).digest
 // separately required; this mock never supplies release authority.
 const id=n=>`81000000-0000-4000-8000-${String(n).padStart(12,'0')}`;
 const approvedFullNineSourceId=JSON.parse(readFileSync(new URL(
- '../config/custodial-full-nine-family-owners-20260926.json',import.meta.url))).baseSourceId;
+ './fixtures/schedule-history/custodial-full-nine-family-owners-20260926.json',import.meta.url))).baseSourceId;
 const manager={manager_id:id(1),manager_display_name:'Second authorized synthetic manager',auth_mode:'trusted_device'};
 const week='2026-10-05',key=id(2),oldPublication=id(3),sourceId=id(4),newSourceId=id(5),publicationId=id(6),projectionId=id(7);
 // The former empty source was sufficient for transaction orchestration but

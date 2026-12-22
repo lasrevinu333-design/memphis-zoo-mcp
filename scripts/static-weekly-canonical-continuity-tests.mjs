@@ -11,7 +11,7 @@ const templatePath=process.env.STATIC_WEEKLY_CONTINUITY_TEMPLATE;
 assert.ok(templatePath,'explicit full template required; no production access');
 const templatePacket=JSON.parse(readFileSync(templatePath,'utf8'));
 const source=structuredClone(templatePacket.compilerInput);
-const configBytes=readFileSync(new URL('../config/custodial-recurring-schedule-20260924.json',import.meta.url));
+const configBytes=readFileSync(new URL('./fixtures/schedule-history/custodial-recurring-schedule-20260924.json',import.meta.url));
 const config=JSON.parse(configBytes),digest=postgresJsonbContentDigest;
 assert.deepEqual(source.version.shiftEndContinuityPolicy,createShiftEndContinuityPolicy(config.weights,createHash('sha256').update(configBytes).digest('hex'),digest),'consume exact source policy without replacing it in the test');
 const original=JSON.stringify(source);

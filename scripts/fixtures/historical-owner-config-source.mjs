@@ -10,15 +10,15 @@ export function historicalOwnerConfigBytes(current, prior) {
 }
 export function readHistoricalOwnerConfig() {
  return historicalOwnerConfigBytes(
-  readFileSync(new URL('../../config/custodial-six-person-static-20261005.json',import.meta.url)),
+  readFileSync(new URL('./schedule-history/custodial-six-person-static-20261005.json',import.meta.url)),
   readFileSync(new URL('./historical-owner-six-person-20261005.json',import.meta.url)));
 }
-const owner=JSON.parse(readFileSync(new URL('../../config/custodial-six-person-static-20261005.json',import.meta.url)));
+const owner=JSON.parse(readFileSync(new URL('./schedule-history/custodial-six-person-static-20261005.json',import.meta.url)));
 assert.deepEqual(owner.slots.OPTION4.workDays,[0,1,2,5,6]);
 assert.deepEqual(owner.slots.OPTION4.shift,['06:00','15:00']);
 assert.deepEqual(owner.slots.OPTION4.lunch,['10:00','11:00']);
 const prior=readHistoricalOwnerConfig();
-const current=readFileSync(new URL('../../config/custodial-six-person-static-20261005.json',import.meta.url));
+const current=readFileSync(new URL('./schedule-history/custodial-six-person-static-20261005.json',import.meta.url));
 assert.throws(()=>historicalOwnerConfigBytes(Buffer.concat([current,Buffer.from(' ')]),prior));
 assert.throws(()=>historicalOwnerConfigBytes(current,Buffer.concat([prior,Buffer.from(' ')])));
 assert.throws(()=>historicalOwnerConfigBytes(prior,prior));

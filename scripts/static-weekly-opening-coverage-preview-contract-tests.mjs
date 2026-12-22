@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
 import {createHash} from 'node:crypto';
 import {loadOpeningCoverageFixture} from './static-weekly-opening-coverage-report-tests.mjs';
-import {createRecurringManagerDecision,assertRecurringAdmissionCandidate} from '../src/static-weekly-recurring-preview.js';
+import {createRecurringManagerDecision,assertRecurringAdmissionCandidate} from './fixtures/historical-recurring-preview.mjs';
 import {createOpeningCoverageReport,OPENING_COVERAGE_ERROR} from '../src/static-weekly-opening-coverage-report.js';
 import {createStaticWeeklyControlPlane} from '../src/static-weekly-control-plane.js';
 import {createStaticWeeklyControlPlaneRuntime} from '../src/static-weekly-control-plane-runtime.js';
@@ -12,7 +12,7 @@ import {postgresJsonbContentDigest as digest} from '../src/static-weekly-schedul
 import {installStaticWeeklySha256HexAccelerator,contentDigest} from '../src/static-weekly-schedule-model.js';
 import {assertRecurringWeekCommitment,RECURRING_WEEK_COMMITMENT_SCHEMA,RECURRING_PHASE_SCOPE,RECURRING_MORNING_SCOPE} from '../src/static-weekly-recurring-week-commitment.js';
 import {COMPONENT_WEIGHT_LEDGER_DIGEST} from '../src/schedule-component-weight-authority.js';
-import {RECURRING_IMPLEMENTATION_DIGEST} from '../src/static-weekly-recurring-preview.js';
+import {RECURRING_IMPLEMENTATION_DIGEST} from './fixtures/historical-recurring-preview.mjs';
 installStaticWeeklySha256HexAccelerator(x=>createHash('sha256').update(x).digest('hex'));
 const id=n=>`91000000-0000-4000-8000-${String(n).padStart(12,'0')}`;
 const fixture=loadOpeningCoverageFixture().baseline,source=fixture.source,week=source.serviceDate;

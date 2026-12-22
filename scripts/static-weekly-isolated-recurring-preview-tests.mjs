@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { createStaticWeeklyCompilerRuntime } from "../src/static-weekly-schedule-compiler-runtime.js";
-import { assertRecurringAdmissionCandidate } from "../src/static-weekly-recurring-preview.js";
+import { assertRecurringAdmissionCandidate } from "./fixtures/historical-recurring-preview.mjs";
 import { assertRecurringFullNineTemplateCommitmentCandidate,
   RECURRING_FULL_NINE_SCOPE } from "../src/static-weekly-recurring-week-commitment.js";
 
@@ -12,7 +12,7 @@ assert.ok(packetPath, "exact frozen six-person source packet required");
 const packetBytes = readFileSync(packetPath);
 const source = structuredClone(JSON.parse(packetBytes).compilerInput);
 const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
-const template = JSON.parse(readFileSync(new URL("../config/custodial-six-person-static-20260926.json", import.meta.url)));
+const template = JSON.parse(readFileSync(new URL("./fixtures/schedule-history/custodial-six-person-static-20260926.json", import.meta.url)));
 const effectiveDate = template.effectiveDate;
 const publicationId = "11111111-1111-4111-8111-111111111111";
 const sourceId = "22222222-2222-4222-8222-222222222222";

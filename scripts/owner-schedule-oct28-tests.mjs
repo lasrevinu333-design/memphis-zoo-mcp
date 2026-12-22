@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {validateOwnerEligibilityConfig,assertNormalOwnerEligibility,hardRestrictedSlots,mandatoryNormalOwner,isHardForbidden} from '../src/static-weekly-owner-eligibility.js';
-const c=JSON.parse(readFileSync(new URL('../config/custodial-six-person-static-20261005.json',import.meta.url)));
+const c=JSON.parse(readFileSync(new URL('./fixtures/schedule-history/custodial-six-person-static-20261005.json',import.meta.url)));
 validateOwnerEligibilityConfig(c);
 for(let day=0;day<7;day++){
  const forbidden=day!==1;

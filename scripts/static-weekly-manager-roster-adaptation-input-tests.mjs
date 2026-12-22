@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import { targetSlotsFromManagerRoster } from "../src/static-weekly-recurring-staffing-adaptation.js";
 
-const six = JSON.parse(fs.readFileSync(new URL("../config/custodial-six-person-static-20260926.json", import.meta.url)));
+const six = JSON.parse(fs.readFileSync(new URL("./fixtures/schedule-history/custodial-six-person-static-20260926.json", import.meta.url)));
 const date = six.effectiveDate;
 const snapshot = { week_start: date, authority_revision: 42, roster: Object.values(six.slots).map((slot) => ({
   slot_id: slot.slotId, contractor_capacity: false,

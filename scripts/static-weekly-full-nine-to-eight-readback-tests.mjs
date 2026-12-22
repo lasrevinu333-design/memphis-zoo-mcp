@@ -7,14 +7,14 @@ import {deriveRecurringStaffingPattern} from './fixtures/historical-staffing.mjs
 import {adaptRegisteredRecurringSource, currentPatternFromPublishedReadback} from "../src/static-weekly-recurring-staffing-adaptation.js";
 import { compileStaticWeeklySchedule, postgresJsonbContentDigest } from "../src/static-weekly-schedule-compiler.js";
 import { createStaticWeeklyLunchPreviewDocument } from "../src/static-weekly-lunch-publication.js";
-import { assertRecurringManagerDecision, assertRecurringAdmissionCandidate, createRecurringManagerDecision } from "../src/static-weekly-recurring-preview.js";
+import { assertRecurringManagerDecision, assertRecurringAdmissionCandidate, createRecurringManagerDecision } from "./fixtures/historical-recurring-preview.mjs";
 import { createStaticWeeklyCompilerRuntime } from "../src/static-weekly-schedule-compiler-runtime.js";
 
 const require = createRequire(import.meta.url);
 const highs = await require("highs")({});
-const six = JSON.parse(fs.readFileSync(new URL("../config/custodial-six-person-static-20260926.json", import.meta.url)));
-const full = JSON.parse(fs.readFileSync(new URL("../config/custodial-recurring-schedule-20260924.json", import.meta.url)));
-const owners = JSON.parse(fs.readFileSync(new URL("../config/custodial-full-nine-family-owners-20260926.json", import.meta.url))).owners;
+const six = JSON.parse(fs.readFileSync(new URL("./fixtures/schedule-history/custodial-six-person-static-20260926.json", import.meta.url)));
+const full = JSON.parse(fs.readFileSync(new URL("./fixtures/schedule-history/custodial-recurring-schedule-20260924.json", import.meta.url)));
+const owners = JSON.parse(fs.readFileSync(new URL("./fixtures/schedule-history/custodial-full-nine-family-owners-20260926.json", import.meta.url))).owners;
 const fullSource = structuredClone(JSON.parse(historicalBaseBytes(full)).compilerInput);
 const target = structuredClone(six.slots);
 for (const [index, key] of ["OPTION1", "OPTION2", "OPTION4"].entries()) {

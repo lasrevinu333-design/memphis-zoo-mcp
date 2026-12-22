@@ -9,7 +9,7 @@ if(process.argv.includes('--approved-dated-partial-interval-only')){
  const {normalizeStaticWeeklyAuthority}=await import('../src/static-weekly-schedule-program.js');
  const {canonicalJson,installStaticWeeklySha256HexAccelerator}=await import('../src/static-weekly-schedule-model.js');
  const {createHash}=await import('node:crypto');installStaticWeeklySha256HexAccelerator(x=>createHash('sha256').update(x).digest('hex'));
- const packet=loadSixPersonAbsenceSource(),ownerConfig=JSON.parse(readFileSync(new URL('../config/custodial-six-person-static-20261005.json',import.meta.url)));
+ const packet=loadSixPersonAbsenceSource(),ownerConfig=JSON.parse(readFileSync(new URL('./fixtures/schedule-history/custodial-six-person-static-20261005.json',import.meta.url)));
  const people=new Map(Object.values(ownerConfig.slots).filter(s=>!s.vacancy).map(s=>[s.slotId,s.personId]));
  const kaili=ownerConfig.slots.KAILI.slotId,gregory=ownerConfig.slots.GREGORY.slotId;
  // Retained real six-person parent DATA/config. Exceptions and conservative
@@ -112,7 +112,7 @@ if(process.argv.includes('--approved-dated-mapped-day-only')){
  const {canonicalJson,installStaticWeeklySha256HexAccelerator}=await import('../src/static-weekly-schedule-model.js');
  const {createHash}=await import('node:crypto');installStaticWeeklySha256HexAccelerator(x=>createHash('sha256').update(x).digest('hex'));
  const packet=loadSixPersonAbsenceSource(),approvedTemplateSource=packet.compilerInput;
- let currentWeekSource=structuredClone(approvedTemplateSource);const ownerConfig=JSON.parse(readFileSync(new URL('../config/custodial-six-person-static-20261005.json',import.meta.url)));
+ let currentWeekSource=structuredClone(approvedTemplateSource);const ownerConfig=JSON.parse(readFileSync(new URL('./fixtures/schedule-history/custodial-six-person-static-20261005.json',import.meta.url)));
  const operationDate='2026-10-13',day=2,kaili=ownerConfig.slots.KAILI.slotId,target='74000000-0000-4000-8000-000000000003';
  // Explicit UNIT turnover: this is NOT an approved/current production roster.
  // Retain all six fixture employees, add one constructed seventh incumbent
@@ -236,7 +236,7 @@ if(process.argv.includes('--approved-mapped-week-boundary-only')){
  const source=loadSixPersonAbsenceSource().compilerInput,mappedSource=structuredClone(source);mappedSource.serviceDate='2026-10-13';
  const before=JSON.stringify(mappedSource);
  assert.throws(()=>deriveApprovedMappedShiftEndCoverage({originalSource:source,currentSource:mappedSource,mappedSource,
-  ownerConfig:JSON.parse(readFileSync(new URL('../config/custodial-six-person-static-20261005.json',import.meta.url))),parentMappings:[]},
+  ownerConfig:JSON.parse(readFileSync(new URL('./fixtures/schedule-history/custodial-six-person-static-20261005.json',import.meta.url))),parentMappings:[]},
   postgresJsonbContentDigest),/requires a Monday Source/);
  assert.equal(JSON.stringify(mappedSource),before);
  console.log(JSON.stringify({scope:'NEW fixed ordinary-week entry boundary for coordinated DATED consumer',checks:1,
@@ -250,7 +250,7 @@ if(process.argv.includes('--approved-mapped-parent-only')){
  const {weekdayDate}=await import('../src/static-weekly-schedule-program.js');
  const {canonicalJson,installStaticWeeklySha256HexAccelerator}=await import('../src/static-weekly-schedule-model.js');
  const {createHash}=await import('node:crypto');installStaticWeeklySha256HexAccelerator(x=>createHash('sha256').update(x).digest('hex'));
- const ownerConfig=JSON.parse(readFileSync(new URL('../config/custodial-six-person-static-20261005.json',import.meta.url)));
+ const ownerConfig=JSON.parse(readFileSync(new URL('./fixtures/schedule-history/custodial-six-person-static-20261005.json',import.meta.url)));
  const packet=loadSixPersonAbsenceSource(),originalSource=packet.compilerInput,currentSource=structuredClone(originalSource);
  currentSource.serviceDate='2026-10-12';const mappedSource=structuredClone(currentSource);
  const kaili=ownerConfig.slots.KAILI.slotId,alijah=ownerConfig.slots.ALIJAH.slotId;
@@ -306,7 +306,7 @@ if(process.argv.includes('--approved-mapped-parent-only')){
 const packetPath=process.env.STATIC_WEEKLY_COVERAGE_PACKET;
 assert.ok(packetPath,'explicit candidate packet is required; no production connection');
 const packet=JSON.parse(readFileSync(packetPath,'utf8'));
-const ownerConfig=JSON.parse(readFileSync(new URL('../config/custodial-six-person-static-20260926.json',import.meta.url),'utf8'));
+const ownerConfig=JSON.parse(readFileSync(new URL('./fixtures/schedule-history/custodial-six-person-static-20260926.json',import.meta.url),'utf8'));
 const input=packet.compilerInput,original=JSON.stringify(input);
 // The production compiler derives these position facts from the canonical
 // source. The old September 23 config omits the empty position's source-bound

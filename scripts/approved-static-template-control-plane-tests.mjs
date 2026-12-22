@@ -292,7 +292,7 @@ if(process.argv.includes('--approved-dated-operation-day-only')){
  installStaticWeeklySha256HexAccelerator(sha);
  assert.equal(sha(readFileSync(new URL('../src/static-weekly-recurring-staffing-adaptation.js',import.meta.url))),
   'f5c31056057af3c3847449610b4b05bfe3046ebd72aeae6878fad7c19389048d','Exact sealed serializer dependency, not redesigned by this caller test');
- const configBytes=readFileSync(new URL('../config/custodial-six-person-static-20261005.json',import.meta.url));
+ const configBytes=readFileSync(new URL('./fixtures/schedule-history/custodial-six-person-static-20261005.json',import.meta.url));
  assert.equal(sha(configBytes),'40da4e1d4cce52b2361b5403b7e5e4477ca00def0fd3649a1d76dacb48422f30');
  const MID='81000000-0000-4000-8000-000000000001',PUB='82000000-0000-4000-8000-000000000001',
   VERSION='83000000-0000-4000-8000-000000000001',PROJECTION='84000000-0000-4000-8000-000000000001',
@@ -431,7 +431,7 @@ if(process.argv.includes('--approved-pending-actual-lunch-window-only')||process
  installStaticWeeklySha256HexAccelerator(sha);
  assert.equal(sha(readFileSync(new URL('../src/static-weekly-shift-end-derivation.js',import.meta.url))),
   process.argv.includes('--emit-partial-postgres-fixtures') ? '139b0f7e1402c1c576557e8d564c83041cae0eee56c9030e4b9c3792a084d6d1' : '582dd466c11527710375c1ea1296ee38b948fc4c24045e6c2422113ebe35e5c8','Exact borrowed Task7 dependency; its21+10 checks are not replayed');
- const ownerConfig=JSON.parse(readFileSync(new URL('../config/custodial-six-person-static-20261005.json',import.meta.url))),
+ const ownerConfig=JSON.parse(readFileSync(new URL('./fixtures/schedule-history/custodial-six-person-static-20261005.json',import.meta.url))),
   filled=Object.entries(ownerConfig.slots).filter(([,s])=>!s.vacancy),kaili=ownerConfig.slots.KAILI.slotId,
   substitute='74000000-0000-4000-8000-000000000003',person='74000000-0000-4000-8000-000000000001';
  if(process.argv.includes('--approved-pending-actual-lunch-window-only'))ownerConfig.slots.KAREN.lunch=['09:30','10:00'];

@@ -273,11 +273,6 @@
         "object_id": "3545d2fe8406dc06b21f58d10c3454747568bbae"
       },
       {
-        "path": "config/custodial-full-nine-family-owners-20260926.json",
-        "mode": "100644",
-        "object_id": "da3bd49e0b3ec721aa5a87771d4c2ed10c697fac"
-      },
-      {
         "path": "config/custodial-maintenance-recipients.json",
         "mode": "100644",
         "object_id": "1a1462c3d3b42b3988662770dc601d5bb3ce52b0"
@@ -291,21 +286,6 @@
         "path": "config/custodial-owner-workdays.json",
         "mode": "100644",
         "object_id": "087e6769f8efca83e172bde52f7416143afb4084"
-      },
-      {
-        "path": "config/custodial-recurring-schedule-20260924.json",
-        "mode": "100644",
-        "object_id": "973952b2e8350ded47e430bf7abf88436acfeab8"
-      },
-      {
-        "path": "config/custodial-six-person-static-20260926.json",
-        "mode": "100644",
-        "object_id": "00a615075fdf2f645076f5c9181bf13efffa7c6c"
-      },
-      {
-        "path": "config/custodial-six-person-static-20261005.json",
-        "mode": "100644",
-        "object_id": "4c7cd0cc2a1fda6045a8405876d5dbb40ee64cea"
       },
       {
         "path": "config/fully-kiosk-devices.example.json",
@@ -4495,7 +4475,7 @@
       {
         "path": "scripts/approved-static-template-control-plane-tests.mjs",
         "mode": "100644",
-        "object_id": "868e584ee04800a0f6fe1ec10f6e3d10292c8999"
+        "object_id": "b2bbc1421ceadcf6241e54e271ef7c086862dc81"
       },
       {
         "path": "scripts/approved-static-template-mapping-tests.mjs",
@@ -5005,7 +4985,7 @@
       {
         "path": "scripts/current-schedule-runtime-tests.mjs",
         "mode": "100644",
-        "object_id": "eb67cb9c37fe099955f0b6a446997c6603f67dec"
+        "object_id": "a8528b02b1f6d1d4ab6f955c1d1731114f492879"
       },
       {
         "path": "scripts/current-system-fresh-owning-entry.mjs",
@@ -6575,12 +6555,17 @@
       {
         "path": "scripts/fixtures/historical-owner-config-source.mjs",
         "mode": "100644",
-        "object_id": "62fce693f917f1a6303717acd982ddfa9826ca93"
+        "object_id": "296810a51b9fa8e49fb32aab6edd6c1b20d2e26e"
       },
       {
         "path": "scripts/fixtures/historical-owner-six-person-20261005.json",
         "mode": "100644",
         "object_id": "070977a7b47c4afbac05e65af922e81cd886fbcc"
+      },
+      {
+        "path": "scripts/fixtures/historical-recurring-preview.mjs",
+        "mode": "100644",
+        "object_id": "00148c1cee9432682061dc6b53415244e4751e01"
       },
       {
         "path": "scripts/fixtures/historical-staffing.mjs",
@@ -7018,9 +7003,19 @@
         "object_id": "0209316e8020f5cb1253e82e78d0756385fd2d7c"
       },
       {
+        "path": "scripts/fixtures/schedule-history/custodial-full-nine-family-owners-20260926.json",
+        "mode": "100644",
+        "object_id": "da3bd49e0b3ec721aa5a87771d4c2ed10c697fac"
+      },
+      {
         "path": "scripts/fixtures/schedule-history/custodial-recurring-schedule-20260923.json",
         "mode": "100644",
         "object_id": "94d7b395a951b914b7f3903145ef88631e8be8f8"
+      },
+      {
+        "path": "scripts/fixtures/schedule-history/custodial-recurring-schedule-20260924.json",
+        "mode": "100644",
+        "object_id": "973952b2e8350ded47e430bf7abf88436acfeab8"
       },
       {
         "path": "scripts/fixtures/schedule-history/custodial-six-person-handout-20260926.json",
@@ -7033,9 +7028,19 @@
         "object_id": "1533392b15ea532f6b3d9f498a9cf691a1c0677e"
       },
       {
+        "path": "scripts/fixtures/schedule-history/custodial-six-person-static-20260926.json",
+        "mode": "100644",
+        "object_id": "00a615075fdf2f645076f5c9181bf13efffa7c6c"
+      },
+      {
         "path": "scripts/fixtures/schedule-history/custodial-six-person-static-20260928.json",
         "mode": "100644",
         "object_id": "5a9a90a83eec803308db2f2ec5f3949c1bc10480"
+      },
+      {
+        "path": "scripts/fixtures/schedule-history/custodial-six-person-static-20261005.json",
+        "mode": "100644",
+        "object_id": "4c7cd0cc2a1fda6045a8405876d5dbb40ee64cea"
       },
       {
         "path": "scripts/fixtures/scheduler-runtime-source-successor.json",
@@ -9470,7 +9475,7 @@
       {
         "path": "scripts/owner-schedule-oct28-tests.mjs",
         "mode": "100644",
-        "object_id": "714755a836e4d7bc27295dffe8c8ec8f0bff4c78"
+        "object_id": "dbdd71612cae6fa9756f2ae56cd545fc123ff6e6"
       },
       {
         "path": "scripts/owner-workdays-tests.mjs",
@@ -10855,12 +10860,12 @@
       {
         "path": "scripts/six-person-absence-permutation-tests.mjs",
         "mode": "100644",
-        "object_id": "d05feb8e306438f2bbf8797c0962c8b5e6aba0b1"
+        "object_id": "100a6f2a612ebe07ea871886bccd3819b4e3f896"
       },
       {
         "path": "scripts/six-person-absence-receipt-tests.mjs",
         "mode": "100644",
-        "object_id": "3a236144279170473578ed39dedd7379f06973c7"
+        "object_id": "c73e1c5b50aadc9d242668fbff153a46baa3dac2"
       },
       {
         "path": "scripts/smoke-ai-intent.mjs",
@@ -11035,7 +11040,7 @@
       {
         "path": "scripts/static-weekly-adaptation-compiler-tests.mjs",
         "mode": "100644",
-        "object_id": "cb9f328f8c93c57c08a1b1eac94b3aa929ed01b0"
+        "object_id": "5a82132fd681ecb0e47b9a820a83a0d71b9490f9"
       },
       {
         "path": "scripts/static-weekly-approved-initial-http-tests.mjs",
@@ -11050,7 +11055,7 @@
       {
         "path": "scripts/static-weekly-canonical-continuity-tests.mjs",
         "mode": "100644",
-        "object_id": "ef82edb44060a1c1d6c08f8192abd295421c71c3"
+        "object_id": "df25d5eb4031e9e3dca5545744cc2cd01b4d61d8"
       },
       {
         "path": "scripts/static-weekly-compiler-abort-tests.mjs",
@@ -11120,7 +11125,7 @@
       {
         "path": "scripts/static-weekly-current-roster-publication-tests.mjs",
         "mode": "100644",
-        "object_id": "9f60ec80b1b401909f5eb9e50580e954cc548903"
+        "object_id": "4b53037a1119eba942009b9e9b6482f9941ed40d"
       },
       {
         "path": "scripts/static-weekly-current-target-lunch-database-tests.mjs",
@@ -11225,12 +11230,12 @@
       {
         "path": "scripts/static-weekly-full-nine-owner-map-tests.mjs",
         "mode": "100644",
-        "object_id": "dc2c79bf5d60adb979f43c5a037c2100d43ad08a"
+        "object_id": "235b889ba3ecd9880b9cb2c84de4e6cc4e3f7ded"
       },
       {
         "path": "scripts/static-weekly-full-nine-to-eight-readback-tests.mjs",
         "mode": "100644",
-        "object_id": "f308bbc4791156bc78deb8443457fd489f878733"
+        "object_id": "e224f0c6436272a41c2dd5fb8d1a450e9d91bc9f"
       },
       {
         "path": "scripts/static-weekly-full-roster-lunch-tests.mjs",
@@ -11265,7 +11270,7 @@
       {
         "path": "scripts/static-weekly-isolated-recurring-preview-tests.mjs",
         "mode": "100644",
-        "object_id": "e0cb74900d46b8dd76212c00de36b06251ef3f13"
+        "object_id": "a6106b8fc54dda73c3ed7c3dd9bba84b2284b5f8"
       },
       {
         "path": "scripts/static-weekly-lunch-authority-adapter-tests.mjs",
@@ -11335,7 +11340,7 @@
       {
         "path": "scripts/static-weekly-manager-roster-adaptation-input-tests.mjs",
         "mode": "100644",
-        "object_id": "aa103808a64c2eb0b269cb1ba6d7133b62f30a0f"
+        "object_id": "c638d22c793c112cbe68df621cc3289a21aee1ff"
       },
       {
         "path": "scripts/static-weekly-midweek-vacancy-database-fixture.mjs",
@@ -11380,7 +11385,7 @@
       {
         "path": "scripts/static-weekly-morning-planning-authority-tests.mjs",
         "mode": "100644",
-        "object_id": "4759c75df278529b1729a51467da772ce655c549"
+        "object_id": "ae7a2305023a3a5637346e4eafd3cffd94cc2ce6"
       },
       {
         "path": "scripts/static-weekly-named-handoff-contract-tests.mjs",
@@ -11400,7 +11405,7 @@
       {
         "path": "scripts/static-weekly-opening-coverage-preview-contract-tests.mjs",
         "mode": "100644",
-        "object_id": "f70b3a849c759e632ed54b95a8abf58a4ff14dd8"
+        "object_id": "18bd87a1c74c663eec02f8da63b3549dad650b0c"
       },
       {
         "path": "scripts/static-weekly-opening-coverage-report-ci-tests.mjs",
@@ -11425,7 +11430,7 @@
       {
         "path": "scripts/static-weekly-operation-deadline-tests.mjs",
         "mode": "100644",
-        "object_id": "ecf9fd92799722b50007d13e584665cf4781fcec"
+        "object_id": "cccb57d3ac58381883e5ad710e36ccd77e84ae04"
       },
       {
         "path": "scripts/static-weekly-operational-truth-contract-tests.mjs",
@@ -11450,7 +11455,7 @@
       {
         "path": "scripts/static-weekly-owner-eligibility-tests.mjs",
         "mode": "100644",
-        "object_id": "c39457f9c873a7ae18dcedf46ec56deaab7447ad"
+        "object_id": "ddcf65702e105ab876f12f44b9bd2139b7e4f152"
       },
       {
         "path": "scripts/static-weekly-owner-workdays-database-tests.mjs",
@@ -11490,7 +11495,7 @@
       {
         "path": "scripts/static-weekly-production-continuity-runtime-tests.mjs",
         "mode": "100644",
-        "object_id": "abca436f665d7b04c15c778756f21037bf0bf14d"
+        "object_id": "8b25e1b99002a3209455fa873a5f182954a44b14"
       },
       {
         "path": "scripts/static-weekly-production-database-runtime-probe.mjs",
@@ -11505,7 +11510,7 @@
       {
         "path": "scripts/static-weekly-published-pattern-readback-tests.mjs",
         "mode": "100644",
-        "object_id": "b79e3c708bb19bd679be8d3879f539d07c5f0236"
+        "object_id": "b922d64377f0082bcff3fb477768f3e3e6f86e7f"
       },
       {
         "path": "scripts/static-weekly-published-roster-transaction-tests.mjs",
@@ -11555,7 +11560,7 @@
       {
         "path": "scripts/static-weekly-recurring-confirmation-control-plane-tests.mjs",
         "mode": "100644",
-        "object_id": "c69e17245c30513acdd930b0635a613be836d492"
+        "object_id": "72a06ed77e544c5503dfa88a30f677627c4aa340"
       },
       {
         "path": "scripts/static-weekly-recurring-confirmation-http-integration.mjs",
@@ -11645,7 +11650,7 @@
       {
         "path": "scripts/static-weekly-recurring-morning-integration-tests.mjs",
         "mode": "100644",
-        "object_id": "c670586f48ad020ddf7f1361d400607032b10da3"
+        "object_id": "8682a432debb9acc2ad0e2adc8b94f13c092ff64"
       },
       {
         "path": "scripts/static-weekly-recurring-morning-solver-ci-tests.mjs",
@@ -11655,7 +11660,7 @@
       {
         "path": "scripts/static-weekly-recurring-morning-solver-tests.mjs",
         "mode": "100644",
-        "object_id": "1da05b0622ea5c0e2e0cd77bd65c5aa5e909e754"
+        "object_id": "5839f64ed64fc0ffaf841ab85133868c95f1bccf"
       },
       {
         "path": "scripts/static-weekly-recurring-operation-child-tests.mjs",
@@ -11675,7 +11680,7 @@
       {
         "path": "scripts/static-weekly-recurring-overlay-boundary-tests.mjs",
         "mode": "100644",
-        "object_id": "a2bc354d363cc7c7c42b0c792a2574dd716fcdcb"
+        "object_id": "43760ba966b3b1a365e17084ea0f656737e7c648"
       },
       {
         "path": "scripts/static-weekly-recurring-owned-http-tests.mjs",
@@ -11690,7 +11695,7 @@
       {
         "path": "scripts/static-weekly-recurring-phase-authority-tests.mjs",
         "mode": "100644",
-        "object_id": "373ac7fb7a12740da3ebef36e81ff94e0bc19224"
+        "object_id": "6bd658b180511af651b339571b892cecf9e18a5d"
       },
       {
         "path": "scripts/static-weekly-recurring-range-selector-tests.mjs",
@@ -11720,12 +11725,12 @@
       {
         "path": "scripts/static-weekly-recurring-source-normalization-tests.mjs",
         "mode": "100644",
-        "object_id": "3680ebad5847a0591d34b3925f0ae6913bb15ecd"
+        "object_id": "d0f389b3acf7e7db42d0dc899ffa4ccb88f90874"
       },
       {
         "path": "scripts/static-weekly-recurring-staffing-adaptation-tests.mjs",
         "mode": "100644",
-        "object_id": "9fe2785842faf9c315247b17abf5abb91e819026"
+        "object_id": "deca1ffbd4027192363b70536e7887f7f96ee4a7"
       },
       {
         "path": "scripts/static-weekly-recurring-status-tests.mjs",
@@ -11740,22 +11745,22 @@
       {
         "path": "scripts/static-weekly-recurring-terminal-integration.mjs",
         "mode": "100644",
-        "object_id": "c0250f63de92f90bc9f4a19fcb566e7956d00201"
+        "object_id": "f63cc67aa29f0e5dfa24408297ff1928b86d5872"
       },
       {
         "path": "scripts/static-weekly-recurring-week-commitment-tests.mjs",
         "mode": "100644",
-        "object_id": "17297b8c990dc28384965d6f07c429ae3bc60c8c"
+        "object_id": "2070a66b3667a0f94f3547bffc745f8a84bf5985"
       },
       {
         "path": "scripts/static-weekly-registered-adaptation-source-tests.mjs",
         "mode": "100644",
-        "object_id": "2be629224434fbb2deb5baa36795e21721d9d68f"
+        "object_id": "b5b9d8bdec2aec878efb01fad948090872105754"
       },
       {
         "path": "scripts/static-weekly-registered-source-boundary-tests.mjs",
         "mode": "100644",
-        "object_id": "7e804d75254a69e75c2044554e97b78a0207ffa7"
+        "object_id": "0157192a01c78d3bd0c2981609268509fb7c8508"
       },
       {
         "path": "scripts/static-weekly-replay-digest-stream-ci-tests.mjs",
@@ -11825,7 +11830,7 @@
       {
         "path": "scripts/static-weekly-shift-end-coverage-tests.mjs",
         "mode": "100644",
-        "object_id": "df957b1e9970728390dd60e336999d91f406802a"
+        "object_id": "58998e284f8279f160564a1a2ff51162646afb89"
       },
       {
         "path": "scripts/static-weekly-shift-end-database-tests.mjs",
@@ -11855,7 +11860,7 @@
       {
         "path": "scripts/static-weekly-six-person-static-tests.mjs",
         "mode": "100644",
-        "object_id": "c161303ad931bc596737324197e7f780b671e3e4"
+        "object_id": "8b238d4731f8bc9dd44060dd5c9a993c088913d9"
       },
       {
         "path": "scripts/static-weekly-solver-exception-diagnostic-tests.mjs",
@@ -13826,11 +13831,6 @@
         "path": "src/static-weekly-recurring-phase-authority.js",
         "mode": "100644",
         "object_id": "9d0a5ea96fcaf2b89d45788d5881e2577080fce2"
-      },
-      {
-        "path": "src/static-weekly-recurring-preview.js",
-        "mode": "100644",
-        "object_id": "7524c919bb5525d8f412b0f2ca2ea5ccd047e798"
       },
       {
         "path": "src/static-weekly-recurring-repair-basis.js",

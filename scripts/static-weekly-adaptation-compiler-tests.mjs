@@ -11,8 +11,8 @@ import {fullPositionOwnerMap} from "../src/static-weekly-recurring-staffing-adap
 const require = createRequire(import.meta.url);
 const highs = await require("highs")({});
 const root = path.resolve(import.meta.dirname, "..");
-const six = JSON.parse(fs.readFileSync(path.join(root, "config/custodial-six-person-static-20260926.json")));
-const full = JSON.parse(fs.readFileSync(path.join(root, "config/custodial-recurring-schedule-20260924.json")));
+const six = JSON.parse(fs.readFileSync(path.join(root, "scripts/fixtures/schedule-history/custodial-six-person-static-20260926.json")));
+const full = JSON.parse(fs.readFileSync(path.join(root, "scripts/fixtures/schedule-history/custodial-recurring-schedule-20260924.json")));
 const historicBase=process.env.STATIC_WEEKLY_BASE_PACKET_PATH;
 assert.ok(historicBase&&path.isAbsolute(historicBase),'Supply the frozen adaptation packet');
 const base = JSON.parse(fs.readFileSync(historicBase));

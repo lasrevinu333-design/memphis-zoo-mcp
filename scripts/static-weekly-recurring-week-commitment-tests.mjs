@@ -10,8 +10,8 @@ import { createRecurringWeekCommitment, assertRecurringWeekCommitment,
   RECURRING_FULL_NINE_SCOPE } from
   "../src/static-weekly-recurring-week-commitment.js";
 import { createRecurringFinalManagerChanges, RECURRING_IMPLEMENTATION_MANIFEST,
-  RECURRING_IMPLEMENTATION_DIGEST } from "../src/static-weekly-recurring-preview.js";
-import { assertRecurringAdmissionCandidate } from "../src/static-weekly-recurring-preview.js";
+  RECURRING_IMPLEMENTATION_DIGEST } from "./fixtures/historical-recurring-preview.mjs";
+import { assertRecurringAdmissionCandidate } from "./fixtures/historical-recurring-preview.mjs";
 
 const hash = (character) => character.repeat(64);
 const digestObject = (body) => ({ ...body, proofDigest: contentDigest(body) });
@@ -88,7 +88,7 @@ const currentHandout = RECURRING_IMPLEMENTATION_MANIFEST.filter((entry) =>
   entry.path === "custodial-six-person-static-20261005.json");
 assert.equal(currentHandout.length, 1, "current handout policy must be in the implementation manifest");
 assert.equal(currentHandout[0].sha256, createHash("sha256").update(readFileSync(
-  new URL("../config/custodial-six-person-static-20261005.json", import.meta.url))).digest("hex"));
+  new URL("./fixtures/schedule-history/custodial-six-person-static-20261005.json", import.meta.url))).digest("hex"));
 assert.equal(RECURRING_IMPLEMENTATION_DIGEST,
   postgresJsonbContentDigest(RECURRING_IMPLEMENTATION_MANIFEST));
 checks += 3;
@@ -246,7 +246,7 @@ if (process.argv.includes("--fused-ipc")) {
   const source = structuredClone(packet.cases.baseline.input);
   source.version = source.versions[0]; delete source.versions;
   assert.equal(source.version.assignments.length, 323, "exact retained current-handout source required");
-  const config = JSON.parse(readFileSync(new URL("../config/custodial-six-person-static-20261005.json", import.meta.url)));
+  const config = JSON.parse(readFileSync(new URL("./fixtures/schedule-history/custodial-six-person-static-20261005.json", import.meta.url)));
   const fresh = config.slots.OPTION1;
   fresh.vacancy = false;
   fresh.personId = "72000000-0000-4000-8000-000000000001";

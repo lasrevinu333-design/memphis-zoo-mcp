@@ -6,9 +6,9 @@ import {deriveRecurringStaffingPattern} from './fixtures/historical-staffing.mjs
 
 const require = createRequire(import.meta.url);
 const highs = await require("highs")({});
-const six = JSON.parse(fs.readFileSync(new URL("../config/custodial-six-person-static-20260926.json", import.meta.url)));
-const full = JSON.parse(fs.readFileSync(new URL("../config/custodial-recurring-schedule-20260924.json", import.meta.url)));
-const fullOwners = JSON.parse(fs.readFileSync(new URL("../config/custodial-full-nine-family-owners-20260926.json", import.meta.url))).owners;
+const six = JSON.parse(fs.readFileSync(new URL("./fixtures/schedule-history/custodial-six-person-static-20260926.json", import.meta.url)));
+const full = JSON.parse(fs.readFileSync(new URL("./fixtures/schedule-history/custodial-recurring-schedule-20260924.json", import.meta.url)));
+const fullOwners = JSON.parse(fs.readFileSync(new URL("./fixtures/schedule-history/custodial-full-nine-family-owners-20260926.json", import.meta.url))).owners;
 const options = ["OPTION1", "OPTION2", "OPTION4"];
 let checks = 0;
 

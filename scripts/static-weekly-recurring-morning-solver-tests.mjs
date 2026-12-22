@@ -10,11 +10,12 @@ import {createRecurringMorningObjectiveContract as contract,scoreRecurringMornin
  solveRecurringMorningCanonicalMinimum as solve,assertRecurringMorningCanonicalProof as verify,
  RECURRING_MORNING_ERROR} from '../src/static-weekly-recurring-morning-solver.js';
 const sha=x=>createHash('sha256').update(x).digest('hex'),clone=x=>structuredClone(x);
-const read=(p,expected)=>{const bytes=p==='../config/custodial-six-person-static-20261005.json'?readHistoricalOwnerConfig():fs.readFileSync(new URL(p,import.meta.url));assert.equal(sha(bytes),expected,'exact tracked synthetic input/config bytes');return JSON.parse(bytes);};
+const fixtureBytes=path=>fs.readFileSync(new URL(path,import.meta.url));
+const checked=(bytes,expected)=>{assert.equal(sha(bytes),expected,'exact tracked synthetic input/config bytes');return JSON.parse(bytes);};
 export function createMorningSolverTestInput({families=['CHINA'],dayOfWeek=1}={}){
- const fixture=read('./fixtures/six-person-absence-source.json','882e5895d60338313b08f28ec327f2087468261749cdbac5dc7d78ac22e20469'),source=fixture.compilerInput,
-  ownerConfig=read('../config/custodial-six-person-static-20261005.json','40da4e1d4cce52b2361b5403b7e5e4477ca00def0fd3649a1d76dacb48422f30'),
-  fullOwners=read('../config/custodial-full-nine-family-owners-20260926.json','f2dbf647910b140ee13af91fd949f5b5127da733b6234b1d572ee4b3ac1cd4e9').owners;
+ const fixture=checked(fixtureBytes('./fixtures/six-person-absence-source.json'),'882e5895d60338313b08f28ec327f2087468261749cdbac5dc7d78ac22e20469'),source=fixture.compilerInput,
+  ownerConfig=checked(readHistoricalOwnerConfig(),'40da4e1d4cce52b2361b5403b7e5e4477ca00def0fd3649a1d76dacb48422f30'),
+  fullOwners=checked(fixtureBytes('./fixtures/schedule-history/custodial-full-nine-family-owners-20260926.json'),'f2dbf647910b140ee13af91fd949f5b5127da733b6234b1d572ee4b3ac1cd4e9').owners;
  assert.equal(pg(source),fixture.sourceDigest);assert.equal(fixture.sourceDigest,'ac98f94d0c28a9cd493898bef2463059ef59a80bfcac1f8d0a455ddf6901571a');
  assert.equal(fixture.provenance.classification,'LOCAL_UNPUBLISHED_CANONICAL_TEMPLATE_NOT_PRODUCTION_STATE');
  return {planningInput:{source,ownerConfig,bindings:{sourceDigest:pg(source),ownerConfigDigest:pg(ownerConfig)},

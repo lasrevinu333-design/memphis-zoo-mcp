@@ -266,7 +266,7 @@ export async function runStaticWeeklyRecurringPhaseScalableTests(){
  }
  const packet=JSON.parse(fs.readFileSync(new URL('./fixtures/static-weekly-policy-scope-receipts.json',import.meta.url)));
  const source=packet.cases.baseline.input,currentConfig=JSON.parse(readHistoricalOwnerConfig());
- const guidance=JSON.parse(fs.readFileSync(new URL('../config/custodial-full-nine-family-owners-20260926.json',import.meta.url))).owners;
+ const guidance=JSON.parse(fs.readFileSync(new URL('./fixtures/schedule-history/custodial-full-nine-family-owners-20260926.json',import.meta.url))).owners;
  const currentBefore=canonicalJson(source),current=deriveScalableCanonicalRecurringPhaseCandidate({source,currentConfig,fullOwners:guidance,dayOfWeek:1,solver});
  console.log('CURRENT_PHASE_RESULT',JSON.stringify({status:current.status,reason:current.reason,minimumDoubledSpread:current.minimumDoubledSpread,
   preferenceCost:current.preferenceCost,packages:current.descriptor.packages.length,owners:current.descriptor.owners.length,tiers:current.tiers.length,
@@ -340,7 +340,7 @@ export async function runStaticWeeklyRecurringPhaseScalableTests(){
     assert.equal(normal.preview.flatMap(row=>row.secondaryPreferenceBindings).length,14);
     assert.ok(normal.preview.flatMap(row=>row.secondaryPreferenceBindings).every(row=>row.kind==='AUTHORIZED_ADMIN_MORNING_CURRENT_SOURCE'));
    });
-   const supported=JSON.parse(fs.readFileSync(new URL('../config/custodial-six-person-static-20260926.json',import.meta.url)));
+   const supported=JSON.parse(fs.readFileSync(new URL('./fixtures/schedule-history/custodial-six-person-static-20260926.json',import.meta.url)));
    const supportedSlots=structuredClone(supported.slots);
    Object.assign(supportedSlots.OPTION1,{vacancy:false,personId:freshConfig.slots.OPTION1.personId,name:freshConfig.slots.OPTION1.name});
    const normal=deriveRecurringStaffingPattern({currentConfig:supported,targetSlots:supportedSlots,fullOwners:guidance,highs});
@@ -373,7 +373,7 @@ export async function runRecurringAdminMorningReferenceTests(){
  const started=performance.now();let checks=0;const check=(name,fn)=>{fn();checks++;console.log('PASS',name);};
  installStaticWeeklySha256HexAccelerator(text=>createHash('sha256').update(text,'utf8').digest('hex'));
  const currentConfig=JSON.parse(readHistoricalOwnerConfig()),
-  guidance=JSON.parse(fs.readFileSync(new URL('../config/custodial-full-nine-family-owners-20260926.json',import.meta.url))).owners;
+  guidance=JSON.parse(fs.readFileSync(new URL('./fixtures/schedule-history/custodial-full-nine-family-owners-20260926.json',import.meta.url))).owners;
  const configBefore=canonicalJson(currentConfig),guideBefore=canonicalJson(guidance);
  for(let day=0;day<7;day++)for(const family of ['EAST_ADMIN','WEST_ADMIN']){
   const sourceOwner=new Map(Object.entries(currentConfig.overrides[day].morning).flatMap(([key,families])=>families.map(f=>[f,key])));
@@ -492,9 +492,9 @@ export function runRecurringIdentityRadixTests(){
  console.log(JSON.stringify({schema:'custodial.recurring-identity-radix-tests.v1',checks,solver:false,prioritiesChanged:false}));return checks;
 }
 function fullNineSyntheticFixtureFactory(){
- const fullConfig=JSON.parse(fs.readFileSync(new URL('../config/custodial-recurring-schedule-20260924.json',import.meta.url))),
+ const fullConfig=JSON.parse(fs.readFileSync(new URL('./fixtures/schedule-history/custodial-recurring-schedule-20260924.json',import.meta.url))),
   correctionConfig=JSON.parse(readHistoricalOwnerConfig()),
-  fullIdentity=JSON.parse(fs.readFileSync(new URL('../config/custodial-full-nine-family-owners-20260926.json',import.meta.url))),fullOwners=fullIdentity.owners;
+  fullIdentity=JSON.parse(fs.readFileSync(new URL('./fixtures/schedule-history/custodial-full-nine-family-owners-20260926.json',import.meta.url))),fullOwners=fullIdentity.owners;
  // Hosted loading verifies the included lossless historical compiler input,
  // not its omitted original wrapper. An explicitly requested original has an
  // additional whole-file check, with no fallback. Neither is current authority.
@@ -776,8 +776,8 @@ export async function runRecurringCurrentHandoutStructureTests(){
  installStaticWeeklySha256HexAccelerator(text=>createHash('sha256').update(text,'utf8').digest('hex'));
  const packet=JSON.parse(fs.readFileSync(new URL('./fixtures/static-weekly-policy-scope-receipts.json',import.meta.url))),
   templateConfig=JSON.parse(readHistoricalOwnerConfig()),
-  fullOwners=JSON.parse(fs.readFileSync(new URL('../config/custodial-full-nine-family-owners-20260926.json',import.meta.url))).owners;
- const fullConfig=JSON.parse(fs.readFileSync(new URL('../config/custodial-recurring-schedule-20260924.json',import.meta.url)));
+  fullOwners=JSON.parse(fs.readFileSync(new URL('./fixtures/schedule-history/custodial-full-nine-family-owners-20260926.json',import.meta.url))).owners;
+ const fullConfig=JSON.parse(fs.readFileSync(new URL('./fixtures/schedule-history/custodial-recurring-schedule-20260924.json',import.meta.url)));
  const make=count=>{
   const source=structuredClone(packet.cases.baseline.input);source.version=source.versions[0];delete source.versions;
   const config=structuredClone(templateConfig);
@@ -800,7 +800,7 @@ export async function runRecurringCurrentHandoutStructureTests(){
  };
  const original=make(6),before=canonicalJson(original.args),structure=currentHandoutRecurringStructure(original.source,templateConfig);
  check('only exact retained September26 handout selects historical branch',()=>{
-  const legacy=JSON.parse(fs.readFileSync(new URL('../config/custodial-six-person-static-20260926.json',import.meta.url)));
+  const legacy=JSON.parse(fs.readFileSync(new URL('./fixtures/schedule-history/custodial-six-person-static-20260926.json',import.meta.url)));
   assert.equal(currentHandoutRecurringStructure(original.source,legacy),null);
   const altered=structuredClone(legacy);altered.sourceHandout.precedence+=' altered';
   assert.throws(()=>currentHandoutRecurringStructure(original.source,altered));

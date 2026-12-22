@@ -21,7 +21,7 @@ export function runMorningPlanningAuthorityTests(){
  const check=(a,b,label)=>{assert.deepEqual(a,b,label);checks++;};
  const rejects=(fn,label)=>{assert.throws(fn,e=>e.code===MORNING_PLANNING_ERROR,label);checks++;};
  const source=read('./fixtures/six-person-absence-source.json').compilerInput;
- const config=read('../config/custodial-six-person-static-20261005.json');
+ const config=read('./fixtures/schedule-history/custodial-six-person-static-20261005.json');
  const sourceBefore=JSON.stringify(source),configBefore=JSON.stringify(config);
  const input=inputFor(source,config),report=create(input);
  check(report.schema,MORNING_PLANNING_SCHEMA);check(verify(report,input),true);

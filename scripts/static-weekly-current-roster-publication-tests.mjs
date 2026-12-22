@@ -8,7 +8,7 @@ import {Pool} from 'pg';
 import {createStaticWeeklyControlPlane} from '../src/static-weekly-control-plane.js';
 import {currentPatternFromPublishedReadback,prepareApprovedStaticTemplateProjection} from '../src/static-weekly-recurring-staffing-adaptation.js';
 import {contentDigest,installStaticWeeklySha256HexAccelerator} from '../src/static-weekly-schedule-model.js';
-import {assertRecurringManagerDecision,assertRecurringAdmissionCandidate,RECURRING_DECISION_SCHEMA} from '../src/static-weekly-recurring-preview.js';
+import {assertRecurringManagerDecision,assertRecurringAdmissionCandidate,RECURRING_DECISION_SCHEMA} from './fixtures/historical-recurring-preview.mjs';
 import {compileAndPrepareStaticWeeklyScheduleIsolated,prepareRecurringAdmissionCandidateIsolated} from '../src/static-weekly-schedule-compiler-runtime.js';
 import {createStaticWeeklyCompilerRuntime} from '../src/static-weekly-schedule-compiler-runtime.js';
 import {postgresJsonbContentDigest as digest} from '../src/static-weekly-schedule-program.js';
@@ -327,7 +327,7 @@ async function runApprovedInitial(){
  assert.ok(prior.effectiveStart<source.serviceDate);
  check('current expected authority follows preserved history and appended vacancy commands',await revision(),expectedAuthorityRevision);
  installStaticWeeklySha256HexAccelerator(x=>createHash('sha256').update(x).digest('hex'));
- const configBytes=readFileSync(new URL('../config/custodial-six-person-static-20261005.json',import.meta.url));
+ const configBytes=readFileSync(new URL('./fixtures/schedule-history/custodial-six-person-static-20261005.json',import.meta.url));
  assert.equal(createHash('sha256').update(configBytes).digest('hex'),'40da4e1d4cce52b2361b5403b7e5e4477ca00def0fd3649a1d76dacb48422f30');
  const ownerConfig=JSON.parse(configBytes),manager={manager_id:prior.managerId,manager_display_name:'Isolated Approved Initial Manager',auth_mode:'trusted_device',trusted_device:true,read_only:false};
  remaining();
@@ -492,8 +492,8 @@ try{
  const registered=await cp('static_weekly_v3_read_publication_source',[published.data.publication_id,week]);
  if(sourceRows===312){
   const snapshot=await cp('static_weekly_v3_read_manager_snapshot',[week]);
-  const templateConfig=JSON.parse(readFileSync(new URL('../config/custodial-six-person-static-20260926.json',import.meta.url)));
-  const fullOwners=JSON.parse(readFileSync(new URL('../config/custodial-full-nine-family-owners-20260926.json',import.meta.url))).owners;
+  const templateConfig=JSON.parse(readFileSync(new URL('./fixtures/schedule-history/custodial-six-person-static-20260926.json',import.meta.url)));
+  const fullOwners=JSON.parse(readFileSync(new URL('./fixtures/schedule-history/custodial-full-nine-family-owners-20260926.json',import.meta.url))).owners;
   const boundary=currentPatternFromPublishedReadback({publishedSource:registered,managerSnapshot:snapshot,
    templateConfig,fullOwners,effectiveDate:week,expectedRevision:snapshot.authority_revision});
   check('actual SQL publication and manager snapshot reconstruct current six-person recurring source',

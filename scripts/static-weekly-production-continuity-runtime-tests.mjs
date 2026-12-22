@@ -9,7 +9,7 @@ import {compileAndPrepareStaticWeeklyScheduleIsolated,shutdownStaticWeeklyCompil
 const file=process.env.STATIC_WEEKLY_CONTINUITY_TEMPLATE;
 assert.ok(file,'explicit reviewed full-template fixture required; no production access');
 const source=structuredClone(JSON.parse(readFileSync(file,'utf8')).compilerInput);
-const bytes=readFileSync(new URL('../config/custodial-recurring-schedule-20260924.json',import.meta.url)),config=JSON.parse(bytes);
+const bytes=readFileSync(new URL('./fixtures/schedule-history/custodial-recurring-schedule-20260924.json',import.meta.url)),config=JSON.parse(bytes);
 assert.deepEqual(source.version.shiftEndContinuityPolicy,createShiftEndContinuityPolicy(config.weights,createHash('sha256').update(bytes).digest('hex'),digest),'test consumes exact generated policy; never substitutes a different source');
 const original=digest(source),actor={managerId:'10000000-0000-4000-8000-000000000101',managerName:'Synthetic Runtime Proof',idempotencyKey:'synthetic-full-runtime'};
 try {

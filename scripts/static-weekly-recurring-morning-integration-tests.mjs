@@ -146,7 +146,7 @@ export async function runRecurringMorningFusedSixTest({count=6,targetEffectiveDa
  const {request,fixture}=createCurrentMorningIntegrationRequest({count,targetEffectiveDate}),
   {createStaticWeeklyCompilerRuntime}=await import('../src/static-weekly-schedule-compiler-runtime.js'),
   {assertRecurringMorningCommitmentCandidate}=await import('../src/static-weekly-recurring-week-commitment.js'),
-  {assertRecurringAdmissionCandidate}=await import('../src/static-weekly-recurring-preview.js'),
+  {assertRecurringAdmissionCandidate}=await import('./fixtures/historical-recurring-preview.mjs'),
   before=canonicalJson(request);runtime=createStaticWeeklyCompilerRuntime();
   const options=()=>({deadlineMilliseconds:remaining(),signal:abort.signal});
   const preview=await runtime.prepareRecurringCandidate(request,options());assert.equal(assertRecurringMorningCommitmentCandidate(preview),true);

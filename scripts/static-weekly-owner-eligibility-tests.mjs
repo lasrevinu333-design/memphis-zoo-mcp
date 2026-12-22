@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {validateOwnerEligibilityConfig,assertNormalOwnerEligibility,hardRestrictedSlots,verifiedBaseRestrictionInventory} from '../src/static-weekly-owner-eligibility.js';
-const read=name=>JSON.parse(readFileSync(new URL('../config/'+name,import.meta.url),'utf8'));
+const read=name=>JSON.parse(readFileSync(new URL('./fixtures/schedule-history/'+name,import.meta.url),'utf8'));
 const old=JSON.parse(readFileSync(new URL('./fixtures/schedule-history/custodial-recurring-schedule-20260923.json',import.meta.url),'utf8'));
 const config=read('custodial-recurring-schedule-20260924.json');
 validateOwnerEligibilityConfig(config);

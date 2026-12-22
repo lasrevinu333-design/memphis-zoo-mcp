@@ -6,8 +6,8 @@ import { currentPatternFromPublishedReadback } from "../src/static-weekly-recurr
 const packetPath = process.env.STATIC_WEEKLY_TEST_SIX_PACKET;
 assert.ok(packetPath, "frozen six-person authority packet required");
 const input = JSON.parse(fs.readFileSync(packetPath)).compilerInput;
-const templateConfig = JSON.parse(fs.readFileSync(new URL("../config/custodial-six-person-static-20260926.json", import.meta.url)));
-const fullOwners = JSON.parse(fs.readFileSync(new URL("../config/custodial-full-nine-family-owners-20260926.json", import.meta.url))).owners;
+const templateConfig = JSON.parse(fs.readFileSync(new URL("./fixtures/schedule-history/custodial-six-person-static-20260926.json", import.meta.url)));
+const fullOwners = JSON.parse(fs.readFileSync(new URL("./fixtures/schedule-history/custodial-full-nine-family-owners-20260926.json", import.meta.url))).owners;
 const effectiveDate = templateConfig.effectiveDate;
 const publicationId = "11111111-1111-4111-8111-111111111111";
 const publishedSource = { source_id: "22222222-2222-4222-8222-222222222222",

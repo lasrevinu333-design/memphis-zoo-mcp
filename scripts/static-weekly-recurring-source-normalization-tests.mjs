@@ -6,7 +6,7 @@ assert.ok(process.env.STATIC_WEEKLY_TEST_SIX_PACKET,'explicit frozen six-person 
 const bytes=readFileSync(process.env.STATIC_WEEKLY_TEST_SIX_PACKET);
 const packet=JSON.parse(bytes),source=packet.compilerInput;
 assert.equal(digest(source),packet.sourceDigest);
-const pattern=JSON.parse(readFileSync(new URL('../config/custodial-six-person-static-20260926.json',import.meta.url)));
+const pattern=JSON.parse(readFileSync(new URL('./fixtures/schedule-history/custodial-six-person-static-20260926.json',import.meta.url)));
 const candidate=adaptRegisteredRecurringSource({registeredSource:source,patternConfig:pattern}).compilerInput;
 const normalized=normalizeStaticWeeklyAuthority(candidate.version,candidate.slots,candidate.exceptions,candidate.proximity,candidate.serviceDate);
 assert.equal(digest(candidate),digest(normalized),

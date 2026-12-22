@@ -18,7 +18,7 @@ assert.ok(outputPath,'new evidence directory required');
 assert.equal(fs.existsSync(outputPath),false,'refuse to overwrite an earlier proof');
 const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
 const packet=loadSixPersonAbsenceSource({retainedPacketPath:packetPath||null});
-const configBytes=fs.readFileSync(new URL('../config/custodial-six-person-static-20261005.json',import.meta.url));
+const configBytes=fs.readFileSync(new URL('./fixtures/schedule-history/custodial-six-person-static-20261005.json',import.meta.url));
 assert.equal(sha(configBytes),'40da4e1d4cce52b2361b5403b7e5e4477ca00def0fd3649a1d76dacb48422f30','exact current corrected owner config');
 const config=JSON.parse(configBytes), original=packet.compilerInput;
 assert.equal(digest(original),packet.sourceDigest);

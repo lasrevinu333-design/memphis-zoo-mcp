@@ -7,8 +7,8 @@ import { postgresJsonbContentDigest } from '../src/static-weekly-schedule-compil
 
 const packetPath = process.env.STATIC_WEEKLY_TEST_SIX_PACKET;
 assert.ok(packetPath, 'exact frozen six-person source packet required');
-const six = JSON.parse(readFileSync(new URL('../config/custodial-six-person-static-20260926.json', import.meta.url)));
-const full = JSON.parse(readFileSync(new URL('../config/custodial-recurring-schedule-20260924.json', import.meta.url)));
+const six = JSON.parse(readFileSync(new URL('./fixtures/schedule-history/custodial-six-person-static-20260926.json', import.meta.url)));
+const full = JSON.parse(readFileSync(new URL('./fixtures/schedule-history/custodial-recurring-schedule-20260924.json', import.meta.url)));
 const sixSource = JSON.parse(readFileSync(packetPath)).compilerInput;
 const fullSource = JSON.parse(historicalBaseBytes(full)).compilerInput;
 let checks = 0;

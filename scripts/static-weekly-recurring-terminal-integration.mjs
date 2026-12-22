@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {prepareRecurringCandidateIsolated} from '../src/static-weekly-schedule-compiler-runtime.js';
-import {assertRecurringManagerDecision} from '../src/static-weekly-recurring-preview.js';
+import {assertRecurringManagerDecision} from './fixtures/historical-recurring-preview.mjs';
 import {recurringPatternAuthority,assertRecurringRepairCandidate} from '../src/static-weekly-recurring-repair-basis.js';
 
 // Runs within the real compiler/publication fixture's still-uncommittable

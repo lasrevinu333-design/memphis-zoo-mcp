@@ -8,7 +8,7 @@ const summary=read('summary.json');
 const names=['baseline','one','two','array_permutation','admission_order_permutation','manual_capacity'];
 assert.equal(summary.status,'PASS');
 assert.deepEqual(summary.cases.map(c=>c.name),names,'no missing, skipped or duplicate runtime case');
-const config=JSON.parse(fs.readFileSync(new URL('../config/custodial-six-person-static-20261005.json',import.meta.url)));
+const config=JSON.parse(fs.readFileSync(new URL('./fixtures/schedule-history/custodial-six-person-static-20261005.json',import.meta.url)));
 const people=new Set(Object.values(config.slots).filter(s=>s.personId).map(s=>s.personId));
 const baseline=read('baseline-result.json');
 const baselineRows=new Map(baseline.weeklyAssignments.map(a=>[a.planWorkId,a]));
