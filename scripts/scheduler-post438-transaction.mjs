@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {isDeepStrictEqual} from 'node:util';
+import {verifyScheduleLedger} from './schedule-ledger-observation.mjs';
 import {readOriginalMigrationCommitStatus,watchMigrationTransport} from './original-release-migration-commit.mjs';
 import {readSchedulerPlan} from './scheduler-post438-plan.mjs';
 import {ledgerMetadataDigest} from './backup-ledger-binding-v2.mjs';
@@ -54,6 +55,8 @@ function bindValidated(bytes,plan){
  const planHash=createHash('sha256').update(bytes).digest('hex');
  const capture=plan.transaction.captureSettings;
  const source=plan.source_ledger_count,target=plan.expected_target_ledger_count;
+ const ledgerProof=Object.freeze({sourceCount:source,sourceDigest:plan.source_ledger_sha256,
+  targetCount:target,targetDigest:plan.expected_target_ledger_sha256});
  async function observe(owner,expected){
   assert.ok(typeof owner.scheduleRecords==='function','Schedule record reader required');
   const {records,catalog,fingerprint}=await owner.scheduleRecords(source,expected);
@@ -91,7 +94,7 @@ function bindValidated(bytes,plan){
   await sameSession();
   assert.equal(await owner.checkDeferredConstraints(),true,'Deferred constraints unverified');
   await sameSession();
-  checkLedger(await owner.ledger(),plan.expected_target_ledger_count,plan.expected_target_ledger_sha256);
+  checkLedger(await owner.ledger(context.transaction,'WRITING',ledgerProof),target,ledgerProof.targetDigest);
   await sameSession();
   assert.deepEqual(checkSettings(await owner.settings(capture)),baseline);
   const observed=await observe(owner,target);
@@ -112,7 +115,7 @@ function bindValidated(bytes,plan){
   assert.equal(outcome,'ROLLED_BACK','Unverified rollback outcome');
   assert.deepEqual(session,{backend,currentRole,sessionRole},'Rollback session changed');
   if(!baseline)return; // Invalid predecessor or settings, before any body.
-  checkLedger(await owner.ledger(),plan.source_ledger_count,plan.source_ledger_sha256);
+  checkLedger(await owner.ledger(transaction,outcome,ledgerProof),source,ledgerProof.sourceDigest);
   assert.deepEqual(checkSettings(await owner.settings(capture)),baseline,'Rollback settings changed');
   if(records){
    const original=await observe(owner,source);
@@ -199,7 +202,8 @@ function isolatedOwner(client,transport){
     pg_catalog.current_setting('transaction_isolation') as isolation,pg_catalog.pg_backend_pid() as backend,
     pg_catalog.pg_current_xact_id()::text as "transaction"`);
   },
-  async ledger(){
+  async ledger(transaction,phase,proof){
+   if(phase!==undefined)return verifyScheduleLedger(query,transaction,phase,proof);
    const {rows}=await query(`select version::text,name::text,statements
      from supabase_migrations.schema_migrations order by version`);
    return rows.map(({version,name,statements})=>({version,name,

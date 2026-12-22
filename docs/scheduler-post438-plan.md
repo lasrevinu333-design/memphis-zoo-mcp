@@ -190,3 +190,13 @@ These checks cover the schedule records and selected structural changes.
 Independent qualification still needs to cover the exact target catalog,
 routine bodies, other application records, recovery and installed operation.
 The production operator still selects only the foundation.
+
+### Confirm which transaction saved the release
+
+A successful transaction and a matching list of migration names and hashes can still describe different writes. The Foundation operator checks the exact 437 original statements and the new entry before requesting a commit. It repeats the check in the fresh read-only snapshot after acknowledgment. If the reply is lost, an independent connection must pass the existing database identity check before it can report an outcome.
+
+Each observation reads the transaction status, snapshot, ordered statement hashes and inserting transaction for every ledger row in one query. A commit requires the exact original prefix and every new entry written by the transaction recorded before submission. A rollback requires the entire previous history with no entries from that transaction. A partial result, stale snapshot, rewritten row, expired transaction status or failed connection leaves the lost reply unresolved. Preserve the original receipts. Never resubmit automatically.
+
+Ledger inserts must run in the top-level transaction after closing any unit savepoint. PostgreSQL records the inserting transaction for each [row version](https://www.postgresql.org/docs/17/ddl-system-columns.html). Its [transaction IDs](https://www.postgresql.org/docs/17/transaction-id.html) use 32 bits on the row and 64 bits in the attempt. The reader requires a recent, completed top-level transaction visible to the [snapshot](https://www.postgresql.org/docs/17/functions-info.html#FUNCTIONS-PG-SNAPSHOT) before comparing row IDs after submission.
+
+For Scheduler, Manager and Viewer the local PostgreSQL adapter checks the new entries before rollback and the original history after rollback. These stages remain rollback-only. The database status check alone grants no authority to install, retry, publish or proceed to another stage.

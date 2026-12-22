@@ -6,6 +6,7 @@ import {execFileSync} from 'node:child_process';
 import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import pg from 'pg';
+import {verifyScheduleLedger} from './schedule-ledger-observation.mjs';
 import {readOriginalMigrationCommitStatus,writePrivateReceipt,withConnectionDeadline,watchMigrationTransport,prepareOriginalMigrationReceipt,submitOriginalMigrationCommit,observeUnacknowledgedMigration} from './original-release-migration-commit.mjs';
 import {stableJson,stableJsonFileSha256,requireSigningKey,verifyBinding,releaseMigrationRehearsalAttestationBinding} from './disaster-recovery-crypto.mjs';
 import {validateProductionDatabaseUrl,assertProductionDatabaseIdentity} from './production-database-identity.mjs';
@@ -153,13 +154,17 @@ export async function verifyFrozenApplySchedule(query,{day,next}){
   if(next)compare(await readScheduleDay(query,applyEndSql),next);
 }
 
-export async function commitPreparedCurrent429({db,attempt,directory,createObserver,assertIdentity=assertProductionDatabaseIdentity,timeoutMs}){
+export async function commitPreparedCurrent429({db,attempt,directory,ledgerProof,createObserver,assertIdentity=assertProductionDatabaseIdentity,timeoutMs}){
+  assert.ok(ledgerProof&&ledgerProof.sourceDigest===current429.sourceTupleSha256&&
+    ledgerProof.sourceCount===current429.sourceCount&&ledgerProof.targetCount===current429.sourceCount+1&&
+    /^[0-9a-f]{64}$/.test(ledgerProof.targetDigest),'Reviewed ledger required before commit');
   try {
     await submitOriginalMigrationCommit(db, timeoutMs);
     return {acknowledged:true,readback:null};
   } catch {
     const readback = await observeUnacknowledgedMigration({
       attempt,directory,original:db,observer:createObserver(),assertIdentity,timeoutMs,
+      verifyReadback:(query,outcome)=>verifyScheduleLedger(query,attempt.postgres_transaction_id,outcome,ledgerProof),
     });
     return {acknowledged:false,readback};
   }
@@ -270,6 +275,10 @@ async function apply(){
     enter('commit');
     const xid=(await query('select pg_catalog.pg_current_xact_id()::text as xid')).rows[0]?.xid;
     assert.ok(typeof xid==='string' && /^[1-9][0-9]{0,19}$/.test(xid) && BigInt(xid)<=18446744073709551615n);
+    const ledgerProof=Object.freeze({sourceCount:current429.sourceCount,sourceDigest:current429.sourceTupleSha256,
+      targetCount:plan.expected_target_ledger_count,targetDigest:ledgerMetadataDigest(after.ledger.map(row=>({
+        version:row.version,name:row.name,statement_sha256:row.statements.map(sha)})))});
+    await verifyScheduleLedger(query,xid,'WRITING',ledgerProof);
     const attempt={schema:'custodial.current429-original-migration-commit.v1',postgres_transaction_id:xid,
       project_ref:current429.projectRef,candidate_commit:candidate,candidate_tree:tree,run_id:process.env.GITHUB_RUN_ID,
       run_attempt:process.env.GITHUB_RUN_ATTEMPT,verified_rehearsal_receipt_sha256:sha(rehearsalReceipt),
@@ -281,7 +290,7 @@ async function apply(){
     console.error(JSON.stringify({...attempt,phase:'PREPARED_FOR_COMMIT'}));
     commitXid=xid;
     commitRequested=true;
-    const outcome=await commitPreparedCurrent429({db,attempt,directory,createObserver:()=>new pg.Client({
+    const outcome=await commitPreparedCurrent429({db,attempt,directory,ledgerProof,createObserver:()=>new pg.Client({
       ...connectionOptions,application_name:'custodial-429-original-status',
       options:'-c default_transaction_read_only=on -c statement_timeout=5000',
     })});
@@ -308,6 +317,7 @@ async function apply(){
     await configureSnapshot(readbackQuery);
     readback=await readOriginalMigrationCommitStatus(readbackQuery,xid);
     assert.equal(readback,'COMMITTED','Original transaction not confirmed');
+    await verifyScheduleLedger(readbackQuery,xid,readback,ledgerProof);
     const installed=await readSnapshot(readbackQuery,{query:readbackQuery});
     verifyTarget(installed,target,plan);
     assertCurrent438TetonAppend(before.ledger,installed.ledger);

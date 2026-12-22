@@ -720,7 +720,7 @@
       {
         "path": "docs/scheduler-post438-plan.md",
         "mode": "100644",
-        "object_id": "dda9acaa14eae1351fc4222032769545164c01c1"
+        "object_id": "c0b4a81562d63cb326a6a55eae90f3e04626fe30"
       },
       {
         "path": "docs/static-schedule-publishing-pipeline.md",
@@ -4330,7 +4330,7 @@
       {
         "path": "scripts/apply-teton438-plan.mjs",
         "mode": "100644",
-        "object_id": "abdd8ab5b24ffd91dfd16d2b08cac0a82efb2c3e"
+        "object_id": "e2564f60bef326cacb840f76001c0964eecc094f"
       },
       {
         "path": "scripts/approved-initial-current-predecessor-tests.mjs",
@@ -9420,7 +9420,7 @@
       {
         "path": "scripts/original-release-migration-commit.mjs",
         "mode": "100644",
-        "object_id": "cad82ed333bbcc51a69e37ad6249940c6beabe63"
+        "object_id": "7b9b80bc3feeeea50f6f4a8c332ee3e6a3d72556"
       },
       {
         "path": "scripts/outlook-event-sync-adapter-tests.mjs",
@@ -10558,6 +10558,11 @@
         "object_id": "23e3fe9fcdee9f60abd8df5a162506e36daab977"
       },
       {
+        "path": "scripts/schedule-ledger-observation.mjs",
+        "mode": "100644",
+        "object_id": "b0fc0d39619db36ec1df90ce766b1bfb5d4ed737"
+      },
+      {
         "path": "scripts/schedule-manager-functions.json",
         "mode": "100644",
         "object_id": "238c3c78d99aee9a1495b1d3f0e1e77ec5715d87"
@@ -10670,7 +10675,7 @@
       {
         "path": "scripts/scheduler-post438-transaction.mjs",
         "mode": "100644",
-        "object_id": "f39ed48d55060e6415b7d17f3856ed857e9d9eda"
+        "object_id": "a26b0d04c1d9663c8f7008205c8881213148f571"
       },
       {
         "path": "scripts/scheduler-reported-boundaries-tests.mjs",
@@ -11940,7 +11945,7 @@
       {
         "path": "scripts/teton438-release-tests.mjs",
         "mode": "100644",
-        "object_id": "d3d81157a8cfbad1f9ad2c8c598088dcf48f0d50"
+        "object_id": "d00a6ada72baab19fcc1a22017cb11dff0d9c3b0"
       },
       {
         "path": "scripts/teton438-release.mjs",
@@ -16268,7 +16273,7 @@
         "object_id": "301b988bbb50ead2ae1ca6fada6147d07ba82f35"
       }
     ],
-    "authority_path_count": 3228,
+    "authority_path_count": 3229,
     "migration_path_count": 325,
     "generated_evidence_excluded_path": "release/integrated-backend-authority-evidence.json",
     "binding": "The executable cutover gate verifies one external Ed25519-signed release attestation, deterministically enumerates every tracked entry in its exact backend tree, rejects non-regular or symlink authority entries and forbidden index flags, compares every worktree byte sequence and mode with its exact tree blob and mode, and separately verifies this generated evidence file against the signed digest and exact tree blob."

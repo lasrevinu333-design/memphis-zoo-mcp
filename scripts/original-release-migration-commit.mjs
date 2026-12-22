@@ -81,7 +81,7 @@ export async function submitOriginalMigrationCommit(client, timeoutMs = 10_000) 
 
 export async function observeUnacknowledgedMigration({
   attempt, directory, original, observer, assertIdentity, report = value => console.error(JSON.stringify(value)),
-  timeoutMs = 10_000,
+  timeoutMs = 10_000, verifyReadback,
 }) {
   const initial = { ...attempt, original_transaction_readback: "UNRESOLVED" };
   report(initial);
@@ -93,7 +93,16 @@ export async function observeUnacknowledgedMigration({
       signal.throwIfAborted();
       await assertIdentity(observer, { migrationAuthority: true });
       signal.throwIfAborted();
-      return readOriginalMigrationCommitStatus((query, values) => observer.query(query, values), attempt.postgres_transaction_id);
+      const query = (sql, values) => observer.query(sql, values);
+      const outcome = await readOriginalMigrationCommitStatus(query, attempt.postgres_transaction_id);
+      signal.throwIfAborted();
+      // Only corroborate the server's answer. A failed ledger comparison can
+      // never upgrade an uncertain reply or authorize another submission.
+      if (verifyReadback && outcome !== "UNRESOLVED") {
+        await verifyReadback(query, outcome);
+        signal.throwIfAborted();
+      }
+      return outcome;
     }, timeoutMs, watchMigrationTransport(observer));
   } catch {
     // An unavailable observer cannot decide whether the original committed.

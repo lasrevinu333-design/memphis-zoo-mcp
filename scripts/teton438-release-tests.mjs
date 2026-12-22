@@ -405,3 +405,90 @@ test('foundation refuses a missing Hospital helper or grant, an extra grantee, a
     assert.throws(()=>assertTeton438Catalog(pair.before,changed));
   }
 });
+
+import {verifyScheduleLedger} from './schedule-ledger-observation.mjs';
+import {ledgerMetadataDigest as ledgerDigest} from './backup-ledger-binding-v2.mjs';
+
+function observation(n){
+ const prior={version:'20261214131300',name:'original',statement_sha256:['a'.repeat(64)]};
+ const rows=[prior,...Array.from({length:n},(_,i)=>({
+  version:String(20261214131301+i),name:'step_'+i,statement_sha256:['b'.repeat(64)]}))];
+ const expected={sourceCount:1,sourceDigest:ledgerDigest([prior]),targetCount:n+1,targetDigest:ledgerDigest(rows)};
+ const read=(phase,edit=r=>r)=>async(sql,args)=>{
+  assert.deepEqual(args,['9001']);
+  assert.match(sql,/pg_catalog\.pg_visible_in_snapshot/);
+  assert.match(sql,/xmin/);
+  const writing=phase==='WRITING';
+  const data={status:writing?'in progress':phase==='ROLLED_BACK'?'aborted':'committed',
+   visible:!writing,ceiling:'9011',active:writing?'9001':null,
+   entries:rows.slice(0,phase==='ROLLED_BACK'?1:rows.length).map((r,i)=>({...r,original:i>0}))};
+  return {command:'SELECT',rowCount:1,rows:[edit(data)]};
+ };
+ return {rows,expected,read};
+}
+
+for(const [stage,n] of [['Foundation',1],['Scheduler',24],['Manager',20],['Viewer',1]]){
+ test(stage+' requires the original transaction on every new migration and the exact predecessor',async()=>{
+  const {rows,read,expected}=observation(n);
+  for(const phase of ['WRITING','COMMITTED','ROLLED_BACK']){
+   const check=(change)=>verifyScheduleLedger(read(phase,change),'9001',phase,expected);
+   assert.deepEqual(await check(),phase==='ROLLED_BACK'?rows.slice(0,1):rows);
+   for(const alter of [
+    r=>r.entries[0].original=true,r=>r.entries[0].statement_sha256=['f'.repeat(64)],r=>r.entries.pop(),
+    r=>r.status=null,r=>r.active='9002',r=>r.entries[0].name='altered',
+    ...(phase==='WRITING'?[r=>r.active=null]:[r=>r.visible=false,r=>r.ceiling='9001',r=>r.ceiling=String(2147483648+9001)])
+   ])await assert.rejects(check(r=>{alter(r);return r;}));
+   if(phase!=='ROLLED_BACK'){
+    for(let i=1;i<=n;i++)await assert.rejects(check(r=>{r.entries[i].original=false;return r;}),/original transaction/);
+    await assert.rejects(check(r=>{r.entries.at(-1).statement_sha256=['0'.repeat(64)];return r;}));
+   }
+  }
+ });
+}
+test('Uncertain observations and special transaction identifiers never authorize release',async()=>{
+ const {read,expected}=observation(1);
+ for(const xid of ['0','1','2','-9','9.5',' 9001','18446744073709551616','4294967296','4294967297','4294967298',9001])
+  await assert.rejects(verifyScheduleLedger(async()=>assert.fail('Unexpected query'),xid,'COMMITTED',expected),/transaction ID/);
+ for(const status of ['ROLLED_BACK','WRITING','UNRESOLVED'])await assert.rejects(verifyScheduleLedger(read('COMMITTED'),'9001',status,expected));
+});
+
+test('Foundation lost reply compares the original ledger before reporting either outcome',async t=>{
+ const {mkdtempSync,rmSync}=await import('node:fs');
+ const {tmpdir}=await import('node:os');
+ const {join}=await import('node:path');
+ const {EventEmitter}=await import('node:events');
+ const {commitPreparedCurrent429}=await import('./apply-teton438-plan.mjs');
+ const prior=read('../release/production-backup-source-extension-v2.active.json').ledger;
+ const step=readCurrent437TetonPlan().pending[0];
+ const target=[...prior,{version:step.version,name:step.file.slice(15,-4),statement_sha256:[step.sha256]}];
+ const ledgerProof={sourceCount:437,targetCount:438,sourceDigest:ledgerDigest(prior),targetDigest:ledgerDigest(target)};
+ const attempt={schema:'custodial.current429-original-migration-commit.v1',postgres_transaction_id:'9001',retry_safe:false};
+ for(const [status,defect,want] of [
+  ['committed',null,'COMMITTED'],['aborted',null,'ROLLED_BACK'],['in progress',null,'UNRESOLVED'],
+  ['committed','changed writer','UNRESOLVED'],['committed','missing target','UNRESOLVED'],
+  ['aborted','extra row','UNRESOLVED'],['aborted','stale','UNRESOLVED'],['committed','disconnected','UNRESOLVED']
+ ]){
+  const directory=mkdtempSync(join(tmpdir(),'teton-ledger-test-'));
+  t.after(()=>rmSync(directory,{recursive:true,force:true}));
+  const db=new EventEmitter(),submissions=[];
+  db.query=async sql=>{submissions.push(sql);throw Error('lost acknowledgment');};
+  db.end=async()=>{};
+  let checked=false,observations=0;
+  const observer={connect:async()=>{},end:async()=>{},query:async(sql,args)=>{
+   assert.ok(checked);assert.deepEqual(args,['9001']);
+   if(!sql.includes('pg_visible_in_snapshot'))return {rowCount:1,rows:[{status}]};
+   observations++;
+   if(defect==='disconnected')throw Error('unavailable');
+   const rows=defect==='extra row'||(status==='committed'&&defect!=='missing target')?target:prior;
+   return {command:'SELECT',rowCount:1,rows:[{status,visible:defect!=='stale',ceiling:'9010',active:null,
+    entries:rows.map((r,i)=>({...r,original:i===437&&defect!=='changed writer'}))}]};
+  }};
+  const result=await commitPreparedCurrent429({db,attempt,directory,ledgerProof,createObserver:()=>observer,
+   assertIdentity:async(c,opts)=>{assert.equal(c,observer);assert.equal(opts.migrationAuthority,true);checked=true;}});
+  assert.deepEqual(submissions,['commit']);
+  assert.equal(observations,status==='in progress'?0:1);
+  assert.deepEqual(result,{acknowledged:false,readback:want});
+  const saved=JSON.parse(readFileSync(join(directory,'current429-production-migration-commit-unknown.json')));
+  assert.deepEqual(saved,{...attempt,original_transaction_readback:want});
+ }
+});
