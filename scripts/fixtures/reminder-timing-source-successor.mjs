@@ -63,6 +63,12 @@ function checkWeeklyInputs(root){
 
 
 export function restoreReminderHistoricalSource(path,source){
+ // Preserve the exact historical reader for the pinned native test after the plan moved.
+ if(path==='scripts/fixtures/native-schedule-dated-reader-source.mjs'&&sha(source)==='f4137a90c22205022340b8f4fb70039ee4c91286e38e35e7cd0c983a9a737a4f'){
+  const prior=source.replaceAll('scripts/fixtures/schedule-history/custodial-october-dated-plan-20261001.json','config/custodial-october-dated-plan-20261001.json');
+  assert.equal(sha(prior),'f7fc3353db9bd5fb52a77a85abe0e45d232926464f12d3854c3fd4c19cb13422');
+  return prior;
+ }
  source=previousTestText(path,beforeArchiveReader(path,source));
  const revision=currentFiles.get(path);
  if(revision&&sha(source)===revision.current)source=originalWeeklyInput(path,source);

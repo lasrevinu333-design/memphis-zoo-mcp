@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {EventEmitter} from 'node:events';
-import {createOctoberDatedPostgresStore as afterStore} from '../src/static-weekly-dated-transition-postgres.js';
+import {createOctoberDatedPostgresStore as afterStore} from './fixtures/historical-dated-store.mjs';
 import {loadPreparedOctoberDatedPlan,createOctoberDatedMaterializationController as afterController} from '../src/static-weekly-dated-transition-materialization.js';
 import {createDatedTransitionDatabaseFixture,MANAGER_ID} from './fixtures/dated-transition-transaction-fixture.mjs';
 // Exact pre-correction bytes are retained. Rewire relative imports only for
@@ -9,7 +9,7 @@ import {createDatedTransitionDatabaseFixture,MANAGER_ID} from './fixtures/dated-
 async function baseline(name){const bytes=fs.readFileSync(new URL('./fixtures/'+name,import.meta.url),'utf8');const source=bytes.replace(/from '(\.\/[^']+)'/g,(_m,p)=>`from '${new URL('../src/'+p.slice(2),import.meta.url).href}'`);return import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));}
 const {createOctoberDatedPostgresStore:beforeStore}=await baseline('dated-postgres-before-web.txt');
 const {loadPreparedOctoberDatedPlan:beforePlan,createOctoberDatedMaterializationController:beforeController}=await baseline('dated-materialization-before-web.txt');
-const serialized=JSON.parse(fs.readFileSync(new URL('../config/custodial-october-dated-plan-20261001.json',import.meta.url),'utf8'));
+const serialized=JSON.parse(fs.readFileSync(new URL('./fixtures/schedule-history/custodial-october-dated-plan-20261001.json',import.meta.url),'utf8'));
 const plan=loadPreparedOctoberDatedPlan(serialized),manager={managerId:MANAGER_ID};
 const checks=[];const check=(name,fn)=>{fn();checks.push(name);};
 function client(failure){const c=new EventEmitter();c.queries=[];c.released=[];c.query=async text=>{c.queries.push(text);if(failure)await failure(text,c);return {rows:[]};};c.release=e=>c.released.push(e);return c;}

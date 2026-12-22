@@ -1,0 +1,47 @@
+{
+  "preview": {
+    "current": "6502fc0bb6ac9e7e260f26f481589ac25ead2c5f121eec21ed1fd4e778dbe232",
+    "original": "c1e90303d5a8b38bb74730b11533262d21b5387c797b90a9d3da9600b66e909f",
+    "undo": [
+      [
+        75,
+        4,
+        [
+          "    'custodial-full-nine-family-owners-20260926.json'].map(name => [name, new URL(`../config/${name}`, import.meta.url)]),\n",
+          "  ['package-lock.json', new URL('../package-lock.json', import.meta.url)],\n",
+          "  ['schedule-component-weight-authority.js',new URL('./schedule-component-weight-authority.js',import.meta.url)],\n",
+          "  ['custodial-component-weight-authority-v1.json',new URL('../config/custodial-component-weight-authority-v1.json',import.meta.url)]];\n"
+        ]
+      ],
+      [
+        72,
+        1,
+        []
+      ],
+      [
+        66,
+        3,
+        [
+          "// Loaded once by each immutable deployed process. Bind all scheduler source,\n",
+          "// its exact dependency lock and its three policy inputs, not just a manually\n",
+          "// maintained version string. The result contains hashes, never source bytes.\n",
+          "const sourceDirectory = new URL('./', import.meta.url);\n"
+        ]
+      ],
+      [
+        3,
+        2,
+        [
+          "import { postgresJsonbContentDigest } from './static-weekly-schedule-compiler.js';\n",
+          "import {assertOpeningCoverageDecisionReport,assertOpeningCoverageCanonicalReport} from './static-weekly-opening-coverage-report.js';\n"
+        ]
+      ]
+    ]
+  },
+  "settings": {
+    "custodial-full-nine-family-owners-20260926.json": "f2dbf647910b140ee13af91fd949f5b5127da733b6234b1d572ee4b3ac1cd4e9",
+    "custodial-recurring-schedule-20260924.json": "38704b761ff474ac6448610ba09fe7b840999352ab78e8ec15c21610dc31461a",
+    "custodial-six-person-static-20260926.json": "8b8e9d9aa4c775d08feb4daa2057d484b5f6fd8805ede9a5148bafe1619b5c96",
+    "custodial-six-person-static-20261005.json": "04a80dcc83eb11b24dfd5537b8ddda8391408fe1dd2e332479f4dc9cb6d1b964"
+  }
+}

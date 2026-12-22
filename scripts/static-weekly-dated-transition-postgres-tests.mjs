@@ -14,12 +14,12 @@ import {createOpsManagerSession} from '../src/auth/shared-access-auth.js';
 import {createScheduleRouter} from '../src/schedule-api.js';
 import {scheduleFacts} from './fixtures/dated-home-facts.js';
 import {loadPreparedOctoberDatedPlan,createOctoberDatedMaterializationController} from '../src/static-weekly-dated-transition-materialization.js';
-import {createOctoberDatedPostgresStore} from '../src/static-weekly-dated-transition-postgres.js';
+import {createOctoberDatedPostgresStore} from './fixtures/historical-dated-store.mjs';
 import {readHomeTimeFacts} from '../src/employee-home-time-facts.js';
 const image='supabase/postgres@sha256:fbf77524fc188126c1775fd2d2e54040bde295438a3e6f07936f3c39e6f688ed';
 const run=promisify(execFile),container=`mz_october_dated_${process.pid}`;
 const socket=fs.mkdtempSync(path.join(os.tmpdir(),'mz_october_dated_socket_'));fs.chmodSync(socket,0o777);
-const plan=loadPreparedOctoberDatedPlan(JSON.parse(fs.readFileSync(new URL('../config/custodial-october-dated-plan-20261001.json',import.meta.url),'utf8')));
+const plan=loadPreparedOctoberDatedPlan(JSON.parse(fs.readFileSync(new URL('./fixtures/schedule-history/custodial-october-dated-plan-20261001.json',import.meta.url),'utf8')));
 const managerId='96000000-0000-4000-8000-000000000009',manager={managerId};
 const migration=path.resolve('supabase/migrations/20261001130750_october_bounded_dated_transition.sql');
 const quote=x=>`'${String(x).replaceAll("'","''")}'`,j=x=>quote(JSON.stringify(x))+'::jsonb';
@@ -41,7 +41,7 @@ const counts=()=>json("select jsonb_build_object('publications',(select count(*)
 try{
  const sourceHead=(await run('git',['rev-parse','HEAD'])).stdout.trim();
  const sourceClean=!(await run('git',['status','--porcelain'])).stdout.trim();
- const inputPaths=['src/static-weekly-dated-transition-postgres.js','src/static-weekly-dated-transition-materialization.js','scripts/static-weekly-dated-transition-postgres-tests.mjs','scripts/fixtures/dated-web-authority-postgres-probes.mjs',...fs.readdirSync('supabase/migrations').filter(n=>n.endsWith('.sql')).map(n=>'supabase/migrations/'+n)];
+ const inputPaths=['scripts/fixtures/historical-dated-store.mjs','scripts/fixtures/schedule-history/custodial-october-dated-plan-20261001.json','src/static-weekly-dated-transition-postgres.js','src/static-weekly-dated-transition-materialization.js','scripts/static-weekly-dated-transition-postgres-tests.mjs','scripts/fixtures/dated-web-authority-postgres-probes.mjs',...fs.readdirSync('supabase/migrations').filter(n=>n.endsWith('.sql')).map(n=>'supabase/migrations/'+n)];
  const inputDigests=Object.fromEntries(inputPaths.map(name=>[name,createHash('sha256').update(fs.readFileSync(name)).digest('hex')]));
  if(process.env.DATED_POSTGRES_EVIDENCE_DIR){fs.mkdirSync(process.env.DATED_POSTGRES_EVIDENCE_DIR,{recursive:true});fs.writeFileSync(path.join(process.env.DATED_POSTGRES_EVIDENCE_DIR,'source-inputs.json'),JSON.stringify({sourceHead,sourceClean,inputDigests},null,2)+'\n',{flag:'wx'});}
  console.log(JSON.stringify({phase:'create-owned-network-none-postgres',container,socket,image}));

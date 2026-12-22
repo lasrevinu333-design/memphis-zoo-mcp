@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import {loadPreparedOctoberDatedPlan,createOctoberDatedMaterializationController} from '../src/static-weekly-dated-transition-materialization.js';
 import {postgresJsonbContentDigest} from '../src/static-weekly-schedule-program.js';
 import {readHomeTimeFacts} from '../src/employee-home-time-facts.js';
-const value=JSON.parse(fs.readFileSync(new URL('../config/custodial-october-dated-plan-20261001.json',import.meta.url),'utf8'));
+const value=JSON.parse(fs.readFileSync(new URL('./fixtures/schedule-history/custodial-october-dated-plan-20261001.json',import.meta.url),'utf8'));
 const verified=loadPreparedOctoberDatedPlan(value);assert.ok(createOctoberDatedMaterializationController({plan:verified}));
 assert.throws(()=>createOctoberDatedMaterializationController({plan:value}),/reverified_plan_required/);
 for(const mutate of [p=>p.days.pop(),p=>p.effectiveStart='2026-09-28',p=>p.days[0].assignments[0].personId=null]){

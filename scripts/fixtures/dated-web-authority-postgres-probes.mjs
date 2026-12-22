@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {createOctoberDatedPostgresStore} from '../../src/static-weekly-dated-transition-postgres.js';
+import {createOctoberDatedPostgresStore} from './historical-dated-store.mjs';
 import {createOctoberDatedMaterializationController} from '../../src/static-weekly-dated-transition-materialization.js';
 const q=x=>`'${String(x).replaceAll("'","''")}'`;
 const fence='memphis-zoo-application-mutation-fence';

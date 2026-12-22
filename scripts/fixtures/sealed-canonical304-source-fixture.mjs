@@ -18,7 +18,7 @@ const inverse=JSON.parse(inverseBytes);
 // Reconstruct only the known changes since the protected source revisions.
 // Live code and the original 304 plan remain independent of this fixture.
 const changes=readFileSync(new URL('./canonical304-checkout-inverse.json',import.meta.url));
-assert.equal(sha(changes),'7b23a7a7c2da30b775934a792ce610f0d44096e72939a6054604e4fad877498b','Unexpected checkout inverse');
+assert.equal(sha(changes),'0102055cc7dce934c8910f71cab25adae8f7d23ed0c469e5db4ed5732a8d9da5','Unexpected checkout inverse');
 const checkout=JSON.parse(changes);
 function undoChange(path,current,row){
  assert.equal(sha(current),row.current,'Unknown current source: '+path);
@@ -87,6 +87,25 @@ export async function withSealedCanonical304SourceFixture(root,run){
      const current=readFileSync(source,'utf8'),historical=selectCanonical304Source(path,current);
      if(historical!==current)writeFileSync(target,historical);
     }
+   }
+   // Recreate the exact retired reader and its inputs only inside the
+   // temporary historical tree. Never copy these into application config.
+   const archived=readFileSync(regular(root,'scripts/fixtures/retired-schedule-inputs-304.json'));
+   assert.equal(sha(archived),'3a72389df21d0fe47189c634b320743075d5e00bc2c62e33758e319b838d03cc');
+   const {preview,settings}=JSON.parse(archived);
+   const text=readFileSync(regular(root,'scripts/fixtures/historical-recurring-preview.mjs'),'utf8');
+   assert.equal(sha(text),preview.current);
+   const lines=text.match(/[^\n]*\n|[^\n]+$/g);
+   for(const [start,count,original] of preview.undo)lines.splice(start,count,...original);
+   const prior=lines.join('');
+   assert.equal(sha(prior),preview.original);
+   const reader='src/static-weekly-recurring-preview.js';
+   assert.equal(preview.original,selected.refs.get(reader).sha256);
+   writeFileSync(resolve(fixture,reader),prior,{flag:'wx'});
+   for(const [name,expected] of Object.entries(settings)){
+    const data=readFileSync(regular(root,'scripts/fixtures/schedule-history/'+name));
+    assert.equal(sha(data),expected);
+    writeFileSync(resolve(fixture,'config',name),data,{flag:'wx'});
    }
    // Never execute current bytes while merely comparing their historical view.
    for(const r of selected.predecessors.files){

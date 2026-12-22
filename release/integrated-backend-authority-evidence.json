@@ -278,11 +278,6 @@
         "object_id": "1a1462c3d3b42b3988662770dc601d5bb3ce52b0"
       },
       {
-        "path": "config/custodial-october-dated-plan-20261001.json",
-        "mode": "100644",
-        "object_id": "a3de40fcd652f21a22d629767c4398a637daa609"
-      },
-      {
         "path": "config/custodial-owner-workdays.json",
         "mode": "100644",
         "object_id": "087e6769f8efca83e172bde52f7416143afb4084"
@@ -5200,7 +5195,7 @@
       {
         "path": "scripts/custodial-leadership-runtime-tests.mjs",
         "mode": "100644",
-        "object_id": "60c4f5d2a48a550a96e8a56862e54e1425e68708"
+        "object_id": "f97e9f4e739adff9005b5c1d872f8c3249628d00"
       },
       {
         "path": "scripts/custodial-leadership-ticket-database-tests.mjs",
@@ -5795,7 +5790,7 @@
       {
         "path": "scripts/fixtures/canonical304-checkout-inverse.json",
         "mode": "100644",
-        "object_id": "abf892eda1cabe463fb00af7e5e8bb9ac0fd7722"
+        "object_id": "1236233b3095ff2ab2a3f14e74453e7a5b7fce1d"
       },
       {
         "path": "scripts/fixtures/canonical304-events-coverall-inverse.json",
@@ -6365,7 +6360,7 @@
       {
         "path": "scripts/fixtures/dated-web-authority-postgres-probes.mjs",
         "mode": "100644",
-        "object_id": "2b156b127ffa33feb6def0b301e1f24ab6d9054f"
+        "object_id": "fefca9799e33a84b2c8a611512c09a18b1dba4d8"
       },
       {
         "path": "scripts/fixtures/departure-r9-ci-evidence.json",
@@ -6471,6 +6466,11 @@
         "path": "scripts/fixtures/historical-base-packet.mjs",
         "mode": "100644",
         "object_id": "69ce2daa5e20eb0f19c50fad344265c09bdc33c5"
+      },
+      {
+        "path": "scripts/fixtures/historical-dated-store.mjs",
+        "mode": "100644",
+        "object_id": "00bc56ee36c66dea3a95c559b86cdad49d2d86d1"
       },
       {
         "path": "scripts/fixtures/historical-general-manager-operation.mjs",
@@ -6680,7 +6680,7 @@
       {
         "path": "scripts/fixtures/native-schedule-dated-reader-source.mjs",
         "mode": "100644",
-        "object_id": "607cbb8e8be096c81632d414f9038dbd40a9ad38"
+        "object_id": "990dc8ea4b184e7319c4e8edee7669fd9ebfb3a6"
       },
       {
         "path": "scripts/fixtures/native-schedule-occurrence-source.mjs",
@@ -6955,12 +6955,17 @@
       {
         "path": "scripts/fixtures/reminder-timing-source-successor.mjs",
         "mode": "100644",
-        "object_id": "80704325d7529684b0da31cd7f442db61a8ecd71"
+        "object_id": "eeb2480b1f0ff4eaeecf79da679ffb28d2b80502"
       },
       {
         "path": "scripts/fixtures/resource-observation-r44-source.mjs",
         "mode": "100644",
         "object_id": "cb333dc8abf10c988be36320ff9f387b5a6b20e3"
+      },
+      {
+        "path": "scripts/fixtures/retired-schedule-inputs-304.json",
+        "mode": "100644",
+        "object_id": "26cce85ea900cdb22a44d193c503d9a2df3513a7"
       },
       {
         "path": "scripts/fixtures/runtime-predecessor/MANIFEST.json",
@@ -7006,6 +7011,11 @@
         "path": "scripts/fixtures/schedule-history/custodial-full-nine-family-owners-20260926.json",
         "mode": "100644",
         "object_id": "da3bd49e0b3ec721aa5a87771d4c2ed10c697fac"
+      },
+      {
+        "path": "scripts/fixtures/schedule-history/custodial-october-dated-plan-20261001.json",
+        "mode": "100644",
+        "object_id": "a3de40fcd652f21a22d629767c4398a637daa609"
       },
       {
         "path": "scripts/fixtures/schedule-history/custodial-recurring-schedule-20260923.json",
@@ -7060,7 +7070,7 @@
       {
         "path": "scripts/fixtures/sealed-canonical304-source-fixture.mjs",
         "mode": "100644",
-        "object_id": "90c6269b7636db1610f923d6f270bcedc91af293"
+        "object_id": "a9bc722194cbc884e7daac9de7af65ec5999da53"
       },
       {
         "path": "scripts/fixtures/sealed-repair/CANONICAL304_PLAN.json",
@@ -10518,6 +10528,11 @@
         "object_id": "e34bb8fd2ac6d27bc2bed1601820d8e51d8e89e2"
       },
       {
+        "path": "scripts/saved-transition-recovery-tests.mjs",
+        "mode": "100644",
+        "object_id": "d3f02b319ff1faf1a3aaaab0327d2dca9d945fcb"
+      },
+      {
         "path": "scripts/scan-authority-cutover-tests.mjs",
         "mode": "100644",
         "object_id": "9cdb0518d1a5150eec8da83e3038fb399425d7e7"
@@ -11140,7 +11155,7 @@
       {
         "path": "scripts/static-weekly-dated-transition-home-facts-tests.mjs",
         "mode": "100644",
-        "object_id": "0ff4df6a6fdbd63dfe75872f7276342a84ffa631"
+        "object_id": "47c0fee5da512adb8ae5c0c6fd51fde8956f3045"
       },
       {
         "path": "scripts/static-weekly-dated-transition-materialization-tests.mjs",
@@ -11150,7 +11165,7 @@
       {
         "path": "scripts/static-weekly-dated-transition-postgres-tests.mjs",
         "mode": "100644",
-        "object_id": "9ef90e1096dc4d0051c9c2dc19c6d3fda2989509"
+        "object_id": "413c24343584e9d3da4635975f5145e717f306d8"
       },
       {
         "path": "scripts/static-weekly-dated-transition-runtime-tests.mjs",
@@ -11160,7 +11175,7 @@
       {
         "path": "scripts/static-weekly-dated-web-authority-tests.mjs",
         "mode": "100644",
-        "object_id": "ee9c4ad83fdcf3a1ba11a03084d378cc629f0ade"
+        "object_id": "850ed776f510b9e39f12b77a17c35879b576cfc0"
       },
       {
         "path": "scripts/static-weekly-day-changes-database-tests.mjs",
@@ -13720,7 +13735,7 @@
       {
         "path": "src/static-weekly-dated-transition-postgres.js",
         "mode": "100644",
-        "object_id": "f8f7515ecf15ddedfca6561debf193a7bd3839aa"
+        "object_id": "fd7af3a3be8e6d83df8a522003f0a8bcad35306b"
       },
       {
         "path": "src/static-weekly-fixed-ownership.js",
@@ -16278,7 +16293,7 @@
         "object_id": "301b988bbb50ead2ae1ca6fada6147d07ba82f35"
       }
     ],
-    "authority_path_count": 3230,
+    "authority_path_count": 3233,
     "migration_path_count": 325,
     "generated_evidence_excluded_path": "release/integrated-backend-authority-evidence.json",
     "binding": "The executable cutover gate verifies one external Ed25519-signed release attestation, deterministically enumerates every tracked entry in its exact backend tree, rejects non-regular or symlink authority entries and forbidden index flags, compares every worktree byte sequence and mode with its exact tree blob and mode, and separately verifies this generated evidence file against the signed digest and exact tree blob."

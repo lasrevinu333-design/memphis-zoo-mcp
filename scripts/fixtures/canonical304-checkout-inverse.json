@@ -1006,11 +1006,11 @@
   ]
  },
  "src/gps-map-history.js": {
-  "current": "d63364c1bb3bfd1d7cd2394bcc1d31360a6f56f97173ba5b45acf480696f8937",
+  "current": "386b4890c8416ccc4b79fef6112cebc87c71a755207c895e93a51feea5461383",
   "original": "9c6c43cfdb4147951bb2449922f0677f5f4b443dd8333ea65436dae956402727",
   "undo": [
    [
-    163,
+    164,
     10,
     [
      "    const coordinatesValid = [payload.client_latitude, payload.client_longitude, payload.accuracy_m]\n",
@@ -1023,18 +1023,20 @@
    ],
    [
     160,
-    1,
+    2,
     [
+     "    const observed = captureTime(payload.observed_at), received = captureTime(timestamp(row.received_at));\n",
+     "    const validCapture = Number.isFinite(observed) && observed >= captureTime(session.startedAt) &&\n",
      "      observed <= instant && Number.isFinite(received) && observed <= received;\n"
     ]
    ],
    [
-    109,
+    111,
     4,
     []
    ],
    [
-    89,
+    91,
     0,
     [
      "function captureTime(value) {\n",
@@ -1044,21 +1046,30 @@
     ]
    ],
    [
-    75,
+    77,
     3,
     [
      "      ) as payload_json\n"
     ]
    ],
    [
-    70,
+    72,
     3,
     []
    ],
    [
     57,
+    4,
+    [
+     "    event.result as event_result, event.scanned_at as received_at,\n"
+    ]
+   ],
+   [
+    52,
     2,
-    []
+    [
+     "    work.status as work_status, work.started_at, work.ended_at,\n"
+    ]
    ],
    [
     2,
@@ -1147,21 +1158,81 @@
   ]
  },
  "src/static-weekly-dated-transition-postgres.js": {
-  "current": "1c9811bde69f2b3981448d1c7e9717625396888c01a108ffa7740392f2eafef7",
+  "current": "ce7ebc85c38b95dad101e78ea6e50cd74afc509f266d8f2f60e6488ff6017f3d",
   "original": "0e34338d502fe036d63384951927083aac123c6d9e919de06d83541a127e80bb",
   "undo": [
    [
-    62,
-    2,
+    64,
+    52,
+    []
+   ],
+   [
+    50,
+    13,
     [
+     "export function createConfiguredOctoberDatedController(database,{bindRequest=null}={}){\n",
+     " const plan=loadPreparedOctoberDatedPlan(JSON.parse(readFileSync(new URL('../config/custodial-october-dated-plan-20261001.json',import.meta.url),'utf8')));\n",
      " return createOctoberDatedMaterializationController({plan,store:createOctoberDatedPostgresStore({database,plan,bindRequest})});\n"
     ]
    ],
    [
-    60,
+    48,
     1,
     [
-     "export function createConfiguredOctoberDatedController(database,{bindRequest=null}={}){\n"
+     " }};\n"
+    ]
+   ],
+   [
+    34,
+    1,
+    [
+     "   const tx={\n",
+     "    async snapshot(id,start,end,authorityOnly=false){managerId=id;return call('snapshot',{plan,start,end,authorityOnly});},\n",
+     "    receipt:(id,key)=>call('receipt',{managerId:id,key}),\n",
+     "    stage:value=>call('stage',{plan:value}),readStaged:()=>call('staged'),\n",
+     "    finalize:(request,record)=>call('finalize',{request,record}),\n",
+     "    current:planDigest=>call('current',{planDigest}),\n",
+     "    appendRollback:(request,record)=>call('rollback',{request,record}),\n",
+     "    readCurrentDay:date=>call('day',{date}),\n",
+     "   };\n",
+     "   const result=await work(tx);\n"
+    ]
+   ],
+   [
+    31,
+    1,
+    [
+     "     [operation,JSON.stringify({managerId,...args})]);\n"
+    ]
+   ],
+   [
+    16,
+    1,
+    [
+     "  let begun=false,managerId=null,asynchronousConnectionError=null,discardClientError=null;\n"
+    ]
+   ],
+   [
+    13,
+    1,
+    [
+     " return {contract:DATED_TRANSITION_STORE_CONTRACT,async transaction(work){\n"
+    ]
+   ],
+   [
+    11,
+    1,
+    [
+     "export function createOctoberDatedPostgresStore({database,plan,bindRequest=null}){\n"
+    ]
+   ],
+   [
+    0,
+    2,
+    [
+     "import {readFileSync} from 'node:fs';\n",
+     "import {DATED_TRANSITION_STORE_CONTRACT,loadPreparedOctoberDatedPlan,\n",
+     " createOctoberDatedMaterializationController} from './static-weekly-dated-transition-materialization.js';\n"
     ]
    ]
   ]

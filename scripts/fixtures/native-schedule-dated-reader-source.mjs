@@ -6,7 +6,7 @@ const sha=b=>createHash('sha256').update(b).digest('hex');
 const id=value=>{const h=sha('synthetic-dated-native-reader:'+value);return `${h.slice(0,8)}-${h.slice(8,12)}-${h.slice(12,16)}-${h.slice(16,20)}-${h.slice(20,32)}`;};
 const clone=x=>structuredClone(x);
 export const DATED_READER_PINS=Object.freeze({
- 'config/custodial-october-dated-plan-20261001.json':'9e9977c09ec264ba7bf0654df260849d487b8d2f5bf514087c6c660d1b2330d1',
+ 'scripts/fixtures/schedule-history/custodial-october-dated-plan-20261001.json':'9e9977c09ec264ba7bf0654df260849d487b8d2f5bf514087c6c660d1b2330d1',
  'supabase/migrations/20261001130750_october_bounded_dated_transition.sql':'2c260b0bf1e6cd5e119348ea8e442c71f074f389af9f851b0e7852ddfd894e20',
  'supabase/migrations/20261001152633_october_dated_consumer_corrections.sql':'6a15cf945b69429d5fe3243e0bf9112ef4940d104b6c3c6c71db6683c769eb0b',
  'supabase/migrations/20261001161831_october_dated_review_authority_corrections.sql':'0a6a72072e40a82f1a45b0b8b284e8970f68fcfdaa96b7ed143add547045d06f',
@@ -20,7 +20,7 @@ export const EMPTY_NONPHYSICAL_SQL="included_location_ids,included_snapshots='[]
 export function nativeScheduleDatedReaderFixture(serviceDate){
  for(const[path,expected]of Object.entries(DATED_READER_PINS))
   assert.equal(sha(fs.readFileSync(new URL('../../'+path,import.meta.url))),expected,'dated reader source pin: '+path);
- const plan=JSON.parse(fs.readFileSync(new URL('../../config/custodial-october-dated-plan-20261001.json',import.meta.url)));
+ const plan=JSON.parse(fs.readFileSync(new URL('../../scripts/fixtures/schedule-history/custodial-october-dated-plan-20261001.json',import.meta.url)));
  const day=plan.days.find(d=>d.serviceDate===serviceDate);assert.ok(day,'exact bounded Oct1–4 date');
  const authority={service_date:serviceDate,governed:true,authority_source:'static_weekly_projection',projection_status:'current',
   version_id:day.weeklyVersionId,publication_id:id('publication'),projection_id:id('projection'),projection_authority_revision:'1'};
