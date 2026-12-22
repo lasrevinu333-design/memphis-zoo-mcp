@@ -65,12 +65,14 @@ function verify(t,rows,reference){
 
 // Read the same native text fields as the proposed ordinary-table planner.
 // The test deliberately supplies receipts first and out of date order.
-function checkRecovery(confirmations,admissions,frames,receipts){
+function checkRecovery(hires,placements,confirmations,admissions,frames,receipts){
  const history=createWeekHistoryReview();
  for(const row of receipts.toReversed())history.observe(tables[5].table_name,row);
  for(const row of frames.toReversed())history.observe(tables[4].table_name,row);
  for(const row of admissions)history.observe(tables[3].table_name,row);
  for(const row of confirmations)history.observe(tables[2].table_name,row);
+ for(const row of placements.toReversed())history.observe(tables[1].table_name,row);
+ for(const row of hires)history.observe(tables[0].table_name,row);
  history.finish();
 }
 
@@ -106,7 +108,15 @@ function checkSnapshot(people,input,weeks){
  assert.ok(binding.regular_week_publication_id===pub);
  for(const record of [...confirmations,...receipts])assert.ok(typeof record.empty_delivery_dates==='string');
  checkHistory(frames,receipts,pub,confirmed.manager_id,weeks);
- checkRecovery(confirmations,[admission],frames,receipts);
+ checkRecovery(hires,placements,confirmations,[admission],frames,receipts);
+ const fresh=JSON.parse(admission.body).qualifiedHireIds;
+ for(const id of fresh){
+  for(const [h,p] of [
+   [hires.filter(r=>r.hire_id!==id),placements],
+   [hires,placements.filter(r=>r.hire_id!==id)],
+   [hires.map(r=>r.hire_id===id?{...r,display_name:r.display_name+' changed'}:r),placements]
+  ])assert.throws(()=>checkRecovery(h,p,confirmations,[admission],frames,receipts),/Inconsistent regular week history/);
+ }
  if(receipts.length){
   const lostNull=JSON.stringify({...receipts[0],device_id:'null'});
   assert.throws(()=>verify(tables[5],[lostNull,...input[5].rows.slice(1).map(r=>r.raw)],input[5]));
@@ -193,7 +203,7 @@ function check(people,series){
    const [f,r]=structuredClone([frames,receipts]);
    change(f,r);
    assert.throws(()=>checkHistory(f,r,pub,manager,5));
-   assert.throws(()=>checkRecovery(verified[2],verified[3],f,r),/Inconsistent regular week history/);
+   assert.throws(()=>checkRecovery(verified[0],verified[1],verified[2],verified[3],f,r),/Inconsistent regular week history/);
    rejected++;
   }
   assert.equal(rejected,10);
@@ -240,7 +250,7 @@ function check(people,series){
    const approval=c.find(row=>row.publication_id===pub);
    assert.ok(approval);
    change(approval,a[0],r);
-   assert.throws(()=>checkRecovery(c,a,f,r),/Inconsistent regular week history/);
+   assert.throws(()=>checkRecovery(verified[0],verified[1],c,a,f,r),/Inconsistent regular week history/);
    approvalFailures++;
   }
   assert.equal(approvalFailures,21);
@@ -252,7 +262,7 @@ function check(people,series){
    const r=receipts.filter(row=>dates.has(row.frame_start));
    assert.equal(r.length,receipts.length-missing);
    checkHistory(f,r,pub,manager,5-missing);
-   checkRecovery(verified[2],verified[3],f,r);
+   checkRecovery(verified[0],verified[1],verified[2],verified[3],f,r);
    for(const index of [4,5]){
     const ref=snapshot[index];
     const rows=ref.rows.map(row=>row.raw).filter(raw=>dates.has(JSON.parse(raw).frame_start));

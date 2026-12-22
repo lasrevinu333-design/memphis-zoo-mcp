@@ -18,6 +18,8 @@ const read=file=>readFileSync(new URL(file,import.meta.url),'utf8');
 const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
 const schema='custodial_coverall',frame='regular_week_native_frames',receipt='regular_week_continuations';
 const confirmation='regular_week_confirmations',admission='regular_week_native_admissions';
+const hire='regular_hires',placement='regular_hire_placements';
+const streams=[placement,hire,confirmation,admission,frame,receipt];
 const branch=` ELSIF anchor_oid=to_regclass('custodial_coverall.regular_week_native_frames') THEN
   names:=ARRAY['custodial_coverall.regular_week_native_frames','custodial_coverall.regular_week_continuations'];
 `;
@@ -56,7 +58,7 @@ test('corrupt or mixed programs, substituted consumers and extra variants fail c
   c=>c.programs.teton=c.programs.teton.replace('regular_week_continuations','other_table')
  ]){const c=structuredClone(candidate);change(c);assert.throws(()=>recoverWeekPredecessors(c));}
 });
-test('the reviewed keys, parent and ALWAYS guards match all three proposal files',()=>{
+test('the reviewed keys, parent and ALWAYS guards match the four proposal files',()=>{
  const sql=read('../proposals/regular-week-continuation.review.sql').replace(/\s+/g,' ');
  const other=read('../proposals/regular-week-native-authority.review.sql').replace(/\s+/g,' ');
  assert.ok(sql.includes('FOREIGN KEY(publication_id,frame_start) REFERENCES custodial_coverall.regular_week_native_frames(publication_id,frame_start),'));
@@ -65,7 +67,13 @@ test('the reviewed keys, parent and ALWAYS guards match all three proposal files
  const publication=read('../proposals/regular-week-publication.review.sql').replace(/\s+/g,' ');
  assert.ok(other.includes('publication_id uuid PRIMARY KEY REFERENCES custodial_coverall.regular_week_confirmations(publication_id) DEFERRABLE INITIALLY DEFERRED'));
  assert.ok(publication.includes('CREATE TRIGGER custodial_disaster_restore_mutation_fence BEFORE INSERT OR DELETE OR UPDATE OR TRUNCATE ON custodial_coverall.regular_week_confirmations FOR EACH STATEMENT EXECUTE FUNCTION custodial_dr.guard_application_mutation()'));
- for(const source of [sql,other,publication]){
+ const hiring=read('../proposals/regular-manager-hires.review.sql').replace(/\s+/g,' ');
+ assert.ok(hiring.includes('hire_id uuid PRIMARY KEY REFERENCES custodial_coverall.regular_hires(hire_id)'));
+ for(const t of [hire,placement]){
+  assert.ok(hiring.includes('ON custodial_coverall.'+t+' FOR EACH STATEMENT EXECUTE FUNCTION custodial_dr.guard_application_mutation()'));
+  assert.ok(hiring.includes('ALTER TABLE custodial_coverall.'+t+' ENABLE ALWAYS TRIGGER custodial_disaster_restore_mutation_fence'));
+ }
+ for(const source of [sql,other,publication,hiring]){
   assert.ok(source.includes('ENABLE ALWAYS TRIGGER custodial_disaster_restore_mutation_fence'));
   assert.ok(source.includes('FOR EACH STATEMENT EXECUTE FUNCTION custodial_dr.guard_application_mutation()'));
  }
@@ -92,19 +100,20 @@ function fixture(options={}){
  const keys=[...pair,['continuation_manager_id','manager_id','uuid'],['continuation_key','idempotency_key','text']];
  const column=([name,parent_name,data_type])=>({name,parent_name,data_type,parent_data_type:data_type,
   generated:'',identity:'',parent_generated:'',parent_identity:''});
- const ids={[receipt]:'25',[frame]:'31',[admission]:'46',[confirmation]:'47'};
+ const ids={[receipt]:'25',[frame]:'31',[admission]:'46',[confirmation]:'47',[hire]:'48',[placement]:'49'};
  const fk=(constraint_oid,parent,deferrable,fields)=>({constraint_oid,parent_schema_name:schema,parent_table_name:parent,
   parent_relation_oid:ids[parent],validated:true,deferrable,initially_deferred:deferrable,match_type:'s',columns:fields.map(column)});
  const edges={[frame]:[fk('71',receipt,true,keys),fk('73',admission,false,pair.slice(0,1))],
-  [receipt]:[fk('72',frame,false,pair)],[admission]:[fk('74',confirmation,true,pair.slice(0,1))],[confirmation]:[]};
- const tables=Object.keys(ids).map(table_name=>({schema_name:schema,table_name,row_count:table_name===frame?'2':'1',
+  [receipt]:[fk('72',frame,false,pair)],[admission]:[fk('74',confirmation,true,pair.slice(0,1))],[confirmation]:[],
+  [hire]:[],[placement]:[fk('75',hire,false,[['hire_id','hire_id','uuid']])]};
+ const tables=Object.keys(ids).map(table_name=>({schema_name:schema,table_name,row_count:[hire,placement].includes(table_name)?'0':table_name===frame?'2':'1',
   data_encoding:postgresTextColumnsLineEncoding,data_file:'database/'+table_name+'.jsonl',
-  columns:([admission,confirmation].includes(table_name)?keys.slice(0,1):keys).map(([child,parent,data_type])=>({
+  columns:([hire,placement].includes(table_name)?[]:[admission,confirmation].includes(table_name)?keys.slice(0,1):keys).map(([child,parent,data_type])=>({
    name:table_name===receipt?parent:child,data_type,generated:'',identity:''}))}));
  const original={selection:{databaseTables:tables}},archive={},events=[],calls=[];
  const publication_id='00000000-0000-4000-8000-000000000001',manager='00000000-0000-4000-8000-000000000002';
  const key='regular-week-next-'+'a'.repeat(64),frame_start='2027-01-04';
- const raw={[confirmation]:[{publication_id}],[admission]:[{publication_id}],
+ const raw={[hire]:[],[placement]:[],[confirmation]:[{publication_id}],[admission]:[{publication_id}],
   [frame]:[{publication_id,frame_start:'2026-12-28',continuation_manager_id:null,continuation_key:null},
    {publication_id,frame_start,continuation_manager_id:options.inactive?null:manager,continuation_key:options.inactive?null:key}],
   [receipt]:[{publication_id,frame_start,manager_id:manager,idempotency_key:key}]};
@@ -139,7 +148,8 @@ function fixture(options={}){
  const approval={schema:'custodial.regular-week-receipt.v1',managerId:manager,key:approvalKey,
   reviewedDigest:digest,publicationId:publication_id,sourceId:source_id,versionId:version_id,
   authorityRevision:manual?83:84,effectiveStart:start,publishedThrough:body.request.binding.publishedThrough};
- Object.assign(raw[confirmation][0],{manager_id:manager,idempotency_key:approvalKey,request_json:JSON.stringify(body),
+ Object.assign(raw[confirmation][0],{manager_id:manager,
+  credential_id:'00000000-0000-4000-8000-000000000094',claimed_account_id:'00000000-0000-4000-8000-000000000095',idempotency_key:approvalKey,request_json:JSON.stringify(body),
   empty_delivery_dates:'{}',request_digest:digest,receipt_json:JSON.stringify(approval)});
  Object.assign(raw[admission][0],{manager_id:manager,source_id,version_id,source_digest:digest,body:JSON.stringify(body),body_digest:digest});
  for(const [i,w] of raw[frame].entries()){
@@ -165,7 +175,9 @@ function fixture(options={}){
    reference_json:JSON.stringify(ref),receipt_json:JSON.stringify(outcome)});
  }
  for(const t of tables){
-  const extra=t.table_name===confirmation?'manager_id:uuid idempotency_key:text request_json:jsonb request_digest:text receipt_json:jsonb empty_delivery_dates:date[]':
+  const extra=t.table_name===hire?'hire_id:uuid employee_id:uuid slot_id:uuid actor_id:uuid idempotency_key:text registration_id:uuid claimed_account_id:uuid original_request_id:uuid eligible_from:date display_name:text':
+   t.table_name===placement?'hire_id:uuid incumbency_id:uuid':
+   t.table_name===confirmation?'manager_id:uuid credential_id:uuid claimed_account_id:uuid idempotency_key:text request_json:jsonb request_digest:text receipt_json:jsonb empty_delivery_dates:date[]':
    t.table_name===admission?'manager_id:uuid source_id:uuid version_id:uuid source_digest:text body:jsonb body_digest:text':
    t.table_name===frame?'continuation_xid:xid8':'operation_id:uuid projection_id:uuid approving_manager_id:uuid credential_id:uuid device_id:text claimed_account_id:uuid reference_json:jsonb receipt_json:jsonb empty_delivery_dates:date[]';
   for(const field of extra.split(' ')){
@@ -180,7 +192,7 @@ function fixture(options={}){
  const guard={oid:'501',name:'custodial_disaster_restore_mutation_fence',function_oid:'500',type:62,enabled:'A',internal:false,
   argument_count:0,arguments_hex:'',when_expression:null,columns:'',constraint_oid:'0',deferrable:false,
   initially_deferred:false,parent_oid:'0',old_table:null,new_table:null};
- const profiles=[frame,receipt,admission,confirmation].map((table_name,i)=>({schema_name:schema,table_name,relation_oid:ids[table_name],
+ const profiles=[frame,receipt,admission,confirmation,hire,placement].map((table_name,i)=>({schema_name:schema,table_name,relation_oid:ids[table_name],
   guard_oid:'500',insert_triggers:[{...guard,oid:String(501+i)}]}));
  options.modify?.({tables,edges,profiles});
  const opens=new Map();
@@ -243,7 +255,7 @@ test('the unchanged pinned planner refuses the active cycle',async()=>{
  const f=fixture({source:prior.consumer});await assert.rejects(f.plan(),/refused/);assert.equal(f.calls.length,0);
 });
 test('ordered dependency, both EOFs, original typed rows and one request at the frame anchor',async()=>{
- const f=fixture();assert.deepEqual(await f.plan(),[confirmation,admission,frame,receipt]);
+ const f=fixture();assert.deepEqual(await f.plan(),streams);
  assert.equal(await f.consume(confirmation),1);
  assert.equal(await f.consume(admission),1);
  for(const [i,name] of [[0,confirmation],[1,admission]]){
@@ -265,7 +277,7 @@ test('ordered dependency, both EOFs, original typed rows and one request at the 
 });
 test('two original weeks and an empty receipt file retain ordinary routing and verify the empty stream',async()=>{
  const f=fixture({calendarCount:0}),order=await f.plan();
- assert.deepEqual([...order].sort(),[confirmation,admission,frame,receipt].sort());
+ assert.deepEqual([...order].sort(),streams.toSorted());
  assert.ok(order.indexOf(confirmation)<order.indexOf(admission)&&order.indexOf(admission)<order.indexOf(frame));
  for(const name of order)assert.equal(await f.consume(name),f.raw[name].length);
  assert.equal(f.calls.length,4);
@@ -282,7 +294,7 @@ test('a receipt in the declared empty file is refused before its first insert',a
 });
 test('five frames and three receipts in reverse date order retain every row in one request after both EOFs',async()=>{
  const f=fixture({calendarCount:3});
- assert.deepEqual(await f.plan(),[confirmation,admission,frame,receipt]);
+ assert.deepEqual(await f.plan(),streams);
  assert.equal(await f.consume(confirmation),1);
  assert.equal(await f.consume(admission),1);
  for(const [i,name] of [[0,confirmation],[1,admission]]){
@@ -403,14 +415,102 @@ test('a duplicate hire cannot justify a second revision',async()=>{
  await assert.rejects(f.plan(),/refused/);
  assert.deepEqual(f.calls,[]);
 });
-test('count new appointments only inside the original transaction',async()=>{
- for(const hires of [[another],[another,'00000000-0000-4000-8000-000000000099']]){
-  const f=fixture({calendarCount:3,history(v){
-   reviseBody(v,b=>includeHires(b,hires));
-   revise(v[confirmation][0],'receipt_json',{authorityRevision:84+hires.length});
-  }});
-  assert.deepEqual(await f.plan(),[confirmation,admission,frame,receipt]);
+test('matching week copies cannot place a hire without saved hiring and placement records',async()=>{
+ const f=fixture({calendarCount:3,history(v){
+  reviseBody(v,b=>includeHires(b,[another]));
+  revise(v[confirmation][0],'receipt_json',{authorityRevision:85});
+ }});
+ await assert.rejects(f.plan(),/refused/);
+ assert.deepEqual(f.calls,[]);
+});
+const twoHires=[another,'00000000-0000-4000-8000-000000000099'];
+function recordHires(v,count){
+ const c=v[confirmation][0];
+ reviseBody(v,b=>{
+  includeHires(b,twoHires.slice(0,count));
+  for(const [i,hire_id] of twoHires.entries()){
+   v[hire].push({hire_id,employee_id:'00000000-0000-4000-8000-00000000012'+i,
+    slot_id:'00000000-0000-4000-8000-00000000013'+i,actor_id:c.manager_id,idempotency_key:'staffing-hire-'+hire_id,
+    registration_id:c.credential_id,claimed_account_id:c.claimed_account_id,original_request_id:hire_id,
+    eligible_from:b.request.effectiveStart,display_name:'Hire '+i});
+   if(i<count)v[placement].unshift({hire_id,incumbency_id:'00000000-0000-4000-8000-00000000014'+i});
+  }
+ });
+ revise(c,'receipt_json',{authorityRevision:84+count});
+}
+test('count only new appointments, retain pending hires and preserve each original row',async()=>{
+ for(const count of [0,1,2]){
+  const f=fixture({calendarCount:3,splitRows:true,history(v){recordHires(v,count);}});
+  const order=await f.plan();
+  assert.deepEqual(order,count?[hire,placement,confirmation,admission,frame,receipt]:streams);
+  for(const name of order)assert.equal(await f.consume(name),f.raw[name].length);
+  for(const name of [hire,placement]){
+   const rows=f.calls.filter(c=>c.args[1]===name);
+   assert.ok(rows.every(c=>c.statement.includes('insert_immutable_ordinary_row(')));
+   assert.deepEqual(rows.map(c=>c.args[2]),f.raw[name].map(r=>JSON.stringify(r)));
+  }
  }
+});
+for(const [problem,change] of [
+ ['missing hire',v=>v[hire].pop()],
+ ['missing placement',v=>v[placement].pop()],
+ ['unrelated placement',v=>v[placement][0].hire_id=v[hire][1].employee_id],
+ ['duplicate placement',v=>v[placement][1].hire_id=v[placement][0].hire_id],
+ ['duplicated incumbency',v=>v[placement][1].incumbency_id=v[placement][0].incumbency_id],
+ ['another employee',v=>v[hire][0].employee_id=another],
+ ['another slot',v=>v[hire][0].slot_id=another],
+ ['different name',v=>v[hire][0].display_name+=' changed'],
+ ['another manager',v=>v[hire][0].actor_id=another],
+ ['another registration',v=>v[hire][0].registration_id=another],
+ ['another account',v=>v[hire][0].claimed_account_id=another],
+ ['partial registration',v=>v[hire][0].original_request_id=null],
+ ['duplicate request',v=>v[hire][1].idempotency_key=v[hire][0].idempotency_key],
+ ['ineligible appointment',v=>v[hire][0].eligible_from='2027-01-06'],
+ ['out of order approval list',v=>reviseBody(v,b=>b.qualifiedHireIds.reverse())]
+])test('reject appointment with '+problem+' before staging',async()=>{
+ const f=fixture({calendarCount:3,splitRows:true,history(v){recordHires(v,2);change(v);}});
+ await assert.rejects(f.plan(),/refused/);
+ assert.deepEqual(f.calls,[]);
+});
+test('a later approval may retain a hire but cannot claim the appointment twice',async()=>{
+ for(const claimAgain of [false,true]){
+  const f=fixture({calendarCount:0,history(v){
+   recordHires(v,1);
+   const start='2027-01-19',end='2027-01-25';
+   const pub='00000000-0000-4000-8000-000000000077';
+   const a={...v[admission][0],publication_id:pub};
+   const c={...v[confirmation][0],publication_id:pub,idempotency_key:'regular-week-'+pub};
+   const body=JSON.parse(a.body);
+   body.request.effectiveStart=start;
+   Object.assign(body.request.binding,{authorityRevision:85,publicationId:v[admission][0].publication_id,
+    previousPublishedThrough:'2027-01-18',effectiveStart:start,publishedThrough:end});
+   if(!claimAgain){
+    delete body.people.at(-1).hireId;
+    body.qualifiedHireIds=[];
+   }
+   c.request_json=a.body=JSON.stringify(body);
+   revise(c,'receipt_json',{publicationId:pub,key:c.idempotency_key,effectiveStart:start,publishedThrough:end,
+    authorityRevision:claimAgain?89:88});
+   v[admission].unshift(a);
+   v[confirmation].push(c);
+   v[frame].push({...v[frame][0],publication_id:pub,frame_start:start});
+  }});
+  if(claimAgain){
+   await assert.rejects(f.plan(),/refused/);
+   assert.deepEqual(f.calls,[]);
+  }else{
+   const order=await f.plan();
+   for(const name of order)assert.equal(await f.consume(name),f.raw[name].length);
+  }
+ }
+});
+test('a pending hire cannot substitute for the hire who was placed',async()=>{
+ const f=fixture({calendarCount:3,history(v){
+  recordHires(v,1);
+  v[placement][0].hire_id=v[hire][1].hire_id;
+ }});
+ await assert.rejects(f.plan(),/refused/);
+ assert.deepEqual(f.calls,[]);
 });
 for(const [table,value] of [
  [confirmation,'{2026-12-31}'],[confirmation,'{2027-01-21}'],[confirmation,'{2027-01-05}'],
@@ -447,7 +547,7 @@ test('an empty Sunday is valid at both ends of a manual extension boundary',asyn
   v[confirmation][0].empty_delivery_dates='{2027-01-03}';
   v[receipt][0].empty_delivery_dates='{2027-01-10}';
  }});
- assert.deepEqual(await f.plan(),[confirmation,admission,frame,receipt]);
+ assert.deepEqual(await f.plan(),streams);
 });
 test('reject a staffed date marked empty by a manual requester',async()=>{
  const f=fixture({history(v){v[receipt][0].empty_delivery_dates='{2027-01-04}';}});
@@ -456,7 +556,7 @@ test('reject a staffed date marked empty by a manual requester',async()=>{
 });
 test('intervening dated edits can advance the revision between weeks',async()=>{
  const f=fixture({calendarCount:3,history(v){changeRevision(v[receipt][0],112);}});
- assert.deepEqual(await f.plan(),[confirmation,admission,frame,receipt]);
+ assert.deepEqual(await f.plan(),streams);
 });
 test('a later manager may request a week without becoming its original approver',async()=>{
  const f=fixture({history(v){
@@ -465,7 +565,7 @@ test('a later manager may request a week without becoming its original approver'
   reviseBody(v,b=>b.request.binding.managerId=another);
   revise(c,'receipt_json',{managerId:another});
  }});
- assert.deepEqual(await f.plan(),[confirmation,admission,frame,receipt]);
+ assert.deepEqual(await f.plan(),streams);
 });
 test('a previous confirmation without a native schedule is retained separately',async()=>{
  const f=fixture({calendarCount:3,splitRows:true,history(v){
@@ -543,10 +643,10 @@ test('a Manager receipt must retain its own operation, manager and preceding wee
   await assert.rejects(f.plan(),/refused/);assert.deepEqual(f.calls,[]);
  }
 });
-test('all four publication streams finish and close during planning, even when empty',async()=>{
+test('all six publication and hiring streams finish and close during planning, even when empty',async()=>{
  for(const calendarCount of [0,3]){
   const f=fixture({calendarCount});await f.plan();
-  for(const name of [confirmation,admission,frame,receipt]){
+  for(const name of streams){
    assert.deepEqual(f.events.filter(e=>e[1]===name),[['eof',name,1],['close',name,1]]);
    for(const error of ['planEOF','planClose']){
     const g=fixture({calendarCount,[error]:name});await assert.rejects(g.plan(),/bad EOF|bad close/);assert.deepEqual(g.calls,[]);
@@ -572,7 +672,7 @@ test('same dates on two publications stay separate across batches and file order
   if(swap){
    await assert.rejects(f.plan(),/refused/);assert.deepEqual(f.calls,[]);
   }else{
-   const order=await f.plan();assert.deepEqual(order,[confirmation,admission,frame,receipt]);
+   const order=await f.plan();assert.deepEqual(order,streams);
    for(const name of order)assert.equal(await f.consume(name),f.raw[name].length);
    assert.equal(f.calls.filter(c=>c.statement.includes('insert_staged_immutable_ordinary_cohort')).length,1);
   }
@@ -622,6 +722,11 @@ for(const calendarCount of [0,3]){
  const weeks=calendarCount+2;
  test(weeks+' weeks require the original publication and both receipt references',async()=>{
   for(const modify of [
+   ({edges})=>edges[placement].pop(),
+   ({edges})=>edges[placement][0].deferrable=true,
+   ({edges})=>edges[placement][0].columns[0].parent_name='employee_id',
+   ({tables})=>tables.splice(tables.findIndex(t=>t.table_name===placement),1),
+   ({tables,edges})=>{edges[placement].pop();tables.splice(tables.findIndex(t=>t.table_name===hire),1);},
    ({edges})=>edges[frame].pop(),
    ({edges})=>edges[frame].shift(),
    ({edges})=>edges[receipt].pop(),
@@ -638,8 +743,8 @@ for(const calendarCount of [0,3]){
    assert.deepEqual(f.calls,[]);
   }
  });
- test(weeks+' weeks require all four statement guards before any staging',async()=>{
-  for(const name of [confirmation,admission,frame,receipt]){
+ test(weeks+' weeks require all six statement guards before any staging',async()=>{
+  for(const name of streams){
    for(const change of [p=>p.insert_triggers=[],p=>p.insert_triggers[0].enabled='O',
     p=>p.insert_triggers[0].function_oid='601',p=>p.guard_oid='0']){
     const f=fixture({calendarCount,modify({profiles}){change(profiles.find(p=>p.table_name===name));}});
@@ -659,9 +764,9 @@ test('receipts cannot survive without their weeks',async()=>{
 });
 test('empty regular-week tables need their catalog but never request a write',async()=>{
  const f=fixture({calendarCount:0,modify({tables}){for(const t of tables)t.row_count='0';}});
- for(const name of [confirmation,admission,frame,receipt])f.raw[name].length=0;
+ for(const name of streams)f.raw[name].length=0;
  const order=await f.plan();
- assert.deepEqual([...order].sort(),[confirmation,admission,frame,receipt].sort());
+ assert.deepEqual([...order].sort(),streams.toSorted());
  for(const name of order)assert.equal(await f.consume(name),0);
  assert.deepEqual(f.calls,[]);
 });

@@ -13,7 +13,7 @@ import {compileTeton438CompletionAuthority} from './immutable-current429-check-e
 const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
 const serialize=value=>JSON.stringify(value,null,2)+'\n';
 const inventoryPin='1462dbc17efc31d914a6011fe046b6625543d424602d1a35baf3fbae0ba42ac0';
-const consumerPins=['d3091675885a12a1442504ca0f15ffb9d19df9b09b93643af3cb61eef8b0db23','012106034baa5ec1149885d4e5909e8390e7a15a341e25baf79e70bb0e070a2a'];
+const consumerPins=['d3091675885a12a1442504ca0f15ffb9d19df9b09b93643af3cb61eef8b0db23','4191a21dfebe51cbe490e4e2c1a6d785aab57f970b3eb1e8e7432af8835e7736'];
 const programPins=[
  ['current','182e83ddb0565c4637dc039cae1ae64187b189cf2962c6e5afffff0d1d16476b','e624acd39fa6297742d139c57b35f61b7189eefdb86e69b3b9b5dfd2f42bd88a'],
  ['recurring','45dc2e07168d8fbaa8b58fc8077148465888251919660c1af4e3c2154bfbcfc9','32857abdd37d99a3d72104967b3a006c2aa2bd2a927246be16d8a99d6438409a'],
@@ -45,11 +45,15 @@ const dependencyCheck=`  const schema='custodial_coverall',frame='regular_week_n
   // A missing reference must never be mistaken for one with no matching rows.
   const admission='regular_week_native_admissions',admissionKey=JSON.stringify([schema,admission]);
   const confirmation='regular_week_confirmations',confirmationKey=JSON.stringify([schema,confirmation]);
-  const publication=[confirmationKey,admissionKey,frameKey,receiptKey];
+  const hire='regular_hires',placement='regular_hire_placements';
+  const hireKey=JSON.stringify([schema,hire]),placementKey=JSON.stringify([schema,placement]);
+  const publication=[confirmationKey,admissionKey,frameKey,receiptKey,hireKey,placementKey];
   if(publication.some(key=>originals.has(key))){
     if(publication.some(key=>!originals.has(key)||!relations.has(key)
       ||originals.get(key).data_encoding!==postgresTextColumnsLineEncoding))fail();
     const pair=[['publication_id','publication_id','uuid','uuid'],['frame_start','frame_start','date','date']];
+    requireReference(placementKey,hire,false,[['hire_id','hire_id','uuid','uuid']]);
+    if(BigInt(originals.get(placementKey).row_count)>BigInt(originals.get(hireKey).row_count))fail();
     requireReference(admissionKey,confirmation,true,pair.slice(0,1));
     requireReference(frameKey,admission,false,pair.slice(0,1));
     requireReference(receiptKey,frame,false,pair);
@@ -65,16 +69,19 @@ const pairOrder=`      members.sort();
         members.reverse(); // Frame is the SQL anchor. Both INSERTs stay in one statement.
       }else if(members.length>1&&!allowed.some(keys=>isDeepStrictEqual(keys,members)))fail();`;
 const setAnchor='  const setTables=new Set(),setCandidates=ordered.filter(table=>';
-const requireGuards=`  // The confirmation, publication and both week tables require their ALWAYS
+const requireGuards=`  // The hiring and publication tables all require their ALWAYS
   // guards even for an empty file. Do not give ordinary rows batching permission.
-  const requiredFences=new Set(['regular_week_confirmations','regular_week_native_admissions','regular_week_native_frames','regular_week_continuations']
+  const requiredFences=new Set(['regular_hires','regular_hire_placements','regular_week_confirmations',
+    'regular_week_native_admissions','regular_week_native_frames','regular_week_continuations']
     .map(name=>identity('custodial_coverall',name)).filter(key=>originals.has(key)));
-  if(requiredFences.size&&(!typedCurrent||requiredFences.size!==4||[...requiredFences].some(key=>selfTables.has(key))))fail();
+  if(requiredFences.size&&(!typedCurrent||requiredFences.size!==6||[...requiredFences].some(key=>selfTables.has(key))))fail();
 `;
 // Compare identifiers from already decoded PostgreSQL text columns. Keep only
 // link fields across batches. Never normalize or serialize a DATA row for SQL.
 export function createWeekHistoryReview(){
   const publications=new Map(),operations=new Set(),projections=new Set(),requests=new Set();
+  const hiresById=new Map(),hireEmployees=new Set(),hireKeys=new Set();
+  const placements=new Set(),incumbencies=new Set(),claimed=new Set();
   function refuse(){throw new Error('Inconsistent regular week history');}
   const uuid=x=>typeof x==='string'&&/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(x);
   const digest=x=>typeof x==='string'&&/^[0-9a-f]{64}$/.test(x);
@@ -119,7 +126,7 @@ export function createWeekHistoryReview(){
     if(end!==start+7*weeks-1||!Array.isArray(people)||people.length<7||people.length>9
       ||!Array.isArray(request.people)||request.people.length!==people.length
       ||!Array.isArray(hires)||hires.length>people.length||!Array.isArray(plan?.days)||plan.days.length!==7)refuse();
-    const employees=new Set(),positions=new Set(),appointments=new Set();
+    const employees=new Set(),positions=new Set(),appointments=[];
     for(const [i,person] of people.entries()){
       if(!uuid(person?.id)||!uuid(person.position)||typeof person.name!=='string'
         ||person.id!==request.people[i]?.id||person.name!==request.people[i].name)refuse();
@@ -127,10 +134,12 @@ export function createWeekHistoryReview(){
       once(positions,person.position);
       if(Object.hasOwn(person,'hireId')){
         if(!uuid(person.hireId))refuse();
-        once(appointments,person.hireId);
+        once(claimed,person.hireId);
+        appointments.push({hire:person.hireId,employee:person.id,slot:person.position,name:textIdentity(person.name)});
       }
     }
-    if(appointments.size!==hires.length||hires.some(id=>!appointments.delete(id)))refuse();
+    const sorted=appointments.map(a=>a.hire).sort();
+    if(sorted.length!==hires.length||hires.some((id,i)=>sorted[i]!==id))refuse();
     const staffed=new Set();
     for(const [i,entry] of plan.days.entries()){
       if(entry?.weekday!==(i+1)%7||!Array.isArray(entry.shifts)||entry.shifts.length>employees.size)refuse();
@@ -145,7 +154,7 @@ export function createWeekHistoryReview(){
     // the same locked counter. Later dated edits run in separate transactions.
     const revision=binding.authorityRevision+hires.length+2+weeks;
     if(!Number.isSafeInteger(revision))refuse();
-    return {revision,staffed};
+    return {revision,staffed,appointments};
   }
   function document(text){
     let v;
@@ -159,6 +168,25 @@ export function createWeekHistoryReview(){
   const textIdentity=text=>createHash('sha256').update(text,'utf8').digest('hex');
   const seenConfirmations=new Set(),approvalKeys=new Set();
   function observe(name,row){
+    if(name==='regular_hires'){
+      const {hire_id:hire,employee_id:employee,slot_id:slot,actor_id:manager,idempotency_key:key,
+        registration_id:registration,claimed_account_id:account,original_request_id:request}=row;
+      const actor=[registration,account,request];
+      if(!uuid(hire)||hiresById.has(hire)||!uuid(employee)||!uuid(slot)||!uuid(manager)
+        ||typeof key!=='string'||typeof row.display_name!=='string'
+        ||!(actor.every(v=>v===null)||actor.every(uuid)))refuse();
+      once(hireEmployees,employee);
+      once(hireKeys,manager+'/'+key);
+      hiresById.set(hire,{employee,slot,manager,registration,account,start:day(row.eligible_from),
+        name:textIdentity(row.display_name)});
+      return;
+    }
+    if(name==='regular_hire_placements'){
+      if(!uuid(row.hire_id)||!uuid(row.incumbency_id))refuse();
+      once(placements,row.hire_id);
+      once(incumbencies,row.incumbency_id);
+      return;
+    }
     const pub=row.publication_id;
     if(!uuid(pub))refuse();
     if(name==='regular_week_confirmations'){
@@ -169,6 +197,7 @@ export function createWeekHistoryReview(){
       if(result.schema!=='custodial.regular-week-receipt.v1')return;
       const key=row.idempotency_key;
       if(!uuid(row.manager_id)||result.managerId!==row.manager_id||result.publicationId!==pub
+        ||!uuid(row.credential_id)||!(row.claimed_account_id===null||uuid(row.claimed_account_id))
         ||!uuid(result.versionId)||!uuid(result.sourceId)||!digest(result.reviewedDigest)
         ||typeof key!=='string'||!/^regular-week-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(key)
         ||result.key!==key||!Number.isSafeInteger(result.authorityRevision)||result.authorityRevision<=0
@@ -177,6 +206,7 @@ export function createWeekHistoryReview(){
       if(!publications.has(pub))publications.set(pub,{weeks:new Map(),receipts:new Map()});
       const start=day(result.effectiveStart),end=day(result.publishedThrough);
       publications.get(pub).approval={start,end,empty:emptyWeekdays(row.empty_delivery_dates,start,end),
+        credential:row.credential_id,account:row.claimed_account_id,
         manager:row.manager_id,version:result.versionId,source:result.sourceId,review:result.reviewedDigest,
         revision:result.authorityRevision,digest:row.request_digest,body:textIdentity(row.request_json)};
       return;
@@ -240,11 +270,20 @@ export function createWeekHistoryReview(){
       review:result.reviewedDigest,sourceDigest:reference.sourceDigest});
   }
   function finish(){
+    // A pending hire has no placement. A prior placement can predate native
+    // weeks. Only a new appointment consumes a hire in the approved body.
+    for(const id of placements)if(!hiresById.has(id))refuse();
     for(const {approval,origin,weeks,receipts} of publications.values()){
       if(!origin||!approval||approval.revision!==origin.revision
         ||[...approval.empty].some(weekday=>origin.staffed.has(weekday))
         ||['start','end','manager','version','source','review','digest','body'].some(key=>approval[key]!==origin[key])
         ||weeks.size!==(origin.end-origin.start+1)/7+receipts.size)refuse();
+      for(const a of origin.appointments){
+        const h=hiresById.get(a.hire);
+        if(!h||!placements.has(a.hire)||h.start>origin.start||h.employee!==a.employee
+          ||h.slot!==a.slot||h.name!==a.name||h.manager!==approval.manager||h.account!==approval.account
+          ||(h.registration!==null&&h.registration!==approval.credential))refuse();
+      }
       let revision=approval.revision;
       // Neither a receipt UUID nor the order of input files defines a date.
       for(let i=0;i<weeks.size;i++){
@@ -273,7 +312,8 @@ const queryAnchor='      const result=await sql(statement,[rows,...foreignKeys.m
 const plannerAnchor='  const candidates=new Map(),inactive=new Set();';
 const incoming='    const observed=await inactiveOriginalForeignKeys(verifiedArchive,original,originals.get(child),fks,sql,assertContext);';
 const plannerHistory=plannerAnchor+String.raw`
-  const weekTables=['regular_week_confirmations','regular_week_native_admissions','regular_week_native_frames','regular_week_continuations']
+  const weekTables=['regular_hires','regular_hire_placements','regular_week_confirmations',
+    'regular_week_native_admissions','regular_week_native_frames','regular_week_continuations']
     .map(name=>identity('custodial_coverall',name));
   let history=null;
   if(weekTables.some(key=>originals.has(key))){

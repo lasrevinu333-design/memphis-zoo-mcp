@@ -397,12 +397,13 @@ must return its initial outcome without advancing the revision. A changed
 request using the same key must fail. The Manager comparison checks the
 exact dated gaps against the reviewed week, including opening hours.
 
-The proposed planner reads the original Manager confirmation, native
-publication, weeks and continuation receipts before requesting inserts.
-It checks completion and closure of all four streams, including empty
-files. It verifies the deferred link from admission to confirmation and
-the other three foreign keys. All four tables require their original
-ALWAYS statement guards. Empty files still require a matching catalog.
+Before requesting inserts, the proposed planner reads hires, placements,
+Manager confirmations, native publications, weeks and continuation
+receipts. It checks completion and closure of all six streams, including
+empty files. The placement must refer directly to its hire. The four
+publication references retain their original timing and columns. All six
+tables require their original ALWAYS statement guards and matching catalog
+even when empty.
 
 Each native publication requires exactly one matching approval. Compare
 the original PostgreSQL text of the request and the admitted body without
@@ -417,8 +418,12 @@ The draft must name the approving manager and the effective start. Its
 original horizon must match the publisher's calculation from the prior
 end date. The approved roster and requested names and identities must
 agree. A position cannot be filled twice. Each new appointment must
-match one accepted hire on this roster. Each shift needs a person on
-the roster, with at most one shift per person per weekday.
+match a saved hire and placement. Compare employee, position, name,
+manager, account and any bound registration. Eligibility must start by
+the first day of the approved week. A second publication cannot claim the
+same hire as new. Pending hires can wait for their first publication.
+Preserve earlier placements that predate native weeks. Each shift needs
+a person on the roster, with at most one shift per person per weekday.
 
 Inside the original publication transaction the revision advances once
 per new hire, once for the draft, once for publication and once per
