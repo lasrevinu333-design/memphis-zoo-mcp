@@ -63,6 +63,20 @@ This proposal checks that exact projected history of 462 entries and would
 extend it to 482. These counts describe the proposed sequence. A new
 production read is required before selecting any operation.
 
+Manager step 12 requires the confirmation with Scheduler step 19's
+absence observations. The combined database test loads that confirmation,
+the standing comparison from step 22 and both CoverAll checks from step 18.
+It checks the actual 22 incoming and 70 outgoing Manager definitions before
+rollback and again when exercising the synthetic publication. This verifies
+the handoff and preserves the observation hooks. It does not establish
+notification eligibility, delivery or acceptance on any phone.
+
+Step 13 checks a regular-week CoverAll choice against the accepted
+availability, the confirmed hours and the lunch helper. Use the start of
+the verified projection for both capacity checks. Manual publications
+still require the original roster, lunch plan and helper. Neither path
+can use an expired shift or promise a contractor booking.
+
 Run `node scripts/regular-week-plan.mjs` to print identifiers, counts,
 source hashes and the proposed ledger digests. Each prospective version in
 `release/regular-week-prospective-versions.json` records a distinct UTC

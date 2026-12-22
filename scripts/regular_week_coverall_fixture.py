@@ -2,7 +2,10 @@
 from pathlib import Path
 from regular_week_stage_fixture import part
 
-def coverall_defs():
+def coverall_defs(*,combined=False):
+ # Combined tests already loaded the original recurring operation tables.
+ # Both modes need the complete third-absence protections before Manager.
+ tables='' if combined else part('20261031125902',4377,4399)
  return '\n'.join([part('20261003140000',32,59),part('20260810220000',73,91),part('20260823113624',6,29),
  part('20261031125902',2586,2674),part('20261031125902',3660,3750),
  """
@@ -15,7 +18,10 @@ def coverall_defs():
  public.static_weekly_read_coverall_choice_summary(uuid,uuid),
  public.static_weekly_read_coverall_manager_basis(uuid,uuid,uuid,text,text),
  public.static_weekly_coverall_bind_actor(uuid,uuid,uuid,text,text) TO static_weekly_control_plane;
- """,Path('proposals/regular-week-coverall.review.sql').read_text()])
+ """,tables,part('20261216043848',21,30),
+ 'REVOKE ALL ON FUNCTION custodial_coverall.dated_staffing_operations(uuid,date) FROM PUBLIC;',
+ Path('proposals/guard-third-absence-coverall.sql').read_text(),
+ Path('proposals/regular-week-coverall.review.sql').read_text()])
 
 def verify_coverall(scheduler,exchange):
  import json,subprocess
@@ -55,7 +61,7 @@ def verify_coverall(scheduler,exchange):
   AND NOT EXISTS(SELECT FROM custodial_coverall.accepted_days WHERE operation_id=fixture_id(936))
   AND NOT EXISTS(SELECT FROM public.static_weekly_schedule_application_intents WHERE operation_id=fixture_id(936)))::text;
  """) is True
- print('PASS Manager choice retained after retry, seven SQL refusals, no booking or premature publication')
+ print('PASS Manager choice retained after retry, eight SQL refusals including same-day capacity, no booking or premature publication')
  from regular_week_stage_fixture import drive
  for op in (936,937):
   req=exchange(f"SELECT 'RESULT:'||pg_temp.coverall_request(fixture_id({op}))::text;\n")

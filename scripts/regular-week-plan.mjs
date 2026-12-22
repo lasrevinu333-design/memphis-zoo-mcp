@@ -15,9 +15,9 @@ import {reviewWeekRecovery} from './regular-week-recovery-review.mjs';
 import {splitSchemaStatements} from './isolated-event-owner-schema.mjs';
 
 const sha=value=>createHash('sha256').update(value).digest('hex');
-const allocationHash='bba04ccbd0162ce71b0bd2dc919cbb293c933d7e550b59c9e9add3236b01bc39';
-const recoveryHash='0c856b4f422c0426860ba8b41679664306fa7f3153f9f72fcdf38a6226f3dd33';
-const dataHash='c6d55613a8ee50c2601f229956af150c3a6dab910bfad55311070c279b341c6b';
+const allocationHash='1b68bc8779c26f10252821284037f6deaf5d008ec05863bb9f2a5d476ec7be4d';
+const recoveryHash='4de208e3d8198bb19a25b49b7fedaf6c60ee7377c643739b2312d01b499a9282';
+const dataHash='9c7969ef2fb8e8cdeca78af0c9f94b423f9bfb424d5b2096533ad12ac212e2c3';
 function read(name){
   const fd=openSync(new URL('../'+name,import.meta.url),constants.O_RDONLY|constants.O_NOFOLLOW|constants.O_NONBLOCK);
   try{

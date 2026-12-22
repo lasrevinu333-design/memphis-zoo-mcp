@@ -1,0 +1,302 @@
+{
+  "added": {
+    "custodial_coverall.absence_alert_acceptance_hooks": "9fc68544e65593042cfa2e160d8b3b125f9b5868ef162fe802e13b4c042a586d",
+    "custodial_coverall.absence_alert_before": "a4b3e4e40b4fd5f93a1ca243471b6d299b24eeff4e128af116ece2eafe807315",
+    "custodial_coverall.absence_alert_day": "b2a2822bbf7170a158b4d0a5978f59b33ff895c9e6d7fa04be39d3ccaf331b39",
+    "custodial_coverall.absence_alert_day_facts": "31df037b99770d193c6e1721f29c246ed1dae5fda8ac0e2351e2825c37f3334f",
+    "custodial_coverall.absence_alert_due": "3595345d3c1309cf7cd022f1967741298fb5924155b3c84a95aff7e03dfde95e",
+    "custodial_coverall.absence_alert_record": "21d08320a1d31b9e51f4383005c322aa08447a5b7a93810168b610ee0b36f6fe",
+    "custodial_coverall.absence_alert_standing_day": "136fcc1474e062eb72f71b3408d7b10e41a7d1e32432eee31a3aab0a35cb026f",
+    "custodial_coverall.assert_accepted_seven_update_data": "89342ee5e957acf3cd3b90828485806a4ea4d984acca8897e10ae4bb16e42142",
+    "custodial_coverall.assert_dated_capacity_occurrence": "2c6fa0effa0bb0248e4856b4fe1aa5766390268834382375854861117cb47528",
+    "custodial_coverall.assert_dated_staffing_baseline": "0531825e1c07a0846ef2e1b2adb83083ffd7e24aac01fc644570a30e19dc20e9",
+    "custodial_coverall.assert_dated_staffing_command": "64c9ee25e5f7c2be90b9db77c89aa4533d570115a71379cab1c3bedef2ba4ed0",
+    "custodial_coverall.assert_dated_staffing_lunch": "cb810832db0872a29847a08ba8b4c1a7dffaf472ba857740d38698502bcb7407",
+    "custodial_coverall.assert_dated_staffing_overlay": "1f3e118766143be05a167d8ccf0556a5ba1a66c390fa41219694d896f5563ee7",
+    "custodial_coverall.assert_dated_staffing_projection": "0297a9c7aa9875d4eb66c093b44e9c64bf12d29f3245495614f64680de0617ca",
+    "custodial_coverall.assert_pending_dated_staffing": "bef26dd6e07fdef1d9249f2b161a41c69fb2b9671e0dedb72bd2e217bf3b19cf",
+    "custodial_coverall.assert_pending_dated_staffing_protected_work": "89bd2b46e0049352fbcd9a991daf9a3fc92efbe652c505d4c6b2bf90ef445e06",
+    "custodial_coverall.begin_accepted_seven_update": "df3e2889c175af8e9274aee2fc13c1bb145228abd63aa4c158f8aeecaf4005dd",
+    "custodial_coverall.begin_dated_staffing": "c69016097c39087f84a374f52383d62bea9727667ffbe15026fa87cba876a18d",
+    "custodial_coverall.dated_staffing_baseline_context": "5a34659a70aef5ff891afaec1933de0dad4e9a1a48b7342b43a0b8afcceae844",
+    "custodial_coverall.dated_staffing_capacity": "a43964a01fab74e0086200f70371e929b2732fbe8c4ca4807db831f0b10def78",
+    "custodial_coverall.dated_staffing_lunch_fingerprint": "fca1db8988640c7ab2701c40ba27a0c26d94af743b9943fc49eb3b5691d0fb00",
+    "custodial_coverall.dated_staffing_lunch_policy": "465e190adfc0726915dbfeb4b49bc442ddec5ef395674eea0e582e42fb5d7610",
+    "custodial_coverall.dated_staffing_operations": "9cc27a2f4f759ec1b9d8f0697e6cb509b6bbae3b14366b9d6728076057b8cbef",
+    "custodial_coverall.dated_staffing_permission": "63d3e3d550f8f4122e376f2d7552f9068fac75eb8e1077ed310a3c3f06977fc6",
+    "custodial_coverall.materialize_dated_staffing_lunch": "80bccf89277c167c842d68068d1cc35cbec15eef68a578b3755ff62dfe514ce4",
+    "custodial_coverall.prior_accepted_route_candidates": "e9a3efecc8ede76865390c285f483ed9d360a2681d1bd6252ae31c50b6cc4902",
+    "custodial_coverall.prior_accepted_route_day": "708079285791b37bfa123d23e04243cc7bc8068a8a9192307a1f21acbfd9af07",
+    "custodial_coverall.require_current_staffing_lunch_proof": "05fcf426c1ecfdc83c67d54d00a8740c6f076599070f7cf63854f0878d861312",
+    "custodial_coverall.stage_dated_staffing": "5b8bf0633b0e352364a089c48de73456fdceb00ae5862f06bade82cf80797874",
+    "custodial_coverall.teton_reminder_source_work": "7c9ef59617ceb9de4a67db63330ef92e7e3a976f98fb5aca664faeb1366c5880",
+    "custodial_coverall.with_dated_staffing_snapshot": "ca06ecc6189901fce901e32ee5552cea7dc50560176c14b9b900aa5cb47b8169"
+  },
+  "replaced": {
+    "custodial_coverall.teton_weekly_view_items": {
+      "args": "p_view jsonb, p_week_start date, p_primary_windows jsonb",
+      "before": "092bcd46c582837b8ed8416422f50d3a87dcbb915bb404b156643f885c6223c2",
+      "after": "49f4e8040a707f525e50d4b2f457c6358670d6fcb9c83a04f2da29b9a201870f"
+    },
+    "custodial_coverall.with_hospital_monday_reminder": {
+      "args": "p_view jsonb",
+      "before": "b31c0595d231f96dcd901d9251f66b44b282c717b0abb5a7a02b18cd95d44edd",
+      "after": "0626324e85c376024023fc28a4f9d5ae97550143fbe06810f1570d871b0421ed"
+    },
+    "custodial_coverall.with_weekly_teton_reminder": {
+      "args": "p_view jsonb",
+      "before": "c3b619568343f2b14c11c2da3dd682ff2d93292267f4f8c8ce659349e0381524",
+      "after": "aaff3ade3205e1b9e204e0802e307adb074b9f8a4d12287b0d3cfe54781160b8"
+    },
+    "public.app_apply_schedule_command": {
+      "args": "p_command text, p_payload jsonb",
+      "before": "d6e805b51e7ddfc47a22a16e538aaf82b15d49c0804bd1e6587dc916286e3786",
+      "after": "b188ed1e30ccafe7eec40797cad38b9a7ebca7000023635c2fcf11f8b8230c0e"
+    },
+    "public.custodial_native_lunch_live": {
+      "args": "p_job uuid, p_payload jsonb, p_at timestamp with time zone",
+      "before": "da3acd9c5f3d16be6f1d91879718554a8dd81d534aeecf0813d2f83a1ab0535e",
+      "after": "b5dcc40ec89c23a174f813084cc2c7e4d5f45d3e87209533073709c10215b66e"
+    },
+    "public.custodial_native_lunch_spoken_body": {
+      "args": "p_projection uuid, p_document_identity text, p_loan_id text, p_coverer uuid, p_event text",
+      "before": "088f2a4923d156288fe0b37a8444d2b3d282fac7251dc9f52f44ede66944f46d",
+      "after": "10f087fa2ec0e550a87385048bbf32bea317de427745d39ffd00c370ba78315a"
+    },
+    "public.custodial_native_schedule_source_requests_at": {
+      "args": "p_at timestamp with time zone",
+      "before": "9cd3c6ef14c52677c7c7ab55766cf28287b42c84a5f02828a76363b99b09faf2",
+      "after": "fbc1c438dffea44e63b884fa519e74f04e7deb488b63742fdf8b6651ea7dd14a"
+    },
+    "public.custodial_native_schedule_window_source_at": {
+      "args": "p_source_key uuid, p_employee_id uuid, p_generation_id uuid, p_at timestamp with time zone",
+      "before": "9d3b83d1963b0a3301b2fda7e31b3fe1ee11c69acb9b8372eb71a5b243c5c6f4",
+      "after": "af19fb6201ff72748b8d41737c826d594317a43287e64575f3ae04bbaa3ff378"
+    },
+    "public.custodial_native_target_source_at": {
+      "args": "p_kind text, p_source_key uuid, p_employee_id uuid, p_generation_id uuid, p_at timestamp with time zone",
+      "before": "7a2821e947ccec13cc97e3bf78437cc5d7676d5cd1212df604282e30e4394d77",
+      "after": "ac4bc66d15853266048759faf9c5258b3fc63d03cbeac47526b245abd268a2b9"
+    },
+    "public.custodial_release_canary_authority_surface": {
+      "args": "",
+      "before": "bb16474f41949f5808f93784d9b758477433ddcf08ba80b9171bc4a63d26e846",
+      "after": "cbdb6dcb7c790cd63004f2a57501eb5d490383c9d0c353168f356ba5fb434028"
+    },
+    "public.mz_enqueue_employee_lunch_coverage_pushes": {
+      "args": "p_now timestamp with time zone",
+      "before": "7050c232edad3a8444a6cfa797b143e7b9f56aa81ee76d8ed3700421a36a274b",
+      "after": "9d1c6bf25b81640fc2cd429a1a764e38bcadcefa2f15fe714642b83c7be03a43"
+    },
+    "public.static_weekly_approved_dated_effective_work": {
+      "args": "p_publication uuid, p_week date, p_source jsonb",
+      "before": "d275e6e6bfa7de98679a168b5da859c09c610bffe5eabd1f045bc542deb300f2",
+      "after": "ff06a057fe811c6d0c3f34c01f627d3a50838855b585ff0859c0059709e367cc"
+    },
+    "public.static_weekly_assert_manual_roster_transition": {
+      "args": "p_transition jsonb, p_snapshot jsonb, p_config jsonb",
+      "before": "cd80bbe94415c1485c3f2acb0a12a62484575a51c0c69da9e8e45f83fd66ad60",
+      "after": "d2f88ac9a55e05d9eab8deaf01df001fcc7fcde00737a220b85a155b9018b26e"
+    },
+    "public.static_weekly_begin_coverall_activation": {
+      "args": "p_manager uuid, p_packet uuid, p_operation uuid, p_revision bigint, p_preview text, p_credential uuid, p_device text, p_access text",
+      "before": "6fad6b27cc5a4558c385c5ca3533a3f8025708265e8b60bc70bd9a42a8ab130a",
+      "after": "fe1494942bd728ca59698f849dc10792fc5d59ac52f2d3a1676ca245a5cb3ac6"
+    },
+    "public.static_weekly_begin_manual_recurring": {
+      "args": "p_request jsonb, p_credential uuid, p_device text, p_access text",
+      "before": "1e0f66465ceb3bd705c2cb285c4b7265fa65e50aa51b9a2acf3ac1825f109c3f",
+      "after": "f0bcd643d41b159890cbe6209a879c1e4925d374d7c5e38bf88002c53da1a493"
+    },
+    "public.static_weekly_capacity_assert_projection_owner": {
+      "args": "p_envelope jsonb, p_publication uuid, p_row jsonb",
+      "before": "c4fb8a3810ab9a779d79d011ce2ad486a8ccc4031c3d019dfd277f2583225932",
+      "after": "f37abce18e1a4bce98ca43cb917b49aed14b53b947b225b820e152d2678514de"
+    },
+    "public.static_weekly_coverall_accept_companion": {
+      "args": "p_operation uuid, p_manager uuid, p_revision bigint",
+      "before": "0b14fa750ae46014d6b8606b3dcfe3021860eb40985a1825b06161d257f17fae",
+      "after": "69c55c59db9d95e7b2f33794e1254f636a7f3666fd33579ad4e4e805e000dc5f"
+    },
+    "public.static_weekly_coverall_activation_filtered_roster": {
+      "args": "p_packet uuid",
+      "before": "29952de426bb7ca2e2ef747b23be6af25b56251219be44dee501ff7695d7c12a",
+      "after": "8f25876128b3cdb9835ca8d6aa9747e22fe6c25e4b6d80b382dae33bb79db660"
+    },
+    "public.static_weekly_coverall_assert_activation_data": {
+      "args": "p_data jsonb, p_snapshot jsonb",
+      "before": "5ab5828256bb62bd163288297dff9d00c171e9de19e8b5bec62fdb19a3093fde",
+      "after": "dc7bac7c1230bd9b4fa56a61a375f1b7143ae8cbfba22997c80d67cd02527f0f"
+    },
+    "public.static_weekly_coverall_assert_dispatch": {
+      "args": "p_operation uuid, p_manager uuid, p_envelope jsonb",
+      "before": "66af5bab071db372631721e46eadaf2ccb588d6c9e42a2805260f7d6a1591e67",
+      "after": "b9b0936e2f947ccd8af5faa9fa71fb6edd8d20ed0a4b834ba442a15858287899"
+    },
+    "public.static_weekly_coverall_assert_native_projection": {
+      "args": "p_operation uuid, p_manager uuid, p_envelope jsonb",
+      "before": "30779d91a29d25011a3490f67bb8615ac939b10d3dfc985f37ac17b4b65f2431",
+      "after": "1aabbac5e286792802f3d01429184e1eca34ab586a6a2c39b349496cb64c4dec"
+    },
+    "public.static_weekly_coverall_assert_retained_day": {
+      "args": "p_operation uuid, p_manager uuid, p_day jsonb, p_publication uuid",
+      "before": "773fcb0a6deade30f79e2027e94286c25b33808d892e6b64dbd4f5533523f7bf",
+      "after": "5f907fa296e0fdd8cccea0fcff9971ab31a936866d541a4657a6e61c8947556d"
+    },
+    "public.static_weekly_coverall_finalize_initial_operational": {
+      "args": "p_operation uuid, p_manager uuid, p_candidate_digest text",
+      "before": "c3e2d681240b577c5be4c1befa9b1712bb5457d2ce6748fedbbe1805df713b47",
+      "after": "31856cd1453c7701601fe4230a2776893bf595817488f9d602503dd0a8c07454"
+    },
+    "public.static_weekly_coverall_preparing_basis": {
+      "args": "p_manager uuid, p_operation uuid, p_publication uuid, p_frame date, p_revision bigint",
+      "before": "45f1d479e9005553b4817d5c2e7cc91340d724ce2043bc0094f9af7335f3da3c",
+      "after": "abe657957fe96b16a9a48c54f7c6281d867fae787edb8acae046a420d2580205"
+    },
+    "public.static_weekly_finalize_manual_recurring": {
+      "args": "p_operation uuid, p_manager uuid, p_candidate_digest text",
+      "before": "170c74437ab6f495929e199ade5a33158374fb192cb6fd72a44611c51e42ad6e",
+      "after": "76873a162e4a09e5eb3c64e4b41c5aab405756fb994828578e3b352cb08f5dd0"
+    },
+    "public.static_weekly_list_coverall_activation_choices": {
+      "args": "p_manager uuid",
+      "before": "8072a10a762c4805533e0ed1c8bbe28b99353ee95eda7b52a7404524097d2c8e",
+      "after": "17a85f3aed81efcf9e1f0950efc3ec1e1448d08e02da6b31b9acd2e4be74ab0f"
+    },
+    "public.static_weekly_manual_assert_initial_employment_projection": {
+      "args": "p_operation uuid, p_manager uuid, p_envelope jsonb, p_lunch jsonb",
+      "before": "0bb3b380bb08f65a86869832c87563893fde1c3ad83cb4b377affba8d3a13701",
+      "after": "3599ae33ddda6c16dc37e5767aff6426fa9f4334c17dee9ca607077e117597cd"
+    },
+    "public.static_weekly_manual_assert_native_lunch": {
+      "args": "p_projection_id uuid, p_document jsonb, p_envelope jsonb, p_publication uuid, p_week date",
+      "before": "b822e09add7e7257a52f729a87ae51269ad04a658e7ee746b469b715677abf03",
+      "after": "584d33d75790f3dba5bfc1a1947618351dba588e778da4ef332174b5b9f3f98f"
+    },
+    "public.static_weekly_manual_assert_native_projection": {
+      "args": "p_operation uuid, p_manager uuid, p_envelope jsonb",
+      "before": "5fdc028ec894da5ec8dfc24040e5e7f326e6587277e83f7c7635e43149aba541",
+      "after": "d06320a9367dc588e5411faf49b692a7a2f1cee62312bf509c4c8478447020ab"
+    },
+    "public.static_weekly_manual_assert_recurring_projection": {
+      "args": "p_operation uuid, p_manager uuid, p_envelope jsonb, p_lunch jsonb",
+      "before": "05707c3f4aa5772375b9be55008df9e48d149eaea7d92ef45d1e65119447d280",
+      "after": "43407cafaca4b84ff4dfbb628b133c991e166f720880fdadbad064d3f9bdc536"
+    },
+    "public.static_weekly_manual_lunch_current_basis": {
+      "args": "p_source uuid, p_source_document text, p_notification_key text, p_service_date date",
+      "before": "d2410c1f46f120e309a1de05add60458746db53a81c1cdb6fd93f3e71480e779",
+      "after": "8e9e3220ddf790d13702d7d8fe1d4196d69cd92506cb27f39e5dd950425f3b26"
+    },
+    "public.static_weekly_manual_period_basis": {
+      "args": "p_manager uuid, p_publication uuid, p_date date, p_revision bigint, p_operation uuid",
+      "before": "c5a467cc39bd04a6b5862c392e2f4b6bcb0215c167e234fa7094654d3c5b45ce",
+      "after": "fdc30860611ec07f8abc7ecfad17af7ba8c9d6f3a9df5525473c6115e378126f"
+    },
+    "public.static_weekly_manual_projection_view_basis": {
+      "args": "p_manager uuid, p_projection uuid",
+      "before": "186594a9bd4936b80ef3ff4f8a813e6465defdf2c4cdec62d0ab0f2c1b7076b2",
+      "after": "a8e7faf4e5bc06feae19d01caafe3e06ef3b45729853f13f8998ec2817c3f226"
+    },
+    "public.static_weekly_manual_recurring_assert_payload": {
+      "args": "p_operation uuid, p_manager uuid, p_envelope jsonb",
+      "before": "26dc4b1906e3d14427778d18c5091f1d12f5c924f514e7f70013078e0a5f945b",
+      "after": "7ba7dcd1eec4e49cf7df16de7111b97098ba9a68f7eb19dfb5e5fdad4d6a0633"
+    },
+    "public.static_weekly_manual_recurring_context": {
+      "args": "p_operation uuid, p_manager uuid",
+      "before": "a2ae6c295f57e781ee083cca32c17921921befb29083f39316e7383a1303dcd4",
+      "after": "ad9017337b8720bcc3ce3c3a7591373f11004aa4fd3f31c945709d4c55d14eee"
+    },
+    "public.static_weekly_manual_repeat_components": {
+      "args": "p_source uuid, p_frame date",
+      "before": "9cf15db3252a8132f4eac28b3f20fc56b01fb759763cf41f3adac8363638aa27",
+      "after": "073684198bbe4d8e2fd9e8592b75d95ad835deca5f107187abd6d48b07347c12"
+    },
+    "public.static_weekly_pending_assert_lunch": {
+      "args": "p_operation uuid, p_manager uuid, p_publication uuid, p_week date, p_envelope jsonb, p_document jsonb",
+      "before": "f369414eb5a37e371e3064058394a7c7734932196c5e512739646a6197c85b58",
+      "after": "dac1ca2c1038eb4c2538bcd63cf3138c710b3225d2c3e7e435c9c4d30fada14b"
+    },
+    "public.static_weekly_pending_effective_work": {
+      "args": "p_operation uuid, p_day date, p_publication uuid, p_week date, p_source jsonb",
+      "before": "cb078339e0610bf3cfe6816bc783f7753ff3c2c838f30b32f1fe6896aa6cad15",
+      "after": "40c057e4f9b503e6f70ae8fa8ed671e5bf2709f4bac93d296f2e500559d3952b"
+    },
+    "public.static_weekly_prepare_coverall_choice": {
+      "args": "p_choice jsonb, p_credential uuid, p_device text, p_access text",
+      "before": "f47dbcea999866530474ef83ec313a8b7a78113b1a66afdf74d5d44ce090ac15",
+      "after": "d30b36db77e51823d3222640478d962ecb3c4535858dbf8925b40018a035f771"
+    },
+    "public.static_weekly_read_coverall_activation_basis": {
+      "args": "p_manager uuid, p_packet uuid, p_revision bigint",
+      "before": "c2d16af35d6f1c74b68a97882eb6026c48c4a96eab87074201a36fd2da17f19d",
+      "after": "c34c5069a32e4bf44caa1eeb0353f08540dc7748b27c96c3c0fc1a5718e1eadf"
+    },
+    "public.static_weekly_read_manual_repeat_basis": {
+      "args": "p_manager uuid, p_publication uuid, p_date date, p_revision bigint, p_credential uuid, p_device text, p_access text",
+      "before": "61e67e2c6dc67355d1fd4744520b22634de4e7c8a8a4ec113589ed0dccfdfdc9",
+      "after": "bb08ed96b3986a0cdd2500c2e41a53dcb38f2aabfe0e5e3d73cb9b6559a4294a"
+    },
+    "public.static_weekly_stage_manual_recurring": {
+      "args": "p_operation uuid, p_manager uuid, p_envelope jsonb, p_lunch jsonb",
+      "before": "85134ecf4df3942ae77e6ae673a4924ccc1c461195d1eeb2a0615ee5f1a5a805",
+      "after": "98a3c860121ff27aceddff9cddbfc8ed8a06f4a68db837b462cf1dee42a13a4c"
+    },
+    "public.static_weekly_v10_read_staffing_command": {
+      "args": "p_operation_id uuid, p_manager_id uuid",
+      "before": "a42058840724610b796b63ae7eeb3a27e1f3248298068cc3cc2f7570ed993f95",
+      "after": "d6a89513c6049b728fc19dbe916dfa2f270c02c03e058684bf6f1492f28db2bb"
+    },
+    "public.static_weekly_v11_accept_staffing_command": {
+      "args": "p_operation_id uuid, p_preview_digest text, p_confirmation_key uuid, p_manager_id uuid",
+      "before": "dfb1b6c77fac33a98989903476169fdf5ec425677a836e8f1d83d5fba2e1e496",
+      "after": "56a156611b46508adb9f7d8b0edd83afd72dc75f6b9515dc1da3b97b9d494bc6"
+    },
+    "public.static_weekly_v26_read_original_delivery_outcome": {
+      "args": "p_intent uuid, p_target_type text, p_device uuid, p_credential uuid, p_employee uuid, p_epoch bigint",
+      "before": "923c38bdb4e80d83ab312ac40d8c033c84aeaaf86bb4c9973eb43e6fef6d02a3",
+      "after": "a41bf8933e17d68bdad1e114db52ebcabb2282a05d95a66e4a75d88e33bfa105"
+    },
+    "public.static_weekly_v27_notification_plan_at": {
+      "args": "p_date date, p_device uuid, p_credential uuid, p_employee uuid, p_epoch bigint, p_intent uuid, p_target_digest text, p_at timestamp with time zone",
+      "before": "6cb15415e12b312bdf20276fc74dd26751d660e0691b0d8015f1457440f53e98",
+      "after": "7eea43585ef43d9e272a5888bbe7820d62ecb5f4900ce8bcaf16a17cd916b61b"
+    },
+    "public.static_weekly_v2_apply_exception": {
+      "args": "p_exception_type text, p_service_date date, p_starts_at time without time zone, p_ends_at time without time zone, p_base_version_id uuid, p_publication_id uuid, p_reason text, p_payload jsonb, p_expected_revision bigint, p_actor_manager_id uuid, p_actor_manager_name text, p_idempotency_key text, p_reverses_exception_id uuid",
+      "before": "c7c1da8ae50ab264acd27fee2a88f651e9b19de11e96f22213af8552d4111bb1",
+      "after": "3c8b7602b0ef7057993991f836657cda8e619a8f36503747df2ab6cf6f9bf949"
+    },
+    "public.static_weekly_v3_read_manager_snapshot": {
+      "args": "p_week_start date",
+      "before": "3f2efb284605c14bf5b15fafd4fe8cb0cb97561e7b1b8945cf0d599a155ce85e",
+      "after": "d607da6795ff9a447796b2918139e5090b40eafae22f11cc89c733be235cc3d0"
+    },
+    "public.static_weekly_v5_read_employee_day_single_location_base": {
+      "args": "p_service_date date, p_employee_id uuid, p_now timestamp with time zone",
+      "before": "242caba9fbe188e9bdc635a4b27475e81efa25d0fc523fa33457c701b694cb87",
+      "after": "5c2e7295434497c92659ef1e746e7130c685665761d6ef63d320235a65b2fad2"
+    },
+    "public.static_weekly_v6_read_roster_dated_base": {
+      "args": "p_service_date date",
+      "before": "f078873ee28f85ce9a84d2732c62970a12d67186a4ac431b6fc2c989fc1910f7",
+      "after": "771a8d69cb4c7cfdff6dbd8f19c135021720301b8096bf6b642c8ef806422239"
+    },
+    "public.static_weekly_v8_assert_lunch_document": {
+      "args": "p_projection_id uuid, p_document jsonb",
+      "before": "f6aef114ba8759123d9907a24088da7500dfb5ffc7c5384cef720375838a1b4a",
+      "after": "6cc9a3a32bcc1456402341e99c413320d5b414f5097c34b60265ab2e48190023"
+    },
+    "public.static_weekly_v8_read_lunch_document": {
+      "args": "p_service_date date",
+      "before": "b15fe4047739f187438c3081128ff49f8c81e3a63c6e0c12c9a0efdb9685ce15",
+      "after": "5ed1c5793d9c4cf1117cc18041f7a7e8b4fcba281246b65c736ae6b0faeeb479"
+    },
+    "public.static_weekly_v8_vacate_roster_slot": {
+      "args": "p_source_id uuid, p_slot_id uuid, p_employee_id uuid, p_effective_start date, p_reason text, p_expected_revision bigint, p_manager_id uuid, p_idempotency_key text",
+      "before": "2cc4429ca14b254253c6e0d7f24b799be493d35a84821f11fc7f54f87c782ce0",
+      "after": "43364601b883b367191730f993a67f067c584992973b66972dd20a2312562c20"
+    }
+  }
+}

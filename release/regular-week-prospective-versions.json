@@ -2,7 +2,7 @@
   "schema": "custodial.regular-week.prospective-versions.v1",
   "scope": "separate_ordered_candidate_only",
   "executionAuthorized": false,
-  "sourceBoundariesSha256": "7cd6585a608dc2aed4e2658e25112b5e8398abbaefb1d4a44010bf5798a06f23",
+  "sourceBoundariesSha256": "acd3f6341e3a3e1a63a9e37d767e363a371ef2812f68319f3b1f8ff00d385680",
   "entries": [
     {
       "step": 1,
@@ -83,64 +83,64 @@
     },
     {
       "step": 12,
-      "createdUtc": "2026-12-20T16:25:13.020Z",
-      "version": "20261220162513",
+      "createdUtc": "2026-12-22T00:30:29.186Z",
+      "version": "20261222003029",
       "source": "proposals/regular-week-absence-accept.review.sql",
-      "rawSha256": "807b6a4ab78ea8bdf9afb8f932c1b1cc06c6854ba4b96b637eef91ab72d8df79"
+      "rawSha256": "e44d95ea0fa9df53a5d08c49c153223fcf7c5ce2154aac158fc6668e5150cf9c"
     },
     {
       "step": 13,
-      "createdUtc": "2026-12-20T16:25:14.027Z",
-      "version": "20261220162514",
+      "createdUtc": "2026-12-22T00:42:11.093Z",
+      "version": "20261222004211",
       "source": "proposals/regular-week-coverall.review.sql",
-      "rawSha256": "a513a625000cf69becb90b1057d8a8475e9eaf1eecfe578d965271046119f5b9"
+      "rawSha256": "a62b859a4857901c4354205a96f601488c80dde5b8225c3d7634ab912d13b428"
     },
     {
       "step": 14,
-      "createdUtc": "2026-12-20T16:25:15.002Z",
-      "version": "20261220162515",
+      "createdUtc": "2026-12-22T00:42:12.099Z",
+      "version": "20261222004212",
       "source": "proposals/regular-week-manager-publication.review.sql",
       "rawSha256": "a474bc6d97b01c50c4c6225dac7c150cb7ce13f0c81eae2bbefde65da9a12ada"
     },
     {
       "step": 15,
-      "createdUtc": "2026-12-20T16:25:16.016Z",
-      "version": "20261220162516",
+      "createdUtc": "2026-12-22T00:42:13.105Z",
+      "version": "20261222004213",
       "source": "proposals/regular-week-manager-repeat.review.sql",
       "rawSha256": "c29b8f09e3580606b8249b56856d6d458df3bf3ee6160d8339edfd97072992ba"
     },
     {
       "step": 16,
-      "createdUtc": "2026-12-20T16:25:17.033Z",
-      "version": "20261220162517",
+      "createdUtc": "2026-12-22T00:42:14.111Z",
+      "version": "20261222004214",
       "source": "proposals/regular-week-calendar.review.sql",
       "rawSha256": "116f60046f293fbdf07e2ce1e199388b5440526bf924d5697e9e70dc0551f6f2"
     },
     {
       "step": 17,
-      "createdUtc": "2026-12-20T16:25:18.009Z",
-      "version": "20261220162518",
+      "createdUtc": "2026-12-22T00:42:15.117Z",
+      "version": "20261222004215",
       "source": "proposals/regular-week-issuance.review.sql",
       "rawSha256": "8a80406e8c470ff6d8751011efa0af29d56874c46674274aac31a6379e1d8574"
     },
     {
       "step": 18,
-      "createdUtc": "2026-12-20T16:25:19.023Z",
-      "version": "20261220162519",
+      "createdUtc": "2026-12-22T00:42:16.123Z",
+      "version": "20261222004216",
       "source": "proposals/regular-week-initial-calendar.review.sql",
       "rawSha256": "186b09349fae4000e1753cefb650e879ac098e192c064dd93eb2c0c7e1d6ca41"
     },
     {
       "step": 19,
-      "createdUtc": "2026-12-21T02:40:31.305Z",
-      "version": "20261221024031",
+      "createdUtc": "2026-12-22T00:42:17.129Z",
+      "version": "20261222004217",
       "source": "proposals/regular-week-roster.review.sql",
       "rawSha256": "8235434a67afc78640dedfde96b44c9151044b9714c7762c165e14357ace2bfb"
     },
     {
       "step": 20,
-      "createdUtc": "2026-12-21T02:53:25.129Z",
-      "version": "20261221025325",
+      "createdUtc": "2026-12-22T00:42:18.135Z",
+      "version": "20261222004218",
       "source": "proposals/regular-week-employee-day.review.sql",
       "rawSha256": "ac5502ea55d16d454c0fa71f591111893850c18824b53c83ef803d6a651d8689"
     }

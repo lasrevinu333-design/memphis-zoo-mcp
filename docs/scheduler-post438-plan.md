@@ -145,13 +145,20 @@ can block valid writes even when all tables are empty. Check nullability,
 default expressions, generated and identity columns and collation as well.
 These rules apply on the first observation of each table and at later stages.
 
+The [Scheduler routine inventory](../scripts/scheduler-post438-functions.json)
+binds 53 exact replacements and 31 additions across the 24 proposed units.
+Measure the final definitions after all changes. For example, the fourth
+unit modifies staffing confirmation, then the nineteenth adds the private
+absence observations. The earlier confirmation cannot serve as the input
+to the Manager package. Keep the existing third-absence CoverAll rules.
+
 The [Manager routine inventory](../scripts/schedule-manager-functions.json)
 records the PostgreSQL 17 definitions observed in the isolated 20-unit
 package. Preserve the complete original catalog fingerprint, then compare
 the SHA-256 of each function's original UTF-8 definition. Scheduler must
-supply the 21 expected predecessors. Manager must replace exactly those 21
+supply the 22 expected predecessors. Manager must replace exactly those 22
 functions and add 48. A reference to another function in the SQL does not
-authorize a change to that function. Check the same 69 results at the
+authorize a change to that function. Check the same 70 results at the
 Viewer boundary. Compare the entire original catalog again after rollback.
 
 To review a future change, capture both sides with the same rendering

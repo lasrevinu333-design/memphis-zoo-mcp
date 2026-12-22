@@ -54,16 +54,37 @@ def predecessors(lib,extra,calendar_readers,manual):
     # its earlier definitions. Its roster and approval checks run separately.
     absence=predecessor_ddl()
     staging=without_proposal(stage_defs(),'regular-week-absence-pair')
-    cover=without_proposal(coverall_defs(),'regular-week-coverall')
+    cover=without_proposal(coverall_defs(combined=True),'regular-week-coverall')
     repeats=omit(repeat_defs(block),block('202608102000',330,339))
     repeats=omit(repeats,block('202608102200',73,81))
     return '\n'.join([capture(lib['predecessor']),capture(lib['installed_fragments']),extra,
         calendar_readers,absence,staging,part('20260925054802',164,203),confirmation_defs(),
-        cover,repeats,manual,
+        repeats,cover,manual,
         # Step 19 verifies the exact function definition and preserves its grants.
         candidate('native-manual-current-roster').split('$definition$')[1]+';',
         'REVOKE ALL ON FUNCTION public.static_weekly_v6_read_roster_dated_base(date) FROM public;',
         'ALTER TABLE custodial_coverall.activation_receipts ADD COLUMN receipt_json jsonb NOT NULL;'])
+
+
+def check_manager_routines(after):
+    # Compare real PostgreSQL definitions with the same inventory used by
+    # the isolated reader. Preserve the original setting between units.
+    inventory=json.loads(Path('scripts/schedule-manager-functions.json').read_text())
+    expected={k:v['after' if after else 'before'] for k,v in inventory['replaced'].items()}
+    if after:
+        expected.update(inventory['added'])
+    assert len(expected)==(70 if after else 22)
+    payload=json.dumps(expected,sort_keys=True).replace("'","''")
+    return f"""SET LOCAL search_path=pg_catalog,public,extensions;
+    SELECT pg_temp.require_week_check(NOT EXISTS(
+      SELECT e.key FROM jsonb_each_text('{payload}'::jsonb) e
+      LEFT JOIN pg_namespace n ON n.nspname=split_part(e.key,'.',1)
+      LEFT JOIN pg_proc p ON p.pronamespace=n.oid AND p.proname=split_part(e.key,'.',2)
+      GROUP BY e.key,e.value
+      HAVING count(p.oid)<>1 OR bool_and(
+        encode(sha256(convert_to(pg_get_functiondef(p.oid),'UTF8')),'hex')=e.value
+      ) IS NOT TRUE));
+    SELECT set_config('search_path',:'baseline_search_path',true);"""
 
 
 def exercise_package(lib):
@@ -130,7 +151,8 @@ SET search_path=public, pg_catalog;
     baseline="SELECT pg_temp.require_week_check("+' AND '.join(
         "current_setting('"+k+"')=:'baseline_"+k+"'" for k in ['lock_timeout','statement_timeout','search_path'])+');'
     body=['BEGIN ISOLATION LEVEL SERIALIZABLE;',
-          r"SELECT pg_current_xact_id()::text AS package_xid, current_user AS package_role \gset"]
+          r"SELECT pg_current_xact_id()::text AS package_xid, current_user AS package_role \gset",
+          check_manager_routines(False)]
     restored=0
     for unit in packet['pending']:
         body.extend([baseline,unit['body']])
@@ -144,6 +166,7 @@ SET search_path=public, pg_catalog;
             "SELECT pg_temp.require_week_check(pg_current_xact_id()::text=:'package_xid' AND current_user=:'package_role' AND current_user=session_user);",
             f"INSERT INTO applied_units VALUES ({unit['step']},'{unit['sha256']}');"])
     assert restored==54
+    body.extend([check_manager_routines(True),baseline])
     body.append('SELECT pg_temp.require_week_check((SELECT count(*) FROM applied_units)=20);')
     # Verify the altered bindings relation as well as all six new tables.
     relations=packet['preservation']['tables']

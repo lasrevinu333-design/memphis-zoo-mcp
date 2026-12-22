@@ -215,7 +215,7 @@ BEGIN
  basis:=public.static_weekly_read_regular_week_basis(p_manager,d);$b$))),
 
  ('public.static_weekly_v11_accept_staffing_command(uuid,text,uuid,uuid)',
-  '75d87fb8b2215665e81355effd0876b9cedf2ac5595028ccc48ea09d76f12391',
+  '56a156611b46508adb9f7d8b0edd83afd72dc75f6b9515dc1da3b97b9d494bc6',
   jsonb_build_array(
    jsonb_build_array($a$ v_prior_refresh:=public.static_weekly_v11_read_current_refresh_targets($a$,
     $b$ -- Rebuild from the PREPARED before-image while the existing owner

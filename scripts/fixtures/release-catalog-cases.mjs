@@ -6,6 +6,7 @@ import {readFileSync} from 'node:fs';
 import {APPLICATION_PRIVATE_SCHEMAS,SCHEMA_CATALOG_NAMES,fingerprintSchemaCatalog} from '../schema-fingerprint-catalog.mjs';
 
 const read=f=>readFileSync(new URL('../../'+f,import.meta.url),'utf8');
+const schedulerFunctions=JSON.parse(read('scripts/scheduler-post438-functions.json'));
 const managerFunctions=JSON.parse(read('scripts/schedule-manager-functions.json'));
 const tableRules=JSON.parse(read('scripts/schedule-stage-tables.json'));
 const routines=JSON.parse(read('scripts/schedule-stage-routines.json'));
@@ -115,8 +116,9 @@ export function fixtureCatalog(count,records){
     c.functions.push({...id,owner_name:owner,definition:'fixture '+name,comment:null});
     c.routine_grants.push({...id,privilege_type:'EXECUTE',grantee:schema_name==='public'?manager:owner,grantor:owner,is_grantable:false});
   }
-  // Two replacements start as helpers installed by the Scheduler stage.
-  for(const [name,entry] of Object.entries(managerFunctions.replaced)){
+  // Some Scheduler routines are replaced a second time in Manager.
+  const existing={...schedulerFunctions.replaced,...managerFunctions.replaced};
+  for(const [name,entry] of Object.entries(existing)){
     const [schema_name,function_name]=name.split('.');
     if(Object.hasOwn(routines[462],name))continue;
     c.functions.push({schema_name,function_name,identity_arguments:entry.args,definition:'earlier '+name,owner_name:owner,comment:null});
@@ -134,11 +136,12 @@ export function fixtureObservation(count,records){
   const observed=projectScheduleCatalog(c);
   for(const row of observed.catalog.functions){
     const name=row.schema_name+'.'+row.function_name;
-    if(Object.hasOwn(managerFunctions.added,name))row.definition_sha256=managerFunctions.added[name];
-    if(Object.hasOwn(managerFunctions.replaced,name)){
-      const pair=managerFunctions.replaced[name];
-      row.definition_sha256=count<482?pair.before:pair.after;
-    }
+    const scheduler=schedulerFunctions.replaced[name];
+    const manager=managerFunctions.replaced[name];
+    if(manager&&count>=482)row.definition_sha256=manager.after;
+    else if(scheduler)row.definition_sha256=count<462?scheduler.before:scheduler.after;
+    else if(manager)row.definition_sha256=manager.before;
+    else row.definition_sha256=schedulerFunctions.added[name]??managerFunctions.added[name]??row.definition_sha256;
   }
   return observed;
 }
@@ -324,6 +327,33 @@ export function checkCatalogCases(label,bound,fixture){
       ['target','change to called helper',alterFunction('public.static_weekly_digest_jsonb','b'.repeat(64))],
       ['source','missing predecessor reader',c=>{c.functions=c.functions.filter(r=>r.function_name!=='static_weekly_v6_read_roster_dated_base');}]);
   }
+  if(label==='Scheduler')cases.push(
+    ['target','change to called digest helper',alterFunction('public.static_weekly_digest_jsonb',changed)],
+    ['target','wrong absence baseline',alterFunction('custodial_coverall.absence_alert_before',changed)],
+    ['target','different lunch validator',alterFunction('custodial_coverall.assert_dated_staffing_lunch',changed)],
+    ['target','wrong accepted week',alterFunction('custodial_coverall.assert_accepted_seven_update_data',changed)],
+    ['target','altered prior routes',alterFunction('custodial_coverall.prior_accepted_route_candidates',changed)]);
+  const accept='public.static_weekly_v11_accept_staffing_command';
+  const priorToAlerts='75d87fb8b2215665e81355effd0876b9cedf2ac5595028ccc48ea09d76f12391';
+  if(label==='Scheduler')cases.push(
+    ['source','already edited confirmation',alterFunction(accept,schedulerFunctions.replaced[accept].after)],
+    ['source','unknown first lunch validator',alterFunction('public.static_weekly_v8_assert_lunch_document',changed)],
+    ['target','confirmation without alerts',alterFunction(accept,priorToAlerts)],
+    ['target','altered third absence',alterFunction('public.static_weekly_coverall_accept_companion',changed)],
+    ['target','missing service date',alterFunction('public.static_weekly_manual_projection_view_basis',changed)],
+    ['target','outdated Hospital reminder',alterFunction('custodial_coverall.with_hospital_monday_reminder',changed)],
+    ['target','missing Scheduler change',alterFunction('public.static_weekly_v8_assert_lunch_document',
+      schedulerFunctions.replaced['public.static_weekly_v8_assert_lunch_document'].before)]);
+  if(label==='Manager')cases.push(
+    ['source','earlier confirmation without alerts',alterFunction(accept,priorToAlerts)],
+    ['target','old manual-only CoverAll choice',alterFunction('public.static_weekly_prepare_coverall_choice',
+      schedulerFunctions.replaced['public.static_weekly_prepare_coverall_choice'].after)],
+    ['target','earlier confirmation with no alert capture',alterFunction(accept,
+      '6d55d72341856105a90f88ce31e6d392b1d9a353e4ac6ce1c27af19a34f3a4fd')]);
+  if(label!=='Scheduler')cases.push(
+    ['source','altered dated lunch',alterFunction('custodial_coverall.assert_dated_staffing_lunch',changed)],
+    ['source','altered Teton reader',alterFunction('custodial_coverall.teton_weekly_view_items',changed)],
+    ['source','altered standing comparison',alterFunction('custodial_coverall.absence_alert_standing_day',changed)]);
   if(label==='Scheduler')cases.push(['target','incorrect input for Manager',alterFunction(roster,changed)]);
   for(const [phase,desc,mutate] of cases)test(label+' catalog refuses '+desc+' at '+phase,async()=>{
     const {owner}=fixture(),read=owner.scheduleRecords,rollback=owner.rollback,body=owner.body;

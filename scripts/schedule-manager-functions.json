@@ -88,12 +88,17 @@
     "public.static_weekly_coverall_validate_choice_day": {
       "args": "p_operation uuid, p_manager uuid, p_day jsonb",
       "before": "358eb7bbc9483aa14143d5f889cf68146efd06bd435ded1129acb040925d43c7",
-      "after": "1d1af22c77ee68e55872d2dbcb8217674abf03dc20d8726be4870444ad6f5441"
+      "after": "720602ec30c81784c0d5e90f30a1ab4924ca187482f7145a111074b04669f22e"
     },
     "public.static_weekly_materialize_manual_repeat": {
       "args": "p_reference jsonb, p_reference_digest text, p_credential uuid, p_device text, p_access text",
       "before": "eaa30f710b32b9daf94b5f1150d7ce418a36d2b64d785c11221b1047eff00bb0",
       "after": "727ede4f6b48da415c0ff3da818f45464642e06c92d630026e328ed36532cdf7"
+    },
+    "public.static_weekly_prepare_coverall_choice": {
+      "args": "p_choice jsonb, p_credential uuid, p_device text, p_access text",
+      "before": "d30b36db77e51823d3222640478d962ecb3c4535858dbf8925b40018a035f771",
+      "after": "c27b6137cfd4ee491b9f0da0881b9c03e1648fd477583d850005f4fe563ba77e"
     },
     "public.static_weekly_projection_window_start": {
       "args": "p_date date",
@@ -122,8 +127,8 @@
     },
     "public.static_weekly_v11_accept_staffing_command": {
       "args": "p_operation_id uuid, p_preview_digest text, p_confirmation_key uuid, p_manager_id uuid",
-      "before": "75d87fb8b2215665e81355effd0876b9cedf2ac5595028ccc48ea09d76f12391",
-      "after": "6d55d72341856105a90f88ce31e6d392b1d9a353e4ac6ce1c27af19a34f3a4fd"
+      "before": "56a156611b46508adb9f7d8b0edd83afd72dc75f6b9515dc1da3b97b9d494bc6",
+      "after": "68d43de9b757f09c1283ee4cee992b46460c298c56a93a8a1f5479d206c4adb8"
     },
     "public.static_weekly_v11_staged_projection_digest_matches": {
       "args": "p_operation_id uuid, p_content_digest text, p_manager_id uuid",

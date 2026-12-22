@@ -7,6 +7,7 @@ import {regularWeekDataTables} from './regular-week-preservation.mjs';
 import {SCHEMA_CATALOG_NAMES,fingerprintSchemaCatalog} from './schema-fingerprint-catalog.mjs';
 
 const sections=[...SCHEMA_CATALOG_NAMES,'private_schema_owners','recovery_schema_owners'].sort();
+const schedulerFunctions=JSON.parse(readFileSync(new URL('./scheduler-post438-functions.json',import.meta.url)));
 const managerFunctions=JSON.parse(readFileSync(new URL('./schedule-manager-functions.json',import.meta.url)));
 const tableRules=JSON.parse(readFileSync(new URL('./schedule-stage-tables.json',import.meta.url)));
 const routines=JSON.parse(readFileSync(new URL('./schedule-stage-routines.json',import.meta.url)));
@@ -163,26 +164,36 @@ export function projectScheduleCatalog(input){
   return {catalog,fingerprint};
 }
 
-function checkManagerDefinitions(c,count){
-  if(count<462)return;
-  const {added,replaced}=managerFunctions;
-  check(Object.keys(added).length===48&&Object.keys(replaced).length===21&&
-    equal(Object.keys(added).sort(),Object.keys(routines[482]).sort()),
-    'incomplete Manager inventory');
-  // Scheduler must deliver the exact inputs to the Manager package. The
-  // Viewer must subsequently see the approved Manager definitions intact.
-  for(const [name,expected] of Object.entries(replaced)){
-    const rows=c.functions.filter(r=>nameOf(r)===name);
-    check(expected.before!==expected.after&&rows.length===1&&rows[0].owner_name===owner&&
-      rows[0].identity_arguments===expected.args&&
-      rows[0].definition_sha256===(count===462?expected.before:expected.after),
-      'wrong Manager replacement for '+name);
+// Verify the handoff even when the next stage runs in another session.
+// Nine existing writers/readers and two new helpers change again in Manager.
+function checkScheduleDefinitions(c,count){
+  const expected=new Map();
+  function stage(label,end,inventory,additions,replacements){
+    const {added,replaced}=inventory;
+    check(Object.keys(added).length===additions&&Object.keys(replaced).length===replacements&&
+      equal(Object.keys(added).sort(),Object.keys(routines[end]).sort()),'incomplete '+label+' inventory');
+    for(const [name,{args,before,after}] of Object.entries(replaced)){
+      const previous=expected.get(name);
+      check(before!==after&&(!previous||(previous.args===args&&previous.digest===before)),
+        'inconsistent '+label+' predecessor for '+name);
+      expected.set(name,{label,args,digest:count<end?before:after});
+    }
+    if(count>=end)for(const [name,digest] of Object.entries(added)){
+      check(!expected.has(name),'duplicate '+label+' addition');
+      expected.set(name,{label,args:routines[end][name],digest});
+    }
   }
-  if(count>=482)for(const [name,digest] of Object.entries(added)){
-    // checkRoutine already checked uniqueness, arguments and permissions.
-    check(c.functions.find(r=>nameOf(r)===name)?.definition_sha256===digest,
-      'wrong Manager definition for '+name);
+  stage('Scheduler',462,schedulerFunctions,31,53);
+  if(count>=462)stage('Manager',482,managerFunctions,48,22);
+  const seen=new Set();
+  for(const row of c.functions){
+    const name=nameOf(row),entry=expected.get(name);
+    if(!entry)continue;
+    check(!seen.has(name)&&row.owner_name===owner&&row.identity_arguments===entry.args&&
+      row.definition_sha256===entry.digest,'wrong '+entry.label+' definition for '+name);
+    seen.add(name);
   }
+  check(seen.size===expected.size,'missing schedule definition');
 }
 
 export function scheduleCatalog(input,count,records,fingerprint){
@@ -206,7 +217,7 @@ export function scheduleCatalog(input,count,records,fingerprint){
     for(const [name,args] of Object.entries(routines[end]))checkRoutine(c,name,args);
     for(const [name,guard] of Object.entries(guards[end]))checkTable(c,name,guard,records);
   }
-  checkManagerDefinitions(c,count);
+  checkScheduleDefinitions(c,count);
   const found=c.functions.filter(r=>nameOf(r)===viewer);
   const hash=count===483?'c0a39a993492c98c2d59477ee7d2eaaeab899ec7bb8b0ab59a1fe37427d9f046':
     '524f3c8e7272fa8eff809e907f37800fc4012f3df756c6481214abec6560d19d';
@@ -247,13 +258,13 @@ export function compareScheduleCatalog(before,after,plan){
         const prior=left[i];
         if(!prior||prior.definition_sha256===r.definition_sha256)return r;
         // A call to a helper does not authorize rewriting that helper.
-        if(end===482){
-          const change=managerFunctions.replaced[nameOf(r)];
-          check(change&&prior.definition_sha256===change.before&&r.definition_sha256===change.after,
-            'unreviewed Manager change');
+        if(end===483){
+          check(nameOf(r)===viewer,'unrelated routine changed');
         }else{
-          check(end===483?nameOf(r)===viewer:plan.pending.some(u=>u.body.includes(nameOf(r))),
-            'unrelated routine changed');
+          const inventory=end===462?schedulerFunctions:managerFunctions;
+          const change=inventory.replaced[nameOf(r)];
+          check(change&&prior.definition_sha256===change.before&&r.definition_sha256===change.after,
+            'unreviewed '+(end===462?'Scheduler':'Manager')+' change');
         }
         return {...r,definition_sha256:prior.definition_sha256};
       });

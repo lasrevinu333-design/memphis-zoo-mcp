@@ -162,10 +162,60 @@ BEGIN
     OR EXISTS(SELECT FROM jsonb_array_elements(jsonb_build_array(helper->'lunch')||coalesce(helper->'blockedWindows','[]')) w
       WHERE w->>'start'<p_day#>>'{lunch,end}' AND w->>'end'>p_day#>>'{lunch,start}')
    THEN RAISE EXCEPTION 'Regular-week confirmed hours or retained assignment changed';END IF;
-   RETURN jsonb_build_object('source',source,'slot',slot,'dayBasis',day_basis,'originalCommand',b->'originalCommand');
+   RETURN jsonb_build_object('source',source,'slot',slot,'dayBasis',day_basis,
+    'regularWeekStart',prior.week_start,'originalCommand',b->'originalCommand');
   END;
  END IF;
  source:=jsonb_set(source,'{serviceDate}',to_jsonb(prior.week_start::text),true);$b$))),
+ ('public.static_weekly_prepare_coverall_choice(jsonb,uuid,text,text)',
+  'd30b36db77e51823d3222640478d962ecb3c4535858dbf8925b40018a035f771',
+  jsonb_build_array(jsonb_build_array(
+   $a$  retained:=validated->'dayBasis';
+  SELECT value INTO STRICT seat FROM jsonb_array_elements(retained#>'{input,roster}')
+   WHERE value->'personId'=c.semantic_body->'employeeId';
+  SELECT value INTO STRICT appointment FROM jsonb_array_elements(retained#>'{plan,lunchPlans}')
+   WHERE value->'recipientSlotId'=seat->'slotId';
+  IF d->'actualHoursConfirmed' IS DISTINCT FROM 'true'::jsonb
+   OR jsonb_typeof(d->'confirmationReference') IS DISTINCT FROM 'string'
+   OR d->>'confirmationReference' IS DISTINCT FROM btrim(d->>'confirmationReference')
+  THEN RAISE EXCEPTION 'Exact confirmed CoverAll hours required';END IF;
+  IF d->'shift' IS DISTINCT FROM seat->'shift' OR d->'lunch' IS DISTINCT FROM appointment->'window'
+   OR d->'lunchCovererSlotId' IS DISTINCT FROM appointment->'covererSlotId'
+   OR appointment->>'covererSlotId' IS NULL
+  THEN RAISE EXCEPTION 'CoverAll must keep the retained shift, lunch and helper';END IF;
+  service:=(d->>'serviceDate')::date;
+  IF service+(d#>>'{shift,end}')::time <= clock_timestamp() AT TIME ZONE 'America/Chicago'
+  THEN RAISE EXCEPTION 'CoverAll shift already ended';END IF;
+  frame:=(validated#>>'{source,serviceDate}')::date;$a$,
+   $b$  IF d->'actualHoursConfirmed' IS DISTINCT FROM 'true'::jsonb
+   OR jsonb_typeof(d->'confirmationReference') IS DISTINCT FROM 'string'
+   OR d->>'confirmationReference' IS DISTINCT FROM btrim(d->>'confirmationReference')
+  THEN RAISE EXCEPTION 'Exact confirmed CoverAll hours required';END IF;
+  service:=(d->>'serviceDate')::date;
+  IF service+(d#>>'{shift,end}')::time <= clock_timestamp() AT TIME ZONE 'America/Chicago'
+  THEN RAISE EXCEPTION 'CoverAll shift already ended';END IF;
+  IF retained->>'kind'='REGULAR_WEEK' THEN
+   -- This validator already compared the actual hours and lunch helper
+   -- with the accepted availability. Use the verified projection's week
+   -- for the two existing capacity checks below.
+   frame:=(validated->>'regularWeekStart')::date;
+   IF frame IS NULL OR service NOT BETWEEN frame AND frame+6
+    OR retained->'capacityId' IS DISTINCT FROM d->'capacityId'
+    OR validated#>'{dayBasis,assignmentsDigest}' IS DISTINCT FROM d->'retainedPlanDigest'
+   THEN RAISE EXCEPTION 'Regular-week retained CoverAll date or capacity changed';END IF;
+  ELSE
+   IF validated?'regularWeekStart' THEN RAISE EXCEPTION 'Regular-week CoverAll origin changed';END IF;
+   retained:=validated->'dayBasis';
+   SELECT value INTO STRICT seat FROM jsonb_array_elements(retained#>'{input,roster}')
+    WHERE value->'personId'=c.semantic_body->'employeeId';
+   SELECT value INTO STRICT appointment FROM jsonb_array_elements(retained#>'{plan,lunchPlans}')
+    WHERE value->'recipientSlotId'=seat->'slotId';
+   IF d->'shift' IS DISTINCT FROM seat->'shift' OR d->'lunch' IS DISTINCT FROM appointment->'window'
+    OR d->'lunchCovererSlotId' IS DISTINCT FROM appointment->'covererSlotId'
+    OR appointment->>'covererSlotId' IS NULL
+   THEN RAISE EXCEPTION 'CoverAll must keep the retained shift, lunch and helper';END IF;
+   frame:=(validated#>>'{source,serviceDate}')::date;
+  END IF;$b$))),
  ('public.static_weekly_read_regular_week_absence_basis(uuid,uuid,uuid,date,bigint)',
   'f704905b1a2db7bc1eb8f9531510893df0a6368148d6ed512b438c02894be884',
   jsonb_build_array(jsonb_build_array(

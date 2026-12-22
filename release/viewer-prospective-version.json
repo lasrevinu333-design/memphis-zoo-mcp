@@ -2,9 +2,9 @@
   "schema": "custodial.viewer.prospective-version.v1",
   "scope": "separate_ordered_candidate_only",
   "executionAuthorized": false,
-  "predecessorSha256": "0f8e05fa1b078bbae0199ac845759027802f3e934981839253e27acf1d5daac0",
-  "createdUtc": "2026-12-21T05:33:49.625Z",
-  "version": "20261221053349",
+  "predecessorSha256": "d105576b8377484953157dfdae1a709ddeeb020805f77af312b13eddead6b317",
+  "createdUtc": "2026-12-22T00:42:20.354Z",
+  "version": "20261222004220",
   "forward": {
     "source": "proposals/viewer-cleaning-counts.review.sql",
     "sha256": "816caff4ebe9b79d08e94ed6d3534fbf274305fa667654c04059cd799f5f496c"

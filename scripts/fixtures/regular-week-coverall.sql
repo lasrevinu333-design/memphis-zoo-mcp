@@ -41,6 +41,31 @@ BEGIN
   ASSERT NOT EXISTS(SELECT FROM custodial_coverall.choices WHERE operation_id=fixture_id(936));
   ASSERT NOT EXISTS(SELECT FROM custodial_coverall.request_actors WHERE operation_id=fixture_id(936));
  END LOOP;
+ -- The same capacity was already used by a dated manual change.
+ -- A regular-week choice must use the actual projection week to detect it.
+ BEGIN
+  INSERT INTO custodial_coverall.recurring_materialization_operations
+   (operation_id,manager_id,idempotency_key,request_json,owner_xid,backend_pid,credential_id,device_id,
+    session_access,source_id,publication_id,version_id,frame_start,authority_revision,basis_json,
+    source_digest,catalog_digest,generation)
+  SELECT fixture_id(963),fixture_id(1),'occupied-day','{}',pg_current_xact_id(),pg_backend_pid(),fixture_id(200),
+   'fixture-200','full_access',(body#>>'{days,0,sourceId}')::uuid,p.publication_id,p.version_id,p.week_start,1,
+   jsonb_build_object('datedOperations',jsonb_build_array(jsonb_build_object('command',jsonb_build_object(
+    'action','add_coverall','serviceDate',body#>'{days,0,serviceDate}','capacityId',body#>'{days,0,capacityId}')))),
+   repeat('a',64),repeat('b',64),1
+  FROM public.weekly_schedule_compiled_projections p
+  WHERE p.projection_id=(body#>>'{days,0,retainedProjectionId}')::uuid;
+  ASSERT FOUND;
+  INSERT INTO custodial_coverall.recurring_materialization_receipts VALUES(fixture_id(963),'{"authorityRevision":1}');
+  SET LOCAL ROLE static_weekly_control_plane;
+  PERFORM public.static_weekly_prepare_coverall_choice(body,fixture_id(200),'fixture-200','full_access');
+  RAISE EXCEPTION 'Overlapping contractor use was accepted';
+ EXCEPTION WHEN raise_exception THEN
+  ASSERT SQLERRM='CoverAll capacity is already engaged on this service date',SQLERRM;
+ END;
+ ASSERT NOT EXISTS(SELECT FROM custodial_coverall.choices WHERE operation_id=fixture_id(936));
+ ASSERT NOT EXISTS(SELECT FROM custodial_coverall.request_actors WHERE operation_id=fixture_id(936));
+ ASSERT NOT EXISTS(SELECT FROM custodial_coverall.recurring_materialization_operations WHERE operation_id=fixture_id(963));
  BEGIN
   SET LOCAL ROLE static_weekly_control_plane;
   PERFORM public.static_weekly_read_coverall_manager_basis(fixture_id(1),fixture_id(936),fixture_id(210),'fixture-210','full_access');

@@ -12,7 +12,7 @@ import {compileTeton438CompletionAuthority} from './immutable-current429-check-e
 
 const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
 const serialize=value=>JSON.stringify(value,null,2)+'\n';
-const inventoryPin='5ec43164e2a11919369209fa924fde8270c8f7cefa01eab697f5ff1cb901cbb6';
+const inventoryPin='1462dbc17efc31d914a6011fe046b6625543d424602d1a35baf3fbae0ba42ac0';
 const consumerPins=['d3091675885a12a1442504ca0f15ffb9d19df9b09b93643af3cb61eef8b0db23','012106034baa5ec1149885d4e5909e8390e7a15a341e25baf79e70bb0e070a2a'];
 const programPins=[
  ['current','182e83ddb0565c4637dc039cae1ae64187b189cf2962c6e5afffff0d1d16476b','e624acd39fa6297742d139c57b35f61b7189eefdb86e69b3b9b5dfd2f42bd88a'],

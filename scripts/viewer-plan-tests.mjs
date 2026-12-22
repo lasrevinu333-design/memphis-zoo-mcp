@@ -25,10 +25,49 @@ const after=[...before,row];
 const targetBindings=[...prior.bindings,{ledger_version:row.version,ledger_name:row.name,statement_index:0,
   source_location:'retained_installed',source_file:u.version+'_viewer_cleaning_counts.sql',sql_sha256:sha(sql)}];
 
-test('week history checks preserve the four earlier Manager and Viewer plans',()=>{
+test('week history checks preserve the five earlier Manager and Viewer plans',()=>{
   const manager=JSON.parse(prior.bytes),viewer=JSON.parse(bytes);
   const allocation=JSON.parse(read('release/viewer-prospective-version.json'));
+  const history=JSON.parse(read('scripts/fixtures/regular-week-before-observations.json'));
   assert.equal(manager.recovery.consumer.successor,'012106034baa5ec1149885d4e5909e8390e7a15a341e25baf79e70bb0e070a2a');
+  // Reconstruct the historical bytes in this test only. An obsolete
+  // predecessor must never be accepted by the current release reader.
+  function restoreDate(unit,old){
+    unit.file=old.version+unit.file.slice(14);
+    Object.assign(unit,old);
+  }
+  const change=manager.pending[11];
+  assert.equal(change.source,'proposals/regular-week-absence-accept.review.sql');
+  const current='56a156611b46508adb9f7d8b0edd83afd72dc75f6b9515dc1da3b97b9d494bc6';
+  const earlier='75d87fb8b2215665e81355effd0876b9cedf2ac5595028ccc48ea09d76f12391';
+  for(const [key,digest] of [['sql','sha256'],['body','bodySha256']]){
+    assert.equal(change[key].split(current).length,2);
+    change[key]=change[key].replace(current,earlier);
+    change[digest]=sha(change[key]);
+    assert.equal(change[digest],history.original[digest]);
+  }
+  const cover=manager.pending[12];
+  assert.equal(cover.source,'proposals/regular-week-coverall.review.sql');
+  for(const [key,digest] of [['sql','sha256'],['body','bodySha256']]){
+    const start=cover[key].indexOf(" ('public.static_weekly_prepare_coverall_choice(");
+    const end=cover[key].indexOf(" ('public.static_weekly_read_regular_week_absence_basis(",start);
+    assert.ok(start>0&&end>start);
+    cover[key]=(cover[key].slice(0,start)+cover[key].slice(end)).replace(
+      "'dayBasis',day_basis,\n    'regularWeekStart',prior.week_start,'originalCommand'",
+      "'dayBasis',day_basis,'originalCommand'");
+    cover[digest]=sha(cover[key]);
+    assert.equal(cover[digest],history.originalCoverAll[digest]);
+  }
+  manager.preservation.inputs[12].sha256=cover.sha256;
+  Object.assign(manager,history.manager);
+  manager.preservation.inputs[11].sha256=change.sha256;
+  manager.recovery.inventorySha256=history.inventory;
+  history.dates.forEach((date,i)=>restoreDate(manager.pending[i+11],date));
+  Object.assign(allocation,history.viewerDate);
+  restoreDate(viewer.pending[0],history.viewerDate);
+  Object.assign(viewer,history.viewer);
+  for(const key of ['ledger_head','ledger_sha256','bindings_sha256'])
+    viewer['source_'+key]=manager['expected_target_'+key];
   function verifyPrevious(consumer,predecessor,allocationHash,viewerHash){
     manager.recovery.consumer.successor=consumer;
     assert.equal(sha(JSON.stringify(manager)+'\n'),predecessor);
@@ -38,6 +77,10 @@ test('week history checks preserve the four earlier Manager and Viewer plans',()
     assert.equal(viewer.allocationSha256,allocationHash);
     assert.equal(sha(JSON.stringify(viewer)+'\n'),viewerHash);
   }
+  verifyPrevious('012106034baa5ec1149885d4e5909e8390e7a15a341e25baf79e70bb0e070a2a',
+    '0f8e05fa1b078bbae0199ac845759027802f3e934981839253e27acf1d5daac0',
+    '16c48573f17813df0f4fb64c4f52b1f978126088d184cddb7a2744c48ec4f59a',
+    '6a2946630c6d73d4a71bc39377e9182229920dec665de96e1157368a48706d19');
   verifyPrevious('2245f8188e0176f16ecf79ee2138c0a70380f29bb99b08f3961e2bd2dce1fc80',
     '31d59332984dda219442f1b24479efa2aebcb851f79a40b2bda5a97a2ec5c6bd',
     '80267bc3c696862ed4fed10e36a9d17e5d0e641e1c926757f38497882d7a2515',
@@ -57,7 +100,7 @@ test('week history checks preserve the four earlier Manager and Viewer plans',()
 });
 
 test('Viewer follows the reviewed Manager target and includes only the forward function',()=>{
-  assert.equal(sha(prior.bytes),'0f8e05fa1b078bbae0199ac845759027802f3e934981839253e27acf1d5daac0');
+  assert.equal(sha(prior.bytes),'d105576b8377484953157dfdae1a709ddeeb020805f77af312b13eddead6b317');
   assert.equal(plan.predecessorSha256,sha(prior.bytes));
   assert.equal(before.length,482);assert.equal(after.length,483);
   assert.equal(plan.source_ledger_sha256,ledgerMetadataDigest(before));
