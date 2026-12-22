@@ -1559,6 +1559,20 @@ export function createScheduleRouter({
     return true;
   }
 
+  // Published segments use local Memphis wall times, including seconds.
+  // Never downgrade a contradictory assignment or an incomplete interval.
+  function publishedGapLabel(row, serviceDate) {
+    const area = [row.group_name, row.group_code].find(value => typeof value === 'string' && value.trim())?.trim();
+    const clock = value => {
+      const match = typeof value === 'string' && /^([01]\d|2[0-3]):([0-5]\d)(?::([0-5]\d))?$/.exec(value);
+      return match ? Number(match[1]) * 3600 + Number(match[2]) * 60 + Number(match[3] || 0) : NaN;
+    };
+    const end = ['24:00', '24:00:00'].includes(row.coverage_end) ? 86400 : clock(row.coverage_end);
+    if (!area || row.status !== 'OPEN' || row.owner_type !== 'OPEN' || row.assigned_employee_id !== null
+        || row.assigned_employee_name || !(clock(row.coverage_start) < end)) return null;
+    return `UNCOVERED · ${serviceDate} · ${area} · ${row.coverage_start}–${row.coverage_end} Memphis time`;
+  }
+
   function summarizeScheduleAuditIssues(issues = []) {
     const counts = { critical: 0, error: 0, warning: 0, info: 0 };
     for (const issue of issues || []) {
@@ -1567,6 +1581,12 @@ export function createScheduleRouter({
     }
     if (counts.critical || counts.error) return `Schedule audit found ${counts.critical} critical and ${counts.error} error issue(s).`;
     if (issues?.some(issue => issue.type === 'validator_unavailable')) return 'Schedule audit could not verify the operational rules. Review the warnings.';
+    const gaps = issues.filter(issue => issue.type === 'open_coverage' && issue.severity === 'warning').length;
+    if (gaps) {
+      const other = counts.warning - gaps;
+      const extra = other ? ` and ${other} other warning${other === 1 ? '' : 's'}` : '';
+      return `${gaps} uncovered interval${gaps === 1 ? '' : 's'}${extra}. Review the listed times. Gaps alone do not prevent publication.`;
+    }
     if (counts.warning) return `Schedule audit passed hard rules but found ${counts.warning} warning(s) to review.`;
     return "Schedule audit passed: no open coverage, hard-rule, shift-window, or balance warnings detected.";
   }
@@ -1596,7 +1616,9 @@ export function createScheduleRouter({
       "Output shape: {\"summary\": string, \"logic_status\": \"pass\"|\"review\"|\"fail\", \"additional_watchouts\": [string], \"recommended_next_action\": string}",
       "Double-check whether the schedule is balanced, logical, and physically possible in the real world.",
       "Do not invent employees, locations, rules, or fixes. Use only the supplied schedule/audit data.",
-      "Treat deterministic hard-rule/open-coverage/shift-window errors as real blockers.",
+      "Report hard-rule, invalid assignment and shift-window errors as failures.",
+      "Uncovered intervals marked as warnings require review. The manager can publish the available coverage.",
+      "Keep every uncovered area, date and time visible. Never invent a replacement or extend a shift.",
       "Treat route/load imbalance as review-needed unless the data proves it is impossible.",
       `Service date: ${serviceDate}`,
       userPrompt ? `Operator request: ${userPrompt}` : "Operator request: final schedule sanity check.",
@@ -1737,10 +1759,11 @@ export function createScheduleRouter({
       return purpose !== "reminder" && (status === "OPEN" || (!row.assigned_employee_id && row.owner_type !== "COVERALL"));
     });
     for (const row of openRows) {
+      const gap = published && publishedGapLabel(row, serviceDate);
       issues.push({
-        severity: "error",
+        severity: gap ? "warning" : "error",
         type: "open_coverage",
-        message: `${row.group_name || row.group_code || "Location"} has open coverage ${row.coverage_start || ""}-${row.coverage_end || ""}.`,
+        message: gap || `${row.group_name || row.group_code || "Location"} has open coverage ${row.coverage_start || ""}-${row.coverage_end || ""}.`,
         group_name: row.group_name || null,
         details: row,
       });
@@ -1864,19 +1887,35 @@ export function createScheduleRouter({
       }
     }
 
-    return {
-      ...deterministic,
-      ai_review: ai?.ok && ai.data
+    const counts = deterministic.issue_counts;
+    const status = counts.critical || counts.error ? 'fail' : counts.warning ? 'review' : 'pass';
+    const suggested = String(ai?.data?.logic_status || '').trim().toLowerCase();
+    const hasGaps = issues.some(issue => issue.type === 'open_coverage' && issue.severity === 'warning');
+    // An optional opinion cannot turn a documented vacancy into a veto,
+    // hide the vacancy, or excuse an invalid assignment.
+    const conflict = ai?.ok && (hasGaps || status === 'fail') && suggested !== status;
+    const action = hasGaps && status === 'review'
+      ? 'Review the UNCOVERED intervals. You can publish the available coverage.'
+      : counts.total ? 'Review the listed audit issues before publishing.' : 'No action needed.';
+    let review = null;
+    if (includeAi) {
+      review = ai?.ok && ai.data && !conflict
         ? {
             provider: ai.provider,
             model: ai.model,
-            summary: String(ai.data.summary || "").trim() || deterministic.summary,
-            logic_status: ["pass", "review", "fail"].includes(String(ai.data.logic_status || "").toLowerCase()) ? String(ai.data.logic_status).toLowerCase() : (deterministic.issue_counts.critical || deterministic.issue_counts.error ? "fail" : (deterministic.issue_counts.warning ? "review" : "pass")),
+            summary: String(ai.data.summary || '').trim() || deterministic.summary,
+            logic_status: ['pass', 'review', 'fail'].includes(suggested) ? suggested : status,
             additional_watchouts: Array.isArray(ai.data.additional_watchouts) ? ai.data.additional_watchouts : [],
-            recommended_next_action: String(ai.data.recommended_next_action || "").trim() || (deterministic.issue_counts.total ? "Review the listed audit issues before publishing." : "No action needed."),
+            recommended_next_action: hasGaps ? action : String(ai.data.recommended_next_action || '').trim() || action,
           }
-        : (includeAi ? { provider: "rule-based", reason: ai?.reason || "gemini_not_used", summary: deterministic.summary, logic_status: deterministic.issue_counts.critical || deterministic.issue_counts.error ? "fail" : (deterministic.issue_counts.warning ? "review" : "pass"), additional_watchouts: [], recommended_next_action: deterministic.issue_counts.total ? "Review the listed audit issues before publishing." : "No action needed." } : null),
-    };
+        : {
+            provider: 'rule-based',
+            reason: conflict ? 'conflicting_schedule_review' : ai?.reason || 'gemini_not_used',
+            summary: deterministic.summary, logic_status: status,
+            additional_watchouts: [], recommended_next_action: action,
+          };
+    }
+    return { ...deterministic, ai_review: review };
   }
 
   async function getAssignedEmployeeForDevice(deviceId) {

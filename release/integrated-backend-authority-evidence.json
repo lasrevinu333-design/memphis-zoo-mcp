@@ -10575,7 +10575,7 @@
       {
         "path": "scripts/schedule-published-audit-tests.mjs",
         "mode": "100644",
-        "object_id": "1eb5ca699b2282949b080fbdfd91be64feee7682"
+        "object_id": "d555612d340b4991b065797cf7e9387c7bfc2091"
       },
       {
         "path": "scripts/schedule-published-day-detail-tests.mjs",
@@ -13615,7 +13615,7 @@
       {
         "path": "src/schedule-api.js",
         "mode": "100644",
-        "object_id": "c90f3c0686e690def5e9d91a5f371baf806f3a5f"
+        "object_id": "d9ad48a4ce06719461b55811d03e85b55ef4c73b"
       },
       {
         "path": "src/schedule-component-weight-authority.js",
