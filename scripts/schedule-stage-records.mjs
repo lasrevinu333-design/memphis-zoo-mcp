@@ -9,11 +9,42 @@ const empty=createHash('sha256').update('').digest('hex');
 const prefix='custodial_coverall.';
 const binding=prefix+'manual_application_bindings';
 const link='regular_week_publication_id';
-const required=['employees','weekly_schedule_versions','weekly_schedule_publications','weekly_schedule_exception_commands',
-  'weekly_schedule_compiled_projections','weekly_schedule_projection_assignments','weekly_schedule_lunch_documents',
-  'weekly_roster_slots','weekly_roster_slot_incumbencies','weekly_roster_slot_incumbency_closures',
-  'weekly_roster_slot_staffing_states','weekly_schedule_authority_revisions','static_weekly_staffing_absences',
-  'static_weekly_authority_source_documents','static_weekly_coverall_access_links'];
+// Minimum public inventory shared by the foundation and all three stages.
+// The pattern scan below also preserves additional weekly tables. A pattern
+// alone cannot detect an original table missing before the first read.
+export const publicScheduleTables=Object.freeze([
+  'coverage_templates','coverall_assignment_links','daily_absence_overrides','daily_schedule_assignments',
+  'daily_work_roster','employee_aliases','employee_planned_time_off','employee_pto',
+  'employee_shift_templates','employees','location_group_memberships','location_group_workload_settings',
+  'location_groups','locations','schedule_generation_runs','static_weekly_approved_initial_baselines',
+  'static_weekly_approved_initial_confirmations','static_weekly_approved_template_catalog',
+  'static_weekly_approved_template_confirmations','static_weekly_approved_template_retirements',
+  'static_weekly_approved_template_source_configs','static_weekly_authority_source_documents',
+  'static_weekly_capacity_source_commands','static_weekly_capacity_source_previews',
+  'static_weekly_capacity_source_receipts','static_weekly_contractor_capacity_registrations',
+  'static_weekly_coverall_access_links','static_weekly_manual_activation_confirmations',
+  'static_weekly_manual_activation_packets','static_weekly_manual_repeat_confirmations',
+  'static_weekly_recurring_acceptance_proofs','static_weekly_recurring_application_intents',
+  'static_weekly_recurring_application_receipts','static_weekly_recurring_confirmation_receipts',
+  'static_weekly_recurring_confirmations','static_weekly_recurring_dependency_changes',
+  'static_weekly_recurring_dependency_checks','static_weekly_recurring_generation',
+  'static_weekly_recurring_invalidated_principals','static_weekly_recurring_invalidations',
+  'static_weekly_recurring_notification_plan_reads','static_weekly_recurring_publication_bindings',
+  'static_weekly_recurring_source_bindings','static_weekly_recurring_terminal_intents',
+  'static_weekly_recurring_terminal_receipts','static_weekly_sch022_staffing_witnesses',
+  'static_weekly_schedule_application_intents','static_weekly_schedule_application_receipts',
+  'static_weekly_schedule_control','static_weekly_staffing_absence_cancellations',
+  'static_weekly_staffing_absences','static_weekly_staffing_command_receipts',
+  'static_weekly_staffing_commands','static_weekly_staffing_staged_candidates',
+  'static_weekly_vacancy_reviewed_preparations','weekly_roster_slot_incumbencies',
+  'weekly_roster_slot_incumbency_closures','weekly_roster_slot_staffing_states','weekly_roster_slots',
+  'weekly_schedule_authority_revisions','weekly_schedule_command_receipts',
+  'weekly_schedule_compiled_projections','weekly_schedule_effective_range_closures',
+  'weekly_schedule_exception_commands','weekly_schedule_lunch_documents',
+  'weekly_schedule_objective_inputs','weekly_schedule_occurrences',
+  'weekly_schedule_projection_assignments','weekly_schedule_publications',
+  'weekly_schedule_slot_assignments','weekly_schedule_slot_availability','weekly_schedule_versions'
+]);
 const dated=new Map([
   ['dated_staffing_baselines','operation_id:uuid envelope:jsonb lunch:jsonb'],
   ['dated_staffing_lunch_proofs','projection_id:uuid document_identity:text projection_json:jsonb document_json:jsonb validator_fingerprint:text'],
@@ -46,7 +77,7 @@ export function scheduleSnapshot(records,source,target){
     if(expanded)assert.equal(row.unlinked,true,'Earlier publication unexpectedly linked');
     prior.set(name,{fields:structuredClone(expanded?fields.slice(0,-1):fields),rows,digest});
   }
-  for(const name of required)assert.ok(seen.has('public.'+name),'Missing schedule table '+name);
+  for(const name of publicScheduleTables)assert.ok(seen.has('public.'+name),'Missing schedule table '+name);
   for(const [name,fields] of dated)
     assert.ok(isDeepStrictEqual(seen.get(name),target>=462?fields:undefined),'Unexpected Scheduler table '+name);
   for(const [name,fields] of managerFields()){
@@ -72,7 +103,7 @@ export async function readScheduleRecords(query,source,target){
       (n.nspname='public' and (c.relname::text = any($1::text[])
         or c.relname ~ '^weekly_(schedule|roster)_'
         or c.relname ~ '^static_weekly_(staffing|sch022|contractor|capacity|manual|approved|recurring|schedule|vacancy)_')))
-    group by n.nspname,c.relname order by n.nspname,c.relname`,[[...required]]);
+    group by n.nspname,c.relname order by n.nspname,c.relname`,[[...publicScheduleTables]]);
   assert.ok(meta.command==='SELECT'&&meta.rowCount===meta.rows.length&&meta.rowCount>0,'Missing schedule catalog');
   const parts=meta.rows.map(({schema,tab,fields},i)=>{
     assert.ok(['public','custodial_coverall'].includes(schema)&&/^[a-z_][a-z_0-9]*$/.test(tab),'Invalid schedule table');

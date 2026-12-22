@@ -83,10 +83,19 @@ fresh read-only snapshot after rollback, before releasing the session locks.
 This last check runs even when an individual unit fails. If it fails, close
 the client and reconcile the original result.
 
-The PostgreSQL reader covers employees, the weekly schedule and roster
-tables, staffing, recurring approvals, authority source documents,
-the public CoverAll access link table and the private CoverAll tables.
-A missing access link table fails the check before the first change.
+The check requires all 72 public schedule tables present at the foundation.
+They include both employee time-off sources, daily absence overrides, employee
+aliases, groups and their workload and location records, shift and coverage
+templates, historical rosters and assignments, generation records, both
+CoverAll link tables, staffing, weekly publication and recurring approvals.
+The reader also includes other matching weekly tables and private CoverAll
+tables. Each public table's scanned columns must match the catalog in name,
+type and order. A missing table or field stops the check before the first
+unit, even when every later read would omit it too.
+
+Comparing historical records preserves them. Only the current scheduling
+authority supplies assignments for current and future dates.
+
 The reader uses the backup writer’s text encoding for every column. It compares the
 column layout, row count and a digest of the sorted row hashes. Physical
 row order can change. Duplicates, nulls and empty strings remain distinct.

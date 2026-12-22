@@ -1,22 +1,30 @@
+import {publicScheduleTables} from '../schedule-stage-records.mjs';
 import {fixtureObservation,checkCatalogCases} from './release-catalog-cases.mjs';
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {regularWeekDataTables} from '../regular-week-preservation.mjs';
 const tables=regularWeekDataTables();
 const empty='e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855';
+const dayRecords=[
+  'coverage_templates','coverall_assignment_links','daily_absence_overrides',
+  'daily_schedule_assignments','daily_work_roster','employee_aliases',
+  'employee_planned_time_off','employee_pto','employee_shift_templates',
+  'location_group_memberships','location_group_workload_settings','location_groups',
+  'locations','schedule_generation_runs'
+];
 export function fixtureRecords(count){
   const snapshot=[];
   function add(name,fields,rows=0){
     snapshot.push({name,fields,rows,unlinked:true,digest:rows?'1'.repeat(64):empty});
   }
-  for(const name of ['employees','weekly_schedule_publications','weekly_schedule_versions',
-    'weekly_schedule_compiled_projections','weekly_schedule_lunch_documents','weekly_schedule_projection_assignments',
-    'weekly_roster_slots','weekly_roster_slot_incumbencies','weekly_roster_slot_incumbency_closures',
-    'weekly_roster_slot_staffing_states','weekly_schedule_authority_revisions','static_weekly_staffing_absences','static_weekly_authority_source_documents',
-    'static_weekly_coverall_access_links'])
-    add('public.'+name,[['id','uuid']],1);
-  add('public.weekly_schedule_exception_commands',[['id','uuid'],['exception_type','text']],1);
-  snapshot.find(r=>r.name==='public.weekly_schedule_compiled_projections').fields.push(['projection_envelope','jsonb']);
+  for(const name of publicScheduleTables){
+    const fields=[['id','uuid']];
+    if(name==='weekly_schedule_exception_commands')fields.push(['exception_type','text']);
+    if(name==='weekly_schedule_compiled_projections')fields.push(['projection_envelope','jsonb']);
+    if(name==='employee_pto'||name==='employee_planned_time_off')fields.push(['end_date','date']);
+    if(name==='daily_absence_overrides')fields.push(['absence_date','date']);
+    add('public.'+name,fields,1);
+  }
   for(const t of tables){
     const binding=t.table_name==='manual_application_bindings';
     if(!binding&&count<482)continue;
@@ -105,6 +113,50 @@ export function checkRollbackCases(label,bound,fixture){
 
 export function checkRecordCases(label,bound,fixture){
   checkCatalogCases(label,bound,fixture);
+  test(label+' requires time off, daily history and workload records before the first unit',async()=>{
+    assert.equal(new Set(publicScheduleTables).size,72);
+    for(const name of [...dayRecords,'weekly_schedule_slot_availability','weekly_schedule_command_receipts']){
+      const {owner}=fixture(),read=owner.scheduleRecords;
+      let bodies=0;
+      owner.scheduleRecords=async()=>{
+        const state=await read();
+        state.records=state.records.filter(row=>row.name!=='public.'+name);
+        return state;
+      };
+      owner.body=async()=>{bodies++;throw Error('unexpected body');};
+      await assert.rejects(bound.checkIsolated(owner),new RegExp('Missing schedule table '+name+'$'));
+      assert.equal(bodies,0);
+    }
+  });
+  test(label+' rejects the same omitted PTO field in every read',async()=>{
+    const {owner}=fixture(),read=owner.scheduleRecords;
+    let bodies=0;
+    owner.scheduleRecords=async()=>{
+      const state=await read();
+      state.records.find(row=>row.name==='public.employee_pto').fields.pop();
+      return state;
+    };
+    owner.body=async()=>{bodies++;throw Error('unexpected body');};
+    await assert.rejects(bound.checkIsolated(owner),/Schedule records changed.*employee_pto/);
+    assert.equal(bodies,0);
+  });
+  for(const phase of ['target','rollback','interrupted']){
+    test(label+' catches changed absence dates without a row count change at '+phase,async()=>{
+      const {owner}=fixture(),read=owner.scheduleRecords,rollback=owner.rollback;
+      let rolled=false,reads=0;
+      owner.rollback=async()=>{await rollback();rolled=true;};
+      if(phase==='interrupted')owner.body=async()=>{throw Error('interrupted');};
+      owner.scheduleRecords=async()=>{
+        const state=await read();reads++;
+        if(phase==='target'?(!rolled&&reads===2):rolled)
+          state.records.find(row=>row.name==='public.daily_absence_overrides').digest='3'.repeat(64);
+        return state;
+      };
+      await assert.rejects(bound.checkIsolated(owner),/Schedule records changed/);
+      assert.equal(rolled,true);
+      assert.equal(reads,phase==='interrupted'?2:3);
+    });
+  }
   for(const phase of ['target','rollback','interrupted']){
     test(label+' rejects a changed lunch with the same row count at '+phase,async()=>{
       const {owner}=fixture(),read=owner.scheduleRecords;
