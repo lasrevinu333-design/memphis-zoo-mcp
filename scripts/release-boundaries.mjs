@@ -166,6 +166,8 @@ export function openFollowOnPackage(bytes){
     assert.ok(result.result==='ROLLED_BACK'&&result.rollbackVerified===true&&result.executionAuthorized===false);
     assert.ok(Number.isSafeInteger(result.scheduleTablesCompared)&&result.scheduleTablesCompared>0,
       'Missing schedule comparison');
+    assert.ok(result.applicationTablesCompared===result.sourceCatalog.counts.tables
+      &&result.applicationTablesCompared>=result.scheduleTablesCompared,'Incomplete application record comparison');
     assert.equal(result.planHash,target.planSha256);
     assert.equal(result.targetMetadata,target.ledgerSha256);
     // A successful rollback does not prove that the retained originals or

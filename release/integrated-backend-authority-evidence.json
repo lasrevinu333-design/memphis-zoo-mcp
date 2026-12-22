@@ -720,7 +720,7 @@
       {
         "path": "docs/scheduler-post438-plan.md",
         "mode": "100644",
-        "object_id": "936a42231090a4fafb707479cf9f148204be38b4"
+        "object_id": "2966402792a3be0725f65d456d85c812b36e0b73"
       },
       {
         "path": "docs/static-schedule-publishing-pipeline.md",
@@ -6960,12 +6960,12 @@
       {
         "path": "scripts/fixtures/release-rollback-cases.mjs",
         "mode": "100644",
-        "object_id": "c8de2a0520ed9d2fbef9b538dee1a3a50a63fe28"
+        "object_id": "3c5db96ae522fc902d938efdddb1ba96b38538fc"
       },
       {
         "path": "scripts/fixtures/release-selection-cases.mjs",
         "mode": "100644",
-        "object_id": "e6fc359bd53c32d88f359e167ef70babdc8f4f77"
+        "object_id": "5a9d2427f5c728edec18a338ad1a1db11114fc14"
       },
       {
         "path": "scripts/fixtures/reminder-timing-source-successor.json",
@@ -10105,7 +10105,7 @@
       {
         "path": "scripts/release-boundaries.mjs",
         "mode": "100644",
-        "object_id": "380b29c5b738336ed9b6474e777c5112f2918379"
+        "object_id": "1a6bdbfe7804ab82fbc2ba23fd9fef56673d903b"
       },
       {
         "path": "scripts/release-canary-recovery-database-tests.mjs",
@@ -10600,12 +10600,12 @@
       {
         "path": "scripts/schedule-stage-catalog.mjs",
         "mode": "100644",
-        "object_id": "81fa840f0a104135d03eadd57f08c933b85bfa66"
+        "object_id": "f02fbcfe433c0b60dd5f32fe9533b0d6ee6f0743"
       },
       {
         "path": "scripts/schedule-stage-records.mjs",
         "mode": "100644",
-        "object_id": "dcb594ca28b585971d03d4218e70cba219f794b0"
+        "object_id": "a014d7c8154c844b3dd1187a1eebf282e77eae90"
       },
       {
         "path": "scripts/schedule-stage-routines.json",
@@ -10670,12 +10670,12 @@
       {
         "path": "scripts/scheduler-post438-transaction-tests.mjs",
         "mode": "100644",
-        "object_id": "82c9da6e88f86f61bd7402fa5d6e2489498017e8"
+        "object_id": "7f470b19a9918bdbb44576ce6ecdf7b85f8d8613"
       },
       {
         "path": "scripts/scheduler-post438-transaction.mjs",
         "mode": "100644",
-        "object_id": "a26b0d04c1d9663c8f7008205c8881213148f571"
+        "object_id": "30e2ea908cd611e80961415f3fbff908f9d314bf"
       },
       {
         "path": "scripts/scheduler-reported-boundaries-tests.mjs",

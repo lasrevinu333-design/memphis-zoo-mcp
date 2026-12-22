@@ -26,6 +26,13 @@ export function fixtureRecords(count){
     if(name==='daily_absence_overrides')fields.push(['absence_date','date']);
     add('public.'+name,fields,1);
   }
+  for(const name of ['public.sessions','public.completion_responses','public.devices',
+    'public.custodial_offline_reconciliation_outbox','custodial_employment.local_retained_enrollments_v1',
+    'custodial_leadership_private.manager_inspection_results']){
+    add(name,[['id','uuid'],['record','text']],1);
+  }
+  add('public.custodial_release_authority_restore_inventory',[['inventory_id','uuid'],['definition_sql','text']],count===438?1:19);
+  if(count>438)snapshot.at(-1).digest='2'.repeat(64);
   for(const t of tables){
     const binding=t.table_name==='manual_application_bindings';
     if(!binding&&count<482)continue;
@@ -164,6 +171,79 @@ export function checkRollbackCases(label,bound,fixture){
 
 export function checkRecordCases(label,bound,fixture){
   checkCatalogCases(label,bound,fixture);
+  for(const table of ['public.sessions','public.completion_responses','public.devices',
+    'public.custodial_offline_reconciliation_outbox','custodial_employment.local_retained_enrollments_v1',
+    'custodial_leadership_private.manager_inspection_results']){
+    test(label+' rejects an omitted application table before writing '+table,async()=>{
+      const {owner}=fixture(),read=owner.scheduleRecords;
+      let writes=0;
+      owner.body=async()=>{writes++;throw Error('unexpected body');};
+      owner.scheduleRecords=async()=>{
+        const state=await read();
+        state.records=state.records.filter(r=>r.name!==table);
+        return state;
+      };
+      await assert.rejects(bound.checkIsolated(owner),/Schedule catalog.*table coverage/);
+      assert.equal(writes,0);
+    });
+  }
+  test(label+' refuses omitted private enrollment fields across all observations',async()=>{
+    const {owner}=fixture(),read=owner.scheduleRecords;
+    let writes=0;
+    owner.body=async()=>{writes++;throw Error('unexpected body');};
+    owner.scheduleRecords=async()=>{
+      const state=await read();
+      state.records.find(r=>r.name==='custodial_employment.local_retained_enrollments_v1').fields.pop();
+      return state;
+    };
+    await assert.rejects(bound.checkIsolated(owner),/Schedule records changed.*local_retained_enrollments_v1/);
+    assert.equal(writes,0);
+  });
+  for(const phase of ['target','rollback','interrupted']){
+    for(const table of ['public.sessions','custodial_employment.local_retained_enrollments_v1',
+      'public.custodial_offline_reconciliation_outbox','public.custodial_release_authority_restore_inventory']){
+      test(label+' rejects a same-count edit to '+table+' at '+phase,async()=>{
+        const {owner}=fixture(),read=owner.scheduleRecords,rollback=owner.rollback;
+        let reads=0,rolled=false,discarded=false,unlocks=0;
+        owner.rollback=async()=>{await rollback();rolled=true;};
+        owner.discard=async()=>{discarded=true;};
+        owner.releaseSessionLock=async()=>{unlocks++;return true;};
+        if(phase==='interrupted')owner.body=async()=>{throw Error('interrupted');};
+        owner.scheduleRecords=async()=>{
+          const state=await read();
+          if(phase==='target'?++reads===2:rolled)state.records.find(r=>r.name===table).digest='9'.repeat(64);
+          return state;
+        };
+        await assert.rejects(bound.checkIsolated(owner),/Schedule records changed/);
+        assert.equal(rolled,true);
+        assert.equal(discarded,phase!=='target');
+        assert.equal(unlocks,phase==='target'?4:0);
+      });
+    }
+  }
+  if(label==='Scheduler'){
+    for(const fault of ['absent','wrong table','missing entry','extra entry','layout','failed read','changed after reading']){
+      test('Scheduler rejects an invalid recovery inventory checkpoint with '+fault,async()=>{
+        const {owner}=fixture(),body=owner.body,read=owner.reboundInventory;
+        let writes=0;
+        owner.body=async sql=>{writes++;return body(sql);};
+        if(fault==='absent')delete owner.reboundInventory;
+        else owner.reboundInventory=async()=>{
+          assert.equal(writes,1);
+          if(fault==='failed read')throw Error('checkpoint unavailable');
+          const row=await read();
+          if(fault==='wrong table')row.name='public.sessions';
+          if(fault==='missing entry')row.rows--;
+          if(fault==='extra entry')row.rows++;
+          if(fault==='layout')row.fields.pop();
+          if(fault==='changed after reading')row.digest='6'.repeat(64);
+          return row;
+        };
+        await assert.rejects(bound.checkIsolated(owner),fault==='changed after reading'?/Schedule records changed/:/checkpoint/i);
+        assert.equal(writes,fault==='absent'?0:fault==='changed after reading'?24:1);
+      });
+    }
+  }
   test(label+' requires time off, daily history and workload records before the first unit',async()=>{
     assert.equal(new Set(publicScheduleTables).size,72);
     for(const name of [...dayRecords,'weekly_schedule_slot_availability','weekly_schedule_command_receipts']){

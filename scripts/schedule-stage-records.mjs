@@ -4,14 +4,17 @@ import {createHash} from 'node:crypto';
 import {isDeepStrictEqual} from 'node:util';
 import {nativeTextColumnProjection} from './isolated-release-data-preservation.mjs';
 import {regularWeekDataTables} from './regular-week-preservation.mjs';
+import {APPLICATION_PRIVATE_SCHEMAS} from './schema-fingerprint-catalog.mjs';
 
+const applicationSchemas=['public',...APPLICATION_PRIVATE_SCHEMAS];
+const recovery='public.custodial_release_authority_restore_inventory';
 const empty=createHash('sha256').update('').digest('hex');
 const prefix='custodial_coverall.';
 const binding=prefix+'manual_application_bindings';
 const link='regular_week_publication_id';
 // Minimum public inventory shared by the foundation and all three stages.
-// The pattern scan below also preserves additional weekly tables. A pattern
-// alone cannot detect an original table missing before the first read.
+// Scan all application records. Retain this independent minimum even when a
+// schedule table is already absent from the catalog before the first read.
 export const publicScheduleTables=Object.freeze([
   'coverage_templates','coverall_assignment_links','daily_absence_overrides','daily_schedule_assignments',
   'daily_work_roster','employee_aliases','employee_planned_time_off','employee_pto',
@@ -77,6 +80,7 @@ export function scheduleSnapshot(records,source,target){
     if(expanded)assert.equal(row.unlinked,true,'Earlier publication unexpectedly linked');
     prior.set(name,{fields:structuredClone(expanded?fields.slice(0,-1):fields),rows,digest});
   }
+  assert.ok(seen.has(recovery),'Missing recovery inventory');
   for(const name of publicScheduleTables)assert.ok(seen.has('public.'+name),'Missing schedule table '+name);
   for(const [name,fields] of dated)
     assert.ok(isDeepStrictEqual(seen.get(name),target>=462?fields:undefined),'Unexpected Scheduler table '+name);
@@ -91,23 +95,48 @@ export function compareScheduleRecords(before,after){
   assert.ok(isDeepStrictEqual(before,after),'Schedule records changed');
 }
 
+export function scheduleTableCount(snapshot){
+  return publicScheduleTables.length+[...snapshot.keys()].filter(name=>name.startsWith(prefix)).length;
+}
+
+// The first approved Scheduler file verifies each recovery edit internally
+// and adds exactly 18 entries. Preserve that result through the remaining
+// units, without replacing the pre-transaction evidence needed for rollback.
+export function afterInventoryRebind(before,checkpoint){
+  const prior=before.get(recovery);
+  assert.ok(prior&&checkpoint?.name===recovery&&isDeepStrictEqual(prior.fields,checkpoint.fields)
+    &&checkpoint.rows===prior.rows+18&&typeof checkpoint.digest==='string'
+    &&/^[0-9a-f]{64}$/.test(checkpoint.digest)&&checkpoint.digest!==empty&&checkpoint.digest!==prior.digest,
+    'Invalid recovery inventory checkpoint');
+  const {rows,digest}=checkpoint;
+  return new Map(before).set(recovery,{fields:prior.fields,rows,digest});
+}
+
+export async function readReboundInventory(query){
+  const rows=await readTables(query,438,462,true);
+  assert.ok(rows.length===1&&rows[0].name===recovery,'Recovery inventory checkpoint unavailable');
+  return rows[0];
+}
+
+export function readScheduleRecords(query,source,target){
+  return readTables(query,source,target,false);
+}
+
 // Use the existing backup column projection. Ordering fixed-size hashes keeps
 // duplicates independent of physical order. Individual records stay in PostgreSQL.
-export async function readScheduleRecords(query,source,target){
+async function readTables(query,source,target,inventoryOnly){
   const meta=await query(`select n.nspname as schema,c.relname as tab,
       pg_catalog.pg_get_userbyid(c.relowner) as table_owner,
       pg_catalog.json_agg(pg_catalog.json_build_array(a.attname,pg_catalog.format_type(a.atttypid,a.atttypmod))
         order by a.attnum) as fields
     from pg_catalog.pg_class c join pg_catalog.pg_namespace n on n.oid=c.relnamespace
     join pg_catalog.pg_attribute a on a.attrelid=c.oid and a.attnum>0 and not a.attisdropped
-    where c.relkind in ('r','p') and (n.nspname='custodial_coverall' or
-      (n.nspname='public' and (c.relname::text = any($1::text[])
-        or c.relname ~ '^weekly_(schedule|roster)_'
-        or c.relname ~ '^static_weekly_(staffing|sch022|contractor|capacity|manual|approved|recurring|schedule|vacancy)_')))
-    group by n.nspname,c.relname,c.relowner order by n.nspname,c.relname`,[[...publicScheduleTables]]);
+    where c.relkind in ('r','p') and n.nspname::text=any($1::text[])
+      and (not $2::boolean or (n.nspname='public' and c.relname='custodial_release_authority_restore_inventory'))
+    group by n.nspname,c.relname,c.relowner order by n.nspname,c.relname`,[applicationSchemas,inventoryOnly]);
   assert.ok(meta.command==='SELECT'&&meta.rowCount===meta.rows.length&&meta.rowCount>0,'Missing schedule catalog');
   const parts=meta.rows.map(({schema,tab,fields},i)=>{
-    assert.ok(['public','custodial_coverall'].includes(schema)&&/^[a-z_][a-z_0-9]*$/.test(tab),'Invalid schedule table');
+    assert.ok(applicationSchemas.includes(schema)&&/^[a-z_][a-z_0-9]*$/.test(tab),'Invalid schedule table');
     const expanded=source===462&&target===482&&schema+'.'+tab===binding;
     const columns=fields.map(f=>f[0]);
     if(expanded)assert.equal(columns.pop(),link,'Missing Manager publication reference');

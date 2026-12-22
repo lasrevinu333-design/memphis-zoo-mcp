@@ -55,6 +55,7 @@ function ownerFixture(plan,observation,called){
     async context(){return {...context};},
     async ledger(){return ledger;},
     async checkDeferredConstraints(){events.push('constraints');return true;},
+    async reboundInventory(){return fixtureState(462).records.find(r=>r.name==='public.custodial_release_authority_restore_inventory');},
     async scheduleRecords(){return fixtureState(ledger.length);},
     async settings(){return {...settings};},
     async body(text){
@@ -117,6 +118,8 @@ export function checkFollowOnPackage(){
       assert.deepEqual(called,[...originals,...originals]);
       assert.equal(answer.units,end-start);assert.equal(answer.verifiedSources,start-230);
       assert.ok(answer.scheduleTablesCompared>0);
+      assert.equal(answer.applicationTablesCompared,answer.sourceCatalog.counts.tables);
+      assert.ok(answer.applicationTablesCompared>answer.scheduleTablesCompared);
       const {sourceCatalog:a,targetCatalog:b}=answer;
       assert.match(a.fingerprint,/^[a-f0-9]{64}$/);assert.match(b.fingerprint,/^[a-f0-9]{64}$/);
       assert.notEqual(a.fingerprint,b.fingerprint);

@@ -9,7 +9,8 @@ import {readOriginalMigrationCommitStatus,watchMigrationTransport} from './origi
 import {readSchedulerPlan} from './scheduler-post438-plan.mjs';
 import {ledgerMetadataDigest} from './backup-ledger-binding-v2.mjs';
 import {NATIVE_TEXT_PRESERVATION_SETTINGS} from './isolated-release-data-preservation.mjs';
-import {scheduleSnapshot,compareScheduleRecords,readScheduleRecords} from './schedule-stage-records.mjs';
+import {scheduleSnapshot,compareScheduleRecords,readScheduleRecords,scheduleTableCount,
+  readReboundInventory,afterInventoryRebind} from './schedule-stage-records.mjs';
 import {scheduleCatalog,compareScheduleCatalog,projectScheduleCatalog} from './schedule-stage-catalog.mjs';
 import {captureCatalogFromSnapshot} from './schema-catalog-readonly-client.mjs';
 
@@ -71,6 +72,8 @@ function bindValidated(bytes,plan){
   const baseline=checkSettings(await owner.settings(capture));
   proof.baseline=baseline;
   proof.records=await observe(owner,source);
+  let expected=proof.records.data;
+  if(target===462)assert.equal(typeof owner.reboundInventory,'function','Recovery inventory checkpoint required');
   let restored=0;
   for(const u of plan.pending){
    await sameSession();
@@ -85,6 +88,10 @@ function bindValidated(bytes,plan){
    }
    assert.deepEqual(checkSettings(await owner.settings(capture)),entry,'Settings changed at unit '+u.step);
    await sameSession();
+   if(target===462&&u.step===1){
+    expected=afterInventoryRebind(proof.records.data,await owner.reboundInventory());
+    await sameSession();
+   }
    // Retain the entire original file as one statement, including its wrapper.
    assert.equal(await owner.append({version:u.version,name:u.file.slice(15,-4),statements:[u.sql]}),1,
     'Expected one ledger addition');
@@ -98,11 +105,11 @@ function bindValidated(bytes,plan){
   await sameSession();
   assert.deepEqual(checkSettings(await owner.settings(capture)),baseline);
   const observed=await observe(owner,target);
-  compareScheduleRecords(proof.records.data,observed.data);
+  compareScheduleRecords(expected,observed.data);
   compareScheduleCatalog(proof.records.catalog,observed.catalog,plan);
   await sameSession();
   return {units:plan.pending.length,restored,planHash,targetMetadata:plan.expected_target_ledger_sha256,
-    scheduleTablesCompared:proof.records.data.size,
+    scheduleTablesCompared:scheduleTableCount(proof.records.data),applicationTablesCompared:proof.records.data.size,
     sourceCatalog:proof.records.catalog.summary,targetCatalog:observed.catalog.summary};
  }
  // A command tag alone does not establish the outcome of the original
@@ -210,6 +217,10 @@ function isolatedOwner(client,transport){
     statement_sha256:statements.map(v=>createHash('sha256').update(v).digest('hex'))}));
   },
   settings:one,
+  async reboundInventory(){
+   assert.equal(client.getTransactionStatus(),'T','Recovery inventory checkpoint needs the original transaction');
+   return readReboundInventory(query);
+  },
   async scheduleRecords(source,target){
    // After the original rollback, both reads need one fresh snapshot under
    // the still-held session locks. A failed read discards the connection.

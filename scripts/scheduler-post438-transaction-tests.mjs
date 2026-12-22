@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
+import {readScheduleRecords,readReboundInventory} from './schedule-stage-records.mjs';
 import {checkRollbackCases,fixtureState,checkRecordCases} from './fixtures/release-rollback-cases.mjs';
 import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
@@ -30,6 +31,7 @@ function fixture(opts={}){
   transaction:'37914',...opts.context?.(current)};},
  async ledger(){if(pending===null)return structuredClone(committed);return opts.ledger?.(structuredClone(pending),current)??structuredClone(pending);},
  async checkDeferredConstraints(){return true;},
+ async reboundInventory(){return fixtureState(462).records.find(r=>r.name==='public.custodial_release_authority_restore_inventory');},
  async scheduleRecords(){return fixtureState(pending?.length??before.length);},
  async settings(sql){assert.equal(sql,p.transaction.captureSettings);return {...local};},
  async body(sql){
@@ -63,6 +65,31 @@ function fixture(opts={}){
  async discard(){events.push('discard');}};
  return {owner,events,get persisted(){return committed;},get pending(){return pending;}};
 }
+test('the application reader covers all four schemas and limits the checkpoint to one inventory',async()=>{
+ const names=['public.sessions','custodial_coverall.choices','custodial_employment.admissions',
+   'custodial_leadership_private.manager_inspection_results','public.custodial_release_authority_restore_inventory'];
+ for(const single of [false,true]){
+  const expected=single?names.slice(-1):names;
+  const query=async(sql,params)=>{
+   let rows;
+   if(params){
+    assert.equal(params[1],single);
+    assert.deepEqual([...params[0]].sort(),['custodial_coverall','custodial_employment','custodial_leadership_private','public']);
+    rows=expected.map(name=>{
+     const [schema,tab]=name.split('.');
+     return {schema,tab,fields:[['id','uuid']]};
+    });
+   }else{
+    for(const name of expected)assert.ok(sql.includes('from "'+name.replace('.','"."')+'" r'));
+    rows=expected.map((_,position)=>({position,rows:1,digest:'a'.repeat(64),unlinked:true}));
+   }
+   return {rows,command:'SELECT',rowCount:rows.length};
+  };
+  const read=single?[await readReboundInventory(query)]:await readScheduleRecords(query,438,438);
+  assert.deepEqual(read.map(row=>row.name),expected);
+ }
+});
+
 test('bind exact source, stop before a transaction if proposed plan changes',()=>{
  for(const change of [x=>x.pending.reverse(),x=>x.executionAuthorized=true,x=>x.pending[0].restore=[],
     x=>x.pending[3].body+=' ',x=>x.pending[0].sql+=' ',x=>x.transaction.authorityBeforeBegin='other']){

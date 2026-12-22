@@ -213,18 +213,19 @@ export function scheduleCatalog(input,count,records,fingerprint){
     [...c.private_schema_owners,...c.recovery_schema_owners].every(r=>r.owner_name===owner),'schema ownership changed');
   checkScheduleRules(c,count);
   const tables=new Set(c.tables.map(tableOf));
-  check(records.every(r=>tables.has(r.name))&&c.columns.length>0&&c.routine_grants.length>0,'incomplete schedule metadata');
+  check(tables.size===c.tables.length&&tables.size===records.length&&records.every(r=>tables.has(r.name)),
+    'application table coverage differs from record scan');
+  check(c.columns.length>0&&c.routine_grants.length>0,'incomplete schedule metadata');
   // Compare the actual row projection with the independent, ordinally
   // ordered catalog. Identical omissions in every scan must still fail.
   const layouts=new Map();
   for(const col of c.columns){
-    if(col.schema_name!=='public')continue;
     const key=tableOf(col);
     if(!layouts.has(key))layouts.set(key,[]);
     layouts.get(key).push([col.column_name,col.data_type]);
   }
   for(const row of records){
-    if(row.name.startsWith('public.'))assert.ok(equal(layouts.get(row.name),row.fields),
+    assert.ok(equal(layouts.get(row.name),row.fields),
       'Schedule records changed or missing catalog columns for '+row.name);
   }
   for(const end of [462,482]){

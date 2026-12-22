@@ -98,9 +98,11 @@ They include both employee time-off sources, daily absence overrides, employee
 aliases, groups and their workload and location records, shift and coverage
 templates, historical rosters and assignments, generation records, both
 CoverAll link tables, staffing, weekly publication and recurring approvals.
-The reader also includes other matching weekly tables and private CoverAll
-tables. Each public table's scanned columns must match the catalog in name,
-type and order. A missing table or field stops the check before the first
+The reader compares every ordinary and partitioned table in the four
+application schemas used by the catalog reader. This includes cleaning
+sessions, device enrollment, private inspections and pending deliveries.
+Every table and its ordered column names and types must agree with the
+independently read catalog in the same snapshot. A missing table or field stops the check before the first
 unit, even when every later read would omit it too.
 
 Comparing historical records preserves them. Only the current scheduling
@@ -109,7 +111,19 @@ authority supplies assignments for current and future dates.
 The reader uses the backup writer’s text encoding for every column. It compares the
 column layout, row count and a digest of the sorted row hashes. Physical
 row order can change. Duplicates, nulls and empty strings remain distinct.
-The record summary contains only the number of original tables compared.
+The record summary reports the number of original application tables and
+the schedule subset. It contains no record digests or row contents.
+
+The first Scheduler unit checks each approved change to the recovery
+inventory and adds 18 rows. Read that table again immediately after the
+unit, before appending its ledger row. Its layout must match, its count
+must increase by exactly 18 and the digest must change. Keep the new
+digest for comparison after all later units and deferred effects. Keep
+the original for rollback. Manager and Viewer have no such exception.
+
+These checks cover the application catalog in the isolated transaction.
+They cannot establish completeness against a signed archive, prove Storage
+or authentication data, authorize installation or replace a restore.
 
 Scheduler must add three empty tables. Manager must add six empty tables
 and append an empty regular-week publication reference to each existing
