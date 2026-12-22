@@ -47,7 +47,7 @@ test('off-site advice still requires the original employee and valid observation
   assert.equal(check(receipt,{},new Date(time(850).getTime()+120001)),false);
 });
 
-async function history(native, actor) {
+async function history(native, actor, clock) {
   const [lon,lat] = perimeter.record.geometry.coordinates[0][0];
   const row = {
     source_kind:native?'native_offline_context':'session', open_work_id:id(3),
@@ -61,6 +61,11 @@ async function history(native, actor) {
     event_result:visit.result, received_at:visit.scanned_at,
     payload_json:{...visit.payload_json, original_employee_id:actor, client_latitude:lat, client_longitude:lon}
   };
+  if (clock) {
+    row.started_at=clock.started_at;
+    row.received_at=clock.received_at;
+    row.payload_json.observed_at=clock.observed_at;
+  }
   const [path] = await readGpsMapHistory({assertNamedManager:async()=>true,
     runReadOnlySql: async()=>[row], now:()=>time(900).getTime()});
   return path;
@@ -122,4 +127,47 @@ test('the Dashboard cannot label a different worker’s surveyed GPS as the curr
   for(const invalid of data.slice(4,-1))assert.equal(invalid.payload_json.observed_at,undefined);
   assert.equal(data.at(-1).payload_json.observed_at,new Date(capture).toISOString());
   assert.doesNotMatch(JSON.stringify(data),/original_employee_id|client_latitude|client_longitude/);
+});
+
+// pg Date objects retain milliseconds only. Both SQL readers must preserve
+// the original bounds before the driver gets the opportunity to round them.
+test('the two readers preserve start and receipt as UTC text through microseconds',()=>{
+  const src = readFileSync(new URL('../src/index.js',import.meta.url),'utf8');
+  const sql = src.slice(src.indexOf('app.get("/dashboard-api/work-session-alerts",'),src.indexOf('\nfunction offlineAuthorityManagerId'));
+  for (const [query,receipt,alias] of [[sql,'latest','scanned_at'],[HISTORY_SQL,'event','received_at']]) {
+    for (const [field,name] of [['work.started_at','started_at'],[receipt+'.scanned_at',alias]]) {
+      assert.ok(query.includes(`to_char(${field} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as ${name}`),name);
+    }
+  }
+});
+
+const micros = digits => '2026-12-19T20:40:00.'+digits+'Z';
+const windowBounds = {started_at:micros('850300'),scanned_at:micros('850800')};
+for (const [when,valid] of [['850299',false],['850300',true],['850699',true],['850800',true],['850801',false]]) {
+  test('capture at .'+when+' obeys the same scan bounds on the Dashboard and Map',async()=>{
+    const observed_at=micros(when);
+    const row={...visit,...windowBounds,payload_json:{...visit.payload_json,observed_at}};
+    const surveyed={...row,result:'near',payload_json:{...row.payload_json,
+      authoritative:true,authority_scope:'surveyed_location_radius'}};
+    const offsite=offsiteDuringCleaning(row,time(900).getTime());
+    const near=surveyedDuringCleaning(surveyed,time(900).getTime());
+    for (const native of [true,false]) {
+      const path=await history(native,worker,{started_at:row.started_at,received_at:row.scanned_at,observed_at});
+      assert.equal(path.observations.length,1);
+      const [point]=path.observations;
+      assert.deepEqual([offsite,near,...['client_latitude','client_longitude','accuracy_m'].map(k=>Object.hasOwn(point.payload_json,k))],
+        Array(5).fill(valid));
+      assert.equal(point.quality,valid?'stored_active_work_measurement':'withheld_capture_or_quality');
+    }
+  });
+}
+test('compare instants across zones and reject even a fractional receipt after generation',()=>{
+  const now=time(900).getTime();
+  const row={...windowBounds,started_at:'2026-12-19T14:40:00.8503-06:00'};
+  assert.equal(validVisitCapture(micros('850299'),row,now),false);
+  assert.equal(validVisitCapture(micros('8503'),row,now),true);
+  assert.equal(validVisitCapture(micros('8504'),{...row,scanned_at:micros('900001')},now),false);
+  assert.equal(validVisitCapture(time(850).getTime(),row,now),false);
+  assert.equal(validVisitCapture(time(850).getTime(),{...row,started_at:time(850)},now),true);
+  assert.equal(validVisitCapture('2026-02-30T20:40:00Z',row,now),false);
 });

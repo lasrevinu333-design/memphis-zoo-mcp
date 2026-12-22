@@ -32,10 +32,21 @@ export function gpsMilliseconds(value) {
 // convert it to display text and lose its fractional seconds.
 export const databaseGpsTime = value => value instanceof Date ? value.getTime() : gpsMilliseconds(value);
 
+// Preserve the last three digits of PostgreSQL timestamps when comparing
+// a capture with either scan boundary. Never round a later receipt down.
+function visitMicros(value) {
+  const ms = databaseGpsTime(value);
+  if (!Number.isSafeInteger(ms)) return null;
+  const fraction = typeof value === 'string' ? /\.(\d+)/.exec(value)?.[1] ?? '' : '';
+  return BigInt(ms) * 1000n + BigInt(fraction.padEnd(6, '0').slice(3));
+}
+
 export function validVisitCapture(captured, row, now) {
+  if (!Number.isSafeInteger(now)) return false;
   // Earlier readers stored a numeric Unix timestamp in milliseconds.
-  const observed = Number.isSafeInteger(captured) && captured > 0 ? captured : gpsMilliseconds(captured);
-  const start = databaseGpsTime(row.started_at), received = databaseGpsTime(row.scanned_at);
-  return [start, observed, received, now].every(Number.isFinite)
-    && start <= observed && observed <= received && received <= now;
+  const observed = typeof captured === 'string' ? visitMicros(captured)
+    : Number.isSafeInteger(captured) && captured > 0 ? BigInt(captured) * 1000n : null;
+  const start = visitMicros(row.started_at), received = visitMicros(row.scanned_at);
+  return start !== null && observed !== null && received !== null
+    && start <= observed && observed <= received && received <= BigInt(now) * 1000n;
 }

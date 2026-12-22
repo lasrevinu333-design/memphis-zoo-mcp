@@ -2997,7 +2997,7 @@ app.get("/dashboard-api/work-session-alerts", requireOpsManagerAuth, async (_req
         work.session_uuid,
         work.client_session_id,
         work.status as session_status,
-        work.started_at,
+        to_char(work.started_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as started_at,
         work.location_code,
         work.location_name,
         work.device_identifier,
@@ -3009,7 +3009,7 @@ app.get("/dashboard-api/work-session-alerts", requireOpsManagerAuth, async (_req
         greatest(30, public.get_setting_int('gps_max_observation_age_seconds', 120)) as max_age_s,
         coalesce(latest.result, 'gps_unverified') as result,
         coalesce(latest.payload_json, '{}'::jsonb) as payload_json,
-        latest.scanned_at
+        to_char(latest.scanned_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as scanned_at
       from public.custodial_open_work() work
       left join lateral (
         -- Parse each capture once. Limit Unix milliseconds before conversion.

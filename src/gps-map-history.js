@@ -1,4 +1,4 @@
-import { gpsMilliseconds as captureTime } from './gps-time.js';
+import { gpsMilliseconds as captureTime, validVisitCapture } from './gps-time.js';
 'use strict';
 
 import { usableWorkMeasurement } from './work-session-offsite.js';
@@ -50,11 +50,13 @@ const HISTORY_SQL = `
     work.employee_id::text as employee_id,
     work.device_id::text as work_device_id, work.location_id::text as work_location_id,
     work.location_code, work.device_identifier,
-    work.status as work_status, work.started_at, work.ended_at,
+    work.status as work_status, work.ended_at,
+    to_char(work.started_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as started_at,
     event.id::text as event_id, event.session_id::text as event_session_id,
     event.device_id::text as event_device_id, event.location_id::text as event_location_id,
     event.device_identifier as event_device_identifier, event.location_code as event_location_code,
-    event.result as event_result, event.scanned_at as received_at,
+    event.result as event_result,
+    to_char(event.scanned_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as received_at,
     greatest(25, public.get_setting_int('gps_max_accuracy_m', 100)) as max_accuracy,
     greatest(2, public.get_setting_int('gps_max_human_speed_mps', 12)) as max_speed,
     event.association_count, event.payload_json
@@ -156,9 +158,8 @@ async function readGpsMapHistory({assertNamedManager, runReadOnlySql, now = Date
       work.incomplete = true; work.incompleteReason ||= 'duplicate_event_identity'; continue;
     }
     seen.add(row.event_id);
-    const observed = captureTime(payload.observed_at), received = captureTime(timestamp(row.received_at));
-    const validCapture = Number.isFinite(observed) && observed >= captureTime(session.startedAt) &&
-      observed <= instant && Number.isFinite(received) && observed <= received && received <= instant;
+    const validCapture = typeof payload.observed_at === 'string' && validVisitCapture(payload.observed_at,
+      {started_at: session.startedAt, scanned_at: row.received_at}, instant);
     // Preserve rejected/unknown chronology as a marker, but never return an
     // off-work, bad-clock or rejected-quality coordinate as a measured point.
     const coordinatesValid = usableWorkMeasurement(payload, row) &&

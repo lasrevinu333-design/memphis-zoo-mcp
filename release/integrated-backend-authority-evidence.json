@@ -4265,7 +4265,7 @@
       {
         "path": "scripts/active-work-gps-reader-tests.mjs",
         "mode": "100644",
-        "object_id": "5bb7b7b7e2a71c7880effd05d25ad2a4f0bc4c11"
+        "object_id": "c550016a1106e88d740fdc0900e6645d43f47c64"
       },
       {
         "path": "scripts/ai-weather-presence-tests.mjs",
@@ -12880,12 +12880,12 @@
       {
         "path": "src/gps-map-history.js",
         "mode": "100644",
-        "object_id": "eba580b48480953db094a9aa63b48da71117c223"
+        "object_id": "cba8ebc654d1ca10df39f49c35a5ee50fa37f2d1"
       },
       {
         "path": "src/gps-time.js",
         "mode": "100644",
-        "object_id": "726e4b744446c6b057307949c1d4b201171781eb"
+        "object_id": "097c8f89b55c8c109b896223fd78efd9920327e0"
       },
       {
         "path": "src/held-event-correction-canonical-adapter.js",
@@ -12895,7 +12895,7 @@
       {
         "path": "src/index.js",
         "mode": "100644",
-        "object_id": "0d57ddb673d58d27d8406f1cf0f8d99d7b876d2f"
+        "object_id": "267ab294b0fc5264a345280ff8a2b5554e07d99d"
       },
       {
         "path": "src/integrated-backend-authority-release-evidence.js",
