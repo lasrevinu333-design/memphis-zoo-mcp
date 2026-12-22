@@ -1,12 +1,13 @@
 #!/usr/bin/env node
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import {historicalHandout} from './fixtures/historical-handout.mjs';
 import path from "node:path";
 import { postgresJsonbContentDigest } from "../src/static-weekly-schedule-program.js";
 
 const root = path.resolve(import.meta.dirname, "..");
 const config = JSON.parse(fs.readFileSync(path.join(root, "config/custodial-six-person-static-20260926.json"), "utf8"));
-const handout = JSON.parse(fs.readFileSync(path.join(root, "config/custodial-six-person-handout-20260926.json"), "utf8"));
+const {data:handout} = historicalHandout(config.sourceHandout);
 const packetPath = process.env.STATIC_WEEKLY_SIX_PERSON_PACKET;
 assert.ok(packetPath, "explicit generated candidate packet required");
 const packet = JSON.parse(fs.readFileSync(packetPath, "utf8"));

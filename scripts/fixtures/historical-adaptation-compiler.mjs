@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import {historicalHandout} from './historical-handout.mjs';
 import path from "node:path";
 import { createHash } from "node:crypto";
 import { postgresJsonbContentDigest } from "../../src/static-weekly-schedule-compiler.js";
@@ -225,16 +226,9 @@ for (const row of version.assignments.filter((item) => item.serviceMode === "sca
 }
 const exactSixPersonHandout = config.sourceHandout?.pdfSha256 ===
   '925751c37e454e0fadb9d88eb57a46dd6a47c1ffe19deadf85189ad9bba2f0aa';
-let sourceHandout = null;
+const handout = config.sourceHandout ? historicalHandout(config.sourceHandout) : null;
+const sourceHandout = handout?.data;
 if (exactSixPersonHandout) {
-  const sourcePath = path.resolve(BACKEND, config.sourceHandout.path);
-  assert.equal(config.sourceHandout.jsonSha256,
-    '4e0f1577b9f8f0b21560e059fde50d6c386aab8a4d7debe0deabb0b20010820d',
-    'owner handout source identity changed');
-  assert.equal(fileHash(sourcePath), config.sourceHandout.jsonSha256,
-    'owner handout JSON changed');
-  sourceHandout = readJson(sourcePath);
-  assert.equal(sourceHandout.source_pdf_sha256, config.sourceHandout.pdfSha256);
   assert.deepEqual(config.slots.TAMMY.workDays,[1,2,3,4,5],
     'Eric direct Monday-Friday correction must supersede stale Sunday-Thursday handout');
   assert.equal(config.sourceHandout.ownerWorkweekCorrection?.employee,'Tammy Miller');
@@ -413,7 +407,7 @@ const rosterSlots = slotEntries.map(([slotKey,row]) => ({
 }));
 const evidenceFiles = {
   ownerCorrectedSchedule: CONFIG_PATH,
-  ...(config.sourceHandout?.path ? { correctedSixPersonAreaMap: path.resolve(BACKEND, config.sourceHandout.path) } : {}),
+  ...(handout ? { correctedSixPersonAreaMap: handout.path } : {}),
   eligibilityScope: path.join(BACKEND,'src/static-weekly-owner-eligibility.js'),
   generator: path.join(BACKEND,"scripts/fixtures/historical-adaptation-compiler.mjs"),
   compiler: path.join(BACKEND,"src/static-weekly-schedule-compiler.js"),

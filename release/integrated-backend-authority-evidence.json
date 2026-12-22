@@ -298,16 +298,6 @@
         "object_id": "973952b2e8350ded47e430bf7abf88436acfeab8"
       },
       {
-        "path": "config/custodial-six-person-handout-20260926.json",
-        "mode": "100644",
-        "object_id": "74f592c3f657acf8176cedd0c2356f634422416a"
-      },
-      {
-        "path": "config/custodial-six-person-handout-20260928.json",
-        "mode": "100644",
-        "object_id": "1533392b15ea532f6b3d9f498a9cf691a1c0677e"
-      },
-      {
         "path": "config/custodial-six-person-static-20260926.json",
         "mode": "100644",
         "object_id": "00a615075fdf2f645076f5c9181bf13efffa7c6c"
@@ -5015,7 +5005,7 @@
       {
         "path": "scripts/current-schedule-runtime-tests.mjs",
         "mode": "100644",
-        "object_id": "ceb74ab47c59ccc9af9fde56d90330c3296ae9a2"
+        "object_id": "eb67cb9c37fe099955f0b6a446997c6603f67dec"
       },
       {
         "path": "scripts/current-system-fresh-owning-entry.mjs",
@@ -6495,7 +6485,7 @@
       {
         "path": "scripts/fixtures/historical-adaptation-compiler.mjs",
         "mode": "100644",
-        "object_id": "7d5f640624b252df8f26d9e4f662a5be6ea22ead"
+        "object_id": "1b5092d957fbc06247226fa93575d5a674d923d7"
       },
       {
         "path": "scripts/fixtures/historical-base-packet.mjs",
@@ -6506,6 +6496,11 @@
         "path": "scripts/fixtures/historical-general-manager-operation.mjs",
         "mode": "100644",
         "object_id": "6bd08ba7b5658c762bf9fa88fad56736e95145e5"
+      },
+      {
+        "path": "scripts/fixtures/historical-handout.mjs",
+        "mode": "100644",
+        "object_id": "6a742c255fa4a36b8529d1439bf6ebc79db64eff"
       },
       {
         "path": "scripts/fixtures/historical-manager-operation-proof.mjs",
@@ -7026,6 +7021,16 @@
         "path": "scripts/fixtures/schedule-history/custodial-recurring-schedule-20260923.json",
         "mode": "100644",
         "object_id": "94d7b395a951b914b7f3903145ef88631e8be8f8"
+      },
+      {
+        "path": "scripts/fixtures/schedule-history/custodial-six-person-handout-20260926.json",
+        "mode": "100644",
+        "object_id": "74f592c3f657acf8176cedd0c2356f634422416a"
+      },
+      {
+        "path": "scripts/fixtures/schedule-history/custodial-six-person-handout-20260928.json",
+        "mode": "100644",
+        "object_id": "1533392b15ea532f6b3d9f498a9cf691a1c0677e"
       },
       {
         "path": "scripts/fixtures/schedule-history/custodial-six-person-static-20260928.json",
@@ -11845,12 +11850,12 @@
       {
         "path": "scripts/static-weekly-six-person-september28-handout-tests.mjs",
         "mode": "100644",
-        "object_id": "96e500a452b873733bbb5268893dd3dc094a4d1a"
+        "object_id": "3a51b73eeffd9baed9ba01e36882cb79ec1498d3"
       },
       {
         "path": "scripts/static-weekly-six-person-static-tests.mjs",
         "mode": "100644",
-        "object_id": "b6977e39e72c59ffb25238eec2786af012b34a66"
+        "object_id": "c161303ad931bc596737324197e7f780b671e3e4"
       },
       {
         "path": "scripts/static-weekly-solver-exception-diagnostic-tests.mjs",
@@ -16273,7 +16278,7 @@
         "object_id": "301b988bbb50ead2ae1ca6fada6147d07ba82f35"
       }
     ],
-    "authority_path_count": 3229,
+    "authority_path_count": 3230,
     "migration_path_count": 325,
     "generated_evidence_excluded_path": "release/integrated-backend-authority-evidence.json",
     "binding": "The executable cutover gate verifies one external Ed25519-signed release attestation, deterministically enumerates every tracked entry in its exact backend tree, rejects non-regular or symlink authority entries and forbidden index flags, compares every worktree byte sequence and mode with its exact tree blob and mode, and separately verifies this generated evidence file against the signed digest and exact tree blob."

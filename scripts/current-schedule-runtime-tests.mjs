@@ -83,7 +83,7 @@ console.log('PASS no child can reopen the retired scheduling path');
 const listed=path=>readdirSync(new URL(path,import.meta.url));
 assert.deepEqual(listed('../config/schedules/').filter(name=>name.endsWith('.json')),[],
  'A standalone alternate plan cannot be an active schedule');
-assert.deepEqual(listed('../config/').filter(name=>/^custodial-(eight-person-static-|staffing-activation-|recurring-schedule-20260923|six-person-static-20260928|friday-herpetarium-accepted-exception-20260930)/.test(name)),[],
+assert.deepEqual(listed('../config/').filter(name=>/^custodial-(eight-person-static-|staffing-activation-|recurring-schedule-20260923|six-person-static-20260928|six-person-handout-|friday-herpetarium-accepted-exception-20260930)/.test(name)),[],
  'An obsolete roster or historical test input is still in the live configuration');
 assert.deepEqual(listed('./').filter(name=>/^(derive-six-person-static|extract-weighted-static|static-weekly-target-plan-validation)/.test(name)),[],
  'A retired roster generator or loader is still installed');

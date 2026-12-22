@@ -1,8 +1,18 @@
 #!/usr/bin/env node
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import {historicalHandout} from './fixtures/historical-handout.mjs';
 
-const source = JSON.parse(readFileSync(new URL('../config/custodial-six-person-handout-20260928.json', import.meta.url), 'utf8'));
+const legacy={pdfSha256:'a1f1dbb6826ba09ff3a81332632c0ba433ed6770e9fb48efc009382eccdfdeb1'};
+const corrected={pdfSha256:'925751c37e454e0fadb9d88eb57a46dd6a47c1ffe19deadf85189ad9bba2f0aa',
+ jsonSha256:'4e0f1577b9f8f0b21560e059fde50d6c386aab8a4d7debe0deabb0b20010820d'};
+for(const h of [legacy,corrected]){
+ const original=historicalHandout(h);
+ assert.deepEqual(historicalHandout({...h,path:'missing/retired.json'}),original);
+ assert.throws(()=>historicalHandout({...h,pdfSha256:'f'.repeat(64)}));
+ assert.throws(()=>historicalHandout({...h,jsonSha256:'0'.repeat(64)}));
+}
+const {data:source}=historicalHandout(corrected);
 const draft = JSON.parse(readFileSync(new URL('./fixtures/schedule-history/custodial-six-person-static-20260928.json', import.meta.url), 'utf8'));
 assert.equal(source.schema, 'custodial.six-person-owner-handout.v1');
 assert.equal(source.source_pdf_sha256, '925751c37e454e0fadb9d88eb57a46dd6a47c1ffe19deadf85189ad9bba2f0aa');
