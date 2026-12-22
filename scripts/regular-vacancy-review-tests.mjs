@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {installStaticWeeklySha256HexAccelerator} from '../src/static-weekly-schedule-model.js';
 import {canonicalAuthorityInput} from '../src/static-weekly-schedule-program.js';
-import {readApprovedManualWeek} from '../src/approved-manual-week.js';
+import {readApprovedManualWeek} from './fixtures/historical-manual-week.mjs';
 import {readAcceptedSevenManualWeek} from '../src/accepted-seven-manual-week.js';
 import {currentManualVersion} from '../src/accepted-manual-week-selection.js';
 import {prepareApprovedManualSourceDraft} from '../src/approved-manual-source-draft.js';

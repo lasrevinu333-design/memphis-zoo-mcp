@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
-import { canonicalJson, contentDigest } from "./static-weekly-schedule-model.js";
-import { postgresJsonbContentDigest } from "./static-weekly-schedule-compiler.js";
-import { COMPONENT_WEIGHT_LEDGER_DIGEST } from "./schedule-component-weight-authority.js";
+import { canonicalJson, contentDigest } from "../../../src/static-weekly-schedule-model.js";
+import { postgresJsonbContentDigest } from "../../../src/static-weekly-schedule-compiler.js";
+import { COMPONENT_WEIGHT_LEDGER_DIGEST } from "../../../src/schedule-component-weight-authority.js";
 import { assertRecurringPhasePreferenceNormalization,
   assertRecurringPhaseIdentityEncoding } from "./static-weekly-recurring-phase-authority.js";
 import { assertFullNineReductionPreferenceReceipt,assertRecurringMorningWeekCandidate,

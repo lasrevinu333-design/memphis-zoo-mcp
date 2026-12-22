@@ -3,7 +3,7 @@ import {createHash} from 'node:crypto';
 import {installStaticWeeklySha256HexAccelerator} from '../src/static-weekly-schedule-model.js';
 import {createSyntheticFullNineReductionFixture} from './static-weekly-recurring-phase-authority-tests.mjs';
 import {deriveRecurringStaffingPattern} from './fixtures/historical-staffing.mjs';
-import {createFullNineReductionContext, createRecurringPhaseSourceBasis} from '../src/static-weekly-recurring-staffing-adaptation.js';
+import {createFullNineReductionContext, createRecurringPhaseSourceBasis} from './fixtures/schedule-history/static-weekly-recurring-staffing-adaptation.js';
 import {initializeStaticWeeklySolverEngine} from '../src/static-weekly-schedule-solver-worker.js';
 import * as current from '../src/static-weekly-shift-end-coverage.js';
 import * as prior from './fixtures/runtime-predecessor/static-weekly-shift-end-coverage.js';

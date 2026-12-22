@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { currentPatternFromPublishedReadback } from "../src/static-weekly-recurring-staffing-adaptation.js";
+import { currentPatternFromPublishedReadback } from "./fixtures/schedule-history/static-weekly-recurring-staffing-adaptation.js";
 
 const packetPath = process.env.STATIC_WEEKLY_TEST_SIX_PACKET;
 assert.ok(packetPath, "frozen six-person authority packet required");

@@ -1,9 +1,9 @@
 // Normal selected-phase evidence only. No publication, generic owner unlock,
 // solver, dated priority change, physical-time claim or caller-supplied witness.
-import {contentDigest,canonicalJson,bytewiseCompare} from './static-weekly-schedule-model.js';
-import {prepareStaticWeeklyHardModelFacts,prepareStaticWeeklyDescriptorFacts,buildStaticWeeklySchedulingModel} from './static-weekly-schedule-program.js';
-import {getScheduleComponentWeightLedger,COMPONENT_WEIGHT_UNIT} from './schedule-component-weight-authority.js';
-import {normalGeographyRestrictionApplies,validateOwnerEligibilityConfig,isHardForbidden,mandatoryNormalOwner} from './static-weekly-owner-eligibility.js';
+import {contentDigest,canonicalJson,bytewiseCompare} from '../../../src/static-weekly-schedule-model.js';
+import {prepareStaticWeeklyHardModelFacts,prepareStaticWeeklyDescriptorFacts,buildStaticWeeklySchedulingModel} from '../../../src/static-weekly-schedule-program.js';
+import {getScheduleComponentWeightLedger,COMPONENT_WEIGHT_UNIT} from '../../../src/schedule-component-weight-authority.js';
+import {normalGeographyRestrictionApplies,validateOwnerEligibilityConfig,isHardForbidden,mandatoryNormalOwner} from '../../../src/static-weekly-owner-eligibility.js';
 export const RECURRING_PHASE_SCHEMA='custodial.recurring-selected-phase-authority.v1';
 export const RECURRING_PHASE_ENUMERATION_LIMIT=64;
 const fail=(code,message)=>{throw Object.assign(new Error(message),{code});};
@@ -550,7 +550,7 @@ function checkPhaseTerminal(solved,expected,attestation){
   &&e.objectPrimalObjective===objectObjective,'Phase terminal gap/object mismatch.');
 }
 // Existing portable hash implementation; raw receipts hash BYTES, not JSON.
-import {sha256Hex as contentDigestBytes} from './static-weekly-schedule-model.js';
+import {sha256Hex as contentDigestBytes} from '../../../src/static-weekly-schedule-model.js';
 
 // Exact integer consequence of pairwise load spread <= spread and fixed total.
 // It is redundant for every feasible integer assignment, including partial

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {isAbsolute,resolve} from 'node:path';
 import {createHash,randomUUID} from 'node:crypto';
-import {readApprovedManualWeek} from '../src/approved-manual-week.js';
+import {readApprovedManualWeek} from './fixtures/historical-manual-week.mjs';
 import {prepareApprovedManualSourceDraft} from '../src/approved-manual-source-draft.js';
 import {prepareApprovedManualCapacityTransition} from '../src/approved-manual-roster-transition.js';
 import {postgresJsonbContentDigest as digest} from '../src/static-weekly-schedule-program.js';

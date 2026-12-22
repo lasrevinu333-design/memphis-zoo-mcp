@@ -1,3 +1,4 @@
+import {beforeArchiveMove} from './archived-week-comparisons.mjs';
 // Test-only input comparison. Never evaluate the reconstructed text. The
 // retained source includes the removed private fixture path and retired rules.
 import assert from 'node:assert/strict';
@@ -13,10 +14,12 @@ const records=new Map(doc.changes.map(r=>[r.path,r]));
 assert.equal(records.size,9);
 export function checkedWeeklyFiles(files){
  const copy={...files};
+ for(const [path,value] of Object.entries(files))copy[path]=beforeArchiveMove(path,value,true);
  for(const [path,row] of records){
   if(path==='src/static-weekly-schedule-verifier.js')continue;
-  assert.equal(sha(files[path]),row.current,'Current weekly input: '+path);
-  copy[path]=previousWeeklyText(path,files[path]);
+  const checked=copy[path];
+  assert.equal(sha(checked),row.current,'Current weekly input: '+path);
+  copy[path]=previousWeeklyText(path,checked);
  }
  return copy;
 }
@@ -34,6 +37,7 @@ export function previousTestText(path,text){
  return prior;
 }
 export function previousWeeklyText(path,text){
+ text=beforeArchiveMove(path,text);
  text=previousTestText(path,text);
  const row=records.get(path);
  if(!row||sha(text)!==row.current)return text;

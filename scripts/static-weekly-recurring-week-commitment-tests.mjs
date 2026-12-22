@@ -8,7 +8,7 @@ import { createRecurringWeekCommitment, assertRecurringWeekCommitment,
   createRecurringFullNineTemplateCommitment, RECURRING_PHASE_SCOPE,
   RECURRING_MORNING_SCOPE,
   RECURRING_FULL_NINE_SCOPE } from
-  "../src/static-weekly-recurring-week-commitment.js";
+  "./fixtures/schedule-history/static-weekly-recurring-week-commitment.js";
 import { createRecurringFinalManagerChanges, RECURRING_IMPLEMENTATION_MANIFEST,
   RECURRING_IMPLEMENTATION_DIGEST } from "./fixtures/historical-recurring-preview.mjs";
 import { assertRecurringAdmissionCandidate } from "./fixtures/historical-recurring-preview.mjs";

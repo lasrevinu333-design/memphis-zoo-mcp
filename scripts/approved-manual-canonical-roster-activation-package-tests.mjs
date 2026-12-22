@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {prepareApprovedManualActivationPackage as prior} from '../release/worker1-canonical-manual-roster-snapshot-source01-20261031/BEFORE_ROSTER_IMPORT_COUNTERPART.mjs';
-import {readApprovedManualWeek} from '../src/approved-manual-week.js';
+import {readApprovedManualWeek} from './fixtures/historical-manual-week.mjs';
 import {prepareApprovedManualSourceDraft} from '../src/approved-manual-source-draft.js';
 import {postgresJsonbContentDigest as digest} from '../src/static-weekly-schedule-program.js';
 import {installStaticWeeklySha256HexAccelerator} from '../src/static-weekly-schedule-model.js';

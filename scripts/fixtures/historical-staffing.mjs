@@ -4,8 +4,8 @@
 import assert from 'node:assert/strict';
 import {validateOwnerEligibilityConfig,normalGeographyRestrictionApplies,isHardForbidden,mandatoryNormalOwner}
   from '../../src/static-weekly-owner-eligibility.js';
-import {recurringIntegerLoadRange} from '../../src/static-weekly-recurring-phase-authority.js';
-import {recurringSecondaryOwnerReference} from '../../src/static-weekly-recurring-staffing-adaptation.js';
+import {recurringIntegerLoadRange} from './schedule-history/static-weekly-recurring-phase-authority.js';
+import {recurringSecondaryOwnerReference} from './schedule-history/static-weekly-recurring-staffing-adaptation.js';
 const correctionConfigDigest='5aded7a189e3fd70faaa8062c1bea9e6f2e09749ae7c4a238acbf9e84010c11a';
 const expression = (terms) => terms.length
   ? terms.map(([n, variable]) => `${n < 0 ? "-" : "+"} ${Math.abs(n)} ${variable}`).join(" ").replace(/^\+ /, "")

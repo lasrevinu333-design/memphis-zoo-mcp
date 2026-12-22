@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {prepareRecurringCandidateIsolated} from '../src/static-weekly-schedule-compiler-runtime.js';
 import {assertRecurringManagerDecision} from './fixtures/historical-recurring-preview.mjs';
-import {recurringPatternAuthority,assertRecurringRepairCandidate} from '../src/static-weekly-recurring-repair-basis.js';
+import {recurringPatternAuthority,assertRecurringRepairCandidate} from './fixtures/schedule-history/static-weekly-recurring-repair-basis.js';
 
 // Runs within the real compiler/publication fixture's still-uncommittable
 // parent. These are real SQL target primitives, not live phone acceptance or

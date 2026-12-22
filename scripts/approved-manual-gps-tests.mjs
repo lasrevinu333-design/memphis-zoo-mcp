@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {readApprovedManualWeek} from '../src/approved-manual-week.js';
+import {readApprovedManualWeek} from './fixtures/historical-manual-week.mjs';
 import {readApprovedManualGpsReference,prepareApprovedManualGpsDistances,prepareApprovedManualAccessProposal,straightLineGpsMeters} from '../src/approved-manual-gps.js';
 
 const week=readApprovedManualWeek(),reference=readApprovedManualGpsReference(week),matrix=prepareApprovedManualGpsDistances(week);

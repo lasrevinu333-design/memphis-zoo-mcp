@@ -7,7 +7,7 @@ import {createServer} from 'node:https';
 import pg from 'pg';
 import {consumeCurrentQualifiedSqlFixture} from './current-qualified-sql-ci-fixture.mjs';
 import {setupCurrentOwnedSchedulerBrowser} from './fixtures/scheduling-current310-http-fixture.mjs';
-import {readApprovedManualWeek} from '../src/approved-manual-week.js';
+import {readApprovedManualWeek} from './fixtures/historical-manual-week.mjs';
 
 const report={schema:'custodial.scheduling-current310-sql.v2',production:false,release_admission:false,
  gates:{S15:{status:'NOT_RUN'},S16:{status:'NOT_RUN'},S17:{status:'NOT_RUN'},S21:{status:'NOT_RUN'},

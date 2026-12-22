@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { targetSlotsFromManagerRoster } from "../src/static-weekly-recurring-staffing-adaptation.js";
+import { targetSlotsFromManagerRoster } from "./fixtures/schedule-history/static-weekly-recurring-staffing-adaptation.js";
 
 const six = JSON.parse(fs.readFileSync(new URL("./fixtures/schedule-history/custodial-six-person-static-20260926.json", import.meta.url)));
 const date = six.effectiveDate;

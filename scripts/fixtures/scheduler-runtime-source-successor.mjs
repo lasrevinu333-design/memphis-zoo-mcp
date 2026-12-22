@@ -1,3 +1,4 @@
+import {weeklyInputPath} from './archived-week-comparisons.mjs';
 import {previousWeeklyText,checkedWeeklyFiles} from './weekly-comparison-history.mjs';
 // Test-only byte provenance. Runtime modules never import this helper.
 import {restoreReminderHistoricalSource} from './reminder-timing-source-successor.mjs';
@@ -34,6 +35,6 @@ export function validateRuntimeSuccessorInputs(files){
  return {status:'PASS',profiles:9,owningInputs:document.owning_inputs.length,historicalPinsRewritten:false};
 }
 export function readRuntimeSuccessorInputs(root){
- root=resolve(root);return Object.fromEntries(paths.map(path=>{const file=resolve(root,path),rel=relative(root,file);assert.ok(rel&&!rel.startsWith('..'+sep)&&!rel.startsWith(sep));for(let part=file;part!==root;part=dirname(part))assert.equal(lstatSync(part).isSymbolicLink(),false);assert.ok(lstatSync(file).isFile());return[path,readFileSync(file,'utf8')];}));
+ root=resolve(root);return Object.fromEntries(paths.map(path=>{const file=resolve(root,weeklyInputPath(path)),rel=relative(root,file);assert.ok(rel&&!rel.startsWith('..'+sep)&&!rel.startsWith(sep));for(let part=file;part!==root;part=dirname(part))assert.equal(lstatSync(part).isSymbolicLink(),false);assert.ok(lstatSync(file).isFile());return[path,readFileSync(file,'utf8')];}));
 }
 export function verifyRuntimeSuccessorInputs(root){return validateRuntimeSuccessorInputs(readRuntimeSuccessorInputs(root));}

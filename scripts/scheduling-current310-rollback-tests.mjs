@@ -7,7 +7,7 @@ import {createServer} from 'node:https';
 import pg from 'pg';
 import {consumeCurrentQualifiedSqlFixture} from './current-qualified-sql-ci-fixture.mjs';
 import {setupCurrentOwnedSchedulerBrowser} from './fixtures/scheduling-current310-http-fixture.mjs';
-import {readApprovedManualWeek} from '../src/approved-manual-week.js';
+import {readApprovedManualWeek} from './fixtures/historical-manual-week.mjs';
 
 const report={schema:'custodial.scheduling-current310-rollback.v2',production:false,release_admission:false,gates:{S17:{status:'NOT_RUN'}},checks:[],priorPassedGatesNotRepeated:['S15','S16','S21'],priorEvidence:'evidence/attempt-04'};
 let resource,fixture,pool,reportFile,proxy;

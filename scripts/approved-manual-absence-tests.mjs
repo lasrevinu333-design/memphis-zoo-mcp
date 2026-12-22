@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {isAbsolute,resolve} from 'node:path';
 import {createHash} from 'node:crypto';
-import {readApprovedManualWeek} from '../src/approved-manual-week.js';
+import {readApprovedManualWeek} from './fixtures/historical-manual-week.mjs';
 import {prepareApprovedManualSourceDraft} from '../src/approved-manual-source-draft.js';
 import {prepareApprovedManualAbsenceDay,solveApprovedManualAbsenceAdjustment,validateApprovedManualAbsenceProposal,applyApprovedManualCoverAllSubstitute} from '../src/approved-manual-absence.js';
 

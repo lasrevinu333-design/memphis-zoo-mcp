@@ -5,7 +5,7 @@ import { createHash } from "node:crypto";
 import { createStaticWeeklyCompilerRuntime } from "../src/static-weekly-schedule-compiler-runtime.js";
 import { assertRecurringAdmissionCandidate } from "./fixtures/historical-recurring-preview.mjs";
 import { assertRecurringFullNineTemplateCommitmentCandidate,
-  RECURRING_FULL_NINE_SCOPE } from "../src/static-weekly-recurring-week-commitment.js";
+  RECURRING_FULL_NINE_SCOPE } from "./fixtures/schedule-history/static-weekly-recurring-week-commitment.js";
 
 const packetPath = process.env.STATIC_WEEKLY_TEST_SIX_PACKET;
 assert.ok(packetPath, "exact frozen six-person source packet required");

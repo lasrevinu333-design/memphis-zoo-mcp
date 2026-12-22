@@ -8,7 +8,7 @@ import {pathToFileURL} from 'node:url';
 
 const [root,edition,destination]=process.argv.slice(2);
 const load=name=>import(pathToFileURL(resolve(root,'src',name)).href);
-const {readApprovedManualWeek}=await load('approved-manual-week.js');
+const {readApprovedManualWeek}=edition==='original' ? await load('approved-manual-week.js') : await import('./historical-manual-week.mjs');
 const {prepareApprovedManualSourceDraft}=await load('approved-manual-source-draft.js');
 const {projectApprovedManualRosterSnapshot,prepareApprovedManualRosterTransition}=await load('approved-manual-roster-transition.js');
 const {installStaticWeeklySha256HexAccelerator}=await load('static-weekly-schedule-model.js');

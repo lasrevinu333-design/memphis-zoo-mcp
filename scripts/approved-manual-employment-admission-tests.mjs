@@ -53,7 +53,7 @@ check('Current week uses seven approved identities without fabricated hire dates
 check('Exact owner instruction and retained IDs, not candidate effective-start authority',()=>{
  assert.equal(xavier.firstServiceDate,'2026-11-01');assert.deepEqual(xavier.approvedLunch,{start:'12:30',end:'13:30'});
  assert.equal(jada.firstServiceDate,null);assert.equal(jada.state,'PRE_START');assert.equal(data.admitted,false);
- const bindings=JSON.parse(readFileSync(new URL('../config/schedules/manual-approved-20261030/reference-bindings.json',import.meta.url)));
+ const bindings=JSON.parse(readFileSync(new URL('./fixtures/schedule-history/manual-approved-20261030/reference-bindings.json',import.meta.url)));
  for(const p of data.employees){const b=bindings.people.find(b=>b.approvedName===p.employeeName);assert.equal(b.employeeId,p.employeeId);assert.equal(b.slotId,p.slotId);}
  assert.equal(bindings.people.find(p=>p.approvedName===jada.employeeName).referenceEffectiveStart,'2026-11-02');
 });
@@ -129,9 +129,9 @@ check('Other employees retain their existing separate admission rules',()=>{
  assert.equal(v.employees.length,2); // no invented dates/admissions for anybody else
 });
 check('Locked seven normal sources and all14 packet members remain exact',()=>{
- const catalog=JSON.parse(readFileSync(new URL('../config/schedules/manual-approved-20261030/catalog.json',import.meta.url)));
+ const catalog=JSON.parse(readFileSync(new URL('./fixtures/schedule-history/manual-approved-20261030/catalog.json',import.meta.url)));
  assert.equal(Object.keys(catalog.sourcesByDay).length,7);assert.equal(catalog.files.length,14);
- for(const r of catalog.files){const bytes=readFileSync(new URL('../config/schedules/manual-approved-20261030/packet/'+r.path,import.meta.url));assert.equal(bytes.length,r.bytes);assert.equal(createHash('sha256').update(bytes).digest('hex'),r.sha256);}
+ for(const r of catalog.files){const bytes=readFileSync(new URL('./fixtures/schedule-history/manual-approved-20261030/packet/'+r.path,import.meta.url));assert.equal(bytes.length,r.bytes);assert.equal(createHash('sha256').update(bytes).digest('hex'),r.sha256);}
 });
 check('Proposal keeps existing owner identity and least privilege; no production SQL execution',()=>{
  const sql=readFileSync(new URL('../proposals/approved-manual-employment-admission.sql',import.meta.url),'utf8');

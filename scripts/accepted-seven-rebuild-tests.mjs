@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {canonicalAuthorityInput,postgresJsonbContentDigest as digest} from '../src/static-weekly-schedule-program.js';
-import {readApprovedManualWeek} from '../src/approved-manual-week.js';
+import {readApprovedManualWeek} from './fixtures/historical-manual-week.mjs';
 import {readAcceptedSevenManualWeek} from '../src/accepted-seven-manual-week.js';
 import {prepareApprovedManualSourceDraft} from '../src/approved-manual-source-draft.js';
 import {withApprovedManualFixtureCapacities} from './fixtures/approved-manual-capacity-source.mjs';

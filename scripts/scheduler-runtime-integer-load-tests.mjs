@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {recurringIntegerLoadRange} from '../src/static-weekly-recurring-phase-authority.js';
+import {recurringIntegerLoadRange} from './fixtures/schedule-history/static-weekly-recurring-phase-authority.js';
 let cases=0,integerAllocations=0;
 for(let owners=1;owners<=5;owners++)for(let total=0;total<=18;total++){
  const extrema=Array.from({length:7},()=>({min:Infinity,max:-Infinity,count:0}));

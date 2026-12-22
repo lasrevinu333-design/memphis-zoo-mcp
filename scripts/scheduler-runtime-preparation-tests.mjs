@@ -7,8 +7,8 @@ import {installStaticWeeklySha256HexAccelerator as installPrior} from './fixture
 import {fullHourLunchFixture} from './fixtures/full-hour-lunch-source.mjs';
 import {createSyntheticFullNineReductionFixture} from './static-weekly-recurring-phase-authority-tests.mjs';
 import {deriveRecurringStaffingPattern} from './fixtures/historical-staffing.mjs';
-import {createFullNineReductionContext, createRecurringPhaseSourceBasis} from '../src/static-weekly-recurring-staffing-adaptation.js';
-import {createRecurringPhaseWeekInvocation,createRecurringPhaseDescriptor,createRecurringPhaseProspectiveSource} from '../src/static-weekly-recurring-phase-authority.js';
+import {createFullNineReductionContext, createRecurringPhaseSourceBasis} from './fixtures/schedule-history/static-weekly-recurring-staffing-adaptation.js';
+import {createRecurringPhaseWeekInvocation,createRecurringPhaseDescriptor,createRecurringPhaseProspectiveSource} from './fixtures/schedule-history/static-weekly-recurring-phase-authority.js';
 import {initializeStaticWeeklySolverEngine} from '../src/static-weekly-schedule-solver-worker.js';
 const hash=text=>createHash('sha256').update(text,'utf8').digest('hex');installCurrent(hash);installPrior(hash);
 const capture=(fn,input)=>{try{return {returned:fn(input)};}catch(error){return {thrown:{name:error.name,message:error.message,code:error.code}};}};

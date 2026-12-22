@@ -5,7 +5,7 @@ import {createHash} from 'node:crypto';
 import {getScheduleComponentWeightLedger} from '../src/schedule-component-weight-authority.js';
 import {installStaticWeeklySha256HexAccelerator,contentDigest} from '../src/static-weekly-schedule-model.js';
 import {initializeStaticWeeklySolverEngine} from '../src/static-weekly-schedule-solver-worker.js';
-import {solveRecurringPhaseCanonicalMinimum,assertRecurringPhaseIdentityEncoding,createRecurringIdentityUnitObjective} from '../src/static-weekly-recurring-phase-authority.js';
+import {solveRecurringPhaseCanonicalMinimum,assertRecurringPhaseIdentityEncoding,createRecurringIdentityUnitObjective} from './fixtures/schedule-history/static-weekly-recurring-phase-authority.js';
 const sha=x=>createHash('sha256').update(x).digest('hex');installStaticWeeklySha256HexAccelerator(sha);
 const bytes=readFileSync(new URL('./static-weekly-recurring-phase-authority-tests.mjs',import.meta.url));
 assert.equal(sha(bytes),'1c5d20e67fbbd67f7b9984def522b0ceaa3f0d50ff9ac2880d3de7c88873ceaa');

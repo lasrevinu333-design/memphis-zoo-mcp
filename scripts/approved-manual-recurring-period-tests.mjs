@@ -349,8 +349,8 @@ check('All seven dates and both exact employee revisions bind compact reference'
 check('Already materialized normal frame is not regenerated',()=>{const b=basis();b.existingProjectionId=request;assert.equal(prepare(b).status,'ALREADY_MATERIALIZED');const c=basis({admitJada:false});c.existingProjectionId=request;assert.equal(prepare(c).status,'NEEDS_DATED_ADJUSTMENT');});
 check('Duplicate/malformed participant dates refuse',()=>{const b=basis();b.participants[1].serviceDate=b.participants[0].serviceDate;assert.throws(()=>prepare(b));const c=basis();c.participants[0].assignmentEmployeeIds=['bogus'];assert.throws(()=>prepare(c));});
 check('All seven locked schedules and14packet files remain fullhash exact',()=>{
- const c=JSON.parse(readFileSync(new URL('../config/schedules/manual-approved-20261030/catalog.json',import.meta.url)));assert.equal(Object.keys(c.sourcesByDay).length,7);assert.equal(c.files.length,14);
- for(const r of c.files){const v=readFileSync(new URL('../config/schedules/manual-approved-20261030/packet/'+r.path,import.meta.url));assert.equal(v.length,r.bytes);assert.equal(createHash('sha256').update(v).digest('hex'),r.sha256);}
+ const c=JSON.parse(readFileSync(new URL('./fixtures/schedule-history/manual-approved-20261030/catalog.json',import.meta.url)));assert.equal(Object.keys(c.sourcesByDay).length,7);assert.equal(c.files.length,14);
+ for(const r of c.files){const v=readFileSync(new URL('./fixtures/schedule-history/manual-approved-20261030/packet/'+r.path,import.meta.url));assert.equal(v.length,r.bytes);assert.equal(createHash('sha256').update(v).digest('hex'),r.sha256);}
 });
 check('SQL proposal uses same native writer and no normal/source/history mutation',()=>{
  const s=readFileSync(new URL('../proposals/approved-manual-recurring-period.sql',import.meta.url),'utf8');

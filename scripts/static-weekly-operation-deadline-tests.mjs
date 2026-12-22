@@ -44,7 +44,7 @@ export async function runStaticWeeklyOperationDeadlineTests(){
  let body=original.replace('export async function','async function');
  for(const [needle,replacement]of [
   ["await import('../src/static-weekly-schedule-compiler-runtime.js')",'dependencies.runtime'],
-  ["await import('../src/static-weekly-recurring-week-commitment.js')",'dependencies.commitment'],
+  ["await import('./fixtures/schedule-history/static-weekly-recurring-week-commitment.js')",'dependencies.commitment'],
   ["await import('./fixtures/historical-recurring-preview.mjs')",'dependencies.preview']]){check(()=>assert.equal(body.split(needle).length,2));body=body.replace(needle,replacement);}
  const factory=new Function('dependencies','performance','createCurrentMorningIntegrationRequest','canonicalJson','AbortController','setTimeout','clearTimeout','assert','fs','process','console','return ('+body+');');
  for(const mode of ['complete','first-overrun','cleanup-overrun','abort']){

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {createHash} from 'node:crypto';
-import {readApprovedManualWeek,previewApprovedManualDay} from '../src/approved-manual-week.js';
+import {readApprovedManualWeek,previewApprovedManualDay} from './fixtures/historical-manual-week.mjs';
 import {prepareApprovedManualSourceDraft} from '../src/approved-manual-source-draft.js';
 const bytes=fs.readFileSync(new URL('./fixtures/approved-manual-week-before-start-correction.json',import.meta.url));
 assert.equal(createHash('sha256').update(bytes).digest('hex'),'837fc6f43fc2b5a506a81264bedf449be82def63e3a243a13fbe86e28eeb868b');

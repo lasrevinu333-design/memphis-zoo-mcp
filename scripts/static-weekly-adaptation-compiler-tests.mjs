@@ -6,7 +6,7 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
 import {deriveForCompiler as deriveRecurringStaffingPattern} from './fixtures/historical-staffing.mjs';
-import {fullPositionOwnerMap} from "../src/static-weekly-recurring-staffing-adaptation.js";
+import {fullPositionOwnerMap} from "./fixtures/schedule-history/static-weekly-recurring-staffing-adaptation.js";
 
 const require = createRequire(import.meta.url);
 const highs = await require("highs")({});

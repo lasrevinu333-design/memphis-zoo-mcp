@@ -6,7 +6,7 @@ import {dirname,resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {selectCanonical304Source,verifyCanonical304Predecessors,withSealedCanonical304SourceFixture} from './fixtures/sealed-canonical304-source-fixture.mjs';
 import {staffedRangeEmployee,coverAllTuesday} from './fixtures/canonical304-staffed-range.mjs';
-import {readApprovedManualWeek} from '../src/approved-manual-week.js';
+import {readApprovedManualWeek} from './fixtures/historical-manual-week.mjs';
 import {withStaffedCalendarDriver} from './canonical304-kernel-resource-view.mjs';
 import {execFileSync} from 'node:child_process';
 const root=resolve(fileURLToPath(new URL('../',import.meta.url)));

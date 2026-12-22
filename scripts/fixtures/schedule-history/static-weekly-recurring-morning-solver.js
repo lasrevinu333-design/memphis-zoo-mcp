@@ -1,10 +1,10 @@
 // Private source-grounded NEW recurring design only. Not a publication, timed
 // cleaning plan, dated optimizer, or certification of performed opening work.
-import {canonicalJson,contentDigest,sha256Hex,bytewiseCompare,normalizeWindow} from './static-weekly-schedule-model.js';
-import {postgresJsonbContentDigest} from './static-weekly-schedule-program.js';
-import {createMorningPlanningDescriptor,assertMorningPlanningDescriptor} from './static-weekly-morning-planning-authority.js';
-import {assertNormalOwnerEligibility,mandatoryNormalOwner} from './static-weekly-owner-eligibility.js';
-import {getScheduleComponentWeightLedger} from './schedule-component-weight-authority.js';
+import {canonicalJson,contentDigest,sha256Hex,bytewiseCompare,normalizeWindow} from '../../../src/static-weekly-schedule-model.js';
+import {postgresJsonbContentDigest} from '../../../src/static-weekly-schedule-program.js';
+import {createMorningPlanningDescriptor,assertMorningPlanningDescriptor} from '../../../src/static-weekly-morning-planning-authority.js';
+import {assertNormalOwnerEligibility,mandatoryNormalOwner} from '../../../src/static-weekly-owner-eligibility.js';
+import {getScheduleComponentWeightLedger} from '../../../src/schedule-component-weight-authority.js';
 import {recurringSecondaryOwnerReference} from './static-weekly-recurring-staffing-adaptation.js';
 import {evaluateRecurringPhaseCanonicalSource,createRecurringPreferencePrimitiveObjective,
  assertRecurringPreferencePrimitiveWitness,createRecurringIdentityRadixLayout} from './static-weekly-recurring-phase-authority.js';

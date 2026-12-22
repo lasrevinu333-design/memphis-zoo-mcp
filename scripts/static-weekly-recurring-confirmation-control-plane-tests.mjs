@@ -6,7 +6,7 @@ import {createOpeningCoverageReport} from '../src/static-weekly-opening-coverage
 import {loadOpeningCoverageFixture} from './static-weekly-opening-coverage-report-tests.mjs';
 import {installStaticWeeklySha256HexAccelerator} from '../src/static-weekly-schedule-model.js';
 import {contentDigest} from '../src/static-weekly-schedule-model.js';
-import {RECURRING_WEEK_COMMITMENT_SCHEMA,RECURRING_PHASE_SCOPE,RECURRING_MORNING_SCOPE} from '../src/static-weekly-recurring-week-commitment.js';
+import {RECURRING_WEEK_COMMITMENT_SCHEMA,RECURRING_PHASE_SCOPE,RECURRING_MORNING_SCOPE} from './fixtures/schedule-history/static-weekly-recurring-week-commitment.js';
 import {COMPONENT_WEIGHT_LEDGER_DIGEST} from '../src/schedule-component-weight-authority.js';
 import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';

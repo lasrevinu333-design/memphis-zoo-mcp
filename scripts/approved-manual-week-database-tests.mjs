@@ -7,7 +7,7 @@ import {execFileSync,spawnSync} from 'node:child_process';
 import {types} from 'node:util';
 import pg from 'pg';
 import {createCiFreshOnlyFixture} from './ci-fresh-only-replay.mjs';
-import {readApprovedManualWeek,previewApprovedManualDay} from '../src/approved-manual-week.js';
+import {readApprovedManualWeek,previewApprovedManualDay} from './fixtures/historical-manual-week.mjs';
 import {prepareApprovedManualSourceDraft} from '../src/approved-manual-source-draft.js';
 import {prepareApprovedStaticTemplateProjection} from '../src/static-weekly-recurring-staffing-adaptation.js';
 import {createStaticWeeklyControlPlane} from '../src/static-weekly-control-plane.js';

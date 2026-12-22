@@ -7,7 +7,7 @@ import {resolve} from 'node:path';
 import {createHash} from 'node:crypto';
 import {parsePreparationArgs,validatePreparationTarget,validatePacketPreparationProfile,createPrivatePacketIntent,
  PREPARATION_SQL} from './fixtures/manual-packet-test-support.mjs';
-import {readApprovedManualWeek} from '../src/approved-manual-week.js';
+import {readApprovedManualWeek} from './fixtures/historical-manual-week.mjs';
 import {prepareApprovedManualSourceDraft} from '../src/approved-manual-source-draft.js';
 import {installStaticWeeklySha256HexAccelerator} from '../src/static-weekly-schedule-model.js';
 import {postgresJsonbContentDigest as digest} from '../src/static-weekly-schedule-program.js';

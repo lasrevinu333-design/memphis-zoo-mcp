@@ -13,7 +13,7 @@ import {PREPARATION_SQL} from './fixtures/manual-packet-test-support.mjs';
 import pg from '../node_modules/pg/lib/index.js';
 import {createCiFreshOnlyFixture} from '../scripts/ci-fresh-only-replay.mjs';
 import {seedCompiledEventAuthority,eventAuthorityWeekStart} from '../scripts/fixtures/event-static-authority-fixture.mjs';
-import {readApprovedManualWeek,previewApprovedManualDay} from '../src/approved-manual-week.js';
+import {readApprovedManualWeek,previewApprovedManualDay} from './fixtures/historical-manual-week.mjs';
 import {prepareApprovedManualSourceDraft} from '../src/approved-manual-source-draft.js';
 import {prepareApprovedManualEmploymentAdmission,readOwnerConfirmedEmploymentAdmissionData} from '../src/approved-manual-employment-admission.js';
 import {createStaticWeeklyControlPlane} from '../src/static-weekly-control-plane.js';

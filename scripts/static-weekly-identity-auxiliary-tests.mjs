@@ -6,7 +6,7 @@ import {createHash} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 import {canonicalJson,contentDigest as digest} from '../src/static-weekly-schedule-model.js';
 import {createRecurringIdentityRadixLayout,createRecurringIdentityUnitObjective,assertRecurringIdentityUnitRepresentation,assertRecurringIdentityUnitWitness,
- assertRecurringPhaseIdentityEncoding,assertRecurringIdentityRadixEncoding,createRecurringPreferencePrimitiveObjective} from '../src/static-weekly-recurring-phase-authority.js';
+ assertRecurringPhaseIdentityEncoding,assertRecurringIdentityRadixEncoding,createRecurringPreferencePrimitiveObjective} from './fixtures/schedule-history/static-weekly-recurring-phase-authority.js';
 const clone=structuredClone,sha=b=>createHash('sha256').update(b).digest('hex'),same=(a,b)=>canonicalJson(a)===canonicalJson(b);
 const pinned={fixture:'56e8b4fbbd6524204a36416a5697d9688b42f2f390247cd7aa6084a49d195502',
  model:'94620b04c1d4a0dcaebaf3e8a6e47832284593f95438843ed0ee5cfa731d3282',
@@ -45,7 +45,7 @@ function loadContext(){const bytes=fs.readFileSync(new URL('./fixtures/recurring
 }
 // The unchanged private checker and decimal helpers are fragment-byte-pinned.
 // No fixture code or weaker parallel terminal comparison is executed.
-function strictChecker(){const bytes=fs.readFileSync(new URL('../src/static-weekly-recurring-phase-authority.js',import.meta.url));
+function strictChecker(){const bytes=fs.readFileSync(new URL('./fixtures/schedule-history/static-weekly-recurring-phase-authority.js',import.meta.url));
  const source=bytes.toString(),start=source.indexOf('const pinnedPhaseSolver='),end=source.indexOf('// Existing portable hash implementation;',start);
  assert.ok(start>=0&&end>start);const fragment=source.slice(start,end);assert.equal(sha(fragment),'809b275b92a35904a17f6c605d6fbac30965b3466feb52c29d166258b194bbea');const requireFact=(ok,message)=>assert.ok(ok,message);
  return {assertTerminal:new Function('canonicalJson','requireFact','contentDigestBytes','Buffer',fragment+'\nreturn checkPhaseTerminal;')(canonicalJson,requireFact,sha,Buffer),
@@ -146,7 +146,7 @@ export function runStaticWeeklyIdentityPhaseValidationTests(){
  console.log(JSON.stringify({status:'PASS_TYPED_PHASE_VALIDATOR_ONLY',checks,solver:false,originalUnknownPreserved:true}));return checks;
 }
 export function runStaticWeeklyIdentityPrivateSharingTests(){
- const bytes=fs.readFileSync(new URL('../src/static-weekly-recurring-phase-authority.js',import.meta.url)),source=bytes.toString(),
+ const bytes=fs.readFileSync(new URL('./fixtures/schedule-history/static-weekly-recurring-phase-authority.js',import.meta.url)),source=bytes.toString(),
   start=source.indexOf('function identityUnitObjectiveWithCopy('),end=source.indexOf('export function assertRecurringIdentityUnitRepresentation(',start);
  assert.ok(start>=0&&end>start);const fragment=source.slice(start,end).replace('export function createRecurringIdentityUnitObjective','function createRecurringIdentityUnitObjective'),
   requireFact=(ok,message)=>assert.ok(ok,message),privateConstructor=new Function('createRecurringIdentityRadixLayout','requireFact','canonicalJson','clone','digest','phaseModelLp','contentDigestBytes',

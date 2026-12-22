@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {postgresJsonbContentDigest as digest} from '../src/static-weekly-schedule-program.js';
-import {recurringPatternAuthority,assertRecurringRepairCandidate} from '../src/static-weekly-recurring-repair-basis.js';
+import {recurringPatternAuthority,assertRecurringRepairCandidate} from './fixtures/schedule-history/static-weekly-recurring-repair-basis.js';
 
 const id=n=>`70000000-0000-4000-8000-${String(n).padStart(12,'0')}`;
 const context={schema:'static-weekly.recurring-repair-basis.v1',state:'REPLACING_INVALID_FUTURE',

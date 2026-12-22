@@ -8,7 +8,7 @@ import {postgresJsonbContentDigest as pg} from '../src/static-weekly-schedule-pr
 import {createRecurringMorningObjectiveContract as contract,scoreRecurringMorningOwnership as score,
  enumerateRecurringMorningObjectiveOracle as oracle,createRecurringMorningProspectiveSource as prospective,
  solveRecurringMorningCanonicalMinimum as solve,assertRecurringMorningCanonicalProof as verify,
- RECURRING_MORNING_ERROR} from '../src/static-weekly-recurring-morning-solver.js';
+ RECURRING_MORNING_ERROR} from './fixtures/schedule-history/static-weekly-recurring-morning-solver.js';
 const sha=x=>createHash('sha256').update(x).digest('hex'),clone=x=>structuredClone(x);
 const fixtureBytes=path=>fs.readFileSync(new URL(path,import.meta.url));
 const checked=(bytes,expected)=>{assert.equal(sha(bytes),expected,'exact tracked synthetic input/config bytes');return JSON.parse(bytes);};

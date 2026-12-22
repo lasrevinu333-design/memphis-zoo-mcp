@@ -1,3 +1,4 @@
+// Test fixture for the archived approval packet. Never imported by the application.
 // Read-only adaptation of the exact owner-approved planning packet. This
 // produces planning DATA, never a compiler receipt or publication capability.
 import assert from 'node:assert/strict';
@@ -5,14 +6,14 @@ import {readFileSync,lstatSync,realpathSync} from 'node:fs';
 import {dirname,resolve,relative,isAbsolute} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {createHash} from 'node:crypto';
-import {postgresJsonbContentDigest} from './static-weekly-schedule-program.js';
-import {serviceDateWeekday} from './static-weekly-schedule-model.js';
-import {currentRouting} from './approved-manual-compiler-data.js';
-import {validateApprovedManualBindings} from './approved-manual-bindings.js';
-import {validateApprovedManualPolicyDelta} from './approved-manual-policy-delta.js';
+import {postgresJsonbContentDigest} from '../../src/static-weekly-schedule-program.js';
+import {serviceDateWeekday} from '../../src/static-weekly-schedule-model.js';
+import {currentRouting} from '../../src/approved-manual-compiler-data.js';
+import {validateApprovedManualBindings} from '../../src/approved-manual-bindings.js';
+import {validateApprovedManualPolicyDelta} from '../../src/approved-manual-policy-delta.js';
 
-const DEFAULT_CATALOG=fileURLToPath(new URL('../config/schedules/manual-approved-20261030/catalog.json',import.meta.url));
-const SOURCE_ROOT=fileURLToPath(new URL('..',import.meta.url));
+const DEFAULT_CATALOG=fileURLToPath(new URL('./schedule-history/manual-approved-20261030/catalog.json',import.meta.url));
+const SOURCE_ROOT=fileURLToPath(new URL('../..',import.meta.url));
 const ISSUED_MANIFEST_SHA256='fe02bbdebc736d95360b55cc7dfe5b73c5a9eaa76f364f1c0f4420a0afb9950f';
 const ISSUED_START_CORRECTION_SHA256='b7583d9e7db1373a092222e5698de28061a61726c2dae58a4b44b435cf35fdde';
 const ISSUED_POLICY_DELTA_SHA256='1e0510e468fce2bf46762b286bb6e801df1b19591ecc0825411c5250a57feee3';
@@ -42,7 +43,7 @@ export function readApprovedManualWeek({catalogPath=DEFAULT_CATALOG,expectedMani
   assert.equal(sha(deltaBytes),catalog.policyDelta.sha256,'Later policy delta bytes changed');
   const policyDelta=JSON.parse(deltaBytes),effectivePolicies=validateApprovedManualPolicyDelta(policyDelta,catalog);
   // Later owner-authorized data delta; never rewrite the original approved packet.
-  const correctionPath=fileURLToPath(new URL('../config/schedules/manual-approved-20261030/owner-start-correction-20261113.json',import.meta.url));
+  const correctionPath=fileURLToPath(new URL('./schedule-history/manual-approved-20261030/owner-start-correction-20261113.json',import.meta.url));
   const correctionBytes=regularFile(correctionPath);
   assert.equal(sha(correctionBytes),ISSUED_START_CORRECTION_SHA256,'Exact owner shift correction required');
   const startCorrection=JSON.parse(correctionBytes),correctedDays=[];

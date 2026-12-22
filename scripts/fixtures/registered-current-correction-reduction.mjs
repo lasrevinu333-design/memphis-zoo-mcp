@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {createSyntheticFullNineReductionFixture} from '../static-weekly-recurring-phase-authority-tests.mjs';
 import {loadCurrentManagerPublicationFixture} from './current-manager-publication-source.mjs';
-import {targetSlotsFromManagerRoster,recurringOwnerLunch} from '../../src/static-weekly-recurring-staffing-adaptation.js';
+import {targetSlotsFromManagerRoster,recurringOwnerLunch} from './schedule-history/static-weekly-recurring-staffing-adaptation.js';
 import {createRecurringCorrectionBinding,recurringCorrectionWitness,
   RECURRING_CORRECTION_BINDING_SCHEMA} from '../../src/static-weekly-recurring-correction-binding.js';
 import {postgresJsonbContentDigest} from '../../src/static-weekly-schedule-compiler.js';

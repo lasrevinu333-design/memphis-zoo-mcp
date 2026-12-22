@@ -8,7 +8,7 @@ import {createServer} from 'node:https';
 import {createHash,randomBytes,randomUUID,randomInt} from 'node:crypto';
 import {types} from 'node:util';
 import pg from 'pg';
-import {readApprovedManualWeek} from '../../src/approved-manual-week.js';
+import {readApprovedManualWeek} from './historical-manual-week.mjs';
 import {prepareApprovedManualSourceDraft} from '../../src/approved-manual-source-draft.js';
 import {readOwnerConfirmedEmploymentAdmissionData,prepareApprovedManualEmploymentAdmission,
  prepareApprovedManualEmploymentAvailability} from '../../src/approved-manual-employment-admission.js';

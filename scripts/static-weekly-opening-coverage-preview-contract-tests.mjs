@@ -10,7 +10,7 @@ import {MANAGER_OPERATION_MILLISECONDS} from '../src/static-weekly-manager-opera
 import {createOpsManagerSession} from '../src/auth/shared-access-auth.js';
 import {postgresJsonbContentDigest as digest} from '../src/static-weekly-schedule-compiler.js';
 import {installStaticWeeklySha256HexAccelerator,contentDigest} from '../src/static-weekly-schedule-model.js';
-import {assertRecurringWeekCommitment,RECURRING_WEEK_COMMITMENT_SCHEMA,RECURRING_PHASE_SCOPE,RECURRING_MORNING_SCOPE} from '../src/static-weekly-recurring-week-commitment.js';
+import {assertRecurringWeekCommitment,RECURRING_WEEK_COMMITMENT_SCHEMA,RECURRING_PHASE_SCOPE,RECURRING_MORNING_SCOPE} from './fixtures/schedule-history/static-weekly-recurring-week-commitment.js';
 import {COMPONENT_WEIGHT_LEDGER_DIGEST} from '../src/schedule-component-weight-authority.js';
 import {RECURRING_IMPLEMENTATION_DIGEST} from './fixtures/historical-recurring-preview.mjs';
 installStaticWeeklySha256HexAccelerator(x=>createHash('sha256').update(x).digest('hex'));

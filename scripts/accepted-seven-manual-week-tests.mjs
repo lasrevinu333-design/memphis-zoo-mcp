@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {readApprovedManualWeek} from '../src/approved-manual-week.js';
+import {readApprovedManualWeek} from './fixtures/historical-manual-week.mjs';
 import {readAcceptedSevenManualWeek,deriveAcceptedSevenManualWeek,ACCEPTED_SEVEN_DATA_DIGEST} from '../src/accepted-seven-manual-week.js';
 import {currentManualVersion,readApprovedManualWeekForSource} from '../src/accepted-manual-week-selection.js';
 import {canonicalAuthorityInput} from '../src/static-weekly-schedule-program.js';

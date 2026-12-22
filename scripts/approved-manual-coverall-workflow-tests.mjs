@@ -2,7 +2,7 @@ import {prepareApprovedManualCoverAllActivation} from './fixtures/historical-man
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
-import {readApprovedManualWeek} from '../src/approved-manual-week.js';
+import {readApprovedManualWeek} from './fixtures/historical-manual-week.mjs';
 import {prepareApprovedManualSourceDraft} from '../src/approved-manual-source-draft.js';
 import {installStaticWeeklySha256HexAccelerator,snapshotContractorCapacity} from '../src/static-weekly-schedule-model.js';
 import {postgresJsonbContentDigest as digest,canonicalAuthorityInput} from '../src/static-weekly-schedule-program.js';

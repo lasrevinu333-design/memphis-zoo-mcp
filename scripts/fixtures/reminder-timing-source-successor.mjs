@@ -1,3 +1,4 @@
+import {weeklyInputPath,beforeArchiveMove} from './archived-week-comparisons.mjs';
 import {archivePath428,archiveRows428} from '../current428-archive.mjs';
 import {previousTestText} from './weekly-comparison-history.mjs';
 import {gunzipSync} from 'node:zlib';
@@ -57,12 +58,13 @@ function checkWeeklyInputs(root){
   return readFileSync(file);
  };
  assert.equal(sha(fileBytes(changesPath)),changesHash);
- for(const row of currentFiles.values())originalWeeklyInput(row.path,fileBytes(row.path));
+ for(const row of currentFiles.values())originalWeeklyInput(row.path,beforeArchiveMove(row.path,fileBytes(weeklyInputPath(row.path)),true));
  return currentFiles.size;
 }
 
 
 export function restoreReminderHistoricalSource(path,source){
+ source=beforeArchiveMove(path,source);
  // Preserve the exact historical reader for the pinned native test after the plan moved.
  if(path==='scripts/fixtures/native-schedule-dated-reader-source.mjs'&&sha(source)==='f4137a90c22205022340b8f4fb70039ee4c91286e38e35e7cd0c983a9a737a4f'){
   const prior=source.replaceAll('scripts/fixtures/schedule-history/custodial-october-dated-plan-20261001.json','config/custodial-october-dated-plan-20261001.json');
@@ -92,14 +94,14 @@ export function verifyReminderTimingSourceInputs(root){
  root=resolve(root);
  const weeklyCompared=checkWeeklyInputs(root);
  for(const row of [...document.modified,...document.added]){
-  const file=resolve(root,row.path),rel=relative(root,file);assert.ok(rel&&!rel.startsWith('..'+sep)&&!rel.startsWith(sep));
+  const file=resolve(root,weeklyInputPath(row.path)),rel=relative(root,file);assert.ok(rel&&!rel.startsWith('..'+sep)&&!rel.startsWith(sep));
   for(let p=dirname(file);p!==root;p=dirname(p))assert.equal(lstatSync(p).isSymbolicLink(),false,'no reminder source symlink');
   if(row.path==='scripts/prepare-approved-manual-release-packet.mjs'){
    assert.equal(row.current_sha256,'6d13b1c51d64328032699ae210753813d98f01222ce898bec3fe4a6e62829f32');
    assert.throws(()=>lstatSync(file),{code:'ENOENT'},'The retired duplicate launcher must stay absent');
    continue;
   }
-  assert.ok(lstatSync(file).isFile()&&!lstatSync(file).isSymbolicLink());assert.equal(sha(beforeWeeklyComparison(row.path,originalWeeklyInput(row.path,readFileSync(file)))),row.current_sha256,'exact current reminder input: '+row.path);
+  assert.ok(lstatSync(file).isFile()&&!lstatSync(file).isSymbolicLink());assert.equal(sha(beforeWeeklyComparison(row.path,originalWeeklyInput(row.path,beforeArchiveMove(row.path,readFileSync(file),true)))),row.current_sha256,'exact current reminder input: '+row.path);
  }
  return {weeklyCompared,retired:1,modified:document.modified.length,added:document.added.length,historical_pins_rewritten:false,SQL_executed:false};
 }

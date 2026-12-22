@@ -46,7 +46,9 @@ export function validateCurrentDepartureProofInputs(files){
 }
 export function readCurrentDepartureProofInputs(root){
  root=resolve(root);verifyRuntimeSuccessorInputs(root);return Object.fromEntries(allPaths.map(path=>{
-  const file=resolve(root,path),rel=relative(root,file);assert.ok(rel&&!rel.startsWith('..'+sep)&&!rel.startsWith(sep));
+  const member=path==='config/custodial-six-person-static-20261005.json'
+   ?'scripts/fixtures/schedule-history/custodial-six-person-static-20261005.json':path;
+  const file=resolve(root,member),rel=relative(root,file);assert.ok(rel&&!rel.startsWith('..'+sep)&&!rel.startsWith(sep));
   for(let part=file;part!==root;part=dirname(part))assert.equal(lstatSync(part).isSymbolicLink(),false);
   assert.ok(lstatSync(file).isFile());return[path,readFileSync(file,'utf8')];
  }));

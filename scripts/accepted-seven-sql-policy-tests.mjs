@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {readApprovedManualWeek} from '../src/approved-manual-week.js';
+import {readApprovedManualWeek} from './fixtures/historical-manual-week.mjs';
 import {readAcceptedSevenManualWeek} from '../src/accepted-seven-manual-week.js';
 import {prepareAcceptedSevenSqlPolicy} from '../src/accepted-seven-sql-policy.js';
 import {prepareApprovedManualSourceDraft} from '../src/approved-manual-source-draft.js';

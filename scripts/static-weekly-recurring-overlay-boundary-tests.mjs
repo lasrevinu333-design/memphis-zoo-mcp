@@ -2,7 +2,7 @@
 import {historicalBaseBytes} from './fixtures/historical-base-packet.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { adaptRegisteredRecurringSource } from '../src/static-weekly-recurring-staffing-adaptation.js';
+import { adaptRegisteredRecurringSource } from './fixtures/schedule-history/static-weekly-recurring-staffing-adaptation.js';
 import { postgresJsonbContentDigest } from '../src/static-weekly-schedule-compiler.js';
 
 const packetPath = process.env.STATIC_WEEKLY_TEST_SIX_PACKET;

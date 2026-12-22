@@ -6,7 +6,7 @@ import {canonicalJson,contentDigest,installStaticWeeklySha256HexAccelerator} fro
 import {createMorningSolverTestInput} from './static-weekly-recurring-morning-solver-tests.mjs';
 import {createRecurringMorningWeekSourceBasis,assertRecurringMorningWeekSourceBasis,deriveVerifiedRecurringMorningWeekCandidate,assertRecurringMorningWeekCandidate,
  createRecurringPhaseSourceBasis,deriveScalableCanonicalRecurringWeekCandidate,recurringPatternFromFinalPhaseSource,
- recurringMorningWeekSemanticFacts,currentPatternFromPublishedReadback} from '../src/static-weekly-recurring-staffing-adaptation.js';
+ recurringMorningWeekSemanticFacts,currentPatternFromPublishedReadback} from './fixtures/schedule-history/static-weekly-recurring-staffing-adaptation.js';
 const clone=structuredClone;
 let accelerated=false;const accelerate=()=>{if(!accelerated){installStaticWeeklySha256HexAccelerator(x=>createHash('sha256').update(x).digest('hex'));accelerated=true;}};
 export function createCurrentMorningIntegrationFixture(count=6){
@@ -145,7 +145,7 @@ export async function runRecurringMorningFusedSixTest({count=6,targetEffectiveDa
  try{
  const {request,fixture}=createCurrentMorningIntegrationRequest({count,targetEffectiveDate}),
   {createStaticWeeklyCompilerRuntime}=await import('../src/static-weekly-schedule-compiler-runtime.js'),
-  {assertRecurringMorningCommitmentCandidate}=await import('../src/static-weekly-recurring-week-commitment.js'),
+  {assertRecurringMorningCommitmentCandidate}=await import('./fixtures/schedule-history/static-weekly-recurring-week-commitment.js'),
   {assertRecurringAdmissionCandidate}=await import('./fixtures/historical-recurring-preview.mjs'),
   before=canonicalJson(request);runtime=createStaticWeeklyCompilerRuntime();
   const options=()=>({deadlineMilliseconds:remaining(),signal:abort.signal});

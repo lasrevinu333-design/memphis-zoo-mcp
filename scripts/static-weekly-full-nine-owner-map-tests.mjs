@@ -3,7 +3,7 @@ import {historicalBaseBytes} from './fixtures/historical-base-packet.mjs';
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { createHash } from "node:crypto";
-import { fullPositionOwnerMap } from "../src/static-weekly-recurring-staffing-adaptation.js";
+import { fullPositionOwnerMap } from "./fixtures/schedule-history/static-weekly-recurring-staffing-adaptation.js";
 
 const hash = (bytes) => createHash("sha256").update(bytes).digest("hex");
 const fullBytes = fs.readFileSync(new URL("./fixtures/schedule-history/custodial-recurring-schedule-20260924.json", import.meta.url));

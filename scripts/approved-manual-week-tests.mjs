@@ -3,7 +3,7 @@ import {mkdtempSync,cpSync,readFileSync,writeFileSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {readApprovedManualWeek,previewApprovedManualDay} from '../src/approved-manual-week.js';
+import {readApprovedManualWeek,previewApprovedManualDay} from './fixtures/historical-manual-week.mjs';
 import {validateApprovedManualBindings} from '../src/approved-manual-bindings.js';
 import {prepareApprovedManualCompilerData} from '../src/approved-manual-compiler-data.js';
 import {validateFullHourLunchPolicy} from '../src/static-weekly-lunch-policy.js';
@@ -89,15 +89,15 @@ for(const day of ['thursday','friday'])assert.equal(previewApprovedManualDay(wee
 assert.equal(previewApprovedManualDay(week,{day:'monday',time:'09:45'}).owners.find(o=>o.group==='Zambezi and restrooms').employee,'Alijah Collins');
 assert.throws(()=>previewApprovedManualDay(week,{day:'monday',serviceDate:'2026-11-03',time:'10:00'}),/weekday differs/);
 for(const d of week.days)assert.equal(d.policy0945,'OWNER_APPROVED_NO_CHANGEOVER');
-const delta=JSON.parse(readFileSync(new URL('../config/schedules/manual-approved-20261030/policy-delta.json',import.meta.url)));
+const delta=JSON.parse(readFileSync(new URL('./fixtures/schedule-history/manual-approved-20261030/policy-delta.json',import.meta.url)));
 for(const change of [d=>{d.policy.elephant_trunk.status='Create an engine duty';},d=>{d.policy.elephant_trunk.excluded_from=[];},
   d=>{d.policy.global_0945.status='Monday only';},d=>{d.base_snapshot.zip_sha256='0'.repeat(64);}]){
   const invalid=structuredClone(delta);change(invalid);assert.throws(()=>validateApprovedManualPolicyDelta(invalid,week));
 }
 
 const reference=JSON.parse(readFileSync(new URL('../release/static-schedules/custodial-eight-20261102-registration.json',import.meta.url))),
-  binding=JSON.parse(readFileSync(new URL('../config/schedules/manual-approved-20261030/reference-bindings.json',import.meta.url))),
-  ratings=JSON.parse(readFileSync(new URL('../config/schedules/manual-approved-20261030/packet/sources/custodial_area_group_scoring_draft_20261029.json',import.meta.url))),
+  binding=JSON.parse(readFileSync(new URL('./fixtures/schedule-history/manual-approved-20261030/reference-bindings.json',import.meta.url))),
+  ratings=JSON.parse(readFileSync(new URL('./fixtures/schedule-history/manual-approved-20261030/packet/sources/custodial_area_group_scoring_draft_20261029.json',import.meta.url))),
   manual={manifestSha256:week.manifestSha256,days:week.days,ratings:week.ratings,educationScope:ratings.education_scope};
 let rejectedBindings=0;
 function rejectBinding(change){const invalid=structuredClone(binding);change(invalid);
@@ -158,7 +158,7 @@ assert.throws(()=>splitPreservedWorkloadBudget(1,[{start:'08:00',end:'09:00'},{s
 
 const root=mkdtempSync(join(tmpdir(),'custodial-manual-packet-test-'));
 try{
-  const original=fileURLToPath(new URL('../config/schedules/manual-approved-20261030/',import.meta.url)),copy=join(root,'copy');
+  const original=fileURLToPath(new URL('./fixtures/schedule-history/manual-approved-20261030/',import.meta.url)),copy=join(root,'copy');
   cpSync(original,copy,{recursive:true});const catalogPath=join(copy,'catalog.json');
   const source=join(copy,'packet/sources/custodial_manual_monday_working_draft.json'),bytes=readFileSync(source);
   writeFileSync(source,Buffer.concat([bytes,Buffer.from(' ')]));

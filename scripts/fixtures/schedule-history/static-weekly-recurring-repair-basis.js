@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {postgresJsonbContentDigest as digest} from './static-weekly-schedule-program.js';
+import {postgresJsonbContentDigest as digest} from '../../../src/static-weekly-schedule-program.js';
 
 const uuid=value=>typeof value==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
 const date=value=>typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value)

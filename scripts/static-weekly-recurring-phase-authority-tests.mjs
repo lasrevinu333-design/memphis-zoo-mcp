@@ -11,14 +11,14 @@ import {staticWeeklySafeName} from '../src/static-weekly-schedule-program.js';
 import {postgresJsonbContentDigest as postgresDigest} from '../src/static-weekly-schedule-compiler.js';
 import {getScheduleComponentWeightLedger} from '../src/schedule-component-weight-authority.js';
 import {deriveRecurringStaffingPattern} from './fixtures/historical-staffing.mjs';
-import {deriveCanonicalRecurringPhaseCandidate, deriveScalableCanonicalRecurringPhaseCandidate, deriveScalableCanonicalRecurringWeekCandidate, recurringSecondaryOwnerReference, currentPatternFromPublishedReadback, currentHandoutRecurringStructure, adaptRegisteredRecurringSource, recurringOwnerLunch, createRecurringPhaseSourceBasis, recurringPatternFromFinalPhaseSource, createFullNineReductionContext, assertFullNineReductionPreferenceReceipt} from '../src/static-weekly-recurring-staffing-adaptation.js';
+import {deriveCanonicalRecurringPhaseCandidate, deriveScalableCanonicalRecurringPhaseCandidate, deriveScalableCanonicalRecurringWeekCandidate, recurringSecondaryOwnerReference, currentPatternFromPublishedReadback, currentHandoutRecurringStructure, adaptRegisteredRecurringSource, recurringOwnerLunch, createRecurringPhaseSourceBasis, recurringPatternFromFinalPhaseSource, createFullNineReductionContext, assertFullNineReductionPreferenceReceipt} from './fixtures/schedule-history/static-weekly-recurring-staffing-adaptation.js';
 import {createRecurringPhaseDescriptor,createRecurringPhaseProspectiveSource,
  evaluateRecurringPhaseCanonicalSource,enumerateRecurringPhaseMinimum,assertRecurringPhaseMinimum}
- from '../src/static-weekly-recurring-phase-authority.js';
+ from './fixtures/schedule-history/static-weekly-recurring-phase-authority.js';
 import {solveRecurringPhaseCanonicalMinimum,createRecurringPreferencePrimitiveObjective,
  assertRecurringPhasePreferenceNormalization,assertRecurringPreferencePrimitiveWitness,
  createRecurringIdentityRadixLayout,assertRecurringIdentityRadixEncoding,assertRecurringPhaseIdentityEncoding,
- createRecurringPhaseEvidenceInvocation} from '../src/static-weekly-recurring-phase-authority.js';
+ createRecurringPhaseEvidenceInvocation} from './fixtures/schedule-history/static-weekly-recurring-phase-authority.js';
 import {assertNormalOwnerEligibility,normalGeographyRestrictionApplies,validateOwnerEligibilityConfig} from '../src/static-weekly-owner-eligibility.js';
 const ledger=new Map(getScheduleComponentWeightLedger().families.map(f=>[f.code,f]));
 const slotA='71000000-0000-4000-8000-000000000001',slotB='71000000-0000-4000-8000-000000000002';

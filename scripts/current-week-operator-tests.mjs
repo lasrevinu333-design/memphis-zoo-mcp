@@ -1,18 +1,26 @@
 import assert from 'node:assert/strict';
-import {mkdtempSync,cpSync,readFileSync,existsSync,rmSync,symlinkSync,realpathSync,writeFileSync} from 'node:fs';
+import {mkdtempSync,cpSync,readdirSync,lstatSync,readFileSync,existsSync,rmSync,symlinkSync,realpathSync,writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join,resolve} from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import {readCurrentWeekSource} from '../src/accepted-seven-manual-week.js';
 const root=resolve(fileURLToPath(new URL('..',import.meta.url)));
+// Exercise the complete checked-out program with no path filters. A retired
+// reader, packet or dangling link is a failure even if it was never imported.
+assert.deepEqual(readdirSync(join(root,'config/schedules')),['accepted-seven-20261115']);
+assert.throws(()=>lstatSync(join(root,'src/approved-manual-week.js')),{code:'ENOENT'});
+for(const name of readdirSync(join(root,'src')).filter(name=>name.endsWith('.js'))){
+ assert.doesNotMatch(readFileSync(join(root,'src',name),'utf8'),
+  /custodial-six-person-handout|manual-approved-20261030|approved-manual-week\.js|scripts\/fixtures\/schedule-history/,name);
+}
 const temp=mkdtempSync(join(tmpdir(),'current-week-'));
 const expected=readCurrentWeekSource().week;
 const release='scripts/prepare-approved-manual-release-packet.mjs';
 const preview='scripts/prepare-approved-manual-week.mjs';
 try{
- for(const p of ['package.json','src','config/custodial-component-weight-authority-v1.json','config/schedules/accepted-seven-20261115',preview])
-  cpSync(join(root,p),join(temp,p),{recursive:true,filter:path=>path!==join(root,'src/approved-manual-week.js')});
+ for(const p of ['package.json','src','config/custodial-component-weight-authority-v1.json','config/schedules',preview])
+  cpSync(join(root,p),join(temp,p),{recursive:true});
  assert.equal(existsSync(join(temp,'src/approved-manual-week.js')),false);
  symlinkSync(realpathSync(join(root,'node_modules')),join(temp,'node_modules'),'dir');
  const run=(...args)=>spawnSync(process.execPath,[preview,...args],{cwd:temp,encoding:'utf8',timeout:30000,env:{TZ:'UTC'}});
@@ -20,6 +28,11 @@ try{
    'static-weekly-friday-candidate-diagnostic'])assert.ok(!existsSync(join(root,'scripts',f+'.mjs')),'Obsolete generator available');
  const priorAdapter=await import(pathToFileURL(join(temp,'src/static-weekly-recurring-staffing-adaptation.js')));
  assert.ok(!Object.hasOwn(priorAdapter,'deriveRecurringStaffingPattern'));
+ assert.deepEqual(Object.keys(priorAdapter).sort(),['mapApprovedStaticTemplateCandidate',
+  'prepareApprovedPendingStaffingWeekProjection','prepareApprovedRecurringMappedProblem',
+  'prepareApprovedStaticTemplateProjection']);
+ for(const name of ['morning-solver','week-commitment','phase-authority','repair-basis'])
+  assert.throws(()=>lstatSync(join(temp,'src/static-weekly-recurring-'+name+'.js')),{code:'ENOENT'});
  const result=join(temp,'week.json');
  const x=run('--output',result,'--day','thursday','--time','12:15');
  assert.equal(x.status,0,x.stderr.slice(0,400));

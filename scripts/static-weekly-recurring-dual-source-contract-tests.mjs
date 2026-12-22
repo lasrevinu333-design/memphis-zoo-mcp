@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import {createSyntheticRegisteredCurrentCorrectionReductionFixture} from './fixtures/registered-current-correction-reduction.mjs';
 import {createFullNineReductionContext,currentPatternFromPublishedReadback,createRecurringMorningWeekSourceBasis,
-  assertRecurringMorningWeekSourceBasis,createReductionFixedOtherDaysSource} from '../src/static-weekly-recurring-staffing-adaptation.js';
-import {createRecurringMorningObjectiveContract} from '../src/static-weekly-recurring-morning-solver.js';
-import {evaluateRecurringPhaseCanonicalSource} from '../src/static-weekly-recurring-phase-authority.js';
+  assertRecurringMorningWeekSourceBasis,createReductionFixedOtherDaysSource} from './fixtures/schedule-history/static-weekly-recurring-staffing-adaptation.js';
+import {createRecurringMorningObjectiveContract} from './fixtures/schedule-history/static-weekly-recurring-morning-solver.js';
+import {evaluateRecurringPhaseCanonicalSource} from './fixtures/schedule-history/static-weekly-recurring-phase-authority.js';
 import {postgresJsonbContentDigest as digest} from '../src/static-weekly-schedule-compiler.js';
 
 let checks=0;

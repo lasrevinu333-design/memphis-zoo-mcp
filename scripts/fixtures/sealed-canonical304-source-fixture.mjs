@@ -1,3 +1,4 @@
+import {beforeArchiveMove,packetFiles} from './archived-week-comparisons.mjs';
 // Execute the genuine historical304 source, never a normalized comparison of
 // different current code. Current-runtime qualification remains a separate lane.
 import assert from 'node:assert/strict';
@@ -29,6 +30,11 @@ function undoChange(path,current,row){
  return prior;
 }
 export function selectCanonical304Source(path,current){
+ if(path==='scripts/approved-manual-activation-database-tests.mjs'){
+  const archived=beforeArchiveMove(path,current);
+  assert.notEqual(archived,current,'Unknown current source: '+path);
+  current=archived;
+ }
  if(Object.hasOwn(checkout,path))current=undoChange(path,current,checkout[path]);
  if(Object.hasOwn(inverse,path))return undoChange(path,current,inverse[path]);
  return Object.hasOwn(checkout,path)?current:restoreAcceptedSevenHistoricalSource(path,current);
@@ -106,6 +112,25 @@ export async function withSealedCanonical304SourceFixture(root,run){
     const data=readFileSync(regular(root,'scripts/fixtures/schedule-history/'+name));
     assert.equal(sha(data),expected);
     writeFileSync(resolve(fixture,'config',name),data,{flag:'wx'});
+   }
+   for(const name of ['morning-solver','repair-basis','week-commitment']){
+    const file='static-weekly-recurring-'+name+'.js';
+    const contents=readFileSync(regular(root,'scripts/fixtures/schedule-history/'+file),'utf8');
+    const original=beforeArchiveMove('src/'+file,contents,true);
+    writeFileSync(resolve(fixture,'src',file),original,{flag:'wx'});
+   }
+   // Only the isolated historical fixture needs the original packet layout.
+   for(const [name,hash] of Object.entries(packetFiles)){
+    const data=readFileSync(regular(root,'scripts/fixtures/schedule-history/manual-approved-20261030/'+name));
+    assert.equal(sha(data),hash);
+    const output=resolve(fixture,'config/schedules/manual-approved-20261030',name);
+    mkdirSync(dirname(output),{recursive:true});
+    writeFileSync(output,data,{flag:'wx'});
+   }
+   for(const name of ['database','calendar']){
+    const path='scripts/manual-period-repair-'+name+'-extension.mjs';
+    const checked=beforeArchiveMove(path,readFileSync(regular(root,path),'utf8'),true);
+    writeFileSync(regular(fixture,path),checked);
    }
    // Never execute current bytes while merely comparing their historical view.
    for(const r of selected.predecessors.files){
