@@ -15,7 +15,8 @@ const dayRecords=[
 export function fixtureRecords(count){
   const snapshot=[];
   function add(name,fields,rows=0){
-    snapshot.push({name,fields,rows,unlinked:true,digest:rows?'1'.repeat(64):empty});
+    const metadata=name.startsWith('custodial_coverall.')?{tableOwner:'postgres'}:{};
+    snapshot.push({name,fields,...metadata,rows,unlinked:true,digest:rows?'1'.repeat(64):empty});
   }
   for(const name of publicScheduleTables){
     const fields=[['id','uuid']];

@@ -95,7 +95,9 @@ export function fixtureCatalog(count,records){
         c.constraints.push({...t,constraint_name:table_name+'_'+type+i,constraint_type:type,validated:true,definition});
       }
     }
-    c.table_grants.push({...t,grantee:'postgres',grantor:owner,privilege_type:'SELECT',is_grantable:false});
+    for(const privilege_type of ['SELECT','INSERT']){
+      c.table_grants.push({...t,grantee:'postgres',grantor:owner,privilege_type,is_grantable:false});
+    }
     const guard=guards[table_name];
     const fence=table_name==='dated_staffing_lunch_proofs'?'restore_fence':'custodial_disaster_restore_mutation_fence';
     for(const [trigger_name,events,action] of [[guard,'DELETE OR UPDATE','ROW EXECUTE FUNCTION static_weekly_reject_update_delete()'],
@@ -164,6 +166,24 @@ export function checkCatalogCases(label,bound,fixture){
       ['target','disabled guard',c=>{c.triggers.find(r=>r.table_name===name).enabled='O';}],
       ['target','unrestricted table',c=>{c.tables.find(r=>r.table_name===name).rls_enabled=false;}],
       ['target','direct access',c=>{c.table_grants.find(r=>r.table_name===name).grantee=manager;}]);
+  }
+  // The catalog normalizes both installation roles as migration_owner.
+  // A permission granted to the other role cannot establish owner access.
+  const permissionCases=(phase,name)=>{
+    for(const privilege of ['SELECT','INSERT']){
+      cases.push([phase,name+' missing '+privilege,c=>{
+        c.table_grants=c.table_grants.filter(r=>r.table_name!==name||r.privilege_type!==privilege);
+      }]);
+    }
+    cases.push([phase,name+' insert granted only to the other installer',c=>{
+      c.table_grants.find(r=>r.table_name===name&&r.privilege_type==='INSERT').grantee='supabase_admin';
+    }],[phase,name+' forced row policy',c=>{c.tables.find(r=>r.table_name===name).rls_forced=true;}]);
+  };
+  permissionCases(label==='Scheduler'?'target':'source','absence_alert_observations');
+  if(label!=='Scheduler'){
+    const phase=label==='Manager'?'target':'source';
+    permissionCases(phase,'regular_hires');
+    permissionCases(phase,'regular_week_continuations');
   }
   function changeRule(name,part,replacement){
     return c=>{

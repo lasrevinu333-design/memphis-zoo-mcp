@@ -95,6 +95,7 @@ export function compareScheduleRecords(before,after){
 // duplicates independent of physical order. Individual records stay in PostgreSQL.
 export async function readScheduleRecords(query,source,target){
   const meta=await query(`select n.nspname as schema,c.relname as tab,
+      pg_catalog.pg_get_userbyid(c.relowner) as table_owner,
       pg_catalog.json_agg(pg_catalog.json_build_array(a.attname,pg_catalog.format_type(a.atttypid,a.atttypmod))
         order by a.attnum) as fields
     from pg_catalog.pg_class c join pg_catalog.pg_namespace n on n.oid=c.relnamespace
@@ -103,7 +104,7 @@ export async function readScheduleRecords(query,source,target){
       (n.nspname='public' and (c.relname::text = any($1::text[])
         or c.relname ~ '^weekly_(schedule|roster)_'
         or c.relname ~ '^static_weekly_(staffing|sch022|contractor|capacity|manual|approved|recurring|schedule|vacancy)_')))
-    group by n.nspname,c.relname order by n.nspname,c.relname`,[[...publicScheduleTables]]);
+    group by n.nspname,c.relname,c.relowner order by n.nspname,c.relname`,[[...publicScheduleTables]]);
   assert.ok(meta.command==='SELECT'&&meta.rowCount===meta.rows.length&&meta.rowCount>0,'Missing schedule catalog');
   const parts=meta.rows.map(({schema,tab,fields},i)=>{
     assert.ok(['public','custodial_coverall'].includes(schema)&&/^[a-z_][a-z_0-9]*$/.test(tab),'Invalid schedule table');
@@ -123,6 +124,11 @@ export async function readScheduleRecords(query,source,target){
   return r.rows.map(({position,rows,digest,unlinked},i)=>{
     assert.equal(position,i,'Unexpected schedule comparison order');
     const {schema,tab,fields}=meta.rows[i];
-    return {name:schema+'.'+tab,fields,rows,digest,unlinked};
+    const name=schema+'.'+tab;
+    // The general schema fingerprint groups both installation roles. Retain
+    // the actual owner locally for matching individual table permissions.
+    const result={name,fields,rows,digest,unlinked};
+    if(dated.has(name)||(name!==binding&&managerFields().has(name)))result.tableOwner=meta.rows[i].table_owner;
+    return result;
   });
 }

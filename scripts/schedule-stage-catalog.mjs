@@ -121,13 +121,19 @@ function checkTable(c,name,immutable,records){
   const table='custodial_coverall.'+name;
   const match=r=>tableOf(r)===table;
   const tables=c.tables.filter(match),[row]=tables;
-  check(tables.length===1&&row.owner_name===owner&&row.relation_kind==='r'&&row.rls_enabled===true,
+  check(tables.length===1&&row.owner_name===owner&&row.relation_kind==='r'&&row.rls_enabled===true&&row.rls_forced===false,
     'private table protection changed');
   const columns=c.columns.filter(match).map(r=>[r.column_name,r.data_type]);
-  check(equal(columns,records.find(r=>r.name===table)?.fields),'column layout differs from record scan');
+  const record=records.find(r=>r.name===table);
+  check(equal(columns,record?.fields),'column layout differs from record scan');
   const grants=c.table_grants.filter(match);
   check(grants.length>0&&grants.every(r=>['postgres','supabase_admin'].includes(r.grantee)&&r.grantor===owner),
     'unexpected direct table access');
+  // Both readback and insertion must remain available to the same owner.
+  // A grant to the other installation role cannot supply a missing right.
+  check(['SELECT','INSERT'].every(privilege=>grants.some(r=>
+    r.grantee===record.tableOwner&&r.privilege_type===privilege)),
+    'missing owner read or insert on '+name);
   checkKeys(c,name,match);
   checkWriteRules(c,name,match);
   const fence=name==='dated_staffing_lunch_proofs'?'restore_fence':'custodial_disaster_restore_mutation_fence';

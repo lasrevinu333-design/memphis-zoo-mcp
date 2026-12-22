@@ -191,6 +191,23 @@ Independent qualification still needs to cover the exact target catalog,
 routine bodies, other application records, recovery and installed operation.
 The production operator still selects only the foundation.
 
+### Check access to new schedule records
+
+The three Scheduler tables and six Manager tables need both SELECT and
+INSERT for their actual owner. Check these grants in each snapshot where
+the tables exist. The general catalog groups the two installation roles
+under one label, so the local record reader uses the table's original
+owner from the same transaction. A grant to the other installer cannot
+stand in for a missing owner grant. The owner name stays in the local
+comparison and is excluded from the returned summary.
+
+The reviewed tables enable row security and leave it unforced for the
+owner. Reject a change to either setting. PostgreSQL documents
+[owner privileges](https://www.postgresql.org/docs/17/ddl-priv.html)
+and [owner access under row security](https://www.postgresql.org/docs/17/ddl-rowsecurity.html).
+This comparison changes no permissions. Actual Manager saves and dated
+readback still require verification after installation.
+
 ### Confirm which transaction saved the release
 
 A successful transaction and a matching list of migration names and hashes can still describe different writes. The Foundation operator checks the exact 437 original statements and the new entry before requesting a commit. It repeats the check in the fresh read-only snapshot after acknowledgment. If the reply is lost, an independent connection must pass the existing database identity check before it can report an outcome.
