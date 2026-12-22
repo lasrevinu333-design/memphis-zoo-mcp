@@ -1,3 +1,6 @@
+import {isDeepStrictEqual as equal} from 'node:util';
+import {assertNormalWeekRows} from './approved-manual-recurring-period.js';
+import {matchesRegularLunchRows} from './regular-week-projection.js';
 import {withRecurringDependencyStatus} from './static-weekly-recurring-dependency-result.js';
 
 // A manager can replace the weekly pattern part way through the published
@@ -69,6 +72,42 @@ export async function matchesPublishedLunchWeek(frame, firstLunch, readLunch) {
   return true;
 }
 
+// A complete set of dates can still omit one area, shorten a shift or
+// change the employee providing relief. Compare every frame to the input
+// used for its own write, after reconciliation and before the caller commits.
+function verifyContents(frame, origin, projection, view, expected, days) {
+  if (!expected || view?.schema !== 'custodial.approved-manual-projection-view-basis.v1' ||
+      view.projectionId !== frame.projectionId || view.publicationId !== frame.publicationId ||
+      view.versionId !== frame.versionId || view.frameStart !== frame.frameStart || view.frameEnd !== frame.frameEnd ||
+      !Array.isArray(view.projectionAvailability) || days.length !== 7 ||
+      days.some(d => !['loans','responsibilities'].every(k => Array.isArray(d[k]) &&
+        d[k].every(row => row?.service_date === d.service_date)))) reject();
+
+  if (expected.normalSource) {
+    // A compact repeat writes the registered source directly in PostgreSQL.
+    // Use the same complete work, availability and relief checks as Manager.
+    if (frame.frameStart === origin || projection.compiler_version !== 'approved-manual-repeat-v1') reject();
+    try {
+      assertNormalWeekRows({origin:frame.frameStart, source:expected.normalSource,
+        assignments:projection.assignments, projectionAvailability:view.projectionAvailability,
+        lunchDocument:{loans:days.flatMap(d=>d.loans), responsibilities:days.flatMap(d=>d.responsibilities)}});
+    } catch { reject(); }
+    return;
+  }
+
+  // The initial and adjusted periods have exact dated worker output. Keep
+  // explicit open work and approved changes, even if staffing differs by day.
+  const {envelope,lunchDocument} = expected;
+  if (envelope?.week_start !== frame.frameStart || envelope.week_end !== frame.frameEnd ||
+      envelope.compiler_version !== 'approved-manual-period-v1' || projection.compiler_version !== envelope.compiler_version ||
+      !envelope.replay_digest || projection.replay_digest !== envelope.replay_digest ||
+      !equal(projection.assignments,envelope.assignments) ||
+      !equal(view.projectionAvailability,envelope.authority?.projectionAvailability) ||
+      lunchDocument?.document_identity !== frame.lunchDocumentIdentity ||
+      !Array.isArray(lunchDocument.loans) || !Array.isArray(lunchDocument.responsibilities) ||
+      !days.every(d => matchesRegularLunchRows(d,lunchDocument,d.service_date))) reject();
+}
+
 export async function preserveIssuedSchedule({basis, activation, materialize, reconcile, verify, readLunch}) {
   const {start,through,projectedThrough} = validatePublicationWindow(basis);
   const {publicationId, operationId, managerId, sourceId, versionId} = activation ?? {};
@@ -108,9 +147,15 @@ export async function preserveIssuedSchedule({basis, activation, materialize, re
   // The snapshot identifies the whole frame. Lunch readback selects authority
   // for a service date, so also verify each date where the old plan can overlap.
   for (const frame of periods) {
-    const {snapshot, lunch} = await verify(frame.frameStart) ?? {};
+    const {snapshot, lunch, view, expected} = await verify(frame.frameStart,frame.projectionId) ?? {};
+    const days = [lunch];
     if (!matchesPublishedFrame(snapshot, frame, basis.serviceDate, revision) ||
-        !await matchesPublishedLunchWeek(frame, lunch, readLunch)) reject();
+        !await matchesPublishedLunchWeek(frame, lunch, async date => {
+          const row = await readLunch(date);
+          days.push(row);
+          return row;
+        })) reject();
+    verifyContents(frame,basis.serviceDate,snapshot.latest_projection,view,expected,days);
   }
   return {through:projectedThrough, authorityRevision:revision};
 }

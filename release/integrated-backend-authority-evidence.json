@@ -4235,7 +4235,7 @@
       {
         "path": "scripts/accepted-seven-publication-coverage-tests.mjs",
         "mode": "100644",
-        "object_id": "9255b60ae20e7427d15380a7afad0c3bc7c972c4"
+        "object_id": "808f15bdc5702bf1243c3ce98dc582433f6de70a"
       },
       {
         "path": "scripts/accepted-seven-rebuild-tests.mjs",
@@ -12355,7 +12355,7 @@
       {
         "path": "src/accepted-seven-publication-coverage.js",
         "mode": "100644",
-        "object_id": "da6f5df39d63ba500191a7d185db74b35315b5fa"
+        "object_id": "9104bcb678ede915af17619dabe9321758cb240b"
       },
       {
         "path": "src/accepted-seven-sql-policy.js",
@@ -13690,7 +13690,7 @@
       {
         "path": "src/static-weekly-control-plane.js",
         "mode": "100644",
-        "object_id": "b0703fb99ad745465c6f54c1d4381c63477dc838"
+        "object_id": "188f87fbe6fc01544f7ea6d79c8341b91f57f870"
       },
       {
         "path": "src/static-weekly-coverall-access.js",

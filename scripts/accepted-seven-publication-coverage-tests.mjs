@@ -28,16 +28,22 @@ function arrange(from, end) {
     lunchRead.push(serviceDate);
     const frame = [...rows.values()].find(r => r.frameStart <= serviceDate && serviceDate <= r.frameEnd);
     return {persistence_status:'PERSISTED',service_date:serviceDate,
-      projection_id:frame.projectionId,document_identity:frame.lunchDocumentIdentity};
+      projection_id:frame.projectionId,document_identity:frame.lunchDocumentIdentity,loans:[],responsibilities:[]};
   };
   const verify = async frame => {
     read.push(frame);
     const r=rows.get(frame);
-    return {snapshot:{projection_status:'current',week_start:frame,week_end:r.frameEnd,authority_revision:revision,
+    const expected={envelope:{week_start:frame,week_end:r.frameEnd,compiler_version:'approved-manual-period-v1',
+      replay_digest:'a'.repeat(64),authority:{projectionAvailability:[]},
+      assignments:Array.from({length:7},(_,n)=>({service_date:date(frame,n)}))},
+      lunchDocument:{document_identity:r.lunchDocumentIdentity,loans:[],responsibilities:[]}};
+    const view={schema:'custodial.approved-manual-projection-view-basis.v1',publicationId:r.publicationId,
+      versionId:r.versionId,projectionId:r.projectionId,frameStart:frame,frameEnd:r.frameEnd,projectionAvailability:[]};
+    return {expected,view,snapshot:{projection_status:'current',week_start:frame,week_end:r.frameEnd,authority_revision:revision,
       projection_authority_revision:r.authorityRevision,
       current_publication:{publication_id:'published',version_id:r.versionId,authority_source_id:r.sourceId,effective_start:from},
       latest_projection:{projection_id:r.projectionId,publication_id:r.publicationId,version_id:r.versionId,
-        week_start:frame,week_end:r.frameEnd,
+        week_start:frame,week_end:r.frameEnd,compiler_version:'approved-manual-period-v1',replay_digest:'a'.repeat(64),
         assignments:Array.from({length:7},(_,n)=>({service_date:date(frame,n)}))}},
       lunch:await readLunch(frame)};
   };
@@ -171,5 +177,37 @@ await record('a later issued day reads its own authority',async()=>{
     return serviceDate==='2026-12-27'?{...r,projection_id:'retained-eight'}:r;
   }});
 });
+// An honest gap is publishable. Treat changing or filling it as a different
+// schedule, even when the count, dates and saved receipt all still match.
+const issuedWithGap=mutate=>{
+  const ctx=fixture();
+  return {...ctx,verify:async frame=>{
+    const row=await ctx.verify(frame);
+    if(frame!==date(start,7))return row;
+    const {envelope,lunchDocument}=row.expected;
+    envelope.assignments.push({service_date:frame,status:'open',owner_slot_id:null,owner_person_id:null,
+      work_snapshot:{locationId:'test-area',window:{start:'12:00',end:'13:00'}}});
+    row.snapshot.latest_projection.assignments=structuredClone(envelope.assignments);
+    for (const [key,id] of [['loans','loan_id'],['responsibilities','responsibility_id']]) {
+      lunchDocument[key]=['a','b'].map(value=>({service_date:frame,[id]:value}));
+      row.lunch[key]=structuredClone(lunchDocument[key]).reverse();
+    }
+    mutate?.(row);
+    return row;
+  }};
+};
+await record('open area and reordered lunch rows are publishable',async()=>{
+  assert.deepEqual(await preserveIssuedSchedule(issuedWithGap()),{through:'2027-01-05',authorityRevision:49});
+});
+for(const [name,alter] of [
+  ['missing prepared frame',r=>{delete r.expected;}],
+  ['different projection digest',r=>{r.snapshot.latest_projection.replay_digest='b'.repeat(64);}],
+  ['different period in shift readback',r=>{r.view.frameEnd=date(start,14);}],
+  ['shortened gap',r=>{r.snapshot.latest_projection.assignments.at(-1).work_snapshot.window.end='12:45';}],
+  ['invented gap owner',r=>{r.snapshot.latest_projection.assignments.at(-1).owner_person_id='someone';}],
+  ['duplicated lunch',r=>{r.lunch.loans[0]=r.lunch.loans[1];}],
+  ['duplicated relief',r=>{r.lunch.responsibilities[1]=r.lunch.responsibilities[0];}],
+])await record('reject '+name,()=>invalid(issuedWithGap(alter)));
+
 if (regressions.length) process.exitCode=1;
 console.log('Publication boundary regression failures:',regressions.length);

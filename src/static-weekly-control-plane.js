@@ -1526,7 +1526,7 @@ export function createStaticWeeklyControlPlane({
   }
 
   async function materializeCurrentProjection(client, { actor, publicationId, weekStart, expectedRevision, idempotencyKey,
-    signal = null, deadlineAt = null, preparedProjection = null, manager = null, verifyEachDate = true }) {
+    signal = null, deadlineAt = null, preparedProjection = null, manager = null, verifyEachDate = true, captureIssued = null }) {
     const source = await sourceFor(client, requirePublicationId(publicationId), weekStart);
     if(regularWeekScope(source)){
       if(!manager||preparedProjection)throw fail('static_manual_period_source_changed');
@@ -1555,6 +1555,11 @@ export function createStaticWeeklyControlPlane({
             ||(source.effective_start!=null&&source.effective_start!==basis.origin))
             throw fail('static_manual_period_source_changed');
           readApprovedManualWeekForSource(input);
+          captureIssued?.({normalSource:input});
+        }else if(operation==='static_weekly_stage_manual_recurring'){
+          // A dated command stages both the checked baseline and the final
+          // period. The latter is the work employees should actually see.
+          captureIssued?.({envelope:args[2].datedProjection??args[2],lunchDocument:args[3].datedLunch??args[3]});
         }
         return result;
       };
@@ -2062,6 +2067,9 @@ export function createStaticWeeklyControlPlane({
         await requireManualReminderReader(client);
         validatePublicationWindow(basis);
         await call(client,'static_weekly_bind_coverall_activation_request',[actor.managerId,operation,key,id,revision,preview,credential,device,access]);
+        // Transaction-local only. Never put worker inputs in an activation
+        // receipt or reconstruct the approved assignments from the readback.
+        const preparedFrames=new Map();
         let actualSelectionSolverInvoked=null;
         const completed=await prepareApprovedManualCoverAllInitialOnCurrentTransaction({client,managerId:actor.managerId,packetId:id,operationId:operation,
           expectedRevision:revision,previewDigest:preview,credentialId:credential,deviceId:device,sessionAccess:access,
@@ -2072,6 +2080,7 @@ export function createStaticWeeklyControlPlane({
                 {deadlineAtMilliseconds:initialManualActivationWorkerDeadline(expiresAt)}));
             assertOperationActive(signal);
             const native=approvedManualInitialEmploymentTransport({workerInput:input,workerResult,basis:beginning.basis,operationId:operation});
+            preparedFrames.set(basis.serviceDate,{envelope:native.envelope,lunchDocument:native.lunchDocument});
             actualSelectionSolverInvoked=workerResult.period.solverInvoked;
             return native;
           }});
@@ -2104,11 +2113,15 @@ export function createStaticWeeklyControlPlane({
           reconcile:()=>call(client,'static_weekly_v21_reconcile_dependency_changes',[actor.managerId]),
           materialize:params=>{
             assertOperationActive(signal);
-            return materializeCurrentProjection(client,{...params,actor,manager,signal,deadlineAt:expiresAt,verifyEachDate:false});
+            return materializeCurrentProjection(client,{...params,actor,manager,signal,deadlineAt:expiresAt,verifyEachDate:false,
+              captureIssued:expected=>preparedFrames.set(params.weekStart,expected)});
           },
-          verify:async frame=>{
+          verify:async (frame,projectionId)=>{
             assertOperationActive(signal);
-            return {snapshot:await snapshotFor(client,frame),lunch:await call(client,'static_weekly_v8_read_lunch_document',[frame])};
+            const snapshot=await snapshotFor(client,frame);
+            const view=await call(client,'static_weekly_manual_projection_view_basis',[actor.managerId,projectionId]);
+            return {snapshot,view,expected:preparedFrames.get(frame),
+              lunch:await call(client,'static_weekly_v8_read_lunch_document',[frame])};
           },
           readLunch:date=>{
             assertOperationActive(signal);
