@@ -145,6 +145,21 @@ can block valid writes even when all tables are empty. Check nullability,
 default expressions, generated and identity columns and collation as well.
 These rules apply on the first observation of each table and at later stages.
 
+The [Manager routine inventory](../scripts/schedule-manager-functions.json)
+records the PostgreSQL 17 definitions observed in the isolated 20-unit
+package. Preserve the complete original catalog fingerprint, then compare
+the SHA-256 of each function's original UTF-8 definition. Scheduler must
+supply the 21 expected predecessors. Manager must replace exactly those 21
+functions and add 48. A reference to another function in the SQL does not
+authorize a change to that function. Check the same 69 results at the
+Viewer boundary. Compare the entire original catalog again after rollback.
+
+To review a future change, capture both sides with the same rendering
+search path as the catalog reader. Compare the names, signatures, definitions,
+owners and grants with the reviewed SQL before updating the inventory.
+Keep the database text private. An observation from an isolated fixture
+does not establish the definitions on a populated target.
+
 These checks cover the schedule records and selected structural changes.
 Independent qualification still needs to cover the exact target catalog,
 routine bodies, other application records, recovery and installed operation.

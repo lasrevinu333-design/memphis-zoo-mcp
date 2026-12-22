@@ -720,7 +720,7 @@
       {
         "path": "docs/scheduler-post438-plan.md",
         "mode": "100644",
-        "object_id": "900e052ffa307d36a5b08dffe73701edb569aec4"
+        "object_id": "75aa0ec445b5738036f7ebcc4665b2027400975a"
       },
       {
         "path": "docs/static-schedule-publishing-pipeline.md",
@@ -6895,7 +6895,7 @@
       {
         "path": "scripts/fixtures/release-catalog-cases.mjs",
         "mode": "100644",
-        "object_id": "db0b4542399b5d0ab25b8af22e742f735266d7dd"
+        "object_id": "0c9eac578d92ddbe7db46a0106043e3d8f6b6d4b"
       },
       {
         "path": "scripts/fixtures/release-ledger-cases.mjs",
@@ -6955,7 +6955,7 @@
       {
         "path": "scripts/fixtures/release-rollback-cases.mjs",
         "mode": "100644",
-        "object_id": "14c2c77b969243e8e32b96b9246b697412b555ec"
+        "object_id": "ee7947ec49d7a738b3ff8cf714e112d621f7a6c8"
       },
       {
         "path": "scripts/fixtures/release-selection-cases.mjs",
@@ -10553,6 +10553,11 @@
         "object_id": "23e3fe9fcdee9f60abd8df5a162506e36daab977"
       },
       {
+        "path": "scripts/schedule-manager-functions.json",
+        "mode": "100644",
+        "object_id": "fad852e5a78a6f0f0addc14621643bcec3171401"
+      },
+      {
         "path": "scripts/schedule-pto-report-date-tests.mjs",
         "mode": "100644",
         "object_id": "2d008792771cb27a84f08a11fb3c0f22b8876c7f"
@@ -10585,7 +10590,7 @@
       {
         "path": "scripts/schedule-stage-catalog.mjs",
         "mode": "100644",
-        "object_id": "0424881295a5c902cd80b2632a69f4a1ff978a56"
+        "object_id": "f885ba7f0a4e5e968769abfb5f98f933288d225d"
       },
       {
         "path": "scripts/schedule-stage-records.mjs",
@@ -10655,7 +10660,7 @@
       {
         "path": "scripts/scheduler-post438-transaction.mjs",
         "mode": "100644",
-        "object_id": "21a6a791873bf70f158be46505821141e18216f7"
+        "object_id": "6b6877b62d8ab2bc4c21e92e2e81bd89925997a2"
       },
       {
         "path": "scripts/scheduler-reported-boundaries-tests.mjs",
@@ -16253,7 +16258,7 @@
         "object_id": "301b988bbb50ead2ae1ca6fada6147d07ba82f35"
       }
     ],
-    "authority_path_count": 3225,
+    "authority_path_count": 3226,
     "migration_path_count": 325,
     "generated_evidence_excluded_path": "release/integrated-backend-authority-evidence.json",
     "binding": "The executable cutover gate verifies one external Ed25519-signed release attestation, deterministically enumerates every tracked entry in its exact backend tree, rejects non-regular or symlink authority entries and forbidden index flags, compares every worktree byte sequence and mode with its exact tree blob and mode, and separately verifies this generated evidence file against the signed digest and exact tree blob."

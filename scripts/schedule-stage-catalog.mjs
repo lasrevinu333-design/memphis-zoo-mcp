@@ -7,6 +7,7 @@ import {regularWeekDataTables} from './regular-week-preservation.mjs';
 import {SCHEMA_CATALOG_NAMES,fingerprintSchemaCatalog} from './schema-fingerprint-catalog.mjs';
 
 const sections=[...SCHEMA_CATALOG_NAMES,'private_schema_owners','recovery_schema_owners'].sort();
+const managerFunctions=JSON.parse(readFileSync(new URL('./schedule-manager-functions.json',import.meta.url)));
 const tableRules=JSON.parse(readFileSync(new URL('./schedule-stage-tables.json',import.meta.url)));
 const routines=JSON.parse(readFileSync(new URL('./schedule-stage-routines.json',import.meta.url)));
 const guards={
@@ -141,17 +142,55 @@ function checkRoutine(c,name,args){
   const matches=r=>nameOf(r)===name;
   const fn=c.functions.filter(matches),grants=c.routine_grants.filter(matches);
   const grantee=name.startsWith('public.')?'static_weekly_control_plane':owner;
-  check(fn.length===1&&fn[0].owner_name===owner&&fn[0].identity_arguments===args&&fn[0].definition?.length>0,
+  check(fn.length===1&&fn[0].owner_name===owner&&fn[0].identity_arguments===args&&validHash(fn[0].definition_sha256),
     'routine missing or changed');
   check(grants.length===1&&grants[0].grantee===grantee&&grants[0].grantor===owner&&
     grants[0].identity_arguments===args&&grants[0].privilege_type==='EXECUTE'&&grants[0].is_grantable===false,
     'routine permission missing or changed');
 }
 
-export function scheduleCatalog(input,count,records){
-  check(input&&equal(Object.keys(input).sort(),sections)&&sections.every(k=>Array.isArray(input[k])),
+const validHash=value=>typeof value==='string'&&/^[0-9a-f]{64}$/.test(value);
+
+// Take the complete canonical fingerprint before projecting individual
+// definitions. Never accept a digest in place of PostgreSQL's original text.
+export function projectScheduleCatalog(input){
+  const {normalized:catalog,fingerprint}=fingerprintSchemaCatalog(input);
+  catalog.functions=catalog.functions.map(({definition,...row})=>{
+    check(typeof definition==='string'&&definition.length>0&&!Object.hasOwn(row,'definition_sha256'),
+      'incomplete database definition');
+    return {...row,definition_sha256:createHash('sha256').update(definition).digest('hex')};
+  });
+  return {catalog,fingerprint};
+}
+
+function checkManagerDefinitions(c,count){
+  if(count<462)return;
+  const {added,replaced}=managerFunctions;
+  check(Object.keys(added).length===48&&Object.keys(replaced).length===21&&
+    equal(Object.keys(added).sort(),Object.keys(routines[482]).sort()),
+    'incomplete Manager inventory');
+  // Scheduler must deliver the exact inputs to the Manager package. The
+  // Viewer must subsequently see the approved Manager definitions intact.
+  for(const [name,expected] of Object.entries(replaced)){
+    const rows=c.functions.filter(r=>nameOf(r)===name);
+    check(expected.before!==expected.after&&rows.length===1&&rows[0].owner_name===owner&&
+      rows[0].identity_arguments===expected.args&&
+      rows[0].definition_sha256===(count===462?expected.before:expected.after),
+      'wrong Manager replacement for '+name);
+  }
+  if(count>=482)for(const [name,digest] of Object.entries(added)){
+    // checkRoutine already checked uniqueness, arguments and permissions.
+    check(c.functions.find(r=>nameOf(r)===name)?.definition_sha256===digest,
+      'wrong Manager definition for '+name);
+  }
+}
+
+export function scheduleCatalog(input,count,records,fingerprint){
+  check(validHash(fingerprint)&&input&&equal(Object.keys(input).sort(),sections)&&sections.every(k=>Array.isArray(input[k])),
     'incomplete observation');
-  const {normalized:c,fingerprint}=fingerprintSchemaCatalog(input);
+  const {normalized:c}=fingerprintSchemaCatalog(input);
+  check(c.functions.every(r=>validHash(r.definition_sha256)&&!Object.hasOwn(r,'definition')),
+    'incomplete function inventory');
   check(c.private_schema_owners.length===3&&c.recovery_schema_owners.length===1&&
     c.recovery_schema_owners[0].schema_name==='custodial_recovery'&&
     [...c.private_schema_owners,...c.recovery_schema_owners].every(r=>r.owner_name===owner),'schema ownership changed');
@@ -167,11 +206,12 @@ export function scheduleCatalog(input,count,records){
     for(const [name,args] of Object.entries(routines[end]))checkRoutine(c,name,args);
     for(const [name,guard] of Object.entries(guards[end]))checkTable(c,name,guard,records);
   }
+  checkManagerDefinitions(c,count);
   const found=c.functions.filter(r=>nameOf(r)===viewer);
   const hash=count===483?'c0a39a993492c98c2d59477ee7d2eaaeab899ec7bb8b0ab59a1fe37427d9f046':
     '524f3c8e7272fa8eff809e907f37800fc4012f3df756c6481214abec6560d19d';
   check(found.length===1&&found[0].identity_arguments===''&&
-    createHash('sha256').update(found[0].definition).digest('hex')===hash,'unexpected Viewer definition');
+    found[0].definition_sha256===hash,'unexpected Viewer definition');
   const counts=Object.fromEntries(sections.map(k=>[k,c[k].length]));
   return {rows:c,summary:{fingerprint,counts}};
 }
@@ -205,10 +245,17 @@ export function compareScheduleCatalog(before,after,plan){
       // argument lists, comments and permissions must remain identical.
       right=right.map((r,i)=>{
         const prior=left[i];
-        if(!prior||prior.definition===r.definition)return r;
-        check(end===483?nameOf(r)===viewer:plan.pending.some(u=>u.body.includes(nameOf(r))),
-          'unrelated routine changed');
-        return {...r,definition:prior.definition};
+        if(!prior||prior.definition_sha256===r.definition_sha256)return r;
+        // A call to a helper does not authorize rewriting that helper.
+        if(end===482){
+          const change=managerFunctions.replaced[nameOf(r)];
+          check(change&&prior.definition_sha256===change.before&&r.definition_sha256===change.after,
+            'unreviewed Manager change');
+        }else{
+          check(end===483?nameOf(r)===viewer:plan.pending.some(u=>u.body.includes(nameOf(r))),
+            'unrelated routine changed');
+        }
+        return {...r,definition_sha256:prior.definition_sha256};
       });
     }
     check(equal(left,right),'unexpected change in '+section);

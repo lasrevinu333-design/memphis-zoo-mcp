@@ -3,12 +3,13 @@
 // source revision, protected inventory and catalog. Its session is never pooled.
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
+import {isDeepStrictEqual} from 'node:util';
 import {readOriginalMigrationCommitStatus,watchMigrationTransport} from './original-release-migration-commit.mjs';
 import {readSchedulerPlan} from './scheduler-post438-plan.mjs';
 import {ledgerMetadataDigest} from './backup-ledger-binding-v2.mjs';
 import {NATIVE_TEXT_PRESERVATION_SETTINGS} from './isolated-release-data-preservation.mjs';
 import {scheduleSnapshot,compareScheduleRecords,readScheduleRecords} from './schedule-stage-records.mjs';
-import {scheduleCatalog,compareScheduleCatalog} from './schedule-stage-catalog.mjs';
+import {scheduleCatalog,compareScheduleCatalog,projectScheduleCatalog} from './schedule-stage-catalog.mjs';
 import {captureCatalogFromSnapshot} from './schema-catalog-readonly-client.mjs';
 
 const locks=['memphis-zoo-release-migration-plan','memphis-zoo-application-mutation-admission',
@@ -55,8 +56,8 @@ function bindValidated(bytes,plan){
  const source=plan.source_ledger_count,target=plan.expected_target_ledger_count;
  async function observe(owner,expected){
   assert.ok(typeof owner.scheduleRecords==='function','Schedule record reader required');
-  const {records,catalog}=await owner.scheduleRecords(source,expected);
-  return {data:scheduleSnapshot(records,source,expected),catalog:scheduleCatalog(catalog,expected,records)};
+  const {records,catalog,fingerprint}=await owner.scheduleRecords(source,expected);
+  return {data:scheduleSnapshot(records,source,expected),catalog:scheduleCatalog(catalog,expected,records,fingerprint)};
  }
  async function visit(owner,proof){
   const context=checkIdentity(await owner.context());
@@ -112,6 +113,7 @@ function bindValidated(bytes,plan){
    compareScheduleRecords(records.data,original.data);
    assert.equal(original.catalog.summary.fingerprint,records.catalog.summary.fingerprint,
     'Schedule catalog changed after rollback');
+   assert.ok(isDeepStrictEqual(original.catalog.rows,records.catalog.rows),'Schedule catalog comparison changed after rollback');
   }
  }
  async function checkIsolated(owner){
@@ -216,7 +218,7 @@ function isolatedOwner(client,transport){
     assert.equal((await query('rollback')).command,'ROLLBACK');
     assert.equal(client.getTransactionStatus(),'I','Schedule snapshot still open');
    }
-   return {records,catalog};
+   return {records,...projectScheduleCatalog(catalog)};
   },
   async body(sql){
    const result=await query(sql);

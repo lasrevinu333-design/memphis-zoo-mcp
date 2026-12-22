@@ -1,4 +1,4 @@
-import {fixtureCatalog,checkCatalogCases} from './release-catalog-cases.mjs';
+import {fixtureObservation,checkCatalogCases} from './release-catalog-cases.mjs';
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {regularWeekDataTables} from '../regular-week-preservation.mjs';
@@ -37,7 +37,7 @@ export function fixtureRecords(count){
 
 export function fixtureState(count){
   const records=fixtureRecords(count);
-  return {records,catalog:fixtureCatalog(count,records)};
+  return {records,...fixtureObservation(count,records)};
 }
 
 export function checkRollbackCases(label,bound,fixture){

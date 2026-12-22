@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
+import {createHash} from 'node:crypto';
+import {projectScheduleCatalog} from '../schedule-stage-catalog.mjs';
 import {readFileSync} from 'node:fs';
-import {APPLICATION_PRIVATE_SCHEMAS,SCHEMA_CATALOG_NAMES} from '../schema-fingerprint-catalog.mjs';
+import {APPLICATION_PRIVATE_SCHEMAS,SCHEMA_CATALOG_NAMES,fingerprintSchemaCatalog} from '../schema-fingerprint-catalog.mjs';
 
 const read=f=>readFileSync(new URL('../../'+f,import.meta.url),'utf8');
+const managerFunctions=JSON.parse(read('scripts/schedule-manager-functions.json'));
 const tableRules=JSON.parse(read('scripts/schedule-stage-tables.json'));
 const routines=JSON.parse(read('scripts/schedule-stage-routines.json'));
 const viewer=read('proposals/viewer-cleaning-counts.review.sql').split('$ddl$')[1];
@@ -112,7 +115,32 @@ export function fixtureCatalog(count,records){
     c.functions.push({...id,owner_name:owner,definition:'fixture '+name,comment:null});
     c.routine_grants.push({...id,privilege_type:'EXECUTE',grantee:schema_name==='public'?manager:owner,grantor:owner,is_grantable:false});
   }
+  // Two replacements start as helpers installed by the Scheduler stage.
+  for(const [name,entry] of Object.entries(managerFunctions.replaced)){
+    const [schema_name,function_name]=name.split('.');
+    if(Object.hasOwn(routines[462],name))continue;
+    c.functions.push({schema_name,function_name,identity_arguments:entry.args,definition:'earlier '+name,owner_name:owner,comment:null});
+  }
+  // The Manager SQL calls this helper and must leave it unchanged.
+  c.functions.push({schema_name:'public',function_name:'static_weekly_digest_jsonb',
+    identity_arguments:'p_value jsonb',definition:'unchanged helper',owner_name:owner,comment:null});
   return c;
+}
+
+// Synthetic owners report the same metadata shape as the PostgreSQL reader.
+// The fixture carries independent expected hashes, never copies of SQL bodies.
+export function fixtureObservation(count,records){
+  const c=fixtureCatalog(count,records);
+  const observed=projectScheduleCatalog(c);
+  for(const row of observed.catalog.functions){
+    const name=row.schema_name+'.'+row.function_name;
+    if(Object.hasOwn(managerFunctions.added,name))row.definition_sha256=managerFunctions.added[name];
+    if(Object.hasOwn(managerFunctions.replaced,name)){
+      const pair=managerFunctions.replaced[name];
+      row.definition_sha256=count<482?pair.before:pair.after;
+    }
+  }
+  return observed;
 }
 
 export function checkCatalogCases(label,bound,fixture){
@@ -121,9 +149,9 @@ export function checkCatalogCases(label,bound,fixture){
     ['target','changed grant',c=>{c.routine_grants[0].grantee='PUBLIC';}],
     ['target','unexpected policy',c=>c.policies.push({policy_name:'extra'})],
     ['rollback','changed role',c=>c.role_memberships.push({role_name:'other'})],
-    ['interrupted','changed definition',c=>{c.functions[0].definition+=' ';}]
+    ['interrupted','changed definition',c=>{c.functions[0].definition_sha256='1'.repeat(64);}]
   ];
-  if(label==='Viewer')cases.push(['target','different Viewer computation',c=>{c.functions[0].definition+=' ';}]);
+  if(label==='Viewer')cases.push(['target','different Viewer computation',c=>{c.functions[0].definition_sha256='1'.repeat(64);}]);
   else{
     const name=label==='Scheduler'?'dated_staffing_lunch_proofs':'regular_week_native_frames';
     const fn=label==='Scheduler'?'assert_dated_staffing_lunch':'static_weekly_publish_regular_week';
@@ -258,6 +286,45 @@ export function checkCatalogCases(label,bound,fixture){
         c.constraints.find(r=>r.table_name==='regular_week_confirmations'&&r.definition.includes('receipt_digest')).validated=false;
       }]);
   }
+  if(label==='Manager')test('Manager catalog hashes original PostgreSQL text and preserves the complete fingerprint',()=>{
+    const c=fixtureCatalog(482,[]),first=c.functions[0];
+    const expected=fingerprintSchemaCatalog(c).fingerprint;
+    const {catalog,fingerprint}=projectScheduleCatalog(c);
+    assert.equal(fingerprint,expected);
+    assert.ok(!Object.hasOwn(catalog.functions[0],'definition'));
+    assert.equal(catalog.functions[0].definition_sha256,createHash('sha256').update(first.definition).digest('hex'));
+    first.definition_sha256='a'.repeat(64);
+    assert.throws(()=>projectScheduleCatalog(c),/database definition/);
+    delete first.definition_sha256;
+    first.definition='';
+    assert.throws(()=>projectScheduleCatalog(c),/database definition/);
+  });
+  function alterFunction(name,definition){
+    return c=>{
+      const row=c.functions.find(r=>r.schema_name+'.'+r.function_name===name);
+      assert.ok(row&&row.definition_sha256!==definition);
+      row.definition_sha256=definition;
+    };
+  }
+  const roster='public.static_weekly_v6_read_roster_dated_base';
+  const changed='a'.repeat(64);
+  if(label!=='Scheduler'){
+    const phase=label==='Manager'?'target':'source';
+    cases.push([phase,'earlier roster reader',alterFunction(roster,managerFunctions.replaced[roster].before)],
+      [phase,'earlier derived staffing helper',alterFunction('custodial_coverall.dated_staffing_permission',
+        managerFunctions.replaced['custodial_coverall.dated_staffing_permission'].before)],
+      [phase,'altered calendar writer',alterFunction('public.static_weekly_issue_calendar',changed)],
+      [phase,'altered approved dates',alterFunction('public.static_weekly_approved_calendar',changed)],
+      [phase,'altered hire eligibility',alterFunction('custodial_coverall.require_regular_opening',changed)],
+      [phase,'altered employee day',alterFunction('public.static_weekly_v5_read_employee_day_single_location_base',changed)]);
+  }
+  if(label==='Manager'){
+    cases.push(['source','already changed roster reader',alterFunction(roster,managerFunctions.replaced[roster].after)],
+      ['source','unrecognized roster reader',alterFunction(roster,changed)],
+      ['target','change to called helper',alterFunction('public.static_weekly_digest_jsonb','b'.repeat(64))],
+      ['source','missing predecessor reader',c=>{c.functions=c.functions.filter(r=>r.function_name!=='static_weekly_v6_read_roster_dated_base');}]);
+  }
+  if(label==='Scheduler')cases.push(['target','incorrect input for Manager',alterFunction(roster,changed)]);
   for(const [phase,desc,mutate] of cases)test(label+' catalog refuses '+desc+' at '+phase,async()=>{
     const {owner}=fixture(),read=owner.scheduleRecords,rollback=owner.rollback,body=owner.body;
     let seen=0,rolled=false,unlocks=0,discard=0,started=false;

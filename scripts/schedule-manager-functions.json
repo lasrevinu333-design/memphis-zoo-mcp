@@ -1,0 +1,159 @@
+{
+  "added": {
+    "custodial_coverall.assert_continued_regular_frame": "03a72474f6c1f15e3b18a1317e87c3186cc63589238e898e451303f1b2e0a710",
+    "custodial_coverall.assert_regular_week_absence_pair": "50067344842fd06355f084ac880d344847b5bfd89df7c4a4a5174325f8d65106",
+    "custodial_coverall.assert_regular_week_coverage": "053897745b56eb60cb70a16a381fda56b98e4d164a06a163e90d87695209b90e",
+    "custodial_coverall.assert_regular_week_delivery": "5ededb11487cfb15dd9aab5fa2c5d6956cdba28e6d8925f8a8bddea8279ba6fb",
+    "custodial_coverall.assert_regular_week_lunch": "3992bacfa52d760d413e0e4b9b8816bf34d564ccce52be4ba34a79f62f7bd9b4",
+    "custodial_coverall.assert_regular_week_native_document": "987bd66627208c26a8af34f4f877a301eec9639a8437bd5b3e359735175faed8",
+    "custodial_coverall.assert_regular_week_native_projection": "2155ff92ff966d2ddf4219d5321c0b9c2e112287087f8355c5fd324519bc3fa3",
+    "custodial_coverall.assert_regular_week_native_source": "9909dd09c513fb97419208543ff32c3f28a1f7a20b7f19a51f003f6f0352222d",
+    "custodial_coverall.assert_regular_week_projection": "55939217389d2a8e6d75939f0f957b4566176ac10cb1e25c8a0bfe823b520544",
+    "custodial_coverall.assert_regular_week_work": "f05dbee99f3874534b99dd3552b9e286a8e590eeb1609a7ad9b351721b1403cf",
+    "custodial_coverall.check_regular_week_stage": "33bdba2f4ed4bfec909ded6d3801fe59c8f07fa6c8b01b5f062f58730c7658c2",
+    "custodial_coverall.expected_regular_week_lunch": "5a30b245f7499756899173399fae2f7d3a693c08be41ced81ce70267a32a4c80",
+    "custodial_coverall.initial_calendar_receipt": "a4dccef2ec501d30ac625be322c5ff5c3d72ba01b66f3166bbc34cef57b3ceda",
+    "custodial_coverall.materialize_regular_week_lunch": "a6922fbd8c099d6b5d288c6bce17df562029ee361e94018fb3b62e71c052c5bf",
+    "custodial_coverall.persist_calendar_lunch": "134844673dc61666d01e25206a50bb7dfa56f4d6cb8fad36d6501e6f1be4b0a9",
+    "custodial_coverall.persist_regular_frame": "4f8b2f213f746d6770d1ff1280f65042c52802f6a71a5ab276a63c0373970270",
+    "custodial_coverall.place_regular_hire": "46b192b50737381c0de1f4a9965bee56b7867e73e952b4f78f2dd02017df2b2d",
+    "custodial_coverall.publish_regular_week_native": "70a9f1f80da2bd6da92ac55cff1a592ad4831631e463e7996febeb33a3ae3061",
+    "custodial_coverall.regular_week_absence_day": "7a40f3de0933bc7c86db80748a39d97c58707d9e908531cde461c184dad85976",
+    "custodial_coverall.regular_week_accepted_command": "4552af133ab48741706970770fbcda92f0fc623d04c74b30a7b982a59b436f0b",
+    "custodial_coverall.regular_week_capacity": "d90562e08f36e055e77d693988cd5c4c7e0756a266d5f216d722cab62648b302",
+    "custodial_coverall.regular_week_create_draft": "394a6ea9a6607c2b07c0d975da8090f1d34d58e9199c4246ba88a0aae27742a8",
+    "custodial_coverall.regular_week_dated_fingerprint": "8b969be4de1384f428a3e6006f057e25d415ad2fbf754ff05f15cc26cf61d173",
+    "custodial_coverall.regular_week_lunch_fingerprint": "ce8c156608378c2f2d1f9a274d6fbca21b46b55a59f6bdf7ddaaebbdb6a8c6f6",
+    "custodial_coverall.regular_week_materialize_projection": "c7427e9ae3b4eeb2c932d1c92eafab47c87fc9c1761c1cc7cc58ece68410eed5",
+    "custodial_coverall.regular_week_publish_draft": "4820ecc5faa5b4588f98a5f3b9e8aa988bb4006e5e76d6b13d2518ce9025b75e",
+    "custodial_coverall.regular_week_writer_ready": "86c7cd63edfe24d8821db326ebcd7ce872ac0f668d81cf2cec9665b337786cd7",
+    "custodial_coverall.require_regular_opening": "f93f95ea0f9c3f94d0b86fc40716696c43842485a4b9f8c207ee499bded8d46d",
+    "custodial_coverall.require_regular_week_batch": "0b65be93f2069b766adffd06a77dbf67f9220edd2956ccd6462fb0632bc5563d",
+    "custodial_coverall.save_regular_week_dated_lunch": "2851ddd81a332c5eb4eaf7e21e879ea850810c2f33cc992319ce03a796bda5be",
+    "public.static_weekly_admit_regular_hire": "1243727e870a33e62c219320944af089ed42e018765dd89ba62366f4b552af75",
+    "public.static_weekly_approved_calendar": "731f6054aedadd6896c8429beba5b208e8e53f637ef1b3258dc876fcc2a09f24",
+    "public.static_weekly_calendar_inputs": "ef556411943e7e36fc8982e251a3b9aa0697ce3ae42fc5ad5b7254710a089543",
+    "public.static_weekly_continue_regular_week": "3b16bc0ee810562afa90648ffeafac9ec1135d68718135ccfff7502fc49ec3b6",
+    "public.static_weekly_issue_calendar": "0e90dff8d3ef1f96bf22685ad9f1276ba6ff0b5d7a2c2424b3ed4f17f80cf6e8",
+    "public.static_weekly_issue_initial_calendar": "1eff75acc90ed8e14f94a995eb0c4c43b0d508d46d594fffdfc23cbdc1324b6e",
+    "public.static_weekly_publish_regular_week": "43b501faee41202158642f49de1ce1dce867e261187e6edcf2f872c0ffc6c0ac",
+    "public.static_weekly_read_published_regular_week": "aafcfddc019daa004ee16e82a1cfdf7dd41dbfe2487527deea31956982876696",
+    "public.static_weekly_read_regular_hire_outcome": "d769a116add07d8fde009bc7b04c1aa3018355960cac026d8fa35488b9cdee86",
+    "public.static_weekly_read_regular_hires": "f4c0e3320e2f8f2c69c36162aa129bae4e1756451c7864c261ea470995035b2e",
+    "public.static_weekly_read_regular_week_absence_basis": "27e44f9ccabd5f6ee6a1153021e1a26ba7ddc15df4d7e70244e17bece83ec00e",
+    "public.static_weekly_read_regular_week_appointments": "b02080611836621ac1f2e82f740d2f2ba64cba717edbb5229fcd50e315c2ff00",
+    "public.static_weekly_read_regular_week_basis": "fcd2f162ffaf862bca23d55f7998f71690e7fb21d7b35f8d27d6577d8e2e4a7c",
+    "public.static_weekly_read_regular_week_continuation": "c8d1aed75e7952bf27879a941251b6bedc1552649786ac97a443584adc63ac87",
+    "public.static_weekly_read_regular_week_continuation_outcome": "1ba3d6584a4fd95492e2ef2b90cfb9cc6423c5db82847f8fea71416f1959cb77",
+    "public.static_weekly_read_regular_week_frame": "db829634d3391fd6fd0ed67e782cc164691857839ff047020607664fea88ea78",
+    "public.static_weekly_read_regular_week_outcome": "94414dab32dc77069b609ead10f4d219a275febfa041c9f5e8e024f1939db624",
+    "public.static_weekly_regular_hire_reservations": "7ef6d0a77eaf0e98e0ed39c7b2cd244ab98ea09dae14bb61747e94629440e0ab"
+  },
+  "replaced": {
+    "custodial_coverall.dated_staffing_permission": {
+      "args": "p_command jsonb",
+      "before": "63d3e3d550f8f4122e376f2d7552f9068fac75eb8e1077ed310a3c3f06977fc6",
+      "after": "511b23206930a84fe50c56adbbf15cf88a9d9e06abd3e6cb8e7d222c129378ee"
+    },
+    "custodial_coverall.manual_recurring_projection_accepted": {
+      "args": "p_binding uuid, p_projection uuid, p_revision bigint, p_operation uuid",
+      "before": "172fa70e701f264456dc302632dd397035501f4eda7512eea4ba46ee581cf9c4",
+      "after": "c26e2769febbb5b01726beb7e513b8d173288e5db3b61771841d57e9c26b73ae"
+    },
+    "custodial_coverall.reconcile_manual_application_date": {
+      "args": "p_date date",
+      "before": "a0e1922ae4c83d014b6afd336f8f4a1c624bfaf4d4c2e3f67205647a70434fda",
+      "after": "ba993edccbf1d055db3edbb070f8c99cd9791dd12844bbea1726fc06feabb463"
+    },
+    "custodial_coverall.require_current_staffing_lunch_proof": {
+      "args": "p_projection uuid, p_document jsonb",
+      "before": "05fcf426c1ecfdc83c67d54d00a8740c6f076599070f7cf63854f0878d861312",
+      "after": "e10a8c41b53491503ac9f443b711bd1ccba77ace986120ccf2afcc17d4ba83f3"
+    },
+    "public.custodial_native_lunch_live": {
+      "args": "p_job uuid, p_payload jsonb, p_at timestamp with time zone",
+      "before": "b5dcc40ec89c23a174f813084cc2c7e4d5f45d3e87209533073709c10215b66e",
+      "after": "e034e7cbc1645770203321165e6c9f641d40e546ebb05f1e6e74e0f072650c41"
+    },
+    "public.custodial_native_lunch_spoken_body": {
+      "args": "p_projection uuid, p_document_identity text, p_loan_id text, p_coverer uuid, p_event text",
+      "before": "10f087fa2ec0e550a87385048bbf32bea317de427745d39ffd00c370ba78315a",
+      "after": "4177b1100cadefbb8e0f6d28d9d5ce3ee68286681ff650c900a4fecc3a3be89e"
+    },
+    "public.static_weekly_begin_manual_recurring": {
+      "args": "p_request jsonb, p_credential uuid, p_device text, p_access text",
+      "before": "f0bcd643d41b159890cbe6209a879c1e4925d374d7c5e38bf88002c53da1a493",
+      "after": "8173c546862b222024de119e30a5ac3f2b6bd331e61014228657b509afe2dbf2"
+    },
+    "public.static_weekly_coverall_validate_choice_day": {
+      "args": "p_operation uuid, p_manager uuid, p_day jsonb",
+      "before": "358eb7bbc9483aa14143d5f889cf68146efd06bd435ded1129acb040925d43c7",
+      "after": "1d1af22c77ee68e55872d2dbcb8217674abf03dc20d8726be4870444ad6f5441"
+    },
+    "public.static_weekly_materialize_manual_repeat": {
+      "args": "p_reference jsonb, p_reference_digest text, p_credential uuid, p_device text, p_access text",
+      "before": "eaa30f710b32b9daf94b5f1150d7ce418a36d2b64d785c11221b1047eff00bb0",
+      "after": "727ede4f6b48da415c0ff3da818f45464642e06c92d630026e328ed36532cdf7"
+    },
+    "public.static_weekly_projection_window_start": {
+      "args": "p_date date",
+      "before": "0f7f45ec98cae41b19d2f598d8f7e9c089232f8306ad461bab3b7e17a39426a0",
+      "after": "fa78b21535b9e9336d7d444ea4d65b8b22fdba167850ef1c48c3038fb0ce75c5"
+    },
+    "public.static_weekly_read_coverall_manager_basis": {
+      "args": "p_manager uuid, p_operation uuid, p_credential uuid, p_device text, p_access text",
+      "before": "4d3e1149ff50f866670a30f7adc0dc8ab2d54bb9b42a4601b6345e3596914412",
+      "after": "22933387828c5bf581d3813238a1743e12c3c3158d1b9bf5e52c7a50368fc966"
+    },
+    "public.static_weekly_source_window_start": {
+      "args": "p_source jsonb, p_date date",
+      "before": "14d24a2da99c7444033b802db82a6e3c67402b55d3d6ab4dd88751171adf7917",
+      "after": "f4b628f1fd40501fc76c63273b3ec6571fb30fa4bad91438974f276389504fe1"
+    },
+    "public.static_weekly_v10_read_staffing_command": {
+      "args": "p_operation_id uuid, p_manager_id uuid",
+      "before": "d6a89513c6049b728fc19dbe916dfa2f270c02c03e058684bf6f1492f28db2bb",
+      "after": "5c5ba14a2ab719f7875c30c080d2d5bef4e23bd0c4cfa1de5f1daa2dd6a5e5d5"
+    },
+    "public.static_weekly_v10_stage_staffing_command": {
+      "args": "p_operation_id uuid, p_candidates jsonb, p_preview_digest text, p_input_digest text, p_publication_vector jsonb, p_manager_id uuid",
+      "before": "889455a6388f4365d87d04e238fef2169beb0417985916b42626eee976ac9b1c",
+      "after": "9decf0c456e862a9c677fe59af91d242e49c9976e333dda54e9f34aabe8a73ae"
+    },
+    "public.static_weekly_v11_accept_staffing_command": {
+      "args": "p_operation_id uuid, p_preview_digest text, p_confirmation_key uuid, p_manager_id uuid",
+      "before": "75d87fb8b2215665e81355effd0876b9cedf2ac5595028ccc48ea09d76f12391",
+      "after": "6d55d72341856105a90f88ce31e6d392b1d9a353e4ac6ce1c27af19a34f3a4fd"
+    },
+    "public.static_weekly_v11_staged_projection_digest_matches": {
+      "args": "p_operation_id uuid, p_content_digest text, p_manager_id uuid",
+      "before": "3453d848ffccd041d10d140b81c3f5fac04d25941f003875c13d5d27a82c697e",
+      "after": "1be959100e701604a4be75f804282348e4e789bd40e5f30fa9a4c88ae2680c5c"
+    },
+    "public.static_weekly_v5_read_employee_day_dated_base": {
+      "args": "p_service_date date, p_employee_id uuid, p_now timestamp with time zone",
+      "before": "38414f6e5c901b0edd5a8debb35f2a72cdff308bba262f715d218dabf1c97252",
+      "after": "57fc3c3b80f770e13e341b251c7db848d4abc5698d7709d8fddeda72727b3465"
+    },
+    "public.static_weekly_v5_read_employee_day_single_location_base": {
+      "args": "p_service_date date, p_employee_id uuid, p_now timestamp with time zone",
+      "before": "5c2e7295434497c92659ef1e746e7130c685665761d6ef63d320235a65b2fad2",
+      "after": "8783519d96762218fd43c2ff7a4ab8c87532ac7d9900500fad4eb71c42b1efe1"
+    },
+    "public.static_weekly_v6_read_roster_dated_base": {
+      "args": "p_service_date date",
+      "before": "771a8d69cb4c7cfdff6dbd8f19c135021720301b8096bf6b642c8ef806422239",
+      "after": "6cfc52de5b4ab51c490fffc8f4699f5cb0103df6c5cf0d96f2d4d7980c9d78e9"
+    },
+    "public.static_weekly_v8_read_lunch_document": {
+      "args": "p_service_date date",
+      "before": "5ed1c5793d9c4cf1117cc18041f7a7e8b4fcba281246b65c736ae6b0faeeb479",
+      "after": "e931648ae5308c474c0c3477ec27144d57dbdeb395c8cde3d708801e0b725bae"
+    },
+    "public.static_weekly_v8_read_lunch_segments_dated_base": {
+      "args": "p_service_date date",
+      "before": "28e5cc7b22f8e033852289723b3fa2c3774951df2e5fdef79ceeb1778f857018",
+      "after": "48df2ea1079fe56fdc4e339b94dd4a4a69569e7e0aa52eb429429d5061b9a2bf"
+    }
+  }
+}
