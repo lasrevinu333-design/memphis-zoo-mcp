@@ -29,6 +29,7 @@ function fixture(opts={}){
  async context(){return {currentRole:'postgres',sessionRole:'postgres',isolation:'serializable',backend:27,
   transaction:'37914',...opts.context?.(current)};},
  async ledger(){if(pending===null)return structuredClone(committed);return opts.ledger?.(structuredClone(pending),current)??structuredClone(pending);},
+ async checkDeferredConstraints(){return true;},
  async scheduleRecords(){return fixtureState(pending?.length??before.length);},
  async settings(sql){assert.equal(sql,p.transaction.captureSettings);return {...local};},
  async body(sql){

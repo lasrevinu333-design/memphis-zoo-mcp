@@ -60,6 +60,16 @@ each reviewed statement count and restores local settings. It records each
 original source as one ledger statement inside that transaction. It compares
 the projected target before rolling back even on success.
 
+After the final ledger append, the same transaction runs
+[`SET CONSTRAINTS ALL IMMEDIATE`](https://www.postgresql.org/docs/17/sql-set-constraints.html).
+This checks deferred references after all units can supply their rows.
+Any deferred trigger effects must appear in the subsequent ledger, settings,
+record and catalog comparisons. The isolated test adapter must provide
+`checkDeferredConstraints()` and return `true` only after this succeeds.
+A missing method stops the check before the first unit. A failed check
+still requires rollback and readback. This tests pending constraints only.
+The actual commit and its independent readback remain unverified.
+
 Scheduler, Manager and Viewer use the same cleanup sequence. After rollback
 the driver must be idle. While holding all four locks, the checker queries
 the outcome of the [original PostgreSQL transaction](https://www.postgresql.org/docs/17/functions-info.html#FUNCTIONS-PG-SNAPSHOT).

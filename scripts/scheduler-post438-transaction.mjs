@@ -62,6 +62,7 @@ function bindValidated(bytes,plan){
  async function visit(owner,proof){
   const context=checkIdentity(await owner.context());
   proof.context=context;
+  assert.equal(typeof owner.checkDeferredConstraints,'function','Deferred constraint check required');
   const sameSession=async()=>assert.deepEqual(checkIdentity(await owner.context()),context,'Transaction changed');
   checkLedger(await owner.ledger(),plan.source_ledger_count,plan.source_ledger_sha256);
   const baseline=checkSettings(await owner.settings(capture));
@@ -85,6 +86,11 @@ function bindValidated(bytes,plan){
    assert.equal(await owner.append({version:u.version,name:u.file.slice(15,-4),statements:[u.sql]}),1,
     'Expected one ledger addition');
   }
+  // A rollback skips deferred constraints. Give all units time to finish
+  // their references, then include any deferred trigger effects in readback.
+  await sameSession();
+  assert.equal(await owner.checkDeferredConstraints(),true,'Deferred constraints unverified');
+  await sameSession();
   checkLedger(await owner.ledger(),plan.expected_target_ledger_count,plan.expected_target_ledger_sha256);
   await sameSession();
   assert.deepEqual(checkSettings(await owner.settings(capture)),baseline);
@@ -231,6 +237,10 @@ function isolatedOwner(client,transport){
    const r=await query(`insert into supabase_migrations.schema_migrations(version,statements,name,created_by,idempotency_key,rollback)
     values($1,$2::text[],$3,'isolated-forward-target-capture',null,null)`,[version,statements,name]);
    assert.equal(r.command,'INSERT');return r.rowCount;
+  },
+  async checkDeferredConstraints(){
+   const result=await query('set constraints all immediate');
+   return result.command==='SET'&&client.getTransactionStatus()==='T';
   },
   async rollback(){
    assert.ok(['T','E'].includes(client.getTransactionStatus()),'Lost original transaction before rollback');

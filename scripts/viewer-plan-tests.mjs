@@ -160,6 +160,7 @@ function fixture(fault){
     async beginSerializable(){log.push('begin');},
     async context(){return {backend:99,transaction:'113',currentRole:'postgres',sessionRole:'postgres',isolation:'serializable'};},
     async ledger(){return fault==='early'?rows.slice(0,462):rows;},
+    async checkDeferredConstraints(){return true;},
     async scheduleRecords(){return fixtureState(rows.length);},
     async settings(stmt){assert.equal(stmt,plan.transaction.captureSettings);return {...settings};},
     async body(text){

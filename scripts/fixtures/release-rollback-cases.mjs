@@ -90,6 +90,56 @@ export function checkRollbackCases(label,bound,fixture){
     if(fault==='interrupted')owner.append=async()=>{throw Error('interrupted after body');};
     return {owner,trace};
   }
+  test(label+' deferred checks run once after all appends and before the target observation',async()=>{
+    const {owner,trace}=probe();
+    const observe=owner.scheduleRecords,append=owner.append;
+    let writes=0,checks=0,reads=0,start;
+    owner.append=async entry=>{
+      assert.equal(checks,0);
+      writes++;
+      return append(entry);
+    };
+    owner.checkDeferredConstraints=async()=>{
+      assert.equal(reads,1);assert.equal(checks++,0);assert.ok(writes>0);
+      assert.equal((await owner.ledger()).length,start+writes);
+      return true;
+    };
+    owner.scheduleRecords=async(source,target)=>{
+      if(!reads)start=source;
+      assert.equal(checks,reads?1:0);reads++;
+      return observe(source,target);
+    };
+    const answer=await bound.checkIsolated(owner);
+    assert.equal(writes,answer.units);assert.equal(reads,3);assert.equal(checks,1);
+    assert.equal(trace[0],'rollback');
+  });
+  test(label+' deferred checks require a capable owner before the first write',async()=>{
+    const {owner,trace}=probe();
+    let writes=0;
+    delete owner.checkDeferredConstraints;
+    owner.body=async()=>{writes++;throw Error('unexpected body');};
+    await assert.rejects(bound.checkIsolated(owner),/Deferred constraint check required/);
+    assert.equal(writes,0);
+    assert.equal(trace[0],'rollback');
+  });
+  for(const fault of ['missing','failed','changed']){
+    test(label+' deferred checks reject '+fault+' result and verify rollback',async()=>{
+      const {owner,trace}=probe();
+      const history=owner.ledger;
+      owner.checkDeferredConstraints=async()=>{
+        if(fault==='failed')throw Error('unresolved deferred reference');
+        if(fault==='missing')return undefined;
+        owner.ledger=async()=>{
+          owner.ledger=history;
+          return (await history()).slice(0,-1);
+        };
+        return true;
+      };
+      await assert.rejects(bound.checkIsolated(owner),fault==='failed'?/unresolved deferred reference/
+        :fault==='missing'?/Deferred constraints unverified/:/migration count/);
+      assert.deepEqual(trace,['rollback','outcome','history','settings',...Array(4).fill('unlock')]);
+    });
+  }
   test(label+' rollback proof verifies the original transaction and history before unlocking',async()=>{
     const {owner,trace}=probe();
     const answer=await bound.checkIsolated(owner);

@@ -720,7 +720,7 @@
       {
         "path": "docs/scheduler-post438-plan.md",
         "mode": "100644",
-        "object_id": "da5abd9498bad3a863630318cb9affed932f22a6"
+        "object_id": "dda9acaa14eae1351fc4222032769545164c01c1"
       },
       {
         "path": "docs/static-schedule-publishing-pipeline.md",
@@ -6960,12 +6960,12 @@
       {
         "path": "scripts/fixtures/release-rollback-cases.mjs",
         "mode": "100644",
-        "object_id": "bc43c5d99139eee2259f77b47b4efa7b2811678f"
+        "object_id": "3b46863a0868019c6875621495f066de78a232dd"
       },
       {
         "path": "scripts/fixtures/release-selection-cases.mjs",
         "mode": "100644",
-        "object_id": "a2fc8cf909500b0d71c987bc7f78e493cf5c5858"
+        "object_id": "e6fc359bd53c32d88f359e167ef70babdc8f4f77"
       },
       {
         "path": "scripts/fixtures/reminder-timing-source-successor.json",
@@ -10000,7 +10000,7 @@
       {
         "path": "scripts/regular-week-plan-tests.mjs",
         "mode": "100644",
-        "object_id": "d7966fd5ea975544660b59f641ca772e9fe8ce99"
+        "object_id": "a06c7b5f441a60c88099eed0744d17096cecfdac"
       },
       {
         "path": "scripts/regular-week-plan.mjs",
@@ -10665,12 +10665,12 @@
       {
         "path": "scripts/scheduler-post438-transaction-tests.mjs",
         "mode": "100644",
-        "object_id": "74e497ea464133905c8365da46d88744db7a4ffd"
+        "object_id": "82c9da6e88f86f61bd7402fa5d6e2489498017e8"
       },
       {
         "path": "scripts/scheduler-post438-transaction.mjs",
         "mode": "100644",
-        "object_id": "6b6877b62d8ab2bc4c21e92e2e81bd89925997a2"
+        "object_id": "f39ed48d55060e6415b7d17f3856ed857e9d9eda"
       },
       {
         "path": "scripts/scheduler-reported-boundaries-tests.mjs",
@@ -12075,7 +12075,7 @@
       {
         "path": "scripts/viewer-plan-tests.mjs",
         "mode": "100644",
-        "object_id": "3477b0211f147b5ccc649c0e4d133f8f471cbf7c"
+        "object_id": "2a9a651495f73bf61b342e5f82dc17a25b84f62c"
       },
       {
         "path": "scripts/viewer-plan.mjs",

@@ -54,6 +54,7 @@ function ownerFixture(plan,observation,called){
     async beginSerializable(){events.push('begin');},
     async context(){return {...context};},
     async ledger(){return ledger;},
+    async checkDeferredConstraints(){events.push('constraints');return true;},
     async scheduleRecords(){return fixtureState(ledger.length);},
     async settings(){return {...settings};},
     async body(text){
@@ -124,7 +125,7 @@ export function checkFollowOnPackage(){
       assert.doesNotMatch(JSON.stringify(answer),/definition|fixture_viewer|CREATE OR REPLACE|schema_name/);
       assert.equal(answer.executionAuthorized,false);assert.equal(answer.rollbackVerified,true);
       assert.equal(answer.stage,stage);assert.equal(answer.packageSha256,reader.summary.packageSha256);
-      assert.deepEqual(events,[...Array(4).fill('lock'),'begin',...Array(end-start).fill('body'),'rollback',...Array(4).fill('unlock')]);
+      assert.deepEqual(events,[...Array(4).fill('lock'),'begin',...Array(end-start).fill('body'),'constraints','rollback',...Array(4).fill('unlock')]);
     });
     test(stage+' refuses a retained original changed while the check is running',async()=>{
       const {reader,capture,pkg}=fixture(),{called,observation}=capture(start);
