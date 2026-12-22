@@ -12,6 +12,7 @@ import {NATIVE_TEXT_PRESERVATION_SETTINGS} from './isolated-release-data-preserv
 import {scheduleSnapshot,compareScheduleRecords,readScheduleRecords,scheduleTableCount,
   readReboundInventory,afterInventoryRebind} from './schedule-stage-records.mjs';
 import {scheduleCatalog,compareScheduleCatalog,projectScheduleCatalog} from './schedule-stage-catalog.mjs';
+import {APPLICATION_PRIVATE_SCHEMAS} from './schema-fingerprint-catalog.mjs';
 import {captureCatalogFromSnapshot} from './schema-catalog-readonly-client.mjs';
 
 const locks=['memphis-zoo-release-migration-plan','memphis-zoo-application-mutation-admission',
@@ -169,6 +170,22 @@ function bindValidated(bytes,plan){
  return Object.freeze({checkIsolated,checkLocalClient});
 }
 
+const applicationSchemas=['public',...APPLICATION_PRIVATE_SCHEMAS];
+const migrationTable='supabase_migrations.schema_migrations';
+const recoveryTables=['application_mutation_leases','restore_control','restore_discrepancies'];
+const inventorySql=`select n.nspname::text as schema,c.relname::text as tab,c.oid::text as oid
+ from pg_catalog.pg_class c join pg_catalog.pg_namespace n on n.oid=c.relnamespace
+ where c.relkind in ('r','p') and (n.nspname::text=any($1::text[])
+  or (n.nspname='custodial_dr' and c.relname::text=any($2::text[]))
+  or (n.nspname='supabase_migrations' and c.relname='schema_migrations'))
+ order by n.nspname,c.relname`;
+const recoverySql=`select c.state,c.mutations_paused as paused,c.authority_generation::text as generation,
+ c.restore_id::text as restore,c.archive_digest as archive,pg_catalog.current_setting('session_replication_role') as replication,
+ (select count(*)::text from custodial_dr.application_mutation_leases) as leases,
+ (select count(*)::text from custodial_dr.restore_discrepancies d
+   where d.restore_id=c.restore_id and d.status is distinct from 'RESOLVED') as unresolved
+ from custodial_dr.restore_control c where c.singleton`;
+
 // Use a dedicated, prequalified local PostgreSQL client. No connection string,
 // pool, credentials or production dispatch are accepted here. A local socket
 // check is a guard rail, never proof that the owner verified isolation.
@@ -179,10 +196,43 @@ function isolatedOwner(client,transport){
   transport.throwIfAborted();
   return result;
  }
- async function one(sql,args){
+ async function one(sql,args,message='Expected one result'){
   const result=await query(sql,args);
-  assert.ok(result.command==='SELECT'&&result.rowCount===1&&result.rows.length===1,'Expected one result');
+  assert.ok(result.command==='SELECT'&&result.rowCount===1&&result.rows.length===1,message);
   return result.rows[0];
+ }
+ // Advisory locks coordinate the application. Also exclude independent
+ // writers before the first snapshot, then check the exact names and OIDs.
+ let initial,authority,readingBack=false;
+ async function inventory(){
+  const result=await query(inventorySql,[applicationSchemas,recoveryTables]);
+  const rows=result.rows;
+  assert.ok(result.command==='SELECT'&&result.rowCount===rows.length&&rows.length>0,'Missing table inventory');
+  const names=new Set();
+  for(const {schema,tab,oid} of rows){
+   assert.ok((applicationSchemas.includes(schema)||(schema==='custodial_dr'&&recoveryTables.includes(tab))
+    ||schema+'.'+tab===migrationTable)&&/^[a-z_][a-z_0-9]*$/.test(tab)&&/^[1-9][0-9]*$/.test(oid),'Invalid table inventory');
+   names.add(schema+'.'+tab);
+  }
+  assert.ok(names.size===rows.length&&names.has(migrationTable)&&rows.some(t=>t.schema==='public')
+   &&recoveryTables.every(t=>names.has('custodial_dr.'+t)),'Incomplete table inventory');
+  return rows;
+ }
+ async function recovery(){
+  const r=await one(recoverySql,undefined,'Expected one isolated recovery control record');
+  assert.ok(r.state==='COMPLETE'&&r.paused===false&&r.replication==='origin'&&r.leases==='0'&&r.unresolved==='0'
+   &&typeof r.generation==='string'&&/^[1-9][0-9]*$/.test(r.generation)&&/^[a-f0-9]{64}$/.test(r.archive)
+   &&/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(r.restore),'Isolated recovery is not ready');
+  return r;
+ }
+ async function confirmSource(){
+  assert.ok(isDeepStrictEqual(await inventory(),initial),'Source table inventory changed');
+  assert.ok(isDeepStrictEqual(await recovery(),authority),'Recovery changed during schedule verification');
+ }
+ async function closeTransaction(){
+  assert.ok(['T','E'].includes(client.getTransactionStatus()),'Lost original transaction before rollback');
+  assert.equal((await query('rollback')).command,'ROLLBACK');
+  assert.equal(client.getTransactionStatus(),'I','Rollback did not return to idle');
  }
  return {
   async acquireSessionLock(name){
@@ -201,8 +251,21 @@ function isolatedOwner(client,transport){
    return true;
   },
   async beginSerializable(){
+   initial=await inventory();
+   authority=await recovery();
+   const names=initial.filter(t=>t.schema!=='supabase_migrations').map(t=>`"${t.schema}"."${t.tab}"`);
    assert.equal((await query('begin isolation level serializable')).command,'BEGIN');
    assert.equal(client.getTransactionStatus(),'T','Transaction did not start');
+   try{
+    // No SELECT or session-setting query between BEGIN and these locks.
+    // NOWAIT leaves a busy target alone. Ordinary reads can continue.
+    assert.equal((await query(`lock table ${migrationTable} in share row exclusive mode nowait`)).command,'LOCK');
+    assert.equal((await query(`lock table ${names.join(',')} in share mode nowait`)).command,'LOCK');
+    await confirmSource();
+   }catch(error){
+    await closeTransaction();
+    throw error;
+   }
   },
   async context(){
    return one(`select current_user as "currentRole",session_user as "sessionRole",
@@ -222,23 +285,12 @@ function isolatedOwner(client,transport){
    return readReboundInventory(query);
   },
   async scheduleRecords(source,target){
-   // After the original rollback, both reads need one fresh snapshot under
-   // the still-held session locks. A failed read discards the connection.
-   const state=client.getTransactionStatus();
-   assert.ok(state==='T'||state==='I','Schedule transaction unavailable');
-   if(state==='I'){
-    assert.equal((await query('begin isolation level repeatable read read only')).command,'BEGIN');
-    assert.equal(client.getTransactionStatus(),'T');
-   }
+   assert.equal(client.getTransactionStatus(),'T','Schedule transaction unavailable');
    const records=await readScheduleRecords(query,source,target);
    // Both readers use the transaction's row_security=off setting. The
    // catalog reader restores search_path before returning.
    const catalog=await captureCatalogFromSnapshot({query});
    assert.equal(client.getTransactionStatus(),'T','Schedule snapshot changed');
-   if(state==='I'){
-    assert.equal((await query('rollback')).command,'ROLLBACK');
-    assert.equal(client.getTransactionStatus(),'I','Schedule snapshot still open');
-   }
    return {records,...projectScheduleCatalog(catalog)};
   },
   async body(sql){
@@ -255,20 +307,30 @@ function isolatedOwner(client,transport){
   },
   async checkDeferredConstraints(){
    const result=await query('set constraints all immediate');
-   return result.command==='SET'&&client.getTransactionStatus()==='T';
+   assert.ok(result.command==='SET'&&client.getTransactionStatus()==='T','Constraint check interrupted');
+   assert.ok(isDeepStrictEqual(await recovery(),authority),'Recovery changed during schedule verification');
+   return true;
   },
-  async rollback(){
-   assert.ok(['T','E'].includes(client.getTransactionStatus()),'Lost original transaction before rollback');
-   assert.equal((await query('rollback')).command,'ROLLBACK');
-   assert.equal(client.getTransactionStatus(),'I','Rollback did not return to idle');
-  },
+  rollback:closeTransaction,
   async rollbackSession(transaction){
+   // The outcome, session, ledger, settings, records and catalog must all
+   // describe the same post-rollback view. Keep the session locks until it closes.
+   assert.equal((await query('begin isolation level repeatable read read only')).command,'BEGIN');
+   assert.equal(client.getTransactionStatus(),'T','Readback transaction unavailable');
+   readingBack=true;
+   await confirmSource();
    const outcome=await readOriginalMigrationCommitStatus(query,transaction);
    const session=await one('select current_user as "currentRole",session_user as "sessionRole",pg_catalog.pg_backend_pid() as backend');
-   assert.equal(client.getTransactionStatus(),'I','Unexpected transaction during rollback verification');
+   assert.equal(client.getTransactionStatus(),'T','Lost transaction during rollback verification');
    return {...session,outcome};
   },
   async releaseSessionLock(name){
+   if(readingBack){
+    assert.equal(client.getTransactionStatus(),'T','Readback transaction interrupted');
+    await closeTransaction();
+    readingBack=false;
+   }
+   assert.equal(client.getTransactionStatus(),'I','Readback transaction still open');
    return (await one('select pg_catalog.pg_advisory_unlock(pg_catalog.hashtextextended($1,0)) as released',[name])).released;
   },
   async discard(){await client.end();}

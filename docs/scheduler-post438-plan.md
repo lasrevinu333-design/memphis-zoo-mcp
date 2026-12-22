@@ -60,6 +60,23 @@ each reviewed statement count and restores local settings. It records each
 original source as one ledger statement inside that transaction. It compares
 the projected target before rolling back even on success.
 
+The local client requires a completed isolated recovery with its restore
+ID, archive digest and positive generation. It stops on paused mutations,
+outstanding leases, unresolved discrepancies or nonstandard replication
+mode. The independent owner still has to verify the signed archive and
+its reconciliation against the actual target.
+
+After all four session locks, the client lists the application tables in
+the four tracked schemas, the migration ledger and the three recovery
+tables. Before the first serializable read it locks the ledger in
+`SHARE ROW EXCLUSIVE` mode and the other tables in `SHARE` mode. A busy
+table stops the check immediately. Ordinary reads remain possible under
+these locks. Individual migration statements can require stronger locks.
+The client checks table names and PostgreSQL object IDs again under the
+locks to catch a table replaced while the check was starting. These
+[PostgreSQL 17 lock rules](https://www.postgresql.org/docs/17/sql-lock.html)
+also determine when the first snapshot is taken.
+
 After the final ledger append, the same transaction runs
 [`SET CONSTRAINTS ALL IMMEDIATE`](https://www.postgresql.org/docs/17/sql-set-constraints.html).
 This checks deferred references after all units can supply their rows.
@@ -71,14 +88,18 @@ still requires rollback and readback. This tests pending constraints only.
 The actual commit and its independent readback remain unverified.
 
 Scheduler, Manager and Viewer use the same cleanup sequence. After rollback
-the driver must be idle. While holding all four locks, the checker queries
+the driver must be idle. Keep the four session locks and open one fresh
+read-only repeatable-read transaction. Recheck the original table IDs and
+recovery state. In this same snapshot the checker queries
 the outcome of the [original PostgreSQL transaction](https://www.postgresql.org/docs/17/functions-info.html#FUNCTIONS-PG-SNAPSHOT).
 Only an aborted transaction on the same backend with the original roles
 passes. If the baseline was established, the checker also rereads the
 ordered predecessor ledger and session settings. It does this after an
 interrupted unit as well as a successful one. It closes the session on an
 uncertain outcome, a lost connection or any discrepancy during cleanup.
-A failed visit still fails after a verified rollback.
+The read-only transaction must finish and the driver must be idle before
+the session locks are released. A failed visit still fails after a
+verified rollback.
 
 After a successful check the package reader verifies the predecessor
 ledger, source bindings, each retained original file and the clean checkout

@@ -148,7 +148,12 @@ test('the dedicated local client refuses a remote session or wrong major before 
  }
 });
 function emptyClient(fault){
- const seen=[],released=[];let ended=0,rolled=false,status='I',failure;
+ const seen=[],released=[],statements=[];
+ let ended=0,rolled=false,status='I',failure,scans=0;
+ const tables=['custodial_dr.application_mutation_leases','custodial_dr.restore_control','custodial_dr.restore_discrepancies',
+  'public.daily_schedule_assignments','public.sessions','supabase_migrations.schema_migrations'];
+ const authority={state:'COMPLETE',paused:false,leases:'0',unresolved:'0',replication:'origin',generation:'7',
+  restore:'64ae6c6c-09a2-4aa7-a230-06834a2aa41c',archive:'1'.repeat(64)};
  const resultStatus=fault==='committed'?'committed':fault==='unknown'?null:'aborted';
  const result=row=>({rows:[row],rowCount:1,command:'SELECT'});
  const client={
@@ -156,12 +161,40 @@ function emptyClient(fault){
   on(name,listener){assert.equal(name,'error');failure=listener;},
   async end(){ended++;},
   async query(sql,params){
+  statements.push(sql);
+  if(sql.includes('from pg_catalog.pg_class')){
+   scans++;
+   const rows=tables.map((key,index)=>{
+    const [schema,tab]=key.split('.');
+    return {schema,tab,oid:String(20000+index+(scans===2&&fault==='replaced-table'?10:0))};
+   });
+   if(fault==='missing-table')rows.pop();
+   if(fault==='late-table'&&rolled)rows.pop();
+   return {rows,rowCount:rows.length,command:'SELECT'};
+  }
+  if(sql.startsWith('lock table ')){
+   if(fault==='busy')throw Error('table is busy');
+   return {command:fault==='lock-failed'?'OTHER':'LOCK'};
+  }
+  if(sql.includes('from custodial_dr.restore_control')){
+   const changes={paused:{paused:true},pending:{state:'VERIFYING'},leased:{leases:'1'},gap:{unresolved:'1'},
+    replica:{replication:'replica'},generation:{generation:'0'},'no-archive':{archive:null},'no-restore':{restore:null},
+    'recovery-changed':rolled?{generation:'8'}:{},'admission-changed':scans===2?{generation:'8'}:{}};
+   if(fault==='absent')return {command:'SELECT',rowCount:0,rows:[]};
+   return result({...authority,...changes[fault]});
+  }
+  if(sql==='begin isolation level repeatable read read only'){
+   assert.equal(rolled,true);assert.equal(status,'I');status='T';return {command:'BEGIN'};
+  }
   if(sql.includes('inet_server_addr'))return result({local_socket:true,major:17});
   if(sql.startsWith('set '))return {command:'SET'};
   if(sql.includes('pg_advisory_lock(')){seen.push(params[0]);return result({});}
   if(sql.includes('pg_advisory_unlock(')){assert.ok(rolled);released.push(params[0]);return result({released:true});}
   if(sql==='begin isolation level serializable'){assert.deepEqual(seen,order);status=fault==='no-transaction'?'I':'T';return {command:'BEGIN'};}
-  if(sql==='rollback'){rolled=true;status=fault==='chained'?'T':'I';return {command:'ROLLBACK'};}
+  if(sql==='rollback'){
+   if(rolled&&fault==='readback-close')throw Error('Readback transaction interrupted');
+   rolled=true;status=fault==='chained'?'T':'I';return {command:'ROLLBACK'};
+  }
   if(sql.includes('pg_current_xact_id'))return result(await fixture().owner.context());
   if(sql.includes('pg_xact_status')){
    assert.equal(rolled,true);assert.deepEqual(params,['37914']);assert.equal(released.length,0);
@@ -175,7 +208,7 @@ function emptyClient(fault){
   }
   throw Error('Unexpected command');
  }};
- return {client,released,get ended(){return ended;},get rolled(){return rolled;}};
+ return {client,released,statements,get ended(){return ended;},get rolled(){return rolled;}};
 }
 test('an empty isolated ledger rolls back before the first body and closes its one-use client',async()=>{
  const f=emptyClient();
@@ -190,6 +223,44 @@ for(const [fault,reason] of [['no-transaction',/did not start/],['already-ended'
   await assert.rejects(bound.checkLocalClient(f.client),reason);
   assert.equal(f.ended,1);assert.deepEqual(f.released,[]);
   assert.equal(f.rolled,!['no-transaction','already-ended'].includes(fault));
+ });
+}
+
+test('all table locks precede the first snapshot and rollback has one new read-only view',async()=>{
+ const f=emptyClient(),s=f.statements;
+ await assert.rejects(bound.checkLocalClient(f.client),/migration count/);
+ const begin=s.indexOf('begin isolation level serializable'),post=s.indexOf('begin isolation level repeatable read read only');
+ assert.equal(s.filter(q=>q.includes('pg_advisory_lock(')).length,4);
+ assert.ok(begin>0&&post>begin);
+ assert.match(s[begin+1],/^lock table supabase_migrations\.schema_migrations in share row exclusive mode nowait$/);
+ for(const name of ['public.daily_schedule_assignments','public.sessions','custodial_dr.restore_control',
+  'custodial_dr.application_mutation_leases','custodial_dr.restore_discrepancies'])assert.ok(s[begin+2].replaceAll('"','').includes(name));
+ assert.match(s[begin+2],/^lock table .* in share mode nowait$/);
+ assert.match(s[begin+3],/from pg_catalog.pg_class/);
+ assert.equal(s.filter(q=>q.includes('from pg_catalog.pg_class')).length,3);
+ assert.equal(s.filter(q=>q.includes('from custodial_dr.restore_control')).length,3);
+ assert.equal(s[post-1],'rollback');
+ assert.ok(s.findIndex(q=>q.includes('pg_xact_status('))>post);
+ assert.equal(s.filter(q=>q==='rollback').length,2);
+ assert.equal(s[s.findIndex(q=>q.includes('pg_advisory_unlock('))-1],'rollback');
+ assert.deepEqual(f.released,order.toReversed());
+});
+for(const fault of ['busy','lock-failed','missing-table','replaced-table','paused','pending','leased','gap','replica',
+ 'generation','no-archive','no-restore','absent','admission-changed']){
+ test('isolated client stops before migration history on '+fault,async()=>{
+  const f=emptyClient(fault);
+  const reason={absent:/recovery control record/,busy:/table is busy/,'lock-failed':/LOCK/,
+   'missing-table':/inventory/,'replaced-table':/inventory/}[fault]??/recovery/i;
+  await assert.rejects(bound.checkLocalClient(f.client),reason);
+  assert.equal(f.statements.some(s=>s.includes('from supabase_migrations.schema_migrations')),false);
+  assert.equal(f.ended,1);assert.deepEqual(f.released,[]);
+ });
+}
+for(const fault of ['recovery-changed','late-table','readback-close']){
+ test('the original rollback is insufficient after '+fault,async()=>{
+  const f=emptyClient(fault);
+  await assert.rejects(bound.checkLocalClient(f.client),/recovery|inventory|Readback/i);
+  assert.equal(f.rolled,true);assert.equal(f.ended,1);assert.deepEqual(f.released,[]);
  });
 }
 

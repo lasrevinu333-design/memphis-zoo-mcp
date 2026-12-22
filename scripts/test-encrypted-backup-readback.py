@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import sys
 import tarfile
 import tempfile
 import unittest
@@ -14,7 +15,9 @@ from unittest.mock import patch
 
 SPEC = importlib.util.spec_from_file_location('readback', Path(__file__).with_name('verify-encrypted-backup-readback.py'))
 M = importlib.util.module_from_spec(SPEC)
-SPEC.loader.exec_module(M)
+# The next release check verifies every file in this checkout.
+with patch.object(sys, 'dont_write_bytecode', True):
+    SPEC.loader.exec_module(M)
 
 
 class ReadbackTests(unittest.TestCase):

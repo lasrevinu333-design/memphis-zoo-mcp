@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {readFileSync,writeFileSync,mkdtempSync,readdirSync,rmSync} from 'node:fs';
+import {execFileSync} from 'node:child_process';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
 const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
 const pkg=JSON.parse(read('package.json'));
 const workflow=read('.github/workflows/backup-source-contracts.yml');
@@ -16,6 +19,17 @@ const commands={
 test('aggregate requires all seven offline suites with no failure masking',()=>{
  for(const [name,command]of Object.entries(commands))assert.equal(pkg.scripts[name],command);
  assert.equal(pkg.scripts['test:backup-source-contracts'],['test:backup-ci-wiring',...Object.keys(commands).filter(k=>k!=='test:backup-ci-wiring')].map(k=>'npm run --silent '+k).join(' && '));
+});
+test('the readback fixture leaves a clean source tree for schedule verification',()=>{
+ const dir=mkdtempSync(join(tmpdir(),'backup-import-'));
+ try{
+  const files=['test-encrypted-backup-readback.py','verify-encrypted-backup-readback.py'];
+  for(const file of files)writeFileSync(join(dir,file),read('scripts/'+file));
+  // Load the fixture as a module. Use normal cache behavior even when the
+  // enclosing test process has PYTHONDONTWRITEBYTECODE or PYTHONPYCACHEPREFIX.
+  execFileSync('python3',['-I','-c','import runpy,sys;runpy.run_path(sys.argv[1])',files[0]],{cwd:dir});
+  assert.deepEqual(readdirSync(dir).sort(),files);
+ }finally{rmSync(dir,{recursive:true,force:true});}
 });
 const scheduleChecks=[
  'scheduler-post438-source','scheduler-post438-package','scheduler-post438-plan','scheduler-post438-transaction',
