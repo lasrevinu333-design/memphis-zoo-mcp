@@ -4190,7 +4190,7 @@
       {
         "path": "scripts/apply-teton438-plan.mjs",
         "mode": "100644",
-        "object_id": "e2564f60bef326cacb840f76001c0964eecc094f"
+        "object_id": "06bbe90af52e4fb0305a7d040ed1ddd28ce84f7d"
       },
       {
         "path": "scripts/approved-initial-current-predecessor-tests.mjs",
@@ -4575,7 +4575,7 @@
       {
         "path": "scripts/capture-teton438.mjs",
         "mode": "100644",
-        "object_id": "def2cc6b76ea4284b46a61ebcb61ea38b0828af2"
+        "object_id": "af89f14f3fef3ab92bf70eafe61642b9a0c0d8a3"
       },
       {
         "path": "scripts/ci-fresh-only-replay.mjs",
@@ -10655,12 +10655,12 @@
       {
         "path": "scripts/schedule-published-days-tests.mjs",
         "mode": "100644",
-        "object_id": "2cca4f3b110c2f8ba9cd6e25959756f8fe6558a1"
+        "object_id": "5bb95784a412f67e9371bdfddcb32a2cec1559e9"
       },
       {
         "path": "scripts/schedule-published-window-tests.mjs",
         "mode": "100644",
-        "object_id": "ad57a629ccc6d4fed09133641e5681b805182ecf"
+        "object_id": "2773d2ef3cf560b6f309e881bba78084d6cac95a"
       },
       {
         "path": "scripts/schedule-source-type-contract-tests.mjs",
@@ -12015,7 +12015,7 @@
       {
         "path": "scripts/teton438-release-tests.mjs",
         "mode": "100644",
-        "object_id": "d00a6ada72baab19fcc1a22017cb11dff0d9c3b0"
+        "object_id": "076b2ef470e454c6e59cfeacd6fc3935968c11fc"
       },
       {
         "path": "scripts/teton438-release.mjs",
@@ -13680,7 +13680,7 @@
       {
         "path": "src/schedule-api.js",
         "mode": "100644",
-        "object_id": "e16b4466f4df9697ce7d61ec0fcf9988c221dbf2"
+        "object_id": "78d8edda563e02142aa8812e75400948a89452f0"
       },
       {
         "path": "src/schedule-component-weight-authority.js",
