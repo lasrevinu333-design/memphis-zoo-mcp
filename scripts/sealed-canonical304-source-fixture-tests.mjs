@@ -49,6 +49,28 @@ for(const [i,path] of protectedPaths.entries()){
  assert.throws(()=>selectCanonical304Source(path,currentSources[(i+1)%protectedPaths.length]),/Unknown current source/);
  checks+=5;
 }
+// --check alone cannot resolve imports. Use the real driver, including its
+// dynamic modules, with a pre-existing exclusive input file. It must stop
+// exactly at the first attempted input write, before creating a database.
+function checkHistoricalStartup(fixture,driver){
+ const output=resolve(fixture,'.check-startup'),input=output+'.INPUT.json';
+ writeFileSync(input,'startup boundary',{flag:'wx',mode:0o600});
+ const status=execFileSync(process.execPath,['--input-type=module','-e',[
+  "import {pathToFileURL} from 'node:url';",
+  "import assert from 'node:assert/strict';",
+  "const path=process.argv[3]+'.INPUT.json';",
+  "await assert.rejects(import(pathToFileURL(process.argv[1])),{code:'EEXIST',syscall:'open',path});",
+  "process.stdout.write('input refused');"
+ ].join('\n'),driver,'--out',output],{cwd:fixture,encoding:'utf8',timeout:60000,env:{TZ:'UTC',HOME:fixture,TMPDIR:fixture}});
+ assert.equal(status,'input refused');
+ assert.equal(readFileSync(input,'utf8'),'startup boundary');
+ assert.ok(!existsSync(output));
+ const retired='scripts/prepare-approved-manual-release-packet.mjs';
+ assert.ok(!existsSync(resolve(root,retired)));
+ assert.equal(readFileSync(resolve(fixture,retired),'utf8'),
+  "export const PREPARATION_SQL=Object.freeze({interpret:'set local jit = off'});\n");
+ checks++;
+}
 let fixturePath;
 await withSealedCanonical304SourceFixture(root,async(fixture,receipt)=>{
  for(const [i,path] of protectedPaths.entries()){
@@ -92,6 +114,7 @@ await withSealedCanonical304SourceFixture(root,async(fixture,receipt)=>{
   assert.equal(proof.resource_observer_only_successor,false);
   assert.ok(readFileSync(driver,'utf8').includes('CANONICAL304_CALENDAR_PLAN.json'));
   execFileSync(process.execPath,['--check',driver],{cwd:fixture});
+  checkHistoricalStartup(fixture,driver);
   execFileSync(process.execPath,['--test','scripts/manual-period-staffing-history-tests.mjs'],{cwd:fixture});
  });
  assert.ok(!existsSync(local));

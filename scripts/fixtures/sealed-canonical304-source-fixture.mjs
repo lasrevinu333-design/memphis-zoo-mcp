@@ -147,6 +147,16 @@ export async function withSealedCanonical304SourceFixture(root,run){
     const value=readFileSync(regular(fixture,r.path));
     assert.equal(value.length,r.bytes,'Original plan length: '+r.path);assert.equal(sha(value),r.sha256,'Original plan source: '+r.path);
    }
+   // The sealed activation test reads only PREPARATION_SQL.interpret. Keep
+   // the original import and exclusive source freeze intact without ever
+   // restoring the retired launcher's CLI, credentials or write functions.
+   const historicalInput='scripts/prepare-approved-manual-release-packet.mjs';
+   assert.equal(selected.refs.get('scripts/approved-manual-activation-database-tests.mjs').sha256,
+    '4c78622cd0490ec37e55e8b85c3e673c4d5783e0c24258bd9995b39bc31164c2');
+   assert.ok(!selected.refs.has(historicalInput));
+   assert.throws(()=>lstatSync(resolve(root,historicalInput)),{code:'ENOENT'});
+   writeFileSync(resolve(fixture,historicalInput),
+    "export const PREPARATION_SQL=Object.freeze({interpret:'set local jit = off'});\n",{flag:'wx',mode:0o600});
    const deps=resolve(root,'node_modules');assert.ok(lstatSync(deps).isDirectory()&&!lstatSync(deps).isSymbolicLink());
    assert.equal(existsSync(resolve(fixture,'node_modules')),false);symlinkSync(deps,resolve(fixture,'node_modules'),'dir');
    return await run(fixture,Object.freeze({historical_migrations:304,original_plan_sha256:PLAN_SHA,
