@@ -963,6 +963,11 @@
         "object_id": "13b18ace0901c6f8aa7b1f10a03bc619480d6d57"
       },
       {
+        "path": "proposals/placed-qualification/continuity.review.sql",
+        "mode": "100644",
+        "object_id": "e958b3cfbb92150e26b8c3ee862cfb473d7771dd"
+      },
+      {
         "path": "proposals/prepared-preview-reader-inverse.review.sql",
         "mode": "100644",
         "object_id": "02c2620961bb525779c3da99b8aeab61ac538250"
@@ -9598,6 +9603,16 @@
         "object_id": "d8def7c658c797b0992d78add05cd0a90b49bbb6"
       },
       {
+        "path": "scripts/placed-qualification-review-tests.mjs",
+        "mode": "100644",
+        "object_id": "3e7abdfc58b45991763f79a6f5d6611d38d243dc"
+      },
+      {
+        "path": "scripts/placed-qualification-review.mjs",
+        "mode": "100644",
+        "object_id": "d25976fbc819d4a53dbce948e8d788684dfd406a"
+      },
+      {
         "path": "scripts/places-api-http-tests.mjs",
         "mode": "100644",
         "object_id": "bebe7c3030f68a41e07cc4fc71de38824139f09f"
@@ -10105,7 +10120,7 @@
       {
         "path": "scripts/regular-week-service-tests.mjs",
         "mode": "100644",
-        "object_id": "871ff9e6506d0a3c044c6eb5c86c4b1c17c97320"
+        "object_id": "49f4be8fc836ae35a14d8468d8b7954eba56d316"
       },
       {
         "path": "scripts/regular-week-staffing-control-tests.mjs",
@@ -13530,12 +13545,12 @@
       {
         "path": "src/regular-week-absence-day.js",
         "mode": "100644",
-        "object_id": "bad56525de6518e17338bad218e318795632c56e"
+        "object_id": "5820b1e4b1763b5a001f2b8eb895a5dd3de067fd"
       },
       {
         "path": "src/regular-week-absence.js",
         "mode": "100644",
-        "object_id": "5e9f700c4d81c4cff6c078e42f1c37677fafae79"
+        "object_id": "08a61240c3cb92ff515ca7d63c20aba36988810a"
       },
       {
         "path": "src/regular-week-continuation.js",
@@ -13555,12 +13570,17 @@
       {
         "path": "src/regular-week-projection.js",
         "mode": "100644",
-        "object_id": "4cca1efd5d4a72d81020822e3a22a9bb21a9d965"
+        "object_id": "a6061fddacb59259f0d6da2b6283f67b260597c2"
       },
       {
         "path": "src/regular-week-publication.js",
         "mode": "100644",
-        "object_id": "a680c79409bc4df49714709f1dcb41ee8a31753c"
+        "object_id": "34fdcd8ccf26a439f5ac451b65c372cd6f066117"
+      },
+      {
+        "path": "src/regular-week-qualifications.js",
+        "mode": "100644",
+        "object_id": "a633df2f36834354eefe2bd850712b123478791b"
       },
       {
         "path": "src/regular-week-scope.js",
@@ -13570,7 +13590,7 @@
       {
         "path": "src/regular-week-service.js",
         "mode": "100644",
-        "object_id": "910c493491b87f191472c801a8a53724cc96b6a4"
+        "object_id": "1451df74f9ac5147062ce5d672f20efb29a4c467"
       },
       {
         "path": "src/regular-week-staffing.js",
@@ -16313,7 +16333,7 @@
         "object_id": "301b988bbb50ead2ae1ca6fada6147d07ba82f35"
       }
     ],
-    "authority_path_count": 3237,
+    "authority_path_count": 3241,
     "migration_path_count": 325,
     "generated_evidence_excluded_path": "release/integrated-backend-authority-evidence.json",
     "binding": "The executable cutover gate verifies one external Ed25519-signed release attestation, deterministically enumerates every tracked entry in its exact backend tree, rejects non-regular or symlink authority entries and forbidden index flags, compares every worktree byte sequence and mode with its exact tree blob and mode, and separately verifies this generated evidence file against the signed digest and exact tree blob."
