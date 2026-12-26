@@ -545,7 +545,7 @@
       {
         "path": "docs/regular-week-review.md",
         "mode": "100644",
-        "object_id": "a008ea1fabba59613a8af10393999037a803c0bc"
+        "object_id": "82dbd8a766487b6eab11d4f660b29354103436a6"
       },
       {
         "path": "docs/reminder-aware-location-policy.md",
@@ -580,7 +580,7 @@
       {
         "path": "docs/scheduler-post438-plan.md",
         "mode": "100644",
-        "object_id": "eae762bb767f191fec1435c77e0160f9f724f4cc"
+        "object_id": "c779936120ae96fb9cf9d43fc293d783a9ae539a"
       },
       {
         "path": "docs/static-schedule-publishing-pipeline.md",
@@ -6800,7 +6800,7 @@
       {
         "path": "scripts/fixtures/release-catalog-cases.mjs",
         "mode": "100644",
-        "object_id": "e5ce3d016bb65c98a2ef995345dbd0a2167fe1d0"
+        "object_id": "101ae5172b1cd056db40c583907f3dab1e675f01"
       },
       {
         "path": "scripts/fixtures/release-ledger-cases.mjs",
@@ -6865,7 +6865,7 @@
       {
         "path": "scripts/fixtures/release-selection-cases.mjs",
         "mode": "100644",
-        "object_id": "5a9d2427f5c728edec18a338ad1a1db11114fc14"
+        "object_id": "68baad2563dcf05178d9e3d384d02cc6573aa62c"
       },
       {
         "path": "scripts/fixtures/reminder-timing-source-successor.json",
@@ -7665,7 +7665,7 @@
       {
         "path": "scripts/fixtures/teton438-handoff-cases.mjs",
         "mode": "100644",
-        "object_id": "8363550da724d556868adf9385752c112c22cd71"
+        "object_id": "906ee1c31f44171190755d3e9107dea7fa9d3939"
       },
       {
         "path": "scripts/fixtures/teton438-pg17-functions.json",
@@ -10043,6 +10043,16 @@
         "object_id": "75c9e7f4c91ca742e51e525eddfeac7a44856c9c"
       },
       {
+        "path": "scripts/regular-week-calendar-review-tests.mjs",
+        "mode": "100644",
+        "object_id": "79414c81a6844b4960628f665d83a496b6a16075"
+      },
+      {
+        "path": "scripts/regular-week-calendar-review.mjs",
+        "mode": "100644",
+        "object_id": "a058bb107858f2a9573b03d4a3a7ee732281c573"
+      },
+      {
         "path": "scripts/regular-week-coverall-print-tests.mjs",
         "mode": "100644",
         "object_id": "cee159934ff163fb717726d1070c0598f5894da3"
@@ -10685,7 +10695,7 @@
       {
         "path": "scripts/schedule-stage-catalog.mjs",
         "mode": "100644",
-        "object_id": "f02fbcfe433c0b60dd5f32fe9533b0d6ee6f0743"
+        "object_id": "6a4fadcaf62203afb40965600f82f8f1f13d2736"
       },
       {
         "path": "scripts/schedule-stage-records.mjs",
@@ -10716,6 +10726,16 @@
         "path": "scripts/scheduler-post438-functions.json",
         "mode": "100644",
         "object_id": "0adf36bc4c01972663c50c35496f104c3f1f467d"
+      },
+      {
+        "path": "scripts/scheduler-post438-handoff-tests.mjs",
+        "mode": "100644",
+        "object_id": "a02866550b75996111e1277beb06166c77e7dfe5"
+      },
+      {
+        "path": "scripts/scheduler-post438-handoff.mjs",
+        "mode": "100644",
+        "object_id": "438eabd56f11ed0869682fd9df8e00a33e529f18"
       },
       {
         "path": "scripts/scheduler-post438-package-tests.mjs",
@@ -10755,7 +10775,7 @@
       {
         "path": "scripts/scheduler-post438-transaction-tests.mjs",
         "mode": "100644",
-        "object_id": "7f88ded695412075dc3e8c22b80a3b7f1d79f41a"
+        "object_id": "45b25de3a1daf48818a981219da7ab43dfd71951"
       },
       {
         "path": "scripts/scheduler-post438-transaction.mjs",
@@ -11995,17 +12015,17 @@
       {
         "path": "scripts/teton438-calendar.mjs",
         "mode": "100644",
-        "object_id": "dbe94d73e8e5bcc890caa9f019830fa8e65def76"
+        "object_id": "252beb679980e462a1e0d9d5d1f3c1f3111188fc"
       },
       {
         "path": "scripts/teton438-handoff.mjs",
         "mode": "100644",
-        "object_id": "2a65a51fc9533464d808b157e25284c48ba7a9d6"
+        "object_id": "6aa4eb3f0976f9e977c54a6235c0606b3f0656df"
       },
       {
         "path": "scripts/teton438-outcome.mjs",
         "mode": "100644",
-        "object_id": "61fce4a33c8f6c3d2de13a9bde479ec100dd72d2"
+        "object_id": "a6628277da8bd1c059937a953f4b5462d48e716e"
       },
       {
         "path": "scripts/teton438-pg17-catalog.json",
@@ -12030,7 +12050,7 @@
       {
         "path": "scripts/teton438-release-tests.mjs",
         "mode": "100644",
-        "object_id": "076b2ef470e454c6e59cfeacd6fc3935968c11fc"
+        "object_id": "cc034f9376e7989cc66439342d6ec3e927bb6f2d"
       },
       {
         "path": "scripts/teton438-release.mjs",
@@ -12040,7 +12060,7 @@
       {
         "path": "scripts/teton438-review-tests.mjs",
         "mode": "100644",
-        "object_id": "18a7341b940a11e619686795ba8c3eb871711fdc"
+        "object_id": "811bed11d5967722f3e7d1f776474c2e3c44210b"
       },
       {
         "path": "scripts/teton438-review.mjs",
@@ -12055,7 +12075,7 @@
       {
         "path": "scripts/teton438-target.mjs",
         "mode": "100644",
-        "object_id": "c98a8fa33e57ebabc2c7a7bf2293268883e5351d"
+        "object_id": "da430024427326d5c68f232b13672b703d238214"
       },
       {
         "path": "scripts/thursday-notification-presentation-tests.mjs",
@@ -16333,7 +16353,7 @@
         "object_id": "301b988bbb50ead2ae1ca6fada6147d07ba82f35"
       }
     ],
-    "authority_path_count": 3241,
+    "authority_path_count": 3245,
     "migration_path_count": 325,
     "generated_evidence_excluded_path": "release/integrated-backend-authority-evidence.json",
     "binding": "The executable cutover gate verifies one external Ed25519-signed release attestation, deterministically enumerates every tracked entry in its exact backend tree, rejects non-regular or symlink authority entries and forbidden index flags, compares every worktree byte sequence and mode with its exact tree blob and mode, and separately verifies this generated evidence file against the signed digest and exact tree blob."
