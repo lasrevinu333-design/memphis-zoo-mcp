@@ -145,7 +145,7 @@ function appointments({staff,manual,work,permits,deadline,missing}){
 // replacement keeps an orphaned block while available, until its next
 // handoff. Gaps have no variable and cannot acquire a fictitious owner.
 async function chooseOwners(slices,points,deadline){
- const rows=[],binary=[],objective=[],bounds=[],variables=[];
+ const rows=[],binary=[],objective=[],bounds=[],variables=[],budgets=new Map();
  let previous=new Map();
  for(const slice of slices){
   const current=new Map(),n=slice.staff.length,minutes=duration(slice);
@@ -159,6 +159,16 @@ async function chooseOwners(slices,points,deadline){
     const v='x'+variables.length;
     variables.push({v,item,p});binary.push(v);vars.set(p,v);
     if(previous.get(w)?.has(p))rows.push(previous.get(w).get(p)+' - '+v+' <= 0');
+    // The first segment carries this parent duty's effort exactly
+    // once. Other segments still count toward the 75/25 objective.
+    if(p.key==='APPOINTMENT'&&slice.start===w.window.start){
+     const amount=Math.round(w.serviceEffortMinutes*10000);
+     check(Number.isSafeInteger(amount)&&amount>=0);
+     if(amount){
+      if(!budgets.has(p))budgets.set(p,[]);
+      budgets.get(p).push({amount,v});
+     }
+    }
     load.get(p).push((points.get(code)*n)+' '+v);
     const coefficient=minutes*75/23*p.cost.get(code);
     if(coefficient)objective.push(coefficient+' '+v);
@@ -175,7 +185,15 @@ async function chooseOwners(slices,points,deadline){
    objective.push((minutes*25/(2*136*(n-1)))+' '+d);
   }
  }
- if(!variables.some(({item})=>item.choices.length>1)){
+ const fixed=!variables.some(({item})=>item.choices.length>1);
+ for(const [person,terms] of budgets){
+  const limit=10000*Math.min(person.a.maxDutyMinutes,person.a.maxServiceEffortMinutes);
+  check(Number.isFinite(limit)&&limit>=0);
+  if(terms.reduce((sum,t)=>sum+t.amount,0)<=limit)continue;
+  check(!fixed);
+  rows.push(terms.map(t=>t.amount+' '+t.v).join(' + ')+' <= '+limit);
+ }
+ if(fixed){
   for(const {item,p} of variables)item.selected=p;
   return false;
  }

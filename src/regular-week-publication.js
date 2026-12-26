@@ -93,9 +93,9 @@ export function publicationOperations({transaction,requireManager,lockStaticWeek
     await lockStaticWeeklyAuthority(client);
     const previous=await outcome(client,args,body);
     if(previous)return previous;
-    const {packet,source,result}=await prepare(client,managerId,body.request);
+    const {packet,source,result,qualifications}=await prepare(client,managerId,body.request);
     if(!equal(body.qualifiedHireIds,packet.qualifiedHireIds)||packet.reviewedDigest!==body.reviewedDigest||!result.publicationAvailable||result.changes===0)reject();
-    const projection=prepareRegularProjection(packet,source);
+    const projection=prepareRegularProjection(packet,source,qualifications);
     const receipt=await call(client,'static_weekly_publish_regular_week',[managerId,key,packet,...identity,projection]);
     if(!receipt||!['versionId','publicationId','sourceId'].every(k=>receipt[k]===projection[k]))reject();
     const saved=await call(client,'static_weekly_read_published_regular_week',[managerId,receipt.publicationId]);

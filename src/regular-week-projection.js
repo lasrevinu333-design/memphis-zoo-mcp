@@ -1,3 +1,4 @@
+import {placedTemplate,verifyPlacedQualifications,checkPlacedWork} from './regular-week-qualifications.js';
 import {isDeepStrictEqual as equal} from 'node:util';
 import {readCurrentWeekSource} from './accepted-seven-manual-week.js';
 import {canonicalJson} from './static-weekly-schedule-model.js';
@@ -75,22 +76,26 @@ function prepareDuties(packet,reference,person){
 }
 
 // Match the native writer's reference-first, same-weekday preference.
-export function regularShiftTemplate(version,slotId,weekday){
+export function regularShiftTemplate(version,slotId,weekday,qualifications){
+ const placed=placedTemplate(qualifications,slotId,weekday);
+ if(placed)return placed;
  const candidates=[...(version.regularWeekRevision?.qualificationReference??[]),...version.slotAvailability]
   .filter(a=>a.slotId===slotId);
  return candidates.find(a=>a.dayOfWeek===weekday)??candidates[0];
 }
 
-function scheduleSource(packet,parent,ids,person){
+function scheduleSource(packet,parent,ids,person,qualifications,rebuilding=false){
  const fixed=parent.version,{request,people,lunches,reviewedDigest}=packet;
  const origin=request.effectiveStart;
+ const placed=packet.people.slice(7).filter(p=>!p.hireId);
+ verifyPlacedQualifications(qualifications,request.binding,placed,parent.slots);
  const catalog=structuredClone(parent.slots);
  const provenance='regular-week:'+reviewedDigest;
  const {duties,issued}=prepareDuties(packet,fixed,person);
  for(const p of people){
   const slot=catalog.find(s=>s.id===p.position);
   check(slot&&!slot.contractorCapacity);
-  if(p.hireId){
+  if(p.hireId&&!rebuilding){
    check(!slot.incumbencies.length&&packet.qualifiedHireIds.includes(p.hireId));
    slot.incumbencies.push({personId:p.id,displayName:p.name,effectiveStart:origin,effectiveEnd:null});
   }
@@ -99,7 +104,7 @@ function scheduleSource(packet,parent,ids,person){
  for(const lunch of lunches){
   const {weekday,owner}=lunch,normalOwnerSlotId=person(owner).position;
   const shift=request.plan.days.find(d=>d.weekday===weekday).shifts.find(s=>s.id===owner);
-  const template=regularShiftTemplate(fixed,normalOwnerSlotId,weekday);
+  const template=regularShiftTemplate(fixed,normalOwnerSlotId,weekday,qualifications);
   const maxDutyMinutes=minute(shift.end)-minute(shift.start)-60;
   check(template||packet.qualifiedHireIds.includes(person(owner).hireId));
   const availability={...(template??{qualifications:['general'],qualificationProvenance:provenance,
@@ -116,7 +121,15 @@ function scheduleSource(packet,parent,ids,person){
    areas:Array.from(relief,([locationCode,covererSlotId])=>({locationCode,covererSlotId}))});
   slotAvailability.push(availability);
  }
- const regularWeekRevision={schema:'custodial.regular-week-revision.v1',reviewedDigest,
+ // A historical admission was already accepted. Preserve its exact
+ // projection on read. Enforce the original caps for each new decision.
+ const checked=[...(qualifications??[])];
+ if(!rebuilding)for(const p of people.slice(7)){
+  if(!checked.some(r=>r.employeeId===p.id))checked.push({slotId:p.position,employeeId:p.id});
+ }
+ if(checked.length)checkPlacedWork(checked,slotAvailability,issued.map(({snapshot,row})=>({
+  owner_slot_id:snapshot.ownerSlotId,owner_person_id:row.owner,work_snapshot:snapshot})));
+ const regularWeekRevision={...(qualifications?{placedQualifications:qualifications}:{}),schema:'custodial.regular-week-revision.v1',reviewedDigest,
   people:people.map(({id,name,position})=>({id,name,position})),referenceRatings:fixed.regularWeekRevision?.referenceRatings??fixed.manualGroupRatingAuthority,
   qualificationReference:fixed.regularWeekRevision?.qualificationReference??fixed.slotAvailability};
  const {vacancyCapableSlotIds}=fixed;
@@ -250,6 +263,10 @@ export function checkRegularApproval(packet,week){
   equal(people.slice(0,seed.people.length),seed.people)&&Array.isArray(hires)&&
   hires.length<=people.length-seed.people.length&&hires.every(uuid)&&new Set(hires).size===hires.length);
  const placed=people.length-hires.length;
+ if(Object.hasOwn(request.binding,'qualificationDigest')){
+  check(placed>seed.people.length&&typeof request.binding.qualificationDigest==='string'&&
+   /^[a-f0-9]{64}$/.test(request.binding.qualificationDigest));
+ }
  const confirmed=people.map(({id,name,position})=>({id,name,position}));
  check(confirmed.every(p=>uuid(p.id)&&uuid(p.position)&&typeof p.name==='string'&&p.name.trim().length>=2&&p.name.length<=160)&&
   new Set(confirmed.map(p=>p.position)).size===people.length&&new Set(confirmed.map(p=>p.id)).size===people.length&&
@@ -292,8 +309,8 @@ export function rebuildRegularFrame(packet,source,frameStart){
  }
  // Already appointed hires have real incumbencies. Do not insert them twice.
  const person=id=>confirmed.find(p=>p.id===id);
- const {source:rebuilt,issued}=scheduleSource({...packet,people:confirmed},source,
-   {versionId:v.id,publicationId:v.publicationId},person);
+ const {source:rebuilt,issued}=scheduleSource(packet,source,
+   {versionId:v.id,publicationId:v.publicationId},person,marker.placedQualifications,true);
  check(equal(rebuilt,source));
  return issuedFrame(packet,source,issued,frameStart,person,digest(source));
 }
@@ -360,10 +377,16 @@ export async function readRegularFrame(client,call,managerId,registered,frameSta
    authority:{projectionAvailability:proof.availability}}};
 }
 
-export function prepareRegularProjection(packet,parent){
+// Check restrictions and capacity during review, before offering Publish.
+export function checkRegularWork(packet,parent,qualifications){
+ scheduleSource(packet,parent,{versionId:parent.version.id,publicationId:null},
+  id=>packet.people.find(p=>p.id===id),qualifications);
+}
+
+export function prepareRegularProjection(packet,parent,qualifications){
  const ids={publicationId:randomUUID(),versionId:randomUUID(),sourceId:randomUUID()};
  const person=id=>packet.people.find(p=>p.id===id);
- const {source,issued}=scheduleSource(packet,parent,ids,person);
+ const {source,issued}=scheduleSource(packet,parent,ids,person,qualifications);
  const sourceDigest=digest(source),frames=[];
  for(let frameStart=source.serviceDate;frameStart<=packet.request.binding.publishedThrough;frameStart=plus(frameStart,7)){
   frames.push(issuedFrame(packet,source,issued,frameStart,person,sourceDigest));

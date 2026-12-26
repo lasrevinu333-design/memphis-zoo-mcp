@@ -46,6 +46,8 @@ const commandAt=(n,startDate,endDate)=>({state:'PREPARED',operation_id:id(8000+n
 let changeLunch=null,continued=null,after=null,repeats=0,badLunch=false;
 let missingFrame=null,changeCalendar=null;
 const repeatResults=new Map();
+const placementSources=[];
+let qualifiedAppointments=null;
 let changeAppointments=null,writes=0,ready=true,edited=null,lastProjection,corruptRead=false;
 let eligible=[],roster,auth,publication;const calls=[];
 function reset(){
@@ -94,6 +96,7 @@ const database={async connect(){return {async query(sql,args){
  else if(sql.includes('static_weekly_read_regular_week_appointments')){
   assert.equal(args[1],roster.parentPublication.publicationId);
   result=edited.people.slice(7).map(p=>({employeeId:p.id,displayName:p.name,active:true,slotId:p.position}));
+  if(qualifiedAppointments)result=structuredClone(qualifiedAppointments);
   changeAppointments?.(result);
  }
  else if(sql.includes('static_weekly_v21_reconcile_dependency_changes')){
@@ -133,6 +136,7 @@ const database={async connect(){return {async query(sql,args){
   result={schema:'custodial.regular-week-basis.v1',managerId:args[0],serviceDate:roster.serviceDate,
    ...roster.parentPublication,effectiveStart:args[1],authorityRevision:roster.authorityRevision,
    previousPublishedThrough:plus(args[1],8),publishedThrough:plus(args[1],13),edited,nativeWriterReady:ready};
+  if(qualifiedAppointments)result.qualificationDigest=jsonDigest(qualifiedAppointments);
  }
  else if(sql.includes('static_weekly_read_regular_week_outcome')){
   assert.equal(args[0],manager.manager_id);
@@ -307,6 +311,22 @@ try{
   const candidate=body(res.data),day=candidate.plan.days[0],hire=eligible[n];
   day.shifts.push({id:hire.employeeId,start:'08:00',end:'17:00',lunch:'12:00',relief:peopleByName('Karen')});
   day.areas.EXPO[0].owner=hire.employeeId;
+  if(!n){
+   // An uninterrupted lunch leaves only two productive minutes. The
+   // inherited EXPO effort on the first segment alone exceeds the cap.
+   const short=structuredClone(candidate),m=short.plan.days[0];
+   Object.assign(m.shifts.at(-1),{end:'09:02',lunch:'08:01',relief:null});
+   m.areas.EXPO=[{start:'08:00',owner:hire.employeeId},{start:'09:02',owner:null}];
+   const overload=await verify(short);
+   assert.equal(overload.publicationAvailable,false,'over-budget new hire must be stopped during review');
+   assert.deepEqual(overload.publicationHold,{kind:'WORK_LIMIT',employeeIds:[hire.employeeId]});
+   assert.equal(overload.lunches,36);
+   m.areas.EXPO=[{start:'08:00',owner:null}];
+   const released=await verify(short);
+   assert.equal(released.publicationAvailable,true);
+   assert.deepEqual(released.gaps.filter(g=>g.area==='EXPO'&&g.date==='2027-01-11').map(g=>[g.start,g.end]),[['08:00','17:00']]);
+   console.log('PASS new appointment workload held, exact gap after explicit release');
+  }
   const checked=await verify(candidate);
   assert.equal(checked.counts[0],7);assert.equal(checked.published,false);
  }
@@ -604,6 +624,17 @@ try{
  // Exercise a second admission against an edited publication. Retaining
  // the original plan for eligibility must not reset the first hire's work.
  const startCount=writes;
+ const proof=()=>placementSources.map(({source,sourceId,publicationId},i)=>{
+   const slotId=ordinary[i];
+   const {personId:employeeId,displayName,effectiveStart}=source.slots.find(s=>s.id===slotId).incumbencies[0];
+   const templates=source.version.slotAvailability.filter(a=>a.slotId===slotId).map(a=>({
+    dayOfWeek:a.dayOfWeek,qualifications:a.qualifications,qualificationProvenance:a.qualificationProvenance,
+    restrictions:a.restrictions,restrictionProvenance:a.restrictionProvenance,
+    maxServiceEffortMinutes:a.maxServiceEffortMinutes,maxServiceEffortProvenance:a.maxServiceEffortProvenance
+   }));
+   return {employeeId,displayName,slotId,active:true,qualification:{incumbencyId:id(940+i),effectiveStart,
+    publicationId,sourceId,sourceDigest:jsonDigest(source),reviewedDigest:source.version.regularWeekRevision.reviewedDigest,templates}};
+  });
  for(let n=0;n<2;n++){
   const start=plus(date,n*7);
   const hire={hireId:id(800+n),employeeId:id(810+n),slotId:ordinary[n],displayName:'Appointment '+n,effectiveStart:start};
@@ -622,6 +653,21 @@ try{
   day.areas[n?'AQUARIUM':'EXPO'][0].owner=hire.employeeId;
   const checked=await verify(entry);
   assert.equal(checked.publicationAvailable,true);
+  if(n){
+   // The successor can present a confirmed eighth and a pending ninth
+   // together. Only the latter can require approval or another placement.
+   qualifiedAppointments=proof();
+   const mixed=(await get('?effective_start='+start)).data;
+   assert.deepEqual(mixed.people.filter(p=>p.hireId).map(p=>p.hireId),[hire.hireId]);
+   const draft={...body(mixed),effectiveStart:start,plan:structuredClone(entry.plan)};
+   assert.equal(draft.binding.qualificationDigest,jsonDigest(qualifiedAppointments));
+   const approved=await verify(draft);
+   assert.equal(approved.publicationAvailable,true);
+   assert.notEqual(approved.reviewedDigest,checked.reviewedDigest);
+   await assert.rejects(issue({request:draft,key:'regular-week-'+id(553),reviewedDigest:approved.reviewedDigest,
+    qualifiedHireIds:[id(800),hire.hireId]}));
+   qualifiedAppointments=null;
+  }
   const cmd={request:entry,key:'regular-week-'+id(501+n),reviewedDigest:checked.reviewedDigest,qualifiedHireIds:[hire.hireId]};
   for(const ids of [[],[id(999)],[hire.hireId,hire.hireId]])await assert.rejects(issue({...cmd,qualifiedHireIds:ids}));
   const published=await issue(cmd);
@@ -667,6 +713,7 @@ try{
   assert.deepEqual(await issue(cmd),published);
   await assert.rejects(issue({...cmd,qualifiedHireIds:[]}));
   const {publicationId,versionId,sourceId,authorityRevision,effectiveStart}=published.receipt;
+  placementSources.push(lastProjection);
   const {source,frames,document}=lastProjection;
   assert.equal(source.version.vacantSlotIds.length,1-n);
   assert.equal(document.slot_availability.length,36+n);
@@ -800,6 +847,170 @@ try{
   console.log('PASS returning placed hire without shift evidence is identified before publication, no invented qualifications');
  }
  const writer={...operator,auth_mode:'trusted_device',read_only:false,permissions:{schema:'custodial.manager-permissions.v1',owner:true,read:true,regenerate_routes:true}};
+ // Use the original placement snapshots, including an older revision
+ // that lost both shifts before the successor reader became available.
+ for(const legacyPark of [true,false]){
+  const prior={roster,auth,publication,edited,lastProjection};
+  roster=structuredClone(roster);
+  const follow=key=>{
+   const {request,receipt}=saved.get(key);
+   edited=structuredClone(request);
+   const {publicationId,versionId,sourceId,effectiveStart,authorityRevision}=receipt;
+   Object.assign(roster,{parentPublication:{publicationId,versionId,sourceId,effectiveStart},serviceDate:effectiveStart,authorityRevision});
+   auth={source_id:sourceId,compiler_input:structuredClone(lastProjection.source)};
+   publication={...auth,version_id:versionId,publication_id:publicationId,authority_revision:authorityRevision};
+  };
+  const planAt=async effectiveStart=>{
+   const opened=await get('?effective_start='+effectiveStart);
+   assert.equal(opened.status,200);
+   assert.ok(!JSON.stringify(opened.data).includes('incumbencyId'));
+   return {...body(opened.data),effectiveStart,plan:structuredClone(opened.data.savedPlan)};
+  };
+  const evidence=proof(),initialWrites=writes;
+  const command=(request,check,n)=>({request,reviewedDigest:check.reviewedDigest,qualifiedHireIds:[],key:'regular-week-'+id(n+(legacyPark?0:10))});
+  if(!legacyPark)qualifiedAppointments=evidence;
+  const parked=await planAt(plus(date,21)),working=structuredClone(parked.plan);
+  for(const i of [810,811])replaceShift(parked.plan.days[0],id(i),null);
+  const checked=await verify(parked);
+  assert.equal(checked.publicationAvailable,true);
+  assert.deepEqual(checked.losingQualificationIds,legacyPark?[id(810),id(811)]:undefined);
+  const park=command(parked,checked,520);
+  await issue(park);follow(park.key);
+  assert.equal(lastProjection.source.version.slotAvailability.length,35);
+  assert.equal(lastProjection.source.version.lunchCoveragePolicy.loans.length,35);
+  assert.equal(lastProjection.source.version.regularWeekRevision.qualificationReference.length,35);
+  for(const f of lastProjection.frames){
+   assert.ok(f.envelope.assignments.every(a=>![id(810),id(811)].includes(a.owner_person_id)));
+   assert.deepEqual(regularFrames.rebuildRegularFrame(edited,lastProjection.source,f.frameStart),f);
+  }
+  qualifiedAppointments=evidence;
+  if(legacyPark){
+   qualifiedAppointments=structuredClone(evidence);
+   qualifiedAppointments[0].qualification.templates[0].maxServiceEffortMinutes=1;
+   const limited=await planAt(plus(date,35));
+   limited.plan=structuredClone(working);
+   const overload=await verify(limited);
+   assert.equal(overload.publicationHold.kind,'WORK_LIMIT');
+   await assert.rejects(issue(command(limited,overload,522)));
+   qualifiedAppointments=evidence;
+  }
+  const back=await planAt(plus(date,35));
+  back.plan=working;
+  const reviewed=await verify(back);
+  assert.equal(reviewed.publicationAvailable,true,'trusted placement must support both legitimate returns');
+  assert.equal(back.binding.qualificationDigest,jsonDigest(evidence));
+  const brief=structuredClone(back),monday=brief.plan.days[0];
+  Object.assign(monday.shifts.find(s=>s.id===id(810)),{end:'09:02',lunch:'08:01',relief:null});
+  monday.areas.EXPO=[{start:'08:00',owner:id(810)},{start:'09:02',owner:null}];
+  const tooShort=await verify(brief);
+  assert.deepEqual(tooShort.publicationHold,{kind:'WORK_LIMIT',employeeIds:[id(810)]},'current shift must fit even when the prior shift was longer');
+  await assert.rejects(issue(command(brief,tooShort,523)));
+  const resume=command(back,reviewed,521);
+  for(const ids of [[id(800)],[id(801)],[id(800),id(801)]])await assert.rejects(issue({...resume,qualifiedHireIds:ids}));
+  const forged=structuredClone(resume);forged.request.binding.qualificationDigest='0'.repeat(64);
+  await assert.rejects(issue(forged));
+  for(const mutate of [
+   a=>delete a.qualification,a=>a.active=false,a=>a.employeeId=id(901),a=>a.slotId=ordinary[1],
+   a=>a.qualification.effectiveStart=plus(date,-1),a=>a.qualification.incumbencyId=id(955),
+   a=>a.qualification.sourceDigest=null,a=>a.qualification.templates.length=0,
+   a=>a.qualification.templates[0].restrictions=['blocked'],a=>a.qualification.templates[0].qualifications.push('extra'),
+   a=>a.qualification.templates[0].qualificationProvenance='invented',
+   a=>a.qualification.templates[0].maxServiceEffortMinutes=0
+  ]){
+   qualifiedAppointments=structuredClone(evidence);mutate(qualifiedAppointments[0]);
+   assert.notEqual((await get('?effective_start='+back.effectiveStart)).status,200,String(mutate));
+  }
+  qualifiedAppointments=structuredClone(evidence);
+  qualifiedAppointments[0].qualification.sourceDigest='d'.repeat(64);
+  await assert.rejects(issue(resume));
+  qualifiedAppointments=evidence;
+  at(ordinary[1]).incumbencies[0].effectiveEnd=back.binding.publishedThrough;
+  await assert.rejects(issue(resume));
+  at(ordinary[1]).incumbencies[0].effectiveEnd=null;
+  assert.equal(writes,initialWrites+1);
+  const issued=await issue(resume);
+  const restricted=structuredClone(auth.compiler_input);
+  for(const w of restricted.version.assignments)if(w.locationCodeSnapshot==='EXPO')w.restrictedSlotIds.push(ordinary[0]);
+  assert.throws(()=>regularFrames.prepareRegularProjection(saved.get(resume.key).request,restricted,evidence),
+   {code:'regular_week_projection_invalid'});
+  assert.deepEqual(issued.gaps,reviewed.gaps);
+  assert.equal(issued.issuedGaps.length,2*(reviewed.gaps.length+reviewed.openings.length));
+  assert.deepEqual(await issue(resume),issued);
+  assert.equal(writes,initialWrites+2);
+  assert.equal(issued.receipt.authorityRevision,back.binding.authorityRevision+4);
+  follow(resume.key);
+  const {source,sourceId,frames}=lastProjection,marker=source.version.regularWeekRevision;
+  assert.deepEqual(marker.placedQualifications,evidence);
+  assert.deepEqual(marker.qualificationReference,placementSources[0].source.version.regularWeekRevision.qualificationReference);
+  assert.deepEqual((await planAt(plus(date,49))).plan,working);
+  for(const {slotId,qualification:{templates:[expected]}} of evidence){
+   const actual=source.version.slotAvailability.find(a=>a.slotId===slotId);
+   for(const k of Object.keys(expected))assert.deepEqual(actual[k],expected[k]);
+  }
+  const next=plus(issued.receipt.publishedThrough,1);
+  const repeat=regularFrames.prepareRegularContinuation(edited,source,next);
+  assert.equal(repeat.lunchDocument.loans.length,37);
+  for(const f of [...frames,repeat]){
+   assert.deepEqual(regularFrames.rebuildRegularFrame(edited,source,f.frameStart),f);
+   for(const i of [810,811])assert.ok(f.envelope.assignments.some(a=>a.owner_person_id===id(i)));
+  }
+  const {prepareRegularAbsenceFrame}=await import('../src/regular-week-absence.js');
+  const args={packet:edited,source,sourceId,operationId:id(951),frameStart:next,basisDigest:'b'.repeat(64)};
+  const serviceDate=repeat.envelope.assignments.find(a=>a.owner_person_id===id(810)).service_date;
+  // One missing duty with two legal recipients. Isolate the optimizer
+  // from the final frame check. The closest cannot carry the whole job.
+  const {planDatedDay}=await import('../src/regular-week-absence-day.js');
+  const picked=repeat.envelope.authority.projectionAvailability.find(s=>s.incumbentPersonId===id(811));
+  const orphan=source.version.assignments.find(a=>a.ownerSlotId===ordinary[0]);
+  const other=edited.people[0];
+  const candidates=[other,...edited.people.slice(7)];
+  const shifts=candidates.map(p=>({...picked,slotId:p.position,incumbentPersonId:p.id,
+   maxServiceEffortMinutes:p.id===id(811)?1:480}));
+  const isolated={version:{assignments:[{...orphan,window:{start:'08:00',end:'09:00'},serviceEffortMinutes:2}]}};
+  const problem={source:isolated,packet:{people:candidates,lunches:candidates.map(p=>({weekday:1,owner:p.id,relief:null}))},
+   before:{frameStart:next,envelope:{authority:{projectionAvailability:shifts}}},
+   change:{serviceDate,absences:[{employeeId:id(810),absenceId:id(951)}]},deadline:performance.now()+30000,
+   rules:{permits:()=>true,points:new Map([['EXPO',2]]),profile:a=>({a,id:a.incumbentPersonId,
+    key:a.slotId===other.position?'ORIGINAL':'APPOINTMENT',cost:new Map([['EXPO',a.slotId===other.position?1:0]])})}};
+  const alternative=await planDatedDay(problem);
+  assert.equal(alternative.assignments[0].owner_person_id,other.id,'use the eligible alternative within budget');
+  shifts[2].maxServiceEffortMinutes=2;
+  const exact=await planDatedDay(problem);
+  assert.equal(exact.assignments[0].owner_person_id,id(811),'use original preference when the work fits exactly');
+  const absent=await prepareRegularAbsenceFrame({...args,changes:[{serviceDate,absences:[{employeeId:id(810),absenceId:id(952)}]}]});
+  assert.ok(!absent.envelope.assignments.some(a=>a.owner_person_id===id(810)));
+  assert.ok(absent.envelope.assignments.some(a=>a.owner_person_id===id(811)));
+  assert.equal(absent.lunchDocument.loans.length,36);
+  const restored=await prepareRegularAbsenceFrame({...args,changes:[]});
+  assert.deepEqual(restored.envelope.assignments,repeat.envelope.assignments);
+  assert.deepEqual(restored.lunchDocument.loans,repeat.lunchDocument.loans);
+  for(const alter of [
+   v=>delete v.regularWeekRevision.placedQualifications,
+   v=>v.regularWeekRevision.placedQualifications[0].qualification.sourceDigest='e'.repeat(64),
+   v=>v.slotAvailability.find(a=>a.slotId===ordinary[0]).qualifications.push('extra'),
+   v=>v.slotAvailability.find(a=>a.slotId===ordinary[0]).restrictions.push('blocked')
+  ]){
+   const changed=structuredClone(source);alter(changed.version);
+   assert.throws(()=>regularFrames.prepareRegularContinuation(edited,changed,next));
+   await assert.rejects(prepareRegularAbsenceFrame({...args,source:changed,changes:[]}));
+  }
+  const extend={manager:writer,publicationId:publication.publication_id,serviceDate:plus(next,2),
+   expectedRevision:roster.authorityRevision,idempotencyKey:legacyPark?'return-old':'return-new'};
+  const nextIssued=await cp.materializeProjection(extend);
+  assert.equal(nextIssued.replayed,false);
+  assert.deepEqual(continued,repeat);
+  const retry=await cp.materializeProjection(extend);
+  assert.equal(retry.replayed,true);
+  assert.equal(retry.data.current_readback_repeated,true);
+  assert.equal(repeats,1);
+  assert.equal(repeatResults.size,1);
+  repeatResults.clear();repeats=0;continued=null;after=null;
+  assert.deepEqual(await issue(park),await cp.readRegularWeekOutcome({manager:publisher,key:park.key}));
+  assert.equal(writes,initialWrites+2);
+  qualifiedAppointments=null;
+  ({roster,auth,publication,edited,lastProjection}=prior);
+  console.log('PASS both placed returns after '+(legacyPark?'legacy':'successor')+' zero-shift revision, identity, refusals, exact retry, repeat and dated absence reversal');
+ }
  const first=plus(edited.request.binding.publishedThrough,1),baseRevision=roster.authorityRevision;
  // A selected date can be several weeks ahead. Never offer to skip an
  // unissued frame, or to rebuild dates that already have an accepted revision.

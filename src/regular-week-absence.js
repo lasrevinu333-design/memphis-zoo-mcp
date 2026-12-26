@@ -1,3 +1,4 @@
+import {checkPlacedWork} from './regular-week-qualifications.js';
 import {isDeepStrictEqual as equal} from 'node:util';
 import {applyRegularWeekThirdAbsence} from './regular-week-third.js';
 import {readCurrentWeekSource} from './accepted-seven-manual-week.js';
@@ -114,6 +115,7 @@ export async function prepareRegularAbsenceFrame({packet,source,frameStart,sourc
  }
  const assignments=replace(base.assignments,a=>a.service_date,'assignments');
  const projectionAvailability=replace(base.authority.projectionAvailability,a=>a.serviceDate,'availability');
+ checkPlacedWork(packet.people.slice(7).map(p=>({employeeId:p.id,slotId:p.position})),projectionAvailability,assignments);
  const byWeekday=new Map(base.authority.projectionAvailability.map(a=>[a.dayOfWeek,a.serviceDate]));
  const lunches=replace(packet.lunches,l=>byWeekday.get(l.weekday),'lunches');
  check(assignments.length<=1024&&new Set(assignments.map(a=>a.plan_work_id)).size===assignments.length);

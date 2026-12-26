@@ -1,6 +1,7 @@
 import {isDeepStrictEqual as equal} from 'node:util';
 import {checkPublicationBasis,openings,publicationOperations} from './regular-week-publication.js';
-import {regularShiftTemplate} from './regular-week-projection.js';
+import {checkCurrentScope,verifyPlacedQualifications} from './regular-week-qualifications.js';
+import {regularShiftTemplate,checkRegularWork} from './regular-week-projection.js';
 import {managerFrame} from './regular-week-scope.js';
 import {readCurrentWeekSource} from './accepted-seven-manual-week.js';
 import {regularVacancyReview} from './regular-vacancy-review.js';
@@ -145,7 +146,7 @@ export function regularWeekOperations({transaction,requireManager,lockStaticWeek
     ||!Array.isArray(list.hires)||!list.hires.every(h=>review.positions.some(p=>p.slotId===h.slotId&&p.status==='AVAILABLE_FOR_REVIEW')))refuse();
    const hires=[...list.hires].sort((a,b)=>a.slotId.localeCompare(b.slotId));
    const seed=regularWeekSeed(normal,effectiveStart,hires);
-   let employees=roster.employees;
+   let employees=roster.employees,qualifications;
    if(marker){
     const {request,coverage,lunches,people,reviewedDigest}=prior;
     if(prior.schema!=='custodial.regular-week-publication.v1'||marker.reviewedDigest!==reviewedDigest||
@@ -164,25 +165,36 @@ export function regularWeekOperations({transaction,requireManager,lockStaticWeek
         !placed.every(p=>appointments.some(a=>a.active===true&&a.employeeId===p.id&&
           a.displayName===p.name&&a.slotId===p.position))||
         appointments.some(a=>employees.some(e=>e.employeeId===a.employeeId)))refuse();
+     if(Object.hasOwn(basis,'qualificationDigest')){
+      qualifications=appointments;
+      horizon.qualificationDigest=basis.qualificationDigest;
+      verifyPlacedQualifications(qualifications,{...horizon,effectiveStart},placed,roster.rosterSlots);
+      checkCurrentScope(qualifications,source.version);
+     }else if(appointments.some(a=>Object.hasOwn(a,'qualification')))refuse();
+     // A later placement can extend the list, never replace earlier proof.
+     if(marker.placedQualifications?.some(a=>!qualifications?.some(q=>equal(a,q))))refuse();
      employees=[...employees,...appointments];
     }
+    verifyPlacedQualifications(marker.placedQualifications,request.binding,
+     prior.people.slice(7).filter(p=>!p.hireId),registered.compiler_input.slots);
     seed.savedPlan=request.plan;
     const previous=reviewRegularWeek(seed,seed.savedPlan);
     if(previous.issues.length)refuse();
    }
+   if(Object.hasOwn(basis,'qualificationDigest')&&!qualifications)refuse();
    const {sourceId,publicationId,versionId,authorityRevision}=review;
    const active=seed.people.every(p=>p.hireId||roster.rosterSlots.some(s=>s.slotId===p.position&&s.incumbencies.some(i=>
      i.personId===p.id&&i.effectiveStart<=effectiveStart&&(!i.effectiveEnd||i.effectiveEnd>horizon.publishedThrough))));
    const unavailable=!basis.nativeWriterReady?'WRITER':!active?'APPOINTMENT':
      source.version.effectiveStart>=effectiveStart?'EFFECTIVE_DATE':null;
-   return {roster:{...roster,employees},source,published,unavailable,seed:{...seed,binding:{...horizon,managerId,publicationId,versionId,sourceId,authorityRevision,
+   return {roster:{...roster,employees},source,published,unavailable,qualifications,seed:{...seed,binding:{...horizon,managerId,publicationId,versionId,sourceId,authorityRevision,
      effectiveStart,admissionsDigest:digest(hires),sourceDigest:digest(published.compiler_input)}}};
   }catch{refuse();}
  }
  async function prepare(client,managerId,request,ownOnly=true){
     if(request?.schema!=='custodial.regular-week-draft.v1'||!equal(Object.keys(request).sort(),
       ['binding','effectiveStart','people','plan','schema','sourceDigest']))refuse();
-    const {seed,roster,source,published,unavailable}=await read(client,managerId,request.effectiveStart);
+    const {seed,roster,source,published,unavailable,qualifications}=await read(client,managerId,request.effectiveStart);
     if(!equal(request.binding,seed.binding)||request.sourceDigest!==seed.sourceDigest||
        !equal(request.people,seed.people.map(({id,name})=>({id,name}))))refuse();
     let review;
@@ -201,16 +213,23 @@ export function regularWeekOperations({transaction,requireManager,lockStaticWeek
      // A placed hire can have a whole revision without shifts. An
      // appointment alone does not prove that position's qualifications.
      const missing=seed.people.filter(p=>!p.hireId&&lunches.some(l=>l.owner===p.id&&
-       !regularShiftTemplate(source.version,p.position,l.weekday))).map(p=>p.id);
+       !regularShiftTemplate(source.version,p.position,l.weekday,qualifications))).map(p=>p.id);
      const reason=unavailable??(!hires.every(h=>lunches.some(l=>l.owner===h.id))?'HIRE_SHIFT':
        missing.length?'QUALIFICATION':!changes.length?'UNCHANGED':null);
      publicationHold=reason==='QUALIFICATION'?{kind:reason,employeeIds:missing}:
        reason?{kind:reason}:await staffingHold(client,seed.binding,published,ownOnly);
+     if(!publicationHold&&seed.people.length>7){
+      try{checkRegularWork(packet,source,qualifications);}
+      catch(error){
+       if(error.code!=='regular_week_work_limit')throw error;
+       publicationHold={kind:'WORK_LIMIT',employeeIds:[error.employeeId]};
+      }
+     }
     }catch{refuse();}
     // A deliberate shiftless revision is valid. Warn before it drops
     // the last usable template for a position outside the fixed reference.
     const reference=source.version.regularWeekRevision?.qualificationReference??source.version.slotAvailability;
-    const losingQualificationIds=seed.people.filter(p=>!p.hireId&&!lunches.some(l=>l.owner===p.id)&&
+    const losingQualificationIds=qualifications?[]:seed.people.filter(p=>!p.hireId&&!lunches.some(l=>l.owner===p.id)&&
       !reference.some(a=>a.slotId===p.position)&&source.version.slotAvailability.some(a=>a.slotId===p.position)).map(p=>p.id);
     const result={schema:'custodial.regular-week-review.v1',binding:seed.binding,counts,gaps,openings:packet.openings,
       ...(losingQualificationIds.length?{losingQualificationIds}:{}),
@@ -218,7 +237,7 @@ export function regularWeekOperations({transaction,requireManager,lockStaticWeek
       assignments:assignments.length,lunches:lunches.length,changes:changes.length,
       reviewedDigest:packet.reviewedDigest,published:false,
       publicationAvailable:publicationHold===null,publicationHold};
-    return {packet,source,result};
+    return {packet,source,result,qualifications};
  }
  return {
   ...publicationOperations({transaction,requireManager,lockStaticWeeklyAuthority,call,prepare}),
