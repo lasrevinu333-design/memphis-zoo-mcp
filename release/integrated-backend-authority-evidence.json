@@ -5660,7 +5660,7 @@
       {
         "path": "scripts/fixtures/archived-week-comparisons.mjs",
         "mode": "100644",
-        "object_id": "09c3d5ac50d252e408ad8743fde6f6b258525c80"
+        "object_id": "29eafd3af9e68072c89291a21e9b358cae201c6b"
       },
       {
         "path": "scripts/fixtures/backup-namespace/historical-schema-fingerprint-catalog.mjs",
@@ -7750,7 +7750,7 @@
       {
         "path": "scripts/fixtures/weekly-audit-comparisons.json",
         "mode": "100644",
-        "object_id": "9eedaee5d0497a85bb442b9c55c827cff1496106"
+        "object_id": "edfca69505dea19802a01fdc3dfc8bcb0701f108"
       },
       {
         "path": "scripts/fixtures/weekly-comparison-history.json.gz",
@@ -7785,7 +7785,7 @@
       {
         "path": "scripts/foundation-repair-tests.mjs",
         "mode": "100644",
-        "object_id": "7134fa32354516e20d396bfd1ca0d3576bf8b5fa"
+        "object_id": "9a3bb4212f5393ccbed511fbeb293f5b26c4a86b"
       },
       {
         "path": "scripts/foundation-security-containment-contract-tests.mjs",
@@ -8305,12 +8305,12 @@
       {
         "path": "scripts/integrated-backend-authority-cutover-check.mjs",
         "mode": "100644",
-        "object_id": "2af435eb0cbd104aac8a33c4eb62009f51bd45a3"
+        "object_id": "c2510894661fbc45058f959deaef9568d5fdc6b5"
       },
       {
         "path": "scripts/integrated-backend-authority-release-provenance-tests.mjs",
         "mode": "100644",
-        "object_id": "af45220a669bde327e318e12a9ae6fe8b2cf720f"
+        "object_id": "1195ea01b12ab9bb909549661537c7595538a237"
       },
       {
         "path": "scripts/integrated-backend-authority-suite-order-isolated-tests.mjs",
@@ -8705,7 +8705,7 @@
       {
         "path": "scripts/memphis-messaging-regression-tests.mjs",
         "mode": "100644",
-        "object_id": "5026a5db43477304439a28ac1ae52061669bfd3a"
+        "object_id": "8fa636069d1d244e74bb606d7f9642ad55032114"
       },
       {
         "path": "scripts/memphis-messaging-route-recovery-tests.mjs",
@@ -10700,7 +10700,7 @@
       {
         "path": "scripts/schedule-fixed-week-route-tests.mjs",
         "mode": "100644",
-        "object_id": "23e3fe9fcdee9f60abd8df5a162506e36daab977"
+        "object_id": "972ded7a4d2464ef28bf1d0ea211cc060e8e85a6"
       },
       {
         "path": "scripts/schedule-ledger-observation.mjs",
@@ -10765,7 +10765,7 @@
       {
         "path": "scripts/scheduler-alerts-gps-foundation-tests.mjs",
         "mode": "100644",
-        "object_id": "82eed0d27dc64f1dd67f168f8bbd13c5d638721f"
+        "object_id": "8354c07a5b48e049204defe0d670b9530e8049b2"
       },
       {
         "path": "scripts/scheduler-overhaul-contract-tests.mjs",
