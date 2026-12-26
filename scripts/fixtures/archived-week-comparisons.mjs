@@ -18,7 +18,31 @@ export function weeklyInputPath(path){
   return 'scripts/fixtures/schedule-history/manual-approved-20261030/owner-start-correction-20261113.json';
  return path==='src/approved-manual-week.js'?'scripts/fixtures/historical-manual-week.mjs':path;
 }
+// Only the reviewed Audit 2 and 7 entry points and the Audit 8 lunch
+// comparison can reach these earlier bytes. Never execute the output.
+const auditBytes=readFileSync(new URL('./weekly-audit-comparisons.json',import.meta.url));
+assert.equal(digest(auditBytes),'21260052d7992a3afe0b78673976d52c8e5dde84f66fd9cab2af59ab1b055f01');
+const audit=JSON.parse(auditBytes);
+export function beforeAuditChanges(path,value,requireCurrent){
+ if(!Object.hasOwn(audit,path))return value;
+ const edges=audit[path];
+ if(requireCurrent)assert.equal(digest(value),edges[0].current,'Current scheduling input changed: '+path);
+ if(digest(value)!==edges[0].current)return value;
+ for(const edge of edges){
+  assert.equal(digest(value),edge.current);
+  const lines=value.toString().match(/[^\n]*\n|[^\n]+$/g);
+  for(const [start,count,previous] of edge.edits)lines.splice(start,count,...previous);
+  value=lines.join('');
+  assert.equal(digest(value),edge.prior,'Full comparison predecessor: '+path);
+ }
+ return value;
+}
 export function beforeArchiveMove(path,value,requireCurrent=false){
+ if(path==='src/index.js'){
+  const prior=beforeAuditChanges(path,value,requireCurrent);
+  if(prior===value)return value;
+  value=prior;
+ }
  if(!Object.hasOwn(changes,path))return value;
  const row=changes[path];
  // The original adapter contained two independent sections. Only a byte

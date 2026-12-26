@@ -19,7 +19,7 @@ const receipt=JSON.stringify({completed_at:at(4000),teton438_target_capture:{tar
  current_chicago_week:Array.from({length:7},()=>({today:day,transaction_at:at(5000)}))}}})+'\n', digest=createHash('sha256').update(receipt).digest('hex');
 const valid={state:'approved', user:{login,id:274282025,type:'User'},
   environments:[{id:30536069148,name:'custodial-production'}],comment:'apply '+run+' '+sha+' '+digest};
-import {checkRun,checkEnvelope,checkOrigin} from './teton438-promotion.mjs';
+import {checkRun,checkEnvelope,checkOrigin,checkArtifact} from './teton438-promotion.mjs';
 const origin='99999999998';
 const principal={id:274282025,login};
 const description={id:Number(origin),repository:{full_name:repo,id:1211694350},head_repository:{full_name:repo},
@@ -56,7 +56,7 @@ test('owner review binds both distinct jobs, signed bytes, artifact, branch and 
  const folder=mkdtempSync(join(tmpdir(),'proof-'));t.after(()=>rmSync(folder,{recursive:true,force:true}));
  for(const [n,v] of [['production-backup-migration-rehearsal-attestation',envelope],['current429-vm-cleanup',cleanup]])writeFileSync(join(folder,n+'.json'),JSON.stringify(v));
  const vars={...env,CURRENT429_SIGNED_REHEARSAL_DIR:folder,CURRENT429_SCOPE:'teton_weekly',CURRENT429_ORIGIN_ID:origin};
- const artifact={name:'production-backup-migration-rehearsal-'+origin,id:77,expired:false,digest:'sha256:'+'c'.repeat(64),workflow_run:{id:Number(origin),head_sha:sha}};
+ const artifact={name:'production-backup-migration-rehearsal-'+origin,id:77,expired:false,digest:'sha256:'+'c'.repeat(64),size_in_bytes:4096,workflow_run:{id:Number(origin),head_sha:sha,head_branch:description.head_branch}};
  const review={...valid,comment:['apply',run,origin,sha,digest].join(' ')};
  const fake=(rev=review,a=artifact,head=sha,set=jobs(origin))=>async url=>{
   if(url.endsWith('/'+run+'/approvals'))return Response.json([rev]);
@@ -65,6 +65,8 @@ test('owner review binds both distinct jobs, signed bytes, artifact, branch and 
   return Response.json(url.includes('/jobs?')?set:url.includes('/artifacts?')?{total_count:1,artifacts:[a]}:description);
  };
  assert.equal((await requireProductionReview(receipt,vars,fake())).original.artifact,'77');
+ for(const change of [{workflow_run:{...artifact.workflow_run,head_branch:'other'}},{size_in_bytes:0},{size_in_bytes:32*1024**2}])
+  await assert.rejects(requireProductionReview(receipt,vars,fake(review,{...artifact,...change})));
  for(const edit of [j=>j[0].started_at=at(3100),j=>j[0].completed_at=at(6200),
     j=>j[1].started_at=at(4600),j=>j[1].completed_at=at(3200),j=>j[0].run_attempt=2]){
    const copy=jobs(origin);edit(copy.jobs);
@@ -207,4 +209,52 @@ test('retained Foundation readback must fit the same original apply job and both
  dates('2026-12-26T08:00:00Z','2026-12-26T08:04:00Z');
  job.run_attempt=2;
  assert.throws(check);
+});
+
+test('the skipped job still belongs to the original attempt',()=>{
+ const mixed=jobs(origin);
+ mixed.jobs[2].run_attempt=2;
+ assert.throws(()=>checkRun(description,mixed,origin,sha,'rehearsal'));
+});
+test('a qualification cannot precede its selected backup',()=>{
+ for(const id of [release.runId,String(BigInt(release.runId)-1n)])assert.throws(()=>checkOrigin(id,run));
+});
+test('only normal transaction IDs can enter the retained database proof',async t=>{
+ for(const id of ['1','2','4294967296','4294967297','4294967298','18446744073709551616']){
+  const {attempt,finish,file}=syntheticApply(t);
+  attempt.postgres_transaction_id=id;
+  await assert.rejects(finish());
+  assert.equal(existsSync(file('readback')),false);
+ }
+ const {attempt,finish}=syntheticApply(t);
+ attempt.postgres_transaction_id='4294967299';
+ assert.equal((await finish()).phase,'READBACK_VERIFIED');
+});
+test('elapsed time must fit inside the original apply job',async t=>{
+ const {finish,check,file}=syntheticApply(t);
+ await finish();
+ const path=file('verified'),record=JSON.parse(readFileSync(path));
+ for(const [elapsed_ms,ok] of [[60999,true],[61001,false],[900001,false]]){
+  writeFileSync(path,JSON.stringify({...record,elapsed_ms},null,2)+'\n');
+  if(ok)assert.equal(check().status,'MATCHED');else assert.throws(check);
+ }
+});
+
+test('promotion and retention share an exact artifact origin and a bounded size',()=>{
+ const original={id:11,expired:false,workflow_run:{id:description.id,head_sha:sha,head_branch:description.head_branch},
+  size_in_bytes:32*1024**2-1,digest:'sha256:'+digest};
+ checkArtifact(original,description);
+ for(const patch of [{head_branch:'main'},{id:Number(run)},{head_sha:'a'.repeat(40)}])
+  assert.throws(()=>checkArtifact({...original,workflow_run:{...original.workflow_run,...patch}},description));
+ for(const size of [undefined,1.5,-1,32*1024**2])assert.throws(()=>checkArtifact({...original,size_in_bytes:size},description));
+});
+test('a long job cannot extend the frozen comparison and millisecond timestamps are precise',async t=>{
+ const {finish,check,file,evidence}=syntheticApply(t);
+ await finish();
+ const path=file('verified'),record=JSON.parse(readFileSync(path));
+ for(const [end,elapsed_ms,ok] of [['08:10:00.701',701,true],['08:10:00.701',702,false],['08:26:00',900001,false]]){
+  evidence.jobs.jobs[2].completed_at='2026-12-26T'+end+'Z';
+  writeFileSync(path,JSON.stringify({...record,elapsed_ms},null,2)+'\n');
+  if(ok)assert.equal(check().status,'MATCHED');else assert.throws(check);
+ }
 });

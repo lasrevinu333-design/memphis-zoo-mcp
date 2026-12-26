@@ -1,3 +1,4 @@
+import {release} from './teton438-release.mjs';
 import {parseJsonValueStream} from './json-value-stream.mjs';
 import {checkScheduleJobs} from './teton438-calendar.mjs';
 import assert from 'node:assert/strict';
@@ -15,6 +16,7 @@ const id=/^[1-9][0-9]{0,18}$/;
 export function checkOrigin(origin,apply){
   assert.match(origin,id);
   assert.match(apply,id);
+  assert.ok(BigInt(origin)>BigInt(release.runId),'Qualification must follow the selected backup');
   assert.ok(BigInt(origin)<BigInt(apply),'Separate earlier signed rehearsal required');
 }
 export function checkRun(run,jobs,runId,candidate,phase){
@@ -36,10 +38,20 @@ export function checkRun(run,jobs,runId,candidate,phase){
   for(const [name,conclusion] of Object.entries(expected)){
     const matches=jobs.jobs.filter(j=>j.name===name);
     assert.equal(matches.length,1);const j=matches[0];
+    assert.equal(j.run_attempt,1,'Wrong job attempt');
     assert.equal(j.status,'completed');assert.equal(j.conclusion,conclusion);
     assert.equal(String(j.run_id),runId);assert.equal(j.head_sha,candidate);
     if(conclusion==='skipped')assert.equal(j.steps.length,0);
   }
+}
+// Promotion and the later archive reader must accept the same artifact
+// metadata. Only the archive reader has the ZIP to verify its raw bytes.
+export function checkArtifact(a,run){
+  assert.ok(a.expired===false&&Number.isSafeInteger(a.id)&&a.id>0);
+  assert.ok(a.workflow_run.id===run.id&&a.workflow_run.head_sha===run.head_sha&&
+    a.workflow_run.head_branch===run.head_branch,'Wrong artifact origin');
+  assert.ok(Number.isSafeInteger(a.size_in_bytes)&&a.size_in_bytes>0&&a.size_in_bytes<32*1024**2);
+  assert.match(a.digest,/^sha256:[0-9a-f]{64}$/);
 }
 export function checkEnvelope(receipt,envelope,cleanup,origin,candidate,now=Date.now()){
   assert.deepEqual(cleanup,{encrypted_scratch_closed:true,runner_restored:true});
@@ -77,8 +89,6 @@ export async function requireOrigin(receipt,env=process.env,request=fetch){
   const rows=artifacts.artifacts.filter(a=>a.name==='production-backup-migration-rehearsal-'+origin);
   assert.equal(rows.length,1);
   const a=rows[0];
-  assert.equal(a.expired,false);assert.ok(Number.isSafeInteger(a.id)&&a.id>0);
-  assert.equal(String(a.workflow_run.id),origin);assert.equal(a.workflow_run.head_sha,candidate);
-  assert.match(a.digest,/^sha256:[a-f0-9]{64}$/);
+  checkArtifact(a,run);
   return {origin,artifact:String(a.id),archive_digest:a.digest};
 }

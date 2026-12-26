@@ -11,6 +11,7 @@ import {SCHEMA_CATALOG_NAMES} from './schema-fingerprint-catalog.mjs';
 import {readCurrent437TetonPlan} from './current437-teton-forward-source.mjs';
 import {compileSchedulerPackage} from './scheduler-post438-package.mjs';
 import {prepareSchedulerPlan} from './scheduler-post438-plan.mjs';
+import {scheduleSnapshot,scheduleTableCount} from './schedule-stage-records.mjs';
 import {scheduleCatalog} from './schedule-stage-catalog.mjs';
 
 const sha=b=>createHash('sha256').update(b).digest('hex');
@@ -37,7 +38,7 @@ const packet={verified:{phase:'READBACK_VERIFIED',original_transaction_readback:
 const proof={stage:'Scheduler',result:'ROLLED_BACK',rollbackVerified:true,executionAuthorized:false,
   units:24,restored:plan.pending.reduce((n,u)=>n+u.restore.length,0),verifiedSources:208,planHash:sha(bytes),
   targetMetadata:plan.expected_target_ledger_sha256,packageSha256:summary.packageSha256,applicationTablesCompared:prior.records.length,
-  scheduleTablesCompared:72,sourceCatalog:counts,targetCatalog:summaryOf(installed,462)};
+  scheduleTablesCompared:scheduleTableCount(scheduleSnapshot(prior.records,438,438)),sourceCatalog:counts,targetCatalog:summaryOf(installed,462)};
 const qualification=compareSchedulerQualification(summary,packet,proof);
 const xid='9001',revision=33,binding=sha(JSON.stringify(qualification));
 
@@ -152,4 +153,14 @@ test('after-commit evidence requires the original ack, inventory, complete catal
    e=>e.fresh.catalog.functions.find(r=>r.function_name==='teton_weekly_subarea').definition_sha256=sha('wrong rule')]){
    const changed=structuredClone(evidence);edit(changed);assert.throws(()=>compareSchedulerReadback(changed));
  }
+});
+
+test('an incomplete or overstated schedule inventory cannot pass on catalog totals alone',async()=>{
+ assert.equal(proof.scheduleTablesCompared,73);
+ for(const count of [1,72,proof.applicationTablesCompared]){
+  assert.throws(()=>compareSchedulerQualification(summary,packet,{...proof,scheduleTablesCompared:count}));
+ }
+ const before={...await read('PREDECESSOR'),...prior};
+ const changed={...qualification,scheduleTablesCompared:74};
+ assert.throws(()=>checkSchedulerPredecessor({qualification:changed,before:{...before,binding:sha(JSON.stringify(changed))}}));
 });

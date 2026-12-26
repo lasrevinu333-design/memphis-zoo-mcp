@@ -10,7 +10,7 @@ import {readSelectionFile,verifiedSelectionIdentity} from './release-selection-f
 import {ledgerMetadataDigest} from './backup-ledger-binding-v2.mjs';
 import {verifyScheduleLedger} from './schedule-ledger-observation.mjs';
 import {afterInventoryRebind,scheduleSnapshot,compareScheduleRecords,readScheduleRecords,
-  scheduleTableCount} from './schedule-stage-records.mjs';
+  publicScheduleTables,scheduleTableCount} from './schedule-stage-records.mjs';
 import {scheduleCatalog,projectScheduleCatalog,compareScheduleCatalog} from './schedule-stage-catalog.mjs';
 import {captureCatalogFromSnapshot} from './schema-catalog-readonly-client.mjs';
 import {NATIVE_TEXT_PRESERVATION_SETTINGS} from './isolated-release-data-preservation.mjs';
@@ -48,14 +48,17 @@ export function compareSchedulerQualification(summary,packet,proof){
     proof.targetMetadata===scheduler.ledgerSha256,'Different or incomplete Scheduler comparison');
   same(proof.sourceCatalog,{fingerprint:verified.target_catalog_fingerprint,counts:verified.target_catalog_counts},
     'Scheduler predecessor differs from the verified Foundation catalog');
-  assert.ok(Number.isSafeInteger(proof.scheduleTablesCompared)&&proof.scheduleTablesCompared>0&&
+  assert.ok(Number.isSafeInteger(proof.scheduleTablesCompared)&&
+    // Plus the private manual binding. The recovery inventory is separate.
+    proof.scheduleTablesCompared>=publicScheduleTables.length+1&&
     Number.isSafeInteger(proof.restored)&&proof.restored>0&&
     proof.applicationTablesCompared===proof.sourceCatalog.counts.tables&&
-    proof.applicationTablesCompared>=proof.scheduleTablesCompared&&
+    proof.applicationTablesCompared>proof.scheduleTablesCompared&&
     proof.targetCatalog.counts.tables===proof.applicationTablesCompared+3&&
     /^[a-f0-9]{64}$/.test(proof.targetCatalog.fingerprint)&&
     proof.targetCatalog.fingerprint!==proof.sourceCatalog.fingerprint,'Incomplete Scheduler comparison');
   return {schema:'custodial.scheduler.qualification-comparison.v1',candidate:summary.candidate,
+    scheduleTablesCompared:proof.scheduleTablesCompared,
     packageSha256:summary.packageSha256,foundationSha256:sha(JSON.stringify(packet)+'\n'),
     comparisonSha256:sha(JSON.stringify(proof)+'\n'),sourceMetadata:foundation.ledgerSha256,
     planSha256:scheduler.planSha256,targetMetadata:scheduler.ledgerSha256,
@@ -195,7 +198,10 @@ function checkedSnapshot(qualification,s,phase){
   const catalog=scheduleCatalog(s.catalog,count,s.records,s.fingerprint);
   same(catalog.summary,count===438?qualification.sourceCatalog:qualification.targetCatalog,
     'Observed catalog differs from qualification');
-  return {catalog,data:scheduleSnapshot(s.records,438,count)};
+  const data=scheduleSnapshot(s.records,438,count);
+  assert.equal(scheduleTableCount(data),qualification.scheduleTablesCompared,
+    'Observed schedule inventory differs from qualification');
+  return {catalog,data};
 }
 
 // Separate checkpoints for the future owner. A post-commit observation

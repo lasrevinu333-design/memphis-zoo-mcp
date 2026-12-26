@@ -1,4 +1,5 @@
-import {beforeArchiveMove} from './archived-week-comparisons.mjs';
+import {selectCanonical304Source} from './sealed-canonical304-source-fixture.mjs';
+import {beforeArchiveMove,beforeAuditChanges} from './archived-week-comparisons.mjs';
 // Test-only input comparison. Never evaluate the reconstructed text. The
 // retained source includes the removed private fixture path and retired rules.
 import assert from 'node:assert/strict';
@@ -28,6 +29,8 @@ const comparisons=readFileSync(new URL('./checkout-test-comparisons.json',import
 assert.equal(sha(comparisons),'b711d405ae5a63303e4726c40006aa70fc026e29c19f7b134d4e5d7234796382');
 const checkoutTests=new Map(Object.entries(JSON.parse(comparisons)));
 export function previousTestText(path,text){
+ if(path==='scripts/static-weekly-lunch-fused-seed-construction-tests.mjs')
+  return beforeAuditChanges(path,text,false);
  const row=checkoutTests.get(path);
  if(!row||sha(text)!==row.current)return text;
  const lines=text.toString().match(/[^\n]*\n|[^\n]+$/g);
@@ -36,7 +39,26 @@ export function previousTestText(path,text){
  assert.equal(sha(prior),row.original,'Exact previous test: '+path);
  return prior;
 }
+// The two test drivers moved in two commits. Check the full live bytes
+// and the intermediate driver before reversing the single preview import.
+const previewDrivers=new Map([
+ ['scripts/static-weekly-operation-deadline-tests.mjs','bc957a1c8254c764b55b4b7eb3d127da1b56064ac59f2a0da44dfbee7970a790'],
+ ['scripts/static-weekly-recurring-morning-integration-tests.mjs','9a904f68f802ffc62569c197c82b76522d1d258621fd8104b6be4518182f97ff']
+]);
+export function beforePreviewRelocation(path,source){
+ assert.ok(previewDrivers.has(path));
+ const moved=beforeArchiveMove(path,source,true);
+ const marker="await import('./fixtures/historical-recurring-preview.mjs')";
+ assert.equal(moved.split(marker).length,2);
+ const prior=moved.replace(marker,"await import('../src/static-weekly-recurring-preview.js')");
+ assert.equal(sha(prior),previewDrivers.get(path),'Original driver before preview relocation');
+ return prior;
+}
 export function previousWeeklyText(path,text){
+ if(path==='scripts/static-weekly-lunch-fused-seed-construction-tests.mjs')
+  return beforeAuditChanges(path,text,true);
+ if(previewDrivers.has(path))return beforePreviewRelocation(path,text);
+ if(path==='src/static-weekly-schedule-compiler-worker.js')return selectCanonical304Source(path,text);
  text=beforeArchiveMove(path,text);
  text=previousTestText(path,text);
  const row=records.get(path);

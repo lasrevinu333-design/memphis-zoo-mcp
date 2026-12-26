@@ -1,0 +1,121 @@
+{
+ "src/index.js": [
+  {
+   "current": "be5ccaab4efff786afc183e9fa9606b6614fe43fcff033dfd4b41af97bf14949",
+   "prior": "d13a06910f0832946bbadd35169703f0f13b966cddf98e8e21498541d621e2c3",
+   "edits": [
+    [
+     3062,
+     2,
+     []
+    ],
+    [
+     2998,
+     4,
+     []
+    ],
+    [
+     0,
+     1,
+     []
+    ]
+   ]
+  },
+  {
+   "current": "d13a06910f0832946bbadd35169703f0f13b966cddf98e8e21498541d621e2c3",
+   "prior": "7f562e70e5f007e02b17f2f40a9becae3f61e03fe02bdddc83d80c9d52b6ddbe",
+   "edits": [
+    [
+     2992,
+     1,
+     [
+      "  try { const data = await runPublicDashboardSummary(); res.status(200).json({ ok: true, data }); }\n"
+     ]
+    ],
+    [
+     2205,
+     1,
+     [
+      "    const summary = await runPublicDashboardSummary();\n"
+     ]
+    ],
+    [
+     2128,
+     1,
+     [
+      "    if (typeof ticket.maintenance_issue === \"string\" && ticket.maintenance_issue.trim().toLowerCase() === \"other issue\"\n"
+     ]
+    ],
+    [
+     2115,
+     2,
+     [
+      "      select location_id,latest_verified_check_at,latest_verified_checker_name,\n"
+     ]
+    ],
+    [
+     2109,
+     1,
+     [
+      "             issue_payload->'top_level_note' as recorded_issue_note,\n"
+     ]
+    ],
+    [
+     2097,
+     2,
+     [
+      "             location.open_session_employee_name, location.open_session_started_at_display,\n"
+     ]
+    ],
+    [
+     2090,
+     3,
+     [
+      "             location.latest_employee_name, location.latest_completed_at, location.latest_checked_at,\n"
+     ]
+    ],
+    [
+     2081,
+     2,
+     [
+      "      select snapshot_at, operational_day_start, active_sessions, pending_submit_sessions, closed_sessions_today, open_ticket_count,\n"
+     ]
+    ],
+    [
+     2078,
+     1,
+     [
+      "async function runPublicDashboardSummary() {\n"
+     ]
+    ]
+   ]
+  }
+ ],
+ "scripts/static-weekly-lunch-fused-seed-construction-tests.mjs": [
+  {
+   "current": "8078622a90115cafe3ebdf29d8c5835c0faac58df61e0cac3a51bf77abaa6889",
+   "prior": "c9c3394287e7ccb06ac8fa4ef5d648da00ffa552548dc2e42a55b755c764da2a",
+   "edits": [
+    [
+     117,
+     1,
+     [
+      "  for (const key of Object.keys(predecessor)) check('full predecessor byte reconstruction '+key,sha(old[key])===predecessor[key]);\n"
+     ]
+    ],
+    [
+     45,
+     2,
+     [
+      "  for (const [key,pin] of Object.entries(currentPins)) assert.equal(sha(current[key]),pin,'reviewed current source pin '+key);\n"
+     ]
+    ],
+    [
+     37,
+     7,
+     []
+    ]
+   ]
+  }
+ ]
+}

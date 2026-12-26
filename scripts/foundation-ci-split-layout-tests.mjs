@@ -1,10 +1,29 @@
-import {restoreUnifiedBackupWorkflow,beforeRecoveryFoundationRoute,recoveryFoundationSha,beforeFoundationTemp,foundationTempSha} from './fixtures/unified-backup-ci-source-successor.mjs';
+import {reviewedFixedWeekPredecessor,restoreUnifiedBackupWorkflow,beforeRecoveryFoundationRoute,recoveryFoundationSha,beforeFoundationTemp,foundationTempSha} from './fixtures/unified-backup-ci-source-successor.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {retainedFoundationWorkflow,priorFoundationWorkflowSha,splitFoundationWorkflow,restoreSplitFoundationWorkflow} from './foundation-ci-split-layout.mjs';
-const prior=retainedFoundationWorkflow(),actual=restoreUnifiedBackupWorkflow(readFileSync(new URL('../.github/workflows/foundation-security-gate.yml',import.meta.url),'utf8'),'foundation-security-gate.yml');
+const name='foundation-security-gate.yml';
+const live=readFileSync(new URL('../.github/workflows/'+name,import.meta.url),'utf8');
+const packageBytes=readFileSync(new URL('../package.json',import.meta.url));
+const layout=reviewedFixedWeekPredecessor(live,name,packageBytes);
+const digest=value=>createHash('sha256').update(value).digest('hex');
+assert.equal(digest(layout),foundationTempSha);
+const prior=retainedFoundationWorkflow(),actual=restoreUnifiedBackupWorkflow(layout,name);
+assert.equal(restoreUnifiedBackupWorkflow(live,name),actual);
+test('reject old live inputs, crossed packages and unrelated edits before any historical projection',()=>{
+ const oldPackage=packageBytes.toString().replaceAll('schedule-fixed-week-route','restroom-rebalance-route');
+ assert.ok(layout.includes(digest(oldPackage)+'  package.json'));
+ for(const [source,pkg] of [[layout,packageBytes],[live,oldPackage],[layout,oldPackage],
+    [live,packageBytes.toString().replace('schedule-fixed-week-route','schedule-Fixed-week-route')],
+    [live.replace('needs: validate','needs: disabled'),packageBytes],
+    [live.replace('export TMPDIR=','export TMPXXX='),packageBytes],
+    [live.replace(digest(packageBytes),'0'.repeat(64)),packageBytes]]){
+   assert.throws(()=>reviewedFixedWeekPredecessor(source,name,pkg),/Exact current fixed-week/);
+ }
+ assert.throws(()=>reviewedFixedWeekPredecessor(live,'custodial-production-repair.yml',packageBytes));
+});
 function jobs(source){
  const body=source.slice(source.indexOf('jobs:\n')+'jobs:\n'.length),heads=[...body.matchAll(/^  ([a-z_]+):\n/gm)];
  return Object.fromEntries(heads.map((m,i)=>[m[1],body.slice(m.index,heads[i+1]?.index??body.length)]));
@@ -63,9 +82,7 @@ test('changed job dependencies, missing checks or altered budgets cannot masquer
 });
 
 test('recovery branch checks run only on the approved push path and require a second disk in each job',()=>{
- const name='foundation-security-gate.yml';
- const raw=readFileSync(new URL('../.github/workflows/'+name,import.meta.url),'utf8');
- const text=beforeFoundationTemp(raw,name);
+ const text=beforeFoundationTemp(layout,name);
  assert.equal(createHash('sha256').update(text).digest('hex'),recoveryFoundationSha);
  const earlier=beforeRecoveryFoundationRoute(text,name);
  assert.notEqual(earlier,text);
@@ -89,8 +106,7 @@ test('recovery branch checks run only on the approved push path and require a se
 });
 
 test('both CI phases place implicit source fixtures under the checked private secondary volume',()=>{
- const name='foundation-security-gate.yml';
- const text=readFileSync(new URL('../.github/workflows/'+name,import.meta.url),'utf8');
+ const text=layout;
  assert.equal(createHash('sha256').update(text).digest('hex'),foundationTempSha);
  const old=beforeFoundationTemp(text,name);
  assert.equal(createHash('sha256').update(old).digest('hex'),recoveryFoundationSha);

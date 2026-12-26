@@ -44,6 +44,16 @@ function beforeFixedWeekWorkflow(source,name) {
   assert.equal(sha(prior),name==='foundation-security-gate.yml'?foundationTempSha:securityWorkflowPins[name][0]);
   return prior;
 }
+// Live input boundary. Historical transforms alone also recognize their own
+// predecessors, so never use successful normalization as proof of currency.
+export function reviewedFixedWeekPredecessor(source,name,packageBytes){
+  assert.equal(sha(source),fixedWeekWorkflows.get(name),'Exact current fixed-week workflow required');
+  assert.equal(sha(packageBytes),fixedWeekPackage,'Exact current fixed-week package required');
+  const previous=beforeFixedWeekWorkflow(source,name);
+  assert.equal(sha(previous),name==='foundation-security-gate.yml'?foundationTempSha:securityWorkflowPins[name][0]);
+  assert.equal(previous.replace(priorPackage+'  package.json',fixedWeekPackage+'  package.json'),source);
+  return previous;
+}
 export function beforeFoundationTemp(source,name) {
   source = beforeFixedWeekWorkflow(source,name);
   if (name !== 'foundation-security-gate.yml' || sha(source) !== foundationTempSha) return source;
@@ -122,9 +132,12 @@ export function restoreUnifiedBackupWorkflow(source,name){
  assert.equal(sha(source),row.prior_sha256);return source;
 }
 export function verifyUnifiedBackupCiInputs(root){
- const packageBytes=readFileSync(new URL('package.json',root));assert.equal(sha(historicalInput('package.json',packageBytes.toString())),doc.package.current_sha256);
+ const packageBytes=readFileSync(new URL('package.json',root));
+ assert.equal(sha(packageBytes),fixedWeekPackage,'Exact current fixed-week package required');
+ assert.equal(sha(historicalInput('package.json',packageBytes.toString())),doc.package.current_sha256);
  assert.equal(sha(restoreUnifiedBackupPackage(packageBytes)),doc.package.prior_sha256);
  for(const row of doc.workflows){const source=readFileSync(new URL('.github/workflows/'+row.name,root),'utf8');
+  if(fixedWeekWorkflows.has(row.name))reviewedFixedWeekPredecessor(source,row.name,packageBytes);
   assert.equal(sha(historicalInput('.github/workflows/'+row.name,source)),row.current_sha256);assert.equal(sha(restoreUnifiedBackupWorkflow(source,row.name)),row.prior_sha256);}
  return Object.freeze({status:'PASS_EXACT_INTEGRATED_SOURCE_LINEAGE_ONLY',added_scripts:9,workflows:doc.workflows.length,historical_pins_rewritten:false,SQL_executed:false,release_admission:false});
 }
@@ -157,6 +170,7 @@ export function restoreUnifiedQualifiedSource(path,source){
 export function currentUnifiedPackageRegressionView(source){
  const path='.github/workflows/foundation-security-gate.yml';
  const current=readFileSync(new URL('../../'+path,import.meta.url),'utf8');
+ reviewedFixedWeekPredecessor(current,'foundation-security-gate.yml',readFileSync(new URL('../../package.json',import.meta.url)));
  const approved=doc.workflows.find(row=>row.name==='foundation-security-gate.yml');
  assert.equal(sha(historicalInput(path,current)),approved.current_sha256);
  const pins=/^          [a-f0-9]{64}  package(?:-lock)?\.json$/gm;

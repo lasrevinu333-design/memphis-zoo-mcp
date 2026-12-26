@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {beforePreviewRelocation} from './fixtures/weekly-comparison-history.mjs';
 import {restoreSchedulerProofSource} from './fixtures/current-scheduler-source-profiles.mjs';
 import {readFileSync} from 'node:fs';
 import {resolve} from 'node:path';
@@ -22,7 +23,13 @@ function validate(source,wrapper,files){
 }
 export function verifyOperationDeadlineWiring(source,root){
  const wrapper=readFileSync(resolve(root,'scripts/static-weekly-operation-deadline-ci-tests.mjs'),'utf8');
- const files=Object.fromEntries(Object.keys(pins).map(p=>{const bytes=readFileSync(resolve(root,p),'utf8');return[p,p==='src/static-weekly-schedule-program.js'?restoreFixedRankProgramForRetainedProof(bytes):p==='scripts/static-weekly-operation-deadline-tests.mjs'?restoreSchedulerProofSource('OPERATION_DEADLINE_TEST_FIXED_RANK',bytes):bytes];}));
+ const files=Object.fromEntries(Object.keys(pins).map(path=>{
+  const bytes=readFileSync(resolve(root,path),'utf8');
+  if(path==='src/static-weekly-schedule-program.js')return [path,restoreFixedRankProgramForRetainedProof(bytes)];
+  if(path==='scripts/static-weekly-operation-deadline-tests.mjs')
+   return [path,restoreSchedulerProofSource('OPERATION_DEADLINE_TEST_FIXED_RANK',bytes)];
+  return [path,beforePreviewRelocation(path,bytes)];
+ }));
  const prior=validate(source,wrapper,files);let hostile=0;
  for(const replacement of ['',`// ${statement}`,statement+'\n'+statement,`if(false){${statement}}`,statement.replace('await ',''),statement.replace(');',').catch(()=>{});')]){assert.throws(()=>validate(source.replace(statement,replacement),wrapper,files));hostile++;}
  for(const[from,to]of [['await runStaticWeeklyOperationDeadlineTests()','{}'],['receipt.checks,65','receipt.checks,0'],['receipt.absoluteMilliseconds,60000','receipt.absoluteMilliseconds,315000'],['receipt.actual_solver,false','receipt.actual_solver,true']]){assert.throws(()=>validate(source,wrapper.replace(from,to),files));hostile++;}

@@ -50,7 +50,8 @@ function databaseReceipt(attempt,target,observed){
   const plan=readCurrent437TetonPlan();
   assert.equal(attempt.schema,'custodial.current429-original-migration-commit.v1');
   assert.match(attempt.postgres_transaction_id,/^[1-9][0-9]{0,19}$/);
-  assert.ok(BigInt(attempt.postgres_transaction_id)<=18446744073709551615n);
+  const xid=BigInt(attempt.postgres_transaction_id);
+  assert.ok(xid<2n**64n&&BigInt.asUintN(32,xid)>=3n,'Normal original transaction ID required');
   checkOrigin(attempt.rehearsal_run_id,attempt.run_id);
   assert.equal(attempt.run_attempt,'1');
   assert.match(attempt.rehearsal_artifact_id,/^[1-9][0-9]*$/);
@@ -137,9 +138,9 @@ export function checkTeton438Outcome({directory,run,jobs,runId,origin,artifactId
   const observed=load('readback');
   const db=databaseReceipt(attempt,target,observed);
   same(observed,db,'Database readback mismatch');
-  checkApplyReadbackDates(db,jobs);
   assert.equal(db.target_ledger_metadata_sha256,metadata,'Observed history mismatch');
   const result=load('verified');
+  checkApplyReadbackDates(db,jobs,result.elapsed_ms);
   same(result,completedReceipt(db,result.schedule_api_liveness,result.elapsed_ms),'Final readback mismatch');
   return {status:'MATCHED',executionAuthorized:false,retry_safe:false};
 }

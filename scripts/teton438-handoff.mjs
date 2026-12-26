@@ -10,7 +10,7 @@ import {fileURLToPath} from 'node:url';
 import {isDeepStrictEqual} from 'node:util';
 import {stableJson} from './disaster-recovery-crypto.mjs';
 import {witnessedPins} from './current437-teton-forward-source.mjs';
-import {checkOrigin,checkRun,checkEnvelope} from './teton438-promotion.mjs';
+import {checkArtifact,checkOrigin,checkRun,checkEnvelope} from './teton438-promotion.mjs';
 import {checkProductionReview} from './teton438-review.mjs';
 import {checkTeton438Outcome} from './teton438-outcome.mjs';
 import {verifyCurrent429Result} from './verify-teton438-rehearsal.mjs';
@@ -30,10 +30,7 @@ function unpack(phase,{run,jobs,artifacts},candidate,base,directory){
   const selected=artifacts.artifacts.filter(a=>a.name===name);
   assert.equal(selected.length,1,'One original artifact required');
   const [a]=selected;
-  assert.ok(a.expired===false&&Number.isSafeInteger(a.id)&&a.id>0);
-  assert.ok(a.workflow_run.id===run.id&&a.workflow_run.head_sha===candidate.commit&&a.workflow_run.head_branch===run.head_branch);
-  assert.ok(Number.isSafeInteger(a.size_in_bytes)&&a.size_in_bytes>0&&a.size_in_bytes<32*1024**2);
-  assert.match(a.digest,/^sha256:[0-9a-f]{64}$/);
+  checkArtifact(a,run);
   const digest=a.digest.slice(7);
   execFileSync('python3',['-I','-B',helper,phase,join(base,name+'.zip'),digest,String(a.size_in_bytes),directory],
     {stdio:'pipe',timeout:30000,env:{PATH:process.env.PATH}});

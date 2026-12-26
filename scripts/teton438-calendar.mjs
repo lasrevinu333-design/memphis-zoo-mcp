@@ -66,11 +66,16 @@ export function checkScheduleJobs(result,jobs,proof){
 
 // The original apply receipt contains aggregate dates only. Check both of
 // them against the actual completed job for every consumer of the receipt.
-export function checkApplyReadbackDates(record,jobs){
+export function checkApplyReadbackDates(record,jobs,elapsed){
   const job=jobs.jobs.find(j=>j.name==='apply_current429');
   assert.ok(jobs.jobs.every(j=>j.run_attempt===1),'Wrong job attempt');
   const start=instant(job.started_at),end=instant(job.completed_at);
   assert.ok(start<=end,'Reversed apply dates');
+  // Job timestamps can be truncated to seconds. Account for the complete
+  // last tick but never credit a duration beyond the job's 15-minute limit.
+  const upper=end-start+(job.completed_at.includes('.')?1:1000);
+  assert.ok(Number.isSafeInteger(elapsed)&&elapsed>=0&&elapsed<upper&&elapsed<=applyMinutes*60_000,
+    'Apply evidence duration outside original job');
   const first=memphisDates(start),last=memphisDates(end);
   const today=record.sql_employee_week_civil_chicago.today;
   const service=record.sql_operational_day_0400_chicago.service_date;
