@@ -150,7 +150,7 @@
       {
         "path": ".github/workflows/custodial-production-repair.yml",
         "mode": "100644",
-        "object_id": "4d2c51a435ced33eddf80b9a980bd3f03591b09f"
+        "object_id": "fe327b28d029634a882ce70e879884b36dd4549d"
       },
       {
         "path": ".github/workflows/device-credential-foundation.yml",
@@ -165,7 +165,7 @@
       {
         "path": ".github/workflows/foundation-security-gate.yml",
         "mode": "100644",
-        "object_id": "5332c4a68381596c4d7309f217630075d7caca5e"
+        "object_id": "398754ac72f55265d4f9cb3384063839fa0941da"
       },
       {
         "path": ".github/workflows/integrated-release-attestation.yml",
@@ -600,12 +600,12 @@
       {
         "path": "package-lock.json",
         "mode": "100644",
-        "object_id": "ca7fbb0ba1de7dadde5cf1f2561fa4ce2cebaacb"
+        "object_id": "eabfa3a6c1f81301a3e29e12f0a7fb60908f8f3c"
       },
       {
         "path": "package.json",
         "mode": "100644",
-        "object_id": "8a9ac59b0b8c9cfe81fc63e3be6d9f439b419523"
+        "object_id": "9bb8ee056ecb54f2683226ad21e41fdb33879ed1"
       },
       {
         "path": "proposals/absence-alert-standing-baseline-inverse.review.sql",
@@ -6748,6 +6748,16 @@
         "object_id": "576f0964504650aaa773626971dad5d25bba6231"
       },
       {
+        "path": "scripts/fixtures/reader-inputs.json",
+        "mode": "100644",
+        "object_id": "34d14a16549fd371635b1432fddd5aae3a88c033"
+      },
+      {
+        "path": "scripts/fixtures/reader-inputs.mjs",
+        "mode": "100644",
+        "object_id": "05c9f00401823dba7e6eb60875d5619de03cbe88"
+      },
+      {
         "path": "scripts/fixtures/recurring-identity-retained-failure.json",
         "mode": "100644",
         "object_id": "eb1cc0ab940449090b7ebbe3aaa6f79ea9a5745d"
@@ -7720,7 +7730,7 @@
       {
         "path": "scripts/fixtures/unified-backup-ci-source-successor.mjs",
         "mode": "100644",
-        "object_id": "05728d7aa774ccf65a054ba18bcc8f180809e861"
+        "object_id": "15e2c33452733a0294409800427581f0b3a76ff7"
       },
       {
         "path": "scripts/fixtures/unified-backup-rehearsal-successors.json",
@@ -7760,7 +7770,7 @@
       {
         "path": "scripts/foundation-ci-split-layout-tests.mjs",
         "mode": "100644",
-        "object_id": "e5a679c5bacc344e8dc849c542dd914fd8110a7e"
+        "object_id": "0005c89349259488e23d2220713018a440b267d4"
       },
       {
         "path": "scripts/foundation-ci-split-layout.mjs",
@@ -8345,7 +8355,7 @@
       {
         "path": "scripts/isolated-custodial-route-tests.mjs",
         "mode": "100644",
-        "object_id": "91e2e4cd6731487652573a97b29ea53db43ce265"
+        "object_id": "624874aee8cb6c1e262be533ce6c3c966a2debfb"
       },
       {
         "path": "scripts/isolated-event-owner-schema-tests.mjs",
@@ -9981,6 +9991,11 @@
         "path": "scripts/read-only-database-authority-tests.mjs",
         "mode": "100644",
         "object_id": "d9c82247d912fe27d22cc58d37265f41fd70afce"
+      },
+      {
+        "path": "scripts/reader-pins-tests.mjs",
+        "mode": "100644",
+        "object_id": "ddf9dd6ba814ad13450d6704e338e05918e9ee14"
       },
       {
         "path": "scripts/rebuild-ownership-tests.mjs",
@@ -16393,7 +16408,7 @@
         "object_id": "301b988bbb50ead2ae1ca6fada6147d07ba82f35"
       }
     ],
-    "authority_path_count": 3253,
+    "authority_path_count": 3256,
     "migration_path_count": 325,
     "generated_evidence_excluded_path": "release/integrated-backend-authority-evidence.json",
     "binding": "The executable cutover gate verifies one external Ed25519-signed release attestation, deterministically enumerates every tracked entry in its exact backend tree, rejects non-regular or symlink authority entries and forbidden index flags, compares every worktree byte sequence and mode with its exact tree blob and mode, and separately verifies this generated evidence file against the signed digest and exact tree blob."
