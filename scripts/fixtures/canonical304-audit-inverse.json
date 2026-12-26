@@ -1,0 +1,68 @@
+{
+  "src/gps-map-history.js": {
+    "change": "23d83f1927d6ff84f9d4c355662e7c65a2aaaee1",
+    "current": "6a0661b653f014aff259469e972f0c6e17fdfca99a7dea86dbae5ea6dafec0bf",
+    "original": "386b4890c8416ccc4b79fef6112cebc87c71a755207c895e93a51feea5461383",
+    "undo": [
+      [
+        117,
+        2,
+        []
+      ],
+      [
+        73,
+        2,
+        []
+      ]
+    ]
+  },
+  "src/ai/memphis-ai-weekly.js": {
+    "change": "a0c30466d298b72ac078c8267d9e2fef558eb2e1",
+    "current": "030ae5e2b6e9102c2adaecbe5bf2b237cb5c6497a58d5b8e21775d1598773411",
+    "original": "55407ad1a0af03457f596a727844c7e02cf58e4c7ed318f0941bdd9b826e446f",
+    "undo": [
+      [
+        66,
+        1,
+        [
+          "        const employee = row.employee_name || row.assigned_employee_name || \"Open\";\n"
+        ]
+      ],
+      [
+        46,
+        1,
+        [
+          "      const employee = row.employee_name || row.assigned_employee_name || \"Open\";\n"
+        ]
+      ],
+      [
+        25,
+        1,
+        [
+          "  if(result.assignments.some(row=>!eligible.has(row.assigned_employee_id)))return null;\n"
+        ]
+      ],
+      [
+        19,
+        1,
+        [
+          "  const rows=await runReadOnlySql(`select to_jsonb(authority) as authority,\n",
+          "    (select coalesce(jsonb_agg(to_jsonb(segment) order by segment.group_name,segment.coverage_start,segment.segment_number),'[]'::jsonb)\n",
+          "      from public.static_weekly_v6_read_schedule_segments('${esc(serviceDate)}'::date) segment\n",
+          "      where segment.publication_id=authority.publication_id and segment.projection_id=authority.projection_id\n",
+          "        and segment.owner_type='EMPLOYEE' and segment.status='ASSIGNED') as assignments\n",
+          "    from public.static_weekly_v6_schedule_authority_state('${esc(serviceDate)}'::date) authority`);\n",
+          "  const result=Array.isArray(rows)&&rows.length===1?rows[0]:null;\n"
+        ]
+      ],
+      [
+        0,
+        1,
+        [
+          "import { esc } from \"./memphis-ai-utils.js\";\n",
+          "import { fetchCurrentMemphisScheduleDay } from \"./memphis-ai-daily.js\";\n"
+        ]
+      ]
+    ]
+  }
+}

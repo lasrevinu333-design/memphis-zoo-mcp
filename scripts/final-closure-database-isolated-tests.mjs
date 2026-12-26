@@ -5,10 +5,11 @@
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
-import {mkdtempSync,readdirSync,readFileSync,writeFileSync,lstatSync,realpathSync,mkdirSync} from 'node:fs';
+import {mkdtempSync,readFileSync,writeFileSync,lstatSync,realpathSync,mkdirSync} from 'node:fs';
 import {join,resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {withSealedCanonical304SourceFixture} from './fixtures/sealed-canonical304-source-fixture.mjs';
+import {readDatabaseInventory} from './fixtures/database-checkout-sources.mjs';
 
 assert.equal(process.argv.length,2);
 const root=fileURLToPath(new URL('..',import.meta.url));
@@ -21,16 +22,11 @@ const pin=(file,digest)=>{
 };
 const input=pin('supabase/canonical/migration-replay-order.json','84ac9ee339abf929a2d50c411b0c69b4cb05699f71fa13ee9ddb17606cd5dabe');
 const rows=JSON.parse(input).phases.flatMap(x=>x.files);
-// Preparation keeps 311 canonical entries and 12 later SQL files.
-// Bind the full checkout, but reconstruct only the attested historical profiles.
+// Validate all active SQL and archived fixture hashes before comparing the
+// historical 323-entry inventory. Only the canonical files below are replayed.
 assert.equal(rows.length,311);
-const files=readdirSync('supabase/migrations').filter(name=>name.endsWith('.sql')).sort();
-assert.equal(files.length,323);
-const inventory=files.map(name=>{
-  const file=join('supabase/migrations',name);
-  assert(lstatSync(file).isFile());
-  return [name,createHash('sha256').update(readFileSync(file)).digest('hex')];
-});
+const inventory=readDatabaseInventory().slice(0,323);
+assert.equal(inventory.length,323);
 assert.equal(createHash('sha256').update(JSON.stringify(inventory)).digest('hex'),
   '929378a3c19875768cc9868f70ac3c4527781884796e80a963655c8d72c66b82','Unexpected preparation SQL inventory');
 for(const row of rows)pin('supabase/migrations/'+row.name,row.sha256);
@@ -40,7 +36,7 @@ if(phase || process.env.GITHUB_ACTIONS){
   for(const id of [phase,process.env.GITHUB_RUN_ATTEMPT]) assert.match(id||'',/^[1-9][0-9]*$/);
   parent='/mnt/custodial-sql-'+phase+'-'+process.env.GITHUB_RUN_ATTEMPT+'-remaining';
 }
-assert(parent && realpathSync(parent)===parent);
+assert(parent && realpathSync(parent)===parent,'Private secondary directory required for closure');
 const owner=lstatSync(parent);
 assert(owner.isDirectory() && owner.uid===process.getuid() && (owner.mode&0o777)===0o700);
 assert.notEqual(owner.dev,lstatSync('/').dev,'Existing private secondary disk required');

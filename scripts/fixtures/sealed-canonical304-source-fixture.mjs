@@ -21,6 +21,11 @@ const inverse=JSON.parse(inverseBytes);
 const changes=readFileSync(new URL('./canonical304-checkout-inverse.json',import.meta.url));
 assert.equal(sha(changes),'0102055cc7dce934c8910f71cab25adae8f7d23ed0c469e5db4ed5732a8d9da5','Unexpected checkout inverse');
 const checkout=JSON.parse(changes);
+// Audit 2 bound GPS history to the visit. Audit 7 verified weekly intervals.
+// Undo those two changes only inside this isolated historical comparison.
+const auditBytes=readFileSync(new URL('./canonical304-audit-inverse.json',import.meta.url));
+assert.equal(sha(auditBytes),'9f504f28d4e300aa2a7311a0f77230d9a088d4dade7d1617de10c68342721f4f','Unexpected audit inverse');
+const audit=JSON.parse(auditBytes);
 function undoChange(path,current,row){
  assert.equal(sha(current),row.current,'Unknown current source: '+path);
  const lines=current.match(/[^\n]*\n|[^\n]+$/g);
@@ -30,6 +35,7 @@ function undoChange(path,current,row){
  return prior;
 }
 export function selectCanonical304Source(path,current){
+ if(Object.hasOwn(audit,path))current=undoChange(path,current,audit[path]);
  if(path==='scripts/approved-manual-activation-database-tests.mjs'){
   const archived=beforeArchiveMove(path,current);
   assert.notEqual(archived,current,'Unknown current source: '+path);
