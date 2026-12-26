@@ -1,3 +1,4 @@
+import {requireReaderInput} from './fixtures/reader-inputs.mjs';
 import {reviewedFixedWeekPredecessor,restoreUnifiedBackupWorkflow,beforeRecoveryFoundationRoute,recoveryFoundationSha,beforeFoundationTemp,foundationTempSha} from './fixtures/unified-backup-ci-source-successor.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -13,7 +14,7 @@ assert.equal(digest(layout),foundationTempSha);
 const prior=retainedFoundationWorkflow(),actual=restoreUnifiedBackupWorkflow(layout,name);
 assert.equal(restoreUnifiedBackupWorkflow(live,name),actual);
 test('reject old live inputs, crossed packages and unrelated edits before any historical projection',()=>{
- const oldPackage=packageBytes.toString().replaceAll('schedule-fixed-week-route','restroom-rebalance-route');
+ const oldPackage=requireReaderInput('package.json',packageBytes).toString().replaceAll('schedule-fixed-week-route','restroom-rebalance-route');
  assert.ok(layout.includes(digest(oldPackage)+'  package.json'));
  for(const [source,pkg] of [[layout,packageBytes],[live,oldPackage],[layout,oldPackage],
     [live,packageBytes.toString().replace('schedule-fixed-week-route','schedule-Fixed-week-route')],

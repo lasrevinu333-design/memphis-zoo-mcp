@@ -1,3 +1,4 @@
+import {beforeReaderUpdate,requireReaderInput,verifyReaderInputs} from './reader-inputs.mjs';
 import {beforeCurrent429CommitReceipts} from './current429-commit-receipt-workflow.mjs';
 // Local integrated-source bookkeeping only. No SQL, runtime, release or device admission.
 import {beforeDedicatedRoute} from './isolated-custodial-route.mjs';
@@ -40,6 +41,7 @@ const fixedWeekWorkflows = new Map([
   ['custodial-production-repair.yml','f051208b7e2fa9ce437b65391eb47db40dfc2f8d9da76fe0839ac4c3540b9b52'],
 ]);
 function beforeFixedWeekWorkflow(source,name) {
+  source=beforeReaderUpdate('.github/workflows/'+name,source);
   source=beforeDedicatedRoute('.github/workflows/'+name,source);
   if (sha(source)!==fixedWeekWorkflows.get(name)) return source;
   const prior=source.replace(fixedWeekPackage+'  package.json',priorPackage+'  package.json');
@@ -49,6 +51,8 @@ function beforeFixedWeekWorkflow(source,name) {
 // Live input boundary. Historical transforms alone also recognize their own
 // predecessors, so never use successful normalization as proof of currency.
 export function reviewedFixedWeekPredecessor(source,name,packageBytes){
+  source=requireReaderInput('.github/workflows/'+name,source);
+  packageBytes=requireReaderInput('package.json',packageBytes);
   if(name==='foundation-security-gate.yml'){
     const current=beforeDedicatedRoute('.github/workflows/'+name,source);
     assert.notEqual(current,source,'Exact current fixed-week runner routing required');
@@ -93,6 +97,7 @@ export function beforeCrossSpawnUpdate(source, name) {
   return prior;
 }
 export function historicalInput(path,source){
+ source=beforeReaderUpdate(path,source);
  // Only the exact offline workflow can be compared with the earlier backup contract.
  if(path==='.github/workflows/backup-source-contracts.yml' && sha(source)==='a43350f89cfe29a5175b519046a0a3e8450d904a701b386bdba60bf19a3281b1'){
   // Only this exact successor can be compared with the earlier nine-suite job.
@@ -139,8 +144,9 @@ export function restoreUnifiedBackupWorkflow(source,name){
  assert.equal(sha(source),row.prior_sha256);return source;
 }
 export function verifyUnifiedBackupCiInputs(root){
+ verifyReaderInputs(root);
  const packageBytes=readFileSync(new URL('package.json',root));
- assert.equal(sha(packageBytes),fixedWeekPackage,'Exact current fixed-week package required');
+ assert.equal(sha(requireReaderInput('package.json',packageBytes)),fixedWeekPackage,'Exact current fixed-week package required');
  assert.equal(sha(historicalInput('package.json',packageBytes.toString())),doc.package.current_sha256);
  assert.equal(sha(restoreUnifiedBackupPackage(packageBytes)),doc.package.prior_sha256);
  for(const row of doc.workflows){const source=readFileSync(new URL('.github/workflows/'+row.name,root),'utf8');

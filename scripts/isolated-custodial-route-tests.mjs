@@ -1,3 +1,4 @@
+import {requireReaderInput} from './fixtures/reader-inputs.mjs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {readFileSync} from 'node:fs';
@@ -40,7 +41,8 @@ test('historical comparison accepts only the exact reviewed successor and refuse
   ['scripts/run-sealed-canonical304-fixture.mjs','f482e41c54934b3f02b5111bc204ad0f8dbeee960b146942b98c6e9904bcbd92'],
   ['scripts/run-teton438-rehearsal.mjs','f2311c0620d1add46e8db8ac3184637a596fbf61d9480766df16a56bca76a4a4'],
   ['scripts/current429-vm-scratch.sh','8691c827ae8fd20b97a1ac5c5c0fa11c4c0a569772421b78843ecf2aabb61b0b']]){
-   const source=get(path),prior=beforeDedicatedRoute(path,source);
+   const source=path==='.github/workflows/'+foundation ? requireReaderInput(path,get(path)) : get(path);
+   const prior=beforeDedicatedRoute(path,source);
    assert.notEqual(prior,source);
    assert.equal(createHash('sha256').update(prior).digest('hex'),expected);
    assert.equal(beforeDedicatedRoute(path+'.other',source),source);

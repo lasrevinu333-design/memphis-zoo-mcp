@@ -1,0 +1,96 @@
+{
+  "package.json": {
+    "current": "4132385964d8b77b5c7cb893f92c9ae2a8b30d992966408c3ab6448d90a94034",
+    "previous": "d9504a4597e6573a58cb694f7747a6a9e4fadecbcc3cd4196832205e7944d542",
+    "restore": [
+      [
+        240,
+        1,
+        "    \"hono\": \"4.13.16\""
+      ],
+      [
+        231,
+        1,
+        "    \"parse5\": \"8.0.1\","
+      ],
+      [
+        229,
+        1,
+        "    \"mammoth\": \"^1.12.0\","
+      ]
+    ]
+  },
+  "package-lock.json": {
+    "current": "07b4862edb5c429225ce13f7eba9a7fd245fd5dd9b253fdc786f4e7ec2879d59",
+    "previous": "fbb1ed49e3d2479d8e5012dbe4d7116761b37c30ea85f919bd8978bf80a227d9",
+    "restore": [
+      [
+        1604,
+        1,
+        "        \"entities\": \"^8.0.0\""
+      ],
+      [
+        1599,
+        3,
+        "      \"version\": \"8.0.1\",",
+        "      \"resolved\": \"https://registry.npmjs.org/parse5/-/parse5-8.0.1.tgz\",",
+        "      \"integrity\": \"sha512-z1e/HMG90obSGeidlli3hj7cbocou0/wa5HacvI3ASx34PecNjNQeaHNo5WIZpWofN9kgkqV1q5YvXe3F0FoPw==\","
+      ],
+      [
+        1409,
+        3,
+        "      \"version\": \"1.12.0\",",
+        "      \"resolved\": \"https://registry.npmjs.org/mammoth/-/mammoth-1.12.0.tgz\",",
+        "      \"integrity\": \"sha512-cwnK1RIcRdDMi2HRx2EXGYlxqIEh0Oo3bLhorgnsVJi2UkbX1+jKxuBNR9PC5+JaX7EkmJxFPmo6mjLpqShI2w==\","
+      ],
+      [
+        1231,
+        3,
+        "      \"version\": \"4.13.16\",",
+        "      \"resolved\": \"https://registry.npmjs.org/hono/-/hono-4.13.16.tgz\",",
+        "      \"integrity\": \"sha512-AOLOEhvrV+iH92xXCnFr/5+3KjPKcI3xP63XJtX5spAnkznPdHijlIsUTpi7/9EhWqrTCekw5c5zh1K+YsVw7A==\","
+      ],
+      [
+        927,
+        3,
+        "      \"version\": \"8.1.0\",",
+        "      \"resolved\": \"https://registry.npmjs.org/entities/-/entities-8.1.0.tgz\",",
+        "      \"integrity\": \"sha512-kxL7msIffSuh9aaFAMD7rxAIuTRMAHMeBtgHW2yUdWw732ZNh4MehkF2gdjvtdmikkaIP9bFDDJOPlsvm7avrA==\","
+      ],
+      [
+        19,
+        1,
+        "        \"parse5\": \"8.0.1\","
+      ],
+      [
+        17,
+        1,
+        "        \"mammoth\": \"^1.12.0\","
+      ]
+    ]
+  },
+  ".github/workflows/foundation-security-gate.yml": {
+    "current": "e4fc60bc08fef6f8e24d8faf316976b221311fef9936426ac40918a5c7288ad1",
+    "previous": "dfb0380ffe34577edf88f50ae2e67da2b0337e5120270d5a26d3db937144b687",
+    "restore": [
+      [
+        33,
+        2,
+        "          d9504a4597e6573a58cb694f7747a6a9e4fadecbcc3cd4196832205e7944d542  package.json",
+        "          fbb1ed49e3d2479d8e5012dbe4d7116761b37c30ea85f919bd8978bf80a227d9  package-lock.json"
+      ]
+    ]
+  },
+  ".github/workflows/custodial-production-repair.yml": {
+    "current": "be31953ecd11e99c21bb7be34f2fcee5ee94c1545e02e6ffe5d00d7ef590763c",
+    "previous": "f051208b7e2fa9ce437b65391eb47db40dfc2f8d9da76fe0839ac4c3540b9b52",
+    "restore": [
+      [
+        36,
+        2,
+        "          d9504a4597e6573a58cb694f7747a6a9e4fadecbcc3cd4196832205e7944d542  package.json",
+        "          fbb1ed49e3d2479d8e5012dbe4d7116761b37c30ea85f919bd8978bf80a227d9  package-lock.json"
+      ]
+    ]
+  }
+}
