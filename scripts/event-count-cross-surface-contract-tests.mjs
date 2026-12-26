@@ -40,7 +40,7 @@ const rpcClient={rpc(name,input){
  ledger={id:LEDGER_ID,event_id:EVENT_ID,outlook_message_id:sourceObservation.source.message_id,
   source_event_key:'custodial-outlook-events-v1/event/'+sourceObservation.source_event_key,payload_hash:'b'.repeat(64),
   sync_status:'APPLIED',source_payload:structuredClone(input.p_observation)};
- return{abortSignal(signal){assert.ok(signal instanceof AbortSignal);return this;},retry(value){assert.equal(value,false);return Promise.resolve({data:{schema:'custodial.outlook-event-sync.v1',state:'APPLIED',event_id:EVENT_ID,ledger_id:LEDGER_ID,source_sha256:ledger.payload_hash},error:null});}};
+ return{abortSignal(signal){assert.ok(signal instanceof AbortSignal);return this;},retry(value){assert.equal(value,false);return Promise.resolve({data:{schema:'custodial.outlook-event-sync.v1',state:'APPLIED',replayed:false,event_id:EVENT_ID,ledger_id:LEDGER_ID,source_sha256:ledger.payload_hash},error:null});}};
 },from(table){assert.equal(table,'events_app_outlook_sync');const filters=[];return{
  select(columns){assert.equal(columns,'id,event_id,outlook_message_id,source_event_key,payload_hash,sync_status,source_payload');return this;},
  eq(key,value){filters.push([key,value]);return this;},abortSignal(signal){assert.ok(signal instanceof AbortSignal);return this;},retry(value){assert.equal(value,false);return this;},
@@ -49,7 +49,7 @@ const rpcClient={rpc(name,input){
 await assert.rejects(()=>callOutlookEventSync(args,{}, {client:rpcClient}),/outlook_sync_principal_required/);assert.equal(writes.length,0);
 const bad=structuredClone(args);bad.request.observation.event.attendee_count=String(COUNT);
 await assert.rejects(()=>callOutlookEventSync(bad,auth,{client:rpcClient}));assert.equal(writes.length,0);
-const accepted=await callOutlookEventSync(args,auth,{client:rpcClient});assert.equal(accepted.readback_verified,true);assert.equal(accepted.state,'APPLIED');assert.equal(accepted.event_id,EVENT_ID);assert.equal(writes.length,1);assert.equal(saved.attendee_count,COUNT);
+const accepted=await callOutlookEventSync(args,auth,{client:rpcClient});assert.equal(accepted.readback_verified,true);assert.equal(accepted.replayed,false);assert.equal(accepted.state,'APPLIED');assert.equal(accepted.event_id,EVENT_ID);assert.equal(writes.length,1);assert.equal(saved.attendee_count,COUNT);
 const runReadOnlySql=async sql=>{const query=String(sql);sqlReads.push(query);assert.match(query,/from public\.events_app_events e/i);return saved?[{...saved}]:[];};
 const app=express();app.use(express.json());const expiresAt=new Date(Date.now()+600000).toISOString();
 const managerAuth=(req,res,next)=>{

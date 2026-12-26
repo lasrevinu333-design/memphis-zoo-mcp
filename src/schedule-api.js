@@ -192,6 +192,16 @@ export function createScheduleRouter({
     }
   }
 
+  // Only compare complete day reads here. A personal filter can validly
+  // select no rows on a working day, including an entirely OPEN date.
+  function checkPublishedIntervals(rows, key, day, current) {
+    if (!Array.isArray(rows)) throw invalidScheduleAuthority(day);
+    if (!rows.length && !historicalDate(day, current)) throw invalidScheduleAuthority(day);
+    const ids = rows.map(row => row?.[key]);
+    if (ids.some(id => typeof id !== 'string' || !id.trim()) || new Set(ids).size !== ids.length)
+      throw invalidScheduleAuthority(day);
+  }
+
   async function loadScheduleAuthorityState(serviceDate, { includeDay = false, includeAudit = false, employeeId = null } = {}) {
     const requested = String(serviceDate || "").trim();
     if (!requested) throw new Error("service_date is required.");
@@ -250,9 +260,13 @@ export function createScheduleRouter({
         rows = await runReadOnlySql(`
           select a.*, public.sch_service_date(now())::text as current_service_date,
             case when ${readableDaySql} then
-              (select coalesce(jsonb_agg(to_jsonb(s) order by s.group_name, s.coverage_start::time, s.coverage_end::time, s.segment_number), '[]'::jsonb)
+              (select coalesce(jsonb_agg(to_jsonb(s) order by s.group_name, s.coverage_start::time, s.coverage_end::time, s.segment_number)
+                 filter (where s.assigned_employee_id = '${esc(employeeId)}'::uuid), '[]'::jsonb)
                from public.static_weekly_v6_read_schedule_segments(${day}) s
-               where s.assigned_employee_id = '${esc(employeeId)}'::uuid)
+               having not a.governed or a.service_date<public.sch_service_date(now()) or (
+                 count(*)>0 and count(*)=count(distinct s.segment_id) and bool_and(
+                   (s.governed,s.projection_status,s.version_id,s.publication_id,s.projection_id,s.service_date)
+                     is not distinct from (a.governed,a.projection_status,a.version_id,a.publication_id,a.projection_id,a.service_date))))
             end as day_segments
           from public.static_weekly_v6_schedule_authority_state(${day}) a
         `);
@@ -277,6 +291,8 @@ export function createScheduleRouter({
         || (state.service_date !== undefined && state.service_date !== requested)) {
       throw invalidScheduleAuthority(requested);
     }
+    if (includeAudit && state.governed && state.projection_status === 'current')
+      checkPublishedIntervals(state.day_segments, 'segment_id', requested, state.current_service_date);
     if (!state.governed) {
       if (state.service_date !== requested) throw invalidScheduleAuthority(requested);
       requireHistoricalDate(requested, state.current_service_date);
@@ -360,6 +376,7 @@ export function createScheduleRouter({
     const authority = await loadScheduleAuthorityState(serviceDate, { includeDay: true });
     const readiness = await assertScheduleReadyForRead(serviceDate, authority);
     if (archivedCoverAll) requireArchivedCoverAll(authority);
+    if (authority.governed) checkPublishedIntervals(authority.day_segments, 'segment_id', serviceDate, authority.current_service_date);
     const { day_roster: roster, day_segments: segments } = authority;
     const sameRow = row => authority.governed
       ? row?.governed === true && row.projection_status === 'current' && row.version_id === authority.version_id
@@ -374,11 +391,6 @@ export function createScheduleRouter({
       error.code = "schedule_authority_invalid";
       error.readiness = { service_date: serviceDate, source: readiness.source };
       throw error;
-    }
-    // The current weekly projection is not evidence of an individual
-    // service day. Even an entirely uncovered day has OPEN occurrences.
-    if (authority.governed && !segments.length && !historicalDate(serviceDate, authority.current_service_date)) {
-      throw invalidScheduleAuthority(serviceDate);
     }
     if (rawSegments) return segments;
     // A day with only open work has no employee row to carry the binding.
@@ -436,15 +448,48 @@ export function createScheduleRouter({
     }
   }
 
+  // These are supplemental rows appended to the signed recurring view.
+  // Neither is a second scan occurrence. A Teton piece must still have
+  // its real parent, which is independently checked as work or relief.
+  function supplementalReminder(item, data, date) {
+    if (data.schema !== 'static-weekly.recurring-render-view.v1' || item.coverage_purpose !== 'reminder'
+        || item.service_mode !== 'reminder_only' || item.is_schedule_only_reminder !== true
+        || item.nfc_required !== false || item.occurrence_id != null || item.segment_id != null
+        || !Array.isArray(item.included_location_ids) || item.included_location_ids.length) return false;
+    const start = scheduleSeconds(item.coverage_start), end = scheduleSeconds(item.coverage_end);
+    if (start === null || end === null || start >= end) return false;
+    const monday = new Date(date + 'T12:00:00Z');
+    const offset = (monday.getUTCDay() + 6) % 7;
+    if (item.weekly_work_id === 'HOSPITAL_RESTROOMS/' + date) return date >= '2027-01-04' && offset === 0;
+    monday.setUTCDate(monday.getUTCDate() - offset);
+    const week = monday.toISOString().slice(0, 10);
+    return week >= '2026-12-28' && item.service_week_start === week
+      && item.weekly_work_id === 'TETON/GRIZZLY_UNDERWATER_VIEWING/' + week
+      && item.parent_group_code === 'TETON' && item.subarea_code === 'GRIZZLY_UNDERWATER_VIEWING'
+      && Boolean(item.parent_occurrence_id) && data.raw_items.filter(parent =>
+        parent.group_code === 'TETON' && parent.occurrence_id === item.parent_occurrence_id
+        && scheduleSeconds(parent.coverage_start) !== null && scheduleSeconds(parent.coverage_start) <= start
+        && scheduleSeconds(parent.coverage_end) >= end).length === 1;
+  }
+
   // A manager can publish a replacement during the independent time and
   // coverage reads. Recheck the exact day before releasing employee data.
   async function verifyEmployeePublication(serviceDate, data) {
     let rows;
     try {
       rows = await runReadOnlySql(`
-        select service_date::text, governed, projection_status, publication_id,
-          projection_id, projection_authority_revision::text
-        from public.static_weekly_v6_schedule_authority_state('${esc(serviceDate)}'::date)
+        select a.service_date::text, a.governed, a.projection_status, a.publication_id,
+          a.projection_id, a.projection_authority_revision::text, public.sch_service_date(now())::text as current_service_date,
+          checked.segment_count, checked.owned_ids
+        from public.static_weekly_v6_schedule_authority_state('${esc(serviceDate)}'::date) a
+        left join lateral (
+          select count(*)::int as segment_count, coalesce(jsonb_agg(s.segment_id order by s.segment_id)
+            filter (where s.assigned_employee_id='${esc(data.employee_id ?? data.employee?.id)}'::uuid), '[]'::jsonb) as owned_ids
+          from public.static_weekly_v6_read_schedule_segments(a.service_date) s
+          having count(*)=count(distinct s.segment_id) and bool_and(
+            (s.governed,s.projection_status,s.version_id,s.publication_id,s.projection_id,s.service_date)
+             is not distinct from (a.governed,a.projection_status,a.version_id,a.publication_id,a.projection_id,a.service_date))
+        ) checked on true
       `);
     } catch (cause) {
       const error = new Error("The current published schedule could not be verified. Refresh the current schedule.", { cause });
@@ -453,9 +498,20 @@ export function createScheduleRouter({
       throw error;
     }
     const authority = Array.isArray(rows) && rows.length === 1 ? rows[0] : null;
+    // Regular-week relief can overlay an occurrence. Earlier manual
+    // loans append a borrowed occurrence belonging to another person.
+    // Only the latter loan is additional to this employee's owned set.
+    const ids = data.raw_items.filter(item => !supplementalReminder(item, data, serviceDate)
+      && (String(item.coverage_purpose || item.purpose).trim().toLowerCase() !== 'lunch_coverage'
+        || item.lunch_interval_schema === 'custodial.regular-week-lunch-interval.v1'))
+      .map(item => item.occurrence_id ?? item.segment_id ?? item.id).sort();
+    const historical = authority && historicalDate(serviceDate, authority.current_service_date);
+    const verified = historical || (Number.isSafeInteger(authority?.segment_count) && authority.segment_count > 0
+      && Array.isArray(authority.owned_ids) && authority.owned_ids.length === ids.length
+      && new Set(ids).size === ids.length && ids.every((id, i) => CANONICAL_UUID.test(id) && id === authority.owned_ids[i]));
     const revision = data.authority_scope === "dated_transition"
       ? data.authority_revision : data.projection_authority_revision;
-    if (!Number.isSafeInteger(revision) || revision < 1
+    if (!verified || !Number.isSafeInteger(revision) || revision < 1
       || (data.projection_authority_revision != null && data.projection_authority_revision !== revision)
       || authority?.governed !== true || authority.service_date !== serviceDate
       || authority.projection_status !== "current" || authority.publication_id !== data.publication_id
@@ -631,6 +687,7 @@ export function createScheduleRouter({
 }
 
   function fail(res, error, fallback = "Schedule request failed", status = 400) {
+    if (error?.code === 'ZWS07') error = invalidScheduleAuthority();
     res.status(Number(error?.status) || status).json({
       ok: false,
       code: error?.code || "schedule_request_failed",
@@ -1337,7 +1394,7 @@ export function createScheduleRouter({
                (select case when not coalesce(bool_or(
                   (s.governed,s.projection_status,s.version_id,s.publication_id,s.projection_id,s.service_date) is distinct from
                   (a.governed,a.projection_status,a.version_id,a.publication_id,a.projection_id,a.service_date)), false)
-                 then count(*)::int end
+                 and count(*)=count(distinct s.segment_id) then count(*)::int end
                 from public.static_weekly_v6_read_schedule_segments(d.service_date) s)
              when ${historicalDailySql} then
                (select count(*)::int from public.daily_schedule_assignments s where s.service_date=d.service_date)
@@ -1734,6 +1791,7 @@ export function createScheduleRouter({
       error.readiness = { service_date: serviceDate, source: day?.source ?? null, projection_status: day?.projection_status ?? null };
       throw error;
     }
+    if (published) checkPublishedIntervals(day.assignments, 'assignment_id', serviceDate, day.current_service_date);
     const { assignments, roster } = day;
     let hardRuleRows = [];
     if (legacy) {

@@ -1,3 +1,4 @@
+import {mapManagerBinding,recheckMapManager} from "./auth/private-map-manager.js";
 import {createManualEventsRouter} from './manual-events-router.js';
 import {makeCityWorkOrderReader} from './city-work-orders.js';
 import { makeEmployeeFeedbackOriginalReceiptReader } from './employee-feedback-original-receipt.js';
@@ -2995,6 +2996,10 @@ app.get("/dashboard-api/summary", requireOpsManagerAuth, async (_req, res) => {
 });
 app.get("/dashboard-api/work-session-alerts", requireOpsManagerAuth, async (_req, res) => {
   res.set("Cache-Control", "private, no-store");
+  // A slow observation read must still belong to the same named manager.
+  const manager = mapManagerBinding(_req.memphisAuth);
+  const denied = status => res.status(status).json({ ok:false, error:'Current manager access required.' });
+  if (!manager) return denied(403);
   try {
     const readings = await runReadOnlySql(`
       select
@@ -3055,6 +3060,8 @@ app.get("/dashboard-api/work-session-alerts", requireOpsManagerAuth, async (_req
         Array.isArray(row) || typeof row.result !== 'string' || !row.result.trim())) {
       throw new Error('Active cleaning advisory data unavailable.');
     }
+    const access = await recheckMapManager(_req, manager, requireOpsManagerAuth);
+    if (access !== 200) return denied(access);
     const snapshotTime = Date.now();
     const rows = readings.map(workAlert);
     res.status(200).json({ ok: true, data: rows, meta: { version: APP_VERSION, release_id: RELEASE_ID, generated_at: new Date(snapshotTime).toISOString() } });

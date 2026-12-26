@@ -1,5 +1,4 @@
-import { esc } from "./memphis-ai-utils.js";
-import { fetchCurrentMemphisScheduleDay } from "./memphis-ai-daily.js";
+import { fetchCurrentMemphisScheduleDay, readMemphisIntervalRows } from "./memphis-ai-daily.js";
 
 function addDaysToIsoDate(serviceDate, daysToAdd = 0) {
   const base = new Date(`${serviceDate}T12:00:00Z`);
@@ -18,19 +17,13 @@ function getWeekStartDate(text = "", todayServiceDate, relativeServiceDate) {
 }
 
 async function fetchCurrentWeekSegments(runReadOnlySql,serviceDate,day) {
-  const rows=await runReadOnlySql(`select to_jsonb(authority) as authority,
-    (select coalesce(jsonb_agg(to_jsonb(segment) order by segment.group_name,segment.coverage_start,segment.segment_number),'[]'::jsonb)
-      from public.static_weekly_v6_read_schedule_segments('${esc(serviceDate)}'::date) segment
-      where segment.publication_id=authority.publication_id and segment.projection_id=authority.projection_id
-        and segment.owner_type='EMPLOYEE' and segment.status='ASSIGNED') as assignments
-    from public.static_weekly_v6_schedule_authority_state('${esc(serviceDate)}'::date) authority`);
-  const result=Array.isArray(rows)&&rows.length===1?rows[0]:null;
+  const result=await readMemphisIntervalRows(runReadOnlySql,serviceDate,'week');
   if(result?.authority?.governed!==true || result.authority.projection_status!=='current'
     || result.authority.publication_id!==day.publication_id
     || result.authority.projection_id!==day.projection_id
     || !Array.isArray(result.assignments))return null;
   const eligible=new Set(day.rows.filter(row=>row.working===true).map(row=>row.employee_id));
-  if(result.assignments.some(row=>!eligible.has(row.assigned_employee_id)))return null;
+  if(result.assignments.some(row=>row.status==='OPEN' ? row.assigned_employee_id!=null : !eligible.has(row.assigned_employee_id)))return null;
   return result.assignments;
 }
 
@@ -51,7 +44,7 @@ function summarizeWeeklyAssignments(days = []) {
     const rows = Array.isArray(day.assignments) ? day.assignments : [];
     if (!rows.length) return `${day.service_date}: no schedule assignments found.`;
     const lines = rows.map((row) => {
-      const employee = row.employee_name || row.assigned_employee_name || "Open";
+      const employee = row.status === "OPEN" ? "UNCOVERED" : row.employee_name || row.assigned_employee_name || "Owner unavailable";
       const group = row.group_name || row.group_code || "Unknown area";
       const start = row.coverage_start || "—";
       const end = row.coverage_end || "—";
@@ -71,7 +64,7 @@ function summarizeWeeklyAreaAssignments(days = [], areaTarget = {}) {
     if (!rows.length) return `${weekdayShort(day.service_date)}: no generated assignment`;
     const people = Array.from(new Map(rows
       .map((row) => {
-        const employee = row.employee_name || row.assigned_employee_name || "Open";
+        const employee = row.status === "OPEN" ? "UNCOVERED" : row.employee_name || row.assigned_employee_name || "Owner unavailable";
         const start = compactTime(row.coverage_start);
         const end = compactTime(row.coverage_end);
         return [`${employee}|${start}|${end}`, `${employee} ${start}-${end}`];

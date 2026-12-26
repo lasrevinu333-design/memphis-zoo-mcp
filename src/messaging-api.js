@@ -76,6 +76,7 @@ export function createMessagingRouter({ runReadOnlySql, runRpc, buildHealthPaylo
   }
 
   function requireDeviceOrOpsAuth(req, res, next) {
+    res.setHeader("Cache-Control", "private, no-store");
     if (typeof requireDeviceAccess === "function") {
       requireDeviceAccess(req, res, () => finishMessagingIdentity(req, res, next));
       return;
@@ -826,6 +827,23 @@ export function createMessagingRouter({ runReadOnlySql, runRpc, buildHealthPaylo
       order by changed_at asc, thread_id asc
       limit ${Math.min(Math.max(Number(limit) || 100, 1), 200)}
     `;
+  }
+
+  const completePage = { requireComplete: true, incompleteMessage: "Message page incomplete. Retry this read." };
+
+  function conversationPage(rows, threadId, updates) {
+    if (!Array.isArray(rows) || rows.some(row => !isUuid(row?.id)
+      || row.thread_id?.toLowerCase?.() !== threadId.toLowerCase()
+      || !(row.is_deleted === false || (updates && row.is_deleted === true)))) {
+      throw Object.assign(new Error("Message page could not be verified. Retry this read."), { status: 503 });
+    }
+    // Reconciliation needs the deletion and its cursor, never the old
+    // message content, participants or arbitrary metadata.
+    return rows.map(row => {
+      if (!row.is_deleted) return row;
+      const { id, thread_id, is_deleted, updated_at, sent_at, created_at } = row;
+      return { id, thread_id, is_deleted, updated_at, sent_at, created_at };
+    });
   }
 
   function buildThreadMessagesSql({ threadId = "", viewerUserId = "", managerOverview = false, before = null, beforeId = null, limit = 100 }) {
@@ -1679,13 +1697,13 @@ export function createMessagingRouter({ runReadOnlySql, runRpc, buildHealthPaylo
           after,
           afterId,
           limit,
-        }));
+        }), completePage);
         if ((Array.isArray(rows) && rows.length) || clientGone || Date.now() - startedAt >= waitMs) break;
         await waitFor(Math.min(1000, Math.max(100, waitMs - (Date.now() - startedAt))));
       } while (!clientGone);
       if (clientGone || res.headersSent) return;
       if (!await confirmLongPollOwner(req, res, owner, deviceId) || clientGone) return;
-      const data = Array.isArray(rows) ? rows : [];
+      const data = conversationPage(rows, threadId, true);
       const last = data[data.length - 1] || null;
       res.status(200).json({
         ok: true,
@@ -1719,9 +1737,9 @@ export function createMessagingRouter({ runReadOnlySql, runRpc, buildHealthPaylo
       const before = req.query.before ? String(req.query.before).trim() : "";
       const beforeId = req.query.before_id ? String(req.query.before_id).trim() : "";
       const viewer = await resolveViewerContext({ userId, deviceId, managerSession: req.memphisAuth || null,request:req });
-      const rows = await runReadOnlySql(buildThreadMessagesSql({ threadId, viewerUserId: viewer.effectiveUserId, managerOverview: viewer.isManagerOverview, before, beforeId, limit }));
+      const rows = await runReadOnlySql(buildThreadMessagesSql({ threadId, viewerUserId: viewer.effectiveUserId, managerOverview: viewer.isManagerOverview, before, beforeId, limit }), completePage);
       if(!await confirmEmployeeRead(req,res))return;
-      res.status(200).json({ ok: true, data: rows || [], meta: { version: appVersion, release_id: releaseId, contract_version: contractVersion } });
+      res.status(200).json({ ok: true, data: conversationPage(rows, threadId, false), meta: { version: appVersion, release_id: releaseId, contract_version: contractVersion } });
     } catch (error) {
       fail(res, error, "Thread messages failed");
     }

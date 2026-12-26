@@ -18,7 +18,7 @@ async function scenario({status='current',working=true,segmentProjection=project
   const reads=[],writes=[];
   const runReadOnlySql=async sql=>{
     reads.push(sql);
-    if(sql.includes('sch_service_date'))return[{service_date:today}];
+    if(sql.includes('sch_service_date')&&!sql.includes('static_weekly_v6_schedule_authority_state'))return[{service_date:today}];
     if(sql.includes("now() at time zone 'America/Chicago'"))return[{service_date:today}];
     if(sql.includes('msg_get_memphis_thread_context'))return[{data:{}}];
     if(sql.includes('msg_get_user_by_device'))return[{role:userRole,display_name:'Tammy'}];
@@ -31,12 +31,12 @@ async function scenario({status='current',working=true,segmentProjection=project
         shift_end:working?'16:00':null}]:[]}}];
     if(sql.includes('static_weekly_v6_schedule_authority_state'))return[{authority:{governed:true,
       projection_status:'current',publication_id:publication,projection_id:segmentProjection},
-      segments:[{assigned_employee_id:employee,assigned_employee_name:'Tammy',group_name:'Aquarium',
+      segments:[{segment_id:'one',assigned_employee_id:employee,assigned_employee_name:'Tammy',group_name:'Aquarium',
         location_group_id:'66666666-6666-4666-8666-666666666666',group_code:'AQU',owner_type:'EMPLOYEE',
         coverage_start:'08:00',coverage_end:'09:00',status:'ASSIGNED',load_points:60},
-        {assigned_employee_id:null,group_name:'Teton',location_group_id:'77777777-7777-4777-8777-777777777777',
+        {segment_id:'two',assigned_employee_id:null,group_name:'Teton',location_group_id:'77777777-7777-4777-8777-777777777777',
           group_code:'TET',coverage_start:'10:00',coverage_end:'11:00',status:'OPEN'}],
-      assignments:[{assigned_employee_id:employee,assigned_employee_name:'Tammy',group_name:'Aquarium',
+      assignments:[{segment_id:'one',assigned_employee_id:employee,assigned_employee_name:'Tammy',group_name:'Aquarium',
         location_group_id:'66666666-6666-4666-8666-666666666666',group_code:'AQU',
         coverage_start:'08:00',coverage_end:'09:00',status:'ASSIGNED'}]}];
     if(sql.includes('from public.employees'))return[{id:employee,display_name:'Tammy',role:'staff'}];

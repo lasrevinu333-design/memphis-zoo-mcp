@@ -21,7 +21,7 @@ try {
     const responder = createMemphisResponder({
       runReadOnlySql: async sql => {
         queries.push(sql);
-        if (sql.includes('sch_service_date')) return [{ service_date: TODAY }];
+        if (sql.includes('sch_service_date') && !sql.includes('static_weekly_v6_schedule_authority_state')) return [{ service_date: TODAY }];
         if (sql.includes('msg_get_user_by_device')) return [{ role: 'employee', display_name: 'Synthetic Custodian' }];
         if (sql.includes('from public.location_groups')) return [{ location_group_id: GROUP, group_code: 'AQU', group_name: 'Aquarium', aliases: ['Aquarium'] }];
         if (sql.includes('from public.locations')) return physical ? [{id:LOCATION, location_code: 'AQU', location_name: 'Aquarium', group_names: ['Aquarium'] }] : [];

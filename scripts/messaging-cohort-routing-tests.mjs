@@ -33,7 +33,7 @@ const runReadOnlySql=async sql=>{
  if(sql.includes('where client_message_id'))return[];
  if(sql.includes('thread_messages')){
   assert.match(sql,/exists \(select 1 from public.msg_thread_participants tp/,'cohort must not enter named overview');
-  return sql.includes(`m.thread_id = '${threadB}'`)&&sql.includes(`tp.user_id = '${id(41)}'`)?[]:[{id:id(101),body:'Own inbox'}];
+  return sql.includes(`m.thread_id = '${threadB}'`)&&sql.includes(`tp.user_id = '${id(41)}'`)?[]:[{id:id(101),thread_id:threadA,is_deleted:false,body:'Own inbox'}];
  }
  if(sql.includes('from public.msg_threads t'))return[{id:sql.includes(botThread)?botThread:sql.includes(threadB)?threadB:threadA,thread_type:sql.includes(botThread)?'bot':'direct',is_active:true,has_memphis_bot:sql.includes(botThread)}];
  if(sql.includes('from public.msg_thread_participants'))return sql.includes(threadB)&&sql.includes(id(41))?[]:[{present:1}];

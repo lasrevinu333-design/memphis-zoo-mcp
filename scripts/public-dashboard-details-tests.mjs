@@ -16,9 +16,10 @@ const mail={schools:{state:'snapshot',generated_at:now.toISOString(),coverage:'i
   rows:[{id:'S1',name:'School',students:15,arrival_at:now.toISOString(),source_payload:secret,notes:secret}]},
   spiceworks:{state:'snapshot',generated_at:now.toISOString(),coverage:'imported_only',mailbox_completeness_verified:false,
     rows:[{ticket_id:'SW1',assignee:'Karen',active:true,custodial:true,status:'Open',source_mail:secret}]}};
-const current={service_date:'2026-11-09',projection_status:'current',publication_id:'P1',projection_id:'Q1',token:secret,
+const publication={service_date:'2026-11-09',projection_status:'current',version_id:'V1',publication_id:'P1',projection_id:'Q1'};
+const current={...publication,token:secret,
   roster:[{employee_name:'Karen',shift_start:'07:00',lunch_start:'11:00',notes:secret,credential:secret}],
-  assignments:[{assigned_employee_name:'Karen',group_name:'West Admin',included_locations:['WAUW'],notes:secret}]};
+  assignments:[{...publication,governed:true,segment_id:'s1',assigned_employee_name:'Karen',group_name:'West Admin',included_locations:['WAUW'],notes:secret}]};
 test('explicit public display projections retain approved work details and exclude private/future fields',()=>{
   const out=publicDashboardDetails(summary),ops=publicOperationsDetails(events,mail,now);
   assert.equal(out.restrooms[0].latest_employee_name,'Karen Robinson');assert.deepEqual(out.restrooms[0].services_performed,['Full cleaning services']);

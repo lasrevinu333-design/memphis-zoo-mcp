@@ -11,7 +11,7 @@ const id=n=>`ba000000-0000-4000-8000-${String(n).padStart(12,'0')}`;
 // Exercise the real canonical-kiosk eligibility rule in this local fixture.
 const deviceId='KIOSK_06',devicePk=id(1),employee=id(2),user=id(3),credentialId=id(4);
 const otherEmployee=id(5),otherUser=id(6),thread=id(7);
-async function scenario({path=`/thread/${thread}/messages`,at=null,change='assignment',requestedUser=false}={}){
+async function scenario({path=`/thread/${thread}/messages`,at=null,change='assignment',requestedUser=false,messages=[]}={}){
   const env={NODE_ENV:'test',DEVICE_CREDENTIAL_SECRET:'synthetic-read-owner-secret-only'};
   const secret='synthetic-read-owner-credential-not-a-real-token';
   const now=new Date(),queries=[];let changed=false,authReads=0;
@@ -46,7 +46,7 @@ async function scenario({path=`/thread/${thread}/messages`,at=null,change='assig
     if(sql.includes('msg_list_users')||sql.includes('from public.msg_threads')||sql.includes('from public.msg_messages')){
       assert.ok(sql.includes(user),'Only the admitted synthetic Messenger account may scope a data read');
       assert.ok(!sql.includes(otherUser),'A successor account must never scope this request');
-      alter('payload');return[];
+      alter('payload');return sql.includes('from public.msg_messages')?messages:[];
     }
     if(sql.includes('from public.msg_users')||sql.includes('join public.ops_manager_managers'))return[];
     throw Error('Unaccounted synthetic read boundary');
@@ -69,7 +69,7 @@ async function scenario({path=`/thread/${thread}/messages`,at=null,change='assig
           'GET',target,createHash('sha256').update('').digest('hex'),requestId,timestamp,'custodial'].join('\n')).digest('hex')});
     }
     const response=await fetch(`http://127.0.0.1:${server.address().port}${target}`,{headers});
-    return{status:response.status,body:await response.json(),queries,changed,authReads};
+    return{status:response.status,cache:response.headers.get('cache-control'),body:await response.json(),queries,changed,authReads};
   }finally{server.closeAllConnections?.();await new Promise(resolve=>server.close(resolve));}
 }
 
@@ -111,3 +111,24 @@ for(const path of ['/USERS/','/users/',`/THREAD/${thread}/MESSAGES/`]){
   const r=await scenario({path,at:'payload'});assert.equal(r.changed,true);assert.notEqual(r.status,200);assert.equal(r.body.data,undefined);
  });
 }
+
+
+const live={id:id(21),thread_id:thread,body:'synthetic',is_deleted:false,updated_at:'2026-01-01T01:00:00.012345Z'};
+for(const page of ['messages','updates']){
+  const path=`/thread/${thread}/${page}`;
+  test('private response keeps the admitted live reply on '+page,async()=>{
+    const r=await scenario({path,messages:[live]});
+    assert.equal(r.status,200);assert.deepEqual(r.body.data,[live]);assert.equal(r.cache,'private, no-store');
+  });
+  test('one foreign row rejects the entire '+page+' response',async()=>{
+    const r=await scenario({path,messages:[live,{...live,id:id(22),thread_id:id(23)}]});
+    assert.equal(r.status,503);assert.equal(r.body.data,undefined);
+  });
+}
+test('deletion only transmits identity and timing for removal',async()=>{
+  const r=await scenario({path:`/thread/${thread}/updates`,messages:[{...live,is_deleted:true,
+    metadata_json:{text:'private'},sender_user_id:user,sender_display_name:'fixture'}]});
+  assert.equal(r.status,200);
+  assert.deepEqual(r.body.data,[{id:live.id,thread_id:thread,is_deleted:true,updated_at:live.updated_at}]);
+  assert.deepEqual(r.body.meta.next_cursor,{after:live.updated_at,after_id:live.id});
+});

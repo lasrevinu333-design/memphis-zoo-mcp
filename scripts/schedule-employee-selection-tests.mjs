@@ -9,11 +9,11 @@ const active={device_active:true,employee_active:true,canonical_device_id:'STAFF
 const serviceDate='2027-02-15';
 const published={service_date:serviceDate,governed:true,projection_status:'current',version_id:id(3),
   publication_id:id(4),projection_id:id(5)};
-async function run({route,after={},before={},lookup,selector,fail=false,relief,recurring=false}) {
+async function run({route,after={},before={},lookup,selector,fail=false,relief,recurring=false,append=[],expectedIds}) {
  const app=express();
  const reads=[];
  let selected=false;
- const item={...published,assigned_employee_id:id(2),group_code:'AREA',group_name:'Fixture Area',
+ const item={...published,occurrence_id:id(10),assigned_employee_id:id(2),group_code:append.length?'TETON':'AREA',group_name:'Fixture Area',
    location_group_id:id(9),status:'ASSIGNED',coverage_purpose:'area_owner',coverage_start:'09:00',coverage_end:'12:00'};
  const day={...published,projection_authority_revision:19,source:'static_weekly_projection',ok:true,employee_id:id(2),employee_name:'Fixture Employee',
    employee:{id:id(2),display_name:'Fixture Employee'},shift:{active:true,start:'08:00',end:'16:00'},
@@ -37,7 +37,7 @@ async function run({route,after={},before={},lookup,selector,fail=false,relief,r
    if(sql.includes('static_weekly_v6_schedule_authority_state')){
      if(sql.includes('projection_authority_revision::text')){
        reads.push('publication');
-       return [{...published,projection_authority_revision:'19'}];
+       return [{...published,projection_authority_revision:'19',current_service_date:serviceDate,segment_count:23,owned_ids:expectedIds??(relief?[]:[id(10)])}];
      }
      selected=true; reads.push('day');
      return [{...published,authority_source:'static_weekly_projection',day_segments:[item]}];
@@ -57,7 +57,7 @@ async function run({route,after={},before={},lookup,selector,fail=false,relief,r
    const schema='static-weekly.device-schedule-delivery.v1';
    if(!recurring)return {schema,mode:'LEGACY_REGISTERED',datedApplication:null};
    const view={...published,schema:'static-weekly.recurring-render-view.v1',employee_id:id(2),
-     employee_name:day.employee_name,full_day:true,shift:day.shift,raw_items:day.all_items};
+     employee_name:day.employee_name,full_day:true,shift:day.shift,raw_items:[...day.all_items,...append]};
    return {schema,mode:'RECURRING_SCHEDULE',delivery:{intentId:id(19),applicationStatus:'PENDING',view,
      target:{targetType:'SCHEDULE',publicationId:id(4),projectionId:id(5),serviceDate,employeeId:id(2),authorityRevision:19}}};
   },
@@ -173,3 +173,27 @@ for(const [route,recurring] of [['my-day-summary',true],['my-day-summary',false]
    assert.equal((await select([first,second])).status,200);
  });
 }
+
+test('recurring Teton and Monday Hospital reminders are additional non-scan duties',async()=>{
+ const reminder={coverage_purpose:'reminder',service_mode:'reminder_only',is_schedule_only_reminder:true,
+  nfc_required:false,coverage_start:'09:00',coverage_end:'12:00',included_locations:[],included_location_ids:[]};
+ const child={...reminder,parent_group_code:'TETON',parent_occurrence_id:id(10),service_week_start:serviceDate,
+  subarea_code:'GRIZZLY_UNDERWATER_VIEWING',weekly_work_id:'TETON/GRIZZLY_UNDERWATER_VIEWING/'+serviceDate};
+ const hospital={...reminder,weekly_work_id:'HOSPITAL_RESTROOMS/'+serviceDate};
+ const select=(append,expectedIds)=>run({route:'my-day-summary',recurring:true,append,expectedIds});
+ const result=await select([child,hospital]);
+ assert.equal(result.status,200);assert.deepEqual(JSON.parse(result.body).data.raw_items.slice(1),[child,hospital]);
+ for(const bad of [{...child,parent_occurrence_id:id(55)},{...child,nfc_required:true},{...hospital,weekly_work_id:'unknown'}])
+   assert.equal((await select([bad])).status,503);
+ assert.equal((await select([child,hospital],[])).status,503);
+});
+
+test('regular-week relief is an owned occurrence, unlike an appended manual loan',async()=>{
+ const overlay={...published,coverage_purpose:'lunch_coverage',occurrence_id:id(11),assigned_employee_id:id(2),
+  lunch_interval_schema:'custodial.regular-week-lunch-interval.v1',status:'ASSIGNED',loan_id:'a'.repeat(64),
+  coverer_person_id:id(2),coverage_start:'12:00',coverage_end:'13:00'};
+ const select=expectedIds=>run({route:'my-day-summary',recurring:true,relief:[overlay],expectedIds});
+ assert.equal((await select([id(11)])).status,200);
+ assert.equal((await select([id(12)])).status,503);
+ assert.equal((await select([])).status,503);
+});

@@ -17,7 +17,7 @@ async function audit(day, { path='/audit', rules=[], serviceDate=date, includeAi
       if (rules instanceof Error) throw rules;
       return rules;
     }
-    return day==null?[]:[day];
+    return day==null?[]:[{...day,assignments:day.assignments.map((row,index)=>({assignment_id:'fixture-'+index,...row}))}];
   },runRpc:denied, runCommand:denied,requireAdminApiAuth:authorize});
   const route=router.stack.find(layer=>layer.route?.path===path).route;
   assert.equal(route.stack[0].handle,authorize);
@@ -135,7 +135,8 @@ if (process.argv.includes('--print-query')) {
   assert.deepEqual(tested.res.body.data.issues.map(x=>x.type),[oldRule.violation_type]);
   const unavailable=(await audit(old,{rules:new Error('Reader unavailable')})).res.body.data;
   assert.equal(unavailable.issues[0].type,'validator_unavailable');assert.match(unavailable.summary,/could not verify/);
-  const off=await audit(rows?.empty??published);
+  assert.equal((await audit({...published,current_service_date:date})).res.code,503);
+  const off=await audit(rows?.empty??{...published,current_service_date:'2026-11-24'});
   assert.equal(off.res.body.data.balance.employee_count,0);assert.equal(off.res.body.data.issue_counts.total,0);
   for(const day of [null,rows?.stale??{...published,projection_status:'stale_staffing_change'},
     rows?.mixed??{...published,same_authority:false},{...published,projection_id:null},{...published,roster:null},

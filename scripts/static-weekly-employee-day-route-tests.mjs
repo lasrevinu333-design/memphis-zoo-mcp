@@ -86,7 +86,8 @@ async function withServer(app, test) {
 function currentPublication() {
   const day = employeeDay();
   return [{ service_date: serviceDate, governed: true, projection_status: "current",
-    publication_id: day.publication_id, projection_id: day.projection_id, projection_authority_revision: "19" }];
+    publication_id: day.publication_id, projection_id: day.projection_id, projection_authority_revision: "19", current_service_date:serviceDate,
+    segment_count:23,owned_ids:day.all_items.map(item=>item.occurrence_id) }];
 }
 
 const currentCalls = [];
@@ -510,7 +511,8 @@ for (const route of ["my-day-summary", "my-schedule", "work-status"]) {
       assert.ok(sql.includes("'" + date + "'::date"));
       const row = { service_date: date, governed: true, projection_status: "current",
         publication_id: current.publication_id, projection_id: current.projection_id,
-        projection_authority_revision: String(current.projection_authority_revision) };
+        projection_authority_revision: String(current.projection_authority_revision),current_service_date:date,
+        segment_count:23,owned_ids:current.all_items.map(item=>item.occurrence_id) };
       return override ? override(row) : [row];
     }
     throw new Error("Unexpected daily schedule read");

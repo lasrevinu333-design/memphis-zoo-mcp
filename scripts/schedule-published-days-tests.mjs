@@ -97,7 +97,7 @@ for(const path of ['/day','/audit/day','/current-owner','/generation-window']){
 // even when there are no roster rows to carry the publication identity.
 {
   const bound={governed:true,projection_status:'current',version_id:'v',publication_id:'p',projection_id:'x'};
-  const open={...bound,service_date:today,group_code:'AQUARIUM',group_name:'Aquarium',status:'OPEN',
+  const open={...bound,segment_id:'open-1',service_date:today,group_code:'AQUARIUM',group_name:'Aquarium',status:'OPEN',
     owner_type:'OPEN',assigned_employee_id:null,coverage_start:'07:30',coverage_end:'15:00'};
   const {response}=await call('/day',today,today,true,{day_segments:[open]});
   assert.equal(response.code,200);

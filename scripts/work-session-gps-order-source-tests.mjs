@@ -1,3 +1,7 @@
+import {mapManagerBinding,recheckMapManager} from '../src/auth/private-map-manager.js';
+const managerSession={role:'ops_manager',manager_id:'94000000-0000-4000-8000-000000000001',
+  credential_id:'94000000-0000-4000-8000-000000000002',device_id:'synthetic',expires_at:'2099-01-01T00:00:00Z',
+  permissions:{schema:'custodial.manager-permissions.v1',read:true,owner:false},token:'original'};
 import {surveyedDuringCleaning,offsiteDuringCleaning} from '../src/work-session-offsite.js';
 import {validVisitCapture} from '../src/gps-time.js';
 import assert from 'node:assert/strict';import fs from 'node:fs';import path from 'node:path';import vm from 'node:vm';import{pathToFileURL}from'node:url';
@@ -26,12 +30,12 @@ export async function runWorkSessionGpsOrderSourceTests(root=process.cwd()){
   evidence_scope:'active_work_advisory',session_state:'active'};
  const visit={session_uuid:'visit',client_session_id:'visit',session_status:'active',employee_id:'actor',
   max_accuracy:100,max_speed:12,max_age_s:120,ambiguous_capture:false,location_code:'SYNTH'};
- const gate=()=>{};let registered=null,readQuery=null,rows=[{result:'gps_unverified',payload_json:{}}];
- vm.runInNewContext(block,{validVisitCapture,surveyedDuringCleaning,offsiteDuringCleaning,Date:clock,app:{get:(route,middleware,handler)=>{registered={route,middleware,handler};}},requireOpsManagerAuth:gate,
+ const gate=(_req,_res,next)=>next();let registered=null,readQuery=null,rows=[{result:'gps_unverified',payload_json:{}}];
+ vm.runInNewContext(block,{mapManagerBinding,recheckMapManager,validVisitCapture,surveyedDuringCleaning,offsiteDuringCleaning,Date:clock,app:{get:(route,middleware,handler)=>{registered={route,middleware,handler};}},requireOpsManagerAuth:gate,
   runReadOnlySql:async sql=>{readQuery=sql;return rows;},APP_VERSION:'synthetic-version',RELEASE_ID:'synthetic-release',console:{error(){}}});
  eq(registered.route,'/dashboard-api/work-session-alerts','same existing GET route');eq(registered.middleware,gate,'same owning manager gate');
  const response={set(k,v){this[k]=v;},status(code){this.code=code;return this;},json(value){this.value=value;return this;}};
- await registered.handler({},response);eq(response.code,200,'actual handler source returns success');eq(readQuery,query,'actual handler executes exact inspected SQL');
+ await registered.handler({memphisAuth:managerSession},response);eq(response.code,200,'actual handler source returns success');eq(readQuery,query,'actual handler executes exact inspected SQL');
  eq(response['Cache-Control'],'private, no-store','work alerts cannot be cached');
  eq(JSON.stringify(response.value.data),JSON.stringify(rows),'no row/status/location data fabricated');
  const currentTimes={started_at:'2026-10-09T12:00:00Z',scanned_at:'2026-10-09T12:01:01Z'};
@@ -40,7 +44,7 @@ export async function runWorkSessionGpsOrderSourceTests(root=process.cwd()){
   location_code:'SYNTH',observed_at:'2026-10-09T12:01:00Z',position:{timestamp:100,latitude:11},distance_m:789}},
   {...legacyTimes,result:'near',payload_json:{position:{timestamp:123456,longitude:22}}},
   {result:'gps_unverified',payload_json:{observed_at:{latitude:33},session_uuid:{latitude:33}}}];
- await registered.handler({},response);
+ await registered.handler({memphisAuth:managerSession},response);
  eq(JSON.parse(JSON.stringify(response.value.data)),[
   {...currentTimes,session_uuid:'visit',client_session_id:'visit',session_status:'active',location_code:'SYNTH',
     result:'away',max_age_s:120,payload_json:{session_uuid:'visit',client_session_id:'visit',location_code:'SYNTH',observed_at:'2026-10-09T12:01:00Z'}},
@@ -49,39 +53,39 @@ export async function runWorkSessionGpsOrderSourceTests(root=process.cwd()){
  const same={...currentTimes,...visit,result:'near',payload_json:{...evidence,observed_at:'2026-10-09T12:01:00Z'}};
  rows=[{...same,ambiguous_capture:false},{...same,ambiguous_capture:true},
    {...same,payload_json:{...evidence,observed_at:'2026-02-30T12:00:00Z'}}];
- await registered.handler({},response);
+ await registered.handler({memphisAuth:managerSession},response);
  eq(response.code,200,'a malformed timestamp stays local to its visit');
  eq(JSON.stringify(response.value.data.map(row=>row.result)),JSON.stringify(['near','gps_unverified','gps_unverified']),
    'the unaffected visit stays visible while unknown or conflicting chronology stays uncertain');
- rows=[];await registered.handler({},response);eq(response.code,200,'a verified empty list is valid');
+ rows=[];await registered.handler({memphisAuth:managerSession},response);eq(response.code,200,'a verified empty list is valid');
  eq(JSON.stringify(response.value.data),'[]','no active work is different from an unavailable read');
  for(rows of [null,undefined,{},[null],[[]],[{}]]){
-  await registered.handler({},response);
+  await registered.handler({memphisAuth:managerSession},response);
   eq(response.code,500,'missing and malformed data cannot appear as current GPS');
   eq(response.value.ok,false,'unavailable work has no successful response');
   eq(Object.hasOwn(response.value,'data'),false,'no partial or empty response on reader failure');
  }
- registered=null;vm.runInNewContext(block,{validVisitCapture,surveyedDuringCleaning,offsiteDuringCleaning,Date:clock,app:{get:(_route,_gate,handler)=>{registered=handler;}},requireOpsManagerAuth:gate,
+ registered=null;vm.runInNewContext(block,{mapManagerBinding,recheckMapManager,validVisitCapture,surveyedDuringCleaning,offsiteDuringCleaning,Date:clock,app:{get:(_route,_gate,handler)=>{registered=handler;}},requireOpsManagerAuth:gate,
   runReadOnlySql:async()=>{throw Error('synthetic unavailable reader');},APP_VERSION:'synthetic-version',RELEASE_ID:'synthetic-release',console:{error(){}}});
- await registered({},response);eq(response.code,500,'existing failure behavior remains closed');eq(response.value.ok,false,'reader failure is not current position');
+ await registered({memphisAuth:managerSession},response);eq(response.code,500,'existing failure behavior remains closed');eq(response.value.ok,false,'reader failure is not current position');
  eq(JSON.stringify(response.value).includes('synthetic unavailable reader'),false,'no private reader diagnostics in a manager response');
  const adapter=source.match(/^async function runReadOnlySql\(sql,[\s\S]*?^\}/m)?.[0];
  let envelope;
  const realReader=Function('runSupabaseReadOnlySql','"use strict"; return ('+adapter+')')(async args=>{
    assert.equal(args.sql,query);return envelope;
  });
- vm.runInNewContext(block,{validVisitCapture,surveyedDuringCleaning,offsiteDuringCleaning,Date:clock,app:{get:(_route,_gate,handler)=>{registered=handler;}},requireOpsManagerAuth:gate,
+ vm.runInNewContext(block,{mapManagerBinding,recheckMapManager,validVisitCapture,surveyedDuringCleaning,offsiteDuringCleaning,Date:clock,app:{get:(_route,_gate,handler)=>{registered=handler;}},requireOpsManagerAuth:gate,
   runReadOnlySql:realReader,APP_VERSION:'synthetic-version',RELEASE_ID:'synthetic-release',console:{error(){}}});
  const clean={ok:true,rows:[{result:'gps_unverified',payload_json:{}}],rowCount:1,originalRowCount:1,
   row_limit_truncated:false,response_truncated:false,omitted_oversized_rows:0};
  for(const change of [{ok:false},{ok:undefined},{response_truncated:true},{row_limit_truncated:true},
     {omitted_oversized_rows:1},{originalRowCount:2},{rowCount:0,originalRowCount:0},
     {row_limit_truncated:undefined},{response_truncated:undefined},{omitted_oversized_rows:undefined}]){
-  envelope={...clean,...change};await registered({},response);
+  envelope={...clean,...change};await registered({memphisAuth:managerSession},response);
   eq(response.code,500,'truncated or incomplete active-work result');
   eq(Object.hasOwn(response.value,'data'),false,'no false current observations');
  }
- envelope=clean;await registered({},response);
+ envelope=clean;await registered({memphisAuth:managerSession},response);
  eq(response.code,200,'a complete result recovers after a failed read');
  eq(response.value.data.length,1,'the recovered observation is present');
  return{status:'PASS',checks,actual_handler_body:true,synthetic_reader:true,actual_SQL:false,manager_login_proof:false,geographic_alignment:false,production:false,phone:false};

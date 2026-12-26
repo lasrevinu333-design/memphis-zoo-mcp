@@ -1,3 +1,7 @@
+import {mapManagerBinding,recheckMapManager} from '../src/auth/private-map-manager.js';
+const managerSession={role:'ops_manager',manager_id:'94000000-0000-4000-8000-000000000001',
+  credential_id:'94000000-0000-4000-8000-000000000002',device_id:'synthetic',expires_at:'2099-01-01T00:00:00Z',
+  permissions:{schema:'custodial.manager-permissions.v1',read:true,owner:false},token:'original'};
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
@@ -14,14 +18,14 @@ const stamp = delta => new Date(now + delta).toISOString();
 let handler, rows, sql, options;
 vm.runInNewContext(src.slice(start, end), {
   ...time, ...advisory, Date: class extends Date { static now() { return now; } },
-  app: { get: (_route, _gate, fn) => { handler = fn; } }, requireOpsManagerAuth() {},
+  app: { get: (_route, _gate, fn) => { handler = fn; } }, mapManagerBinding,recheckMapManager,requireOpsManagerAuth(_req,_res,next) { next(); },
   runReadOnlySql: async (query, opts) => { sql = query; options = opts; return rows; },
   APP_VERSION: 'test', RELEASE_ID: 'test', console: { error() {} }
 });
 async function dashboard(input) {
   rows = input;
   const res = { set(k, v) { this[k] = v; }, status(code) { this.code = code; return this; }, json(body) { this.body = body; } };
-  await handler({}, res);
+  await handler({memphisAuth:managerSession}, res);
   assert.equal(res.code, 200);
   assert.equal(res['Cache-Control'], 'private, no-store');
   assert.equal(options?.requireComplete, true);

@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import {isActiveNamedManager} from './auth/manager-permissions.js';
 import {employeeVisibleEvents} from './shared-events-feed.js';
-import { fetchCurrentMemphisScheduleDay,fetchCurrentMemphisScheduleSegments } from "./ai/memphis-ai-daily.js";
+import { fetchCurrentMemphisScheduleDay,fetchCurrentMemphisScheduleSegments,readMemphisIntervalRows } from "./ai/memphis-ai-daily.js";
 import { getGeminiApiKey } from "./utils/gemini-config.js";
 import {
   answerInternalContactQuestion,
@@ -897,15 +897,7 @@ async function resolveEmployeeByLooseName(runReadOnlySql, employeeName = "") {
 
 async function fetchCurrentMemphisEmployeeSegments(runReadOnlySql, serviceDate, employeeId, day) {
   if (day?.status !== 'current' || !day.publication_id || !day.projection_id) return null;
-  const rows = await runReadOnlySql(`select to_jsonb(authority) as authority,
-    (select coalesce(jsonb_agg(to_jsonb(segment) order by segment.group_name,segment.segment_number),'[]'::jsonb)
-      from public.static_weekly_v6_read_schedule_segments('${esc(serviceDate)}'::date) segment
-      where segment.assigned_employee_id='${esc(employeeId)}'::uuid
-        and segment.owner_type='EMPLOYEE' and segment.status='ASSIGNED'
-        and segment.publication_id=authority.publication_id
-        and segment.projection_id=authority.projection_id) as assignments
-    from public.static_weekly_v6_schedule_authority_state('${esc(serviceDate)}'::date) authority`);
-  const result=Array.isArray(rows)&&rows.length===1?rows[0]:null;
+  const result=await readMemphisIntervalRows(runReadOnlySql,serviceDate,'employee',employeeId);
   if(result?.authority?.governed!==true || result.authority.projection_status!=='current'
     || result.authority.publication_id!==day.publication_id
     || result.authority.projection_id!==day.projection_id
@@ -915,18 +907,7 @@ async function fetchCurrentMemphisEmployeeSegments(runReadOnlySql, serviceDate, 
 
 async function fetchCurrentMemphisAreaSegments(runReadOnlySql,serviceDate,groupId,day) {
   if(day?.status!=='current' || !day.publication_id || !day.projection_id || !groupId)return null;
-  const rows=await runReadOnlySql(`select to_jsonb(authority) as authority,
-    (select coalesce(jsonb_agg(to_jsonb(segment)||jsonb_build_object('current_at_query',
-      segment.coverage_start::time<=(now() at time zone 'America/Chicago')::time
-      and (now() at time zone 'America/Chicago')::time<segment.coverage_end::time)
-      order by segment.coverage_start,segment.segment_number),'[]'::jsonb)
-      from public.static_weekly_v6_read_schedule_segments('${esc(serviceDate)}'::date) segment
-      where segment.location_group_id='${esc(groupId)}'::uuid
-        and segment.owner_type='EMPLOYEE' and segment.status='ASSIGNED'
-        and segment.publication_id=authority.publication_id
-        and segment.projection_id=authority.projection_id) as assignments
-    from public.static_weekly_v6_schedule_authority_state('${esc(serviceDate)}'::date) authority`);
-  const result=Array.isArray(rows)&&rows.length===1?rows[0]:null;
+  const result=await readMemphisIntervalRows(runReadOnlySql,serviceDate,'area',groupId);
   if(result?.authority?.governed!==true || result.authority.projection_status!=='current'
     || result.authority.publication_id!==day.publication_id
     || result.authority.projection_id!==day.projection_id

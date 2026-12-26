@@ -327,7 +327,7 @@ const eventCenterResponder = createMemphisResponder({
         { service_date: serviceDate, location_group_id: "22222222-2222-2222-2222-222222222222", employee_name: "Michael McWright", group_name: "Event Center", group_code: "EC", coverage_start: "15:00:00", coverage_end: "21:00:00", segment_number: 4 },
       ];
       return [{ authority: { governed: true, projection_status: "current", publication_id: eventCenterPublicationId,
-        projection_id: eventCenterProjectionId }, assignments: rows.map(row => ({ ...row,
+        projection_id: eventCenterProjectionId }, assignments: rows.map((row,index) => ({ ...row, segment_id:String(index+1),
           assigned_employee_id: eventCenterEmployees.find(employee => employee.employee_name === row.employee_name).employee_id,
           assigned_employee_name: row.employee_name, owner_type: "EMPLOYEE", status: "ASSIGNED" })) }];
     }

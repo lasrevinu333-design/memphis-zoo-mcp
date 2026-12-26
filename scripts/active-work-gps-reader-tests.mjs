@@ -1,3 +1,7 @@
+import {mapManagerBinding,recheckMapManager} from '../src/auth/private-map-manager.js';
+const managerSession={role:'ops_manager',manager_id:'94000000-0000-4000-8000-000000000001',
+  credential_id:'94000000-0000-4000-8000-000000000002',device_id:'synthetic',expires_at:'2099-01-01T00:00:00Z',
+  permissions:{schema:'custodial.manager-permissions.v1',read:true,owner:false},token:'original'};
 import {validVisitCapture} from '../src/gps-time.js';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
@@ -115,11 +119,11 @@ test('the Dashboard cannot label a different worker’s surveyed GPS as the curr
   rows.push({...rows[0],started_at:new Date(capture),scanned_at:new Date(capture)});
   let handler;
   vm.runInNewContext(src.slice(start,end),{
-    app:{get:(_path,_auth,fn)=>{handler=fn;}}, requireOpsManagerAuth:()=>{},
+    app:{get:(_path,_auth,fn)=>{handler=fn;}}, mapManagerBinding,recheckMapManager,requireOpsManagerAuth:(_req,_res,next)=>next(),
     runReadOnlySql:async()=>rows, offsiteDuringCleaning, surveyedDuringCleaning, validVisitCapture, APP_VERSION:'test',RELEASE_ID:'test'
   });
   const res = {set(){},status(code){this.code=code;return this;},json(data){this.body=data;}};
-  await handler({},res);
+  await handler({memphisAuth:managerSession},res);
   assert.equal(res.code,200);
   const data = JSON.parse(JSON.stringify(res.body.data));
   assert.deepEqual(data.map(r=>r.result),['near','gps_unverified','away','gps_unverified',
@@ -184,4 +188,32 @@ test('Map history rejects the same explicit device or location conflict as Dashb
   }
   assert.ok(HISTORY_SQL.includes("se.payload_json->'"+field+"'"));
  }
+});
+
+test('work advisories cannot leave a revoked or replaced manager session during a slow poll',async()=>{
+  const src=readFileSync(new URL('../src/index.js',import.meta.url),'utf8');
+  const start=src.indexOf('app.get("/dashboard-api/work-session-alerts", requireOpsManagerAuth,');
+  const end=src.indexOf('\nfunction offlineAuthorityManagerId',start);
+  assert.ok(start>0&&end>start);
+  for(const scenario of ['replaced','revoked','valid']){
+    const req={memphisAuth:{...managerSession}};
+    let handler,checks=0;
+    vm.runInNewContext(src.slice(start,end),{
+      app:{get:(_path,_auth,fn)=>{handler=fn;}},mapManagerBinding,recheckMapManager,
+      requireOpsManagerAuth(request,response,next){
+        checks++;
+        if(scenario==='revoked')return response.status(401).json({error:'PRIVATE reason'});
+        if(scenario==='replaced')request.memphisAuth={...managerSession,token:'other'};
+        next();
+      },
+      runReadOnlySql:async()=>[{result:'gps_unverified',employee_name:'PRIVATE',device_identifier:'PRIVATE'}],
+      offsiteDuringCleaning,surveyedDuringCleaning,validVisitCapture,APP_VERSION:'test',RELEASE_ID:'test'
+    });
+    const res={set(){},status(code){this.code=code;return this;},json(data){this.body=data;}};
+    await handler(req,res);
+    assert.equal(res.code,{replaced:403,revoked:401,valid:200}[scenario],scenario);
+    assert.equal(checks,1);
+    if(scenario!=='valid')assert.doesNotMatch(JSON.stringify(res.body),/PRIVATE|data/);
+    else assert.equal(res.body.data.length,1);
+  }
 });

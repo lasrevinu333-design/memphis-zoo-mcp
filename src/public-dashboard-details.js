@@ -118,15 +118,28 @@ export async function readPublicSchedule(runReadOnlySql, serviceDate) {
   // One statement binds the roster and assignments to the same current accepted
   // publication/projection. Stale/absent authority returns no claimed schedule.
   const result = await runReadOnlySql(`select jsonb_build_object(
-    'service_date','${serviceDate}','projection_status',a.projection_status,
+    'service_date',a.service_date,'current_service_date',public.sch_service_date(now()),
+    'projection_status',a.projection_status,'version_id',a.version_id,
     'publication_id',a.publication_id,'projection_id',a.projection_id,
-    'roster',coalesce((select jsonb_agg(to_jsonb(r)) from public.static_weekly_v6_read_roster('${serviceDate}'::date) r
-      where a.governed and a.projection_status='current' and r.publication_id=a.publication_id and r.projection_id=a.projection_id),'[]'::jsonb),
+    'roster',(select coalesce(jsonb_agg(to_jsonb(r)), '[]'::jsonb)
+      from public.static_weekly_v6_read_roster('${serviceDate}'::date) r
+      where a.governed and a.projection_status='current'
+      having count(*)=count(*) filter (where r.publication_id=a.publication_id and r.projection_id=a.projection_id
+        and r.governed and r.projection_status='current' and r.version_id=a.version_id)),
     'assignments',coalesce((select jsonb_agg(to_jsonb(s)) from public.static_weekly_v6_read_schedule_segments('${serviceDate}'::date) s
-      where a.governed and a.projection_status='current' and s.publication_id=a.publication_id and s.projection_id=a.projection_id),'[]'::jsonb)
+      where a.governed and a.projection_status='current'),'[]'::jsonb)
     ) as data from public.static_weekly_v6_schedule_authority_state('${serviceDate}'::date) a`);
   const data = Array.isArray(result) && result.length === 1 ? result[0].data : null;
-  if (!data || data.projection_status !== 'current' || !data.publication_id || !data.projection_id)
+  // Validate the whole set before stripping bindings. Filtering a bad
+  // interval out of an otherwise current response would hide a real gap.
+  const items = data?.assignments;
+  if (!data || data.service_date !== serviceDate || data.projection_status !== 'current'
+    || !data.publication_id || !data.projection_id || !data.version_id || !Array.isArray(items) || !Array.isArray(data.roster)
+    || (!items.length && !(date(data.current_service_date) && serviceDate < data.current_service_date))
+    || items.some(row => !row?.segment_id || row.governed !== true || row.service_date !== serviceDate
+      || row.projection_status !== 'current' || row.publication_id !== data.publication_id
+      || row.projection_id !== data.projection_id || row.version_id !== data.version_id)
+    || new Set(items.map(row => row.segment_id)).size !== items.length)
     return {service_date:serviceDate,projection_status:'unavailable',roster:[],assignments:[]};
   return {...pick(data,['service_date','projection_status','publication_id','projection_id']),
     roster:rows(data.roster,['employee_name','shift_start','shift_end','lunch_start','lunch_end','active','slot_label','staffing_state']),

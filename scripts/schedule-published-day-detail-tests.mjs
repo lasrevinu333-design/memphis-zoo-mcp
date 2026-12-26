@@ -71,7 +71,8 @@ assert.equal(allOpen.readiness_status, 'open_assignments');
 assert.equal(allOpen.readiness_ok, false);
 assert.equal(allOpen.open_segments[0].label, 'UNCOVERED');
 assert.equal(allOpen.counts.active_roster_rows, 0);
-assert.equal((await audit({ ...unstaffed, day_segments: [] })).readiness_status, 'missing_roster');
+await audit({ ...unstaffed, current_service_date:date, day_segments: [] },503);
+assert.equal((await audit({ ...unstaffed, current_service_date:'2027-02-16', day_segments: [] })).readiness_status, 'missing_roster');
 assert.equal((await audit({ ...unstaffed, day_segments: [segment(1)] })).readiness_status, 'missing_roster');
 const dated = published();
 dated.day_roster[0].home_record = { ...current, source, contract_version: 'employee-home-time-facts.v1',
