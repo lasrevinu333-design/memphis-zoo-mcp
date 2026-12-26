@@ -18,10 +18,10 @@ export function weeklyInputPath(path){
   return 'scripts/fixtures/schedule-history/manual-approved-20261030/owner-start-correction-20261113.json';
  return path==='src/approved-manual-week.js'?'scripts/fixtures/historical-manual-week.mjs':path;
 }
-// Only the reviewed Audit 2 and 7 entry points and the Audit 8 lunch
-// comparison can reach these earlier bytes. Never execute the output.
+// Only the exact reviewed test and entry point changes may reach these
+// earlier bytes. Never execute the output.
 const auditBytes=readFileSync(new URL('./weekly-audit-comparisons.json',import.meta.url));
-assert.equal(digest(auditBytes),'21260052d7992a3afe0b78673976d52c8e5dde84f66fd9cab2af59ab1b055f01');
+assert.equal(digest(auditBytes),'b705a0245e5bfe4f34a0603ec5281b2365fb5a719b5576186f5ab981fa10e41e');
 const audit=JSON.parse(auditBytes);
 export function beforeAuditChanges(path,value,requireCurrent){
  if(!Object.hasOwn(audit,path))return value;
@@ -38,7 +38,7 @@ export function beforeAuditChanges(path,value,requireCurrent){
  return value;
 }
 export function beforeArchiveMove(path,value,requireCurrent=false){
- if(path==='src/index.js'){
+ if(path==='src/index.js'||path==='scripts/scheduler-runtime-phase-identity-tests.mjs'){
   const prior=beforeAuditChanges(path,value,requireCurrent);
   if(prior===value)return value;
   value=prior;

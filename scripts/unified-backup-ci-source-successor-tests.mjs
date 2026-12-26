@@ -4,12 +4,21 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
-import {beforeArchiveReader,restoreUnifiedBackupPackage,restoreUnifiedBackupWorkflow,restoreUnifiedQualifiedSource,verifyUnifiedBackupCiInputs} from './fixtures/unified-backup-ci-source-successor.mjs';
+import {beforeOwnedFixturePermissions,beforeArchiveReader,restoreUnifiedBackupPackage,restoreUnifiedBackupWorkflow,restoreUnifiedQualifiedSource,verifyUnifiedBackupCiInputs} from './fixtures/unified-backup-ci-source-successor.mjs';
 const root=new URL('../',import.meta.url),sha=value=>createHash('sha256').update(value).digest('hex');
 const document=JSON.parse(readFileSync(new URL('scripts/fixtures/unified-backup-ci-source-successor.json',root)));
 for(const row of document.qualified_sources)test('complete original owned fixture entry survives its exact source successor: '+row.path,()=>{
  const source=readFileSync(new URL(row.path,root),'utf8');
- if(row.path==='scripts/current-owned-sql-ci-entry.py')assert.equal(sha(source),'49c613dea7f3e4f74be796a50dbde9043bda6ca24e86ebf01c2895e14b46080a');
+ if(row.path==='scripts/current-owned-sql-ci-entry.py'){
+  assert.equal(sha(source),'7d5289349cdae61a1dcf3fc060ad248408545533b7067a8282a703abce853763');
+  assert.equal(sha(beforeOwnedFixturePermissions(row.path,source)),'49c613dea7f3e4f74be796a50dbde9043bda6ca24e86ebf01c2895e14b46080a');
+  assert.doesNotMatch(source,/os\.umask\(/);
+  for(const change of ['relay.chmod(0o755)','umask=0o022','assert T.stat().st_mode & 0o777 == 0o700',"'database startup'"]){
+   const mutant=source.replace(change,'');
+   assert.notEqual(mutant,source);
+   assert.equal(restoreUnifiedQualifiedSource(row.path,mutant),mutant);
+  }
+ }
  assert.equal(sha(beforeArchiveReader(row.path,source)),row.current_sha256);
  assert.equal(sha(restoreUnifiedQualifiedSource(row.path,source)),row.prior_sha256);
  for(const mutant of [source+'\n',source.replace(/./,'!')]){

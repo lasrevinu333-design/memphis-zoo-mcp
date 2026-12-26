@@ -1,3 +1,4 @@
+import {beforeArchiveMove} from './fixtures/archived-week-comparisons.mjs';
 import {previousWeeklyText} from './fixtures/weekly-comparison-history.mjs';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -8,7 +9,11 @@ import {initializeStaticWeeklySolverEngine} from '../src/static-weekly-schedule-
 import {solveRecurringPhaseCanonicalMinimum,assertRecurringPhaseIdentityEncoding,createRecurringIdentityUnitObjective} from './fixtures/schedule-history/static-weekly-recurring-phase-authority.js';
 const sha=x=>createHash('sha256').update(x).digest('hex');installStaticWeeklySha256HexAccelerator(sha);
 const bytes=readFileSync(new URL('./static-weekly-recurring-phase-authority-tests.mjs',import.meta.url));
-assert.equal(sha(bytes),'1c5d20e67fbbd67f7b9984def522b0ceaa3f0d50ff9ac2880d3de7c88873ceaa');
+// Check the current test and the exact file before its imports moved to
+// the test archive. Only the unchanged data factory below is evaluated.
+assert.equal(sha(bytes),'9cc5aec3cf40ace832bb8ed44b2ce6787dfafb0f959c1fccd88c9e0c02a0ef78');
+const beforeMove=beforeArchiveMove('scripts/static-weekly-recurring-phase-authority-tests.mjs',bytes.toString(),true);
+assert.equal(sha(beforeMove),'1c5d20e67fbbd67f7b9984def522b0ceaa3f0d50ff9ac2880d3de7c88873ceaa');
 const previous=previousWeeklyText('scripts/static-weekly-recurring-phase-authority-tests.mjs',bytes.toString());
 assert.equal(sha(previous),'5ca762a9765b497e1bd5fe1c634b46284886a106762d6c7308cd7321b8e46533');
 const text=bytes.toString(),start="const slotA=",end='// Independent finite oracle';

@@ -117,5 +117,25 @@
     ]
    ]
   }
+ ],
+ "scripts/scheduler-runtime-phase-identity-tests.mjs": [
+  {
+   "current": "2b2b0cd0d4897d360035939bfb85ee68f96303df695314dfc2103022b702dbcf",
+   "prior": "df3959231460a08683ad10735b6dfc0dcaae5afdeec4d4b2a0ffc9e002b4a71c",
+   "edits": [
+    [
+     11,
+     5,
+     [
+      "assert.equal(sha(bytes),'1c5d20e67fbbd67f7b9984def522b0ceaa3f0d50ff9ac2880d3de7c88873ceaa');\n"
+     ]
+    ],
+    [
+     0,
+     1,
+     []
+    ]
+   ]
+  }
  ]
 }

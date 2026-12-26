@@ -155,7 +155,21 @@ export function verifyUnifiedBackupCiInputs(root){
  return Object.freeze({status:'PASS_EXACT_INTEGRATED_SOURCE_LINEAGE_ONLY',added_scripts:9,workflows:doc.workflows.length,historical_pins_rewritten:false,SQL_executed:false,release_admission:false});
 }
 
+// This comparison only accepts the exact launcher that scopes the child
+// mask and reports aggregate diagnostics. Never run the previous launcher.
+export function beforeOwnedFixturePermissions(path,source){
+ if(path!=='scripts/current-owned-sql-ci-entry.py'||sha(source)!=='7d5289349cdae61a1dcf3fc060ad248408545533b7067a8282a703abce853763')return source;
+ const prior=source.toString('utf8')
+  .replace(/# The database runs as uid 100\.[\s\S]*?relay\.chmod\(0o755\)\n/,'')
+  .replace(/# The historical constructors[\s\S]*?never change the runner mask\.\n/,'')
+  .replace('stderr=subprocess.STDOUT,umask=0o022)','stderr=subprocess.STDOUT)')
+  .replace(/summary=({[^\n]+})\nif result\.returncode:[\s\S]*?print\(json\.dumps\(summary\)\)/,'print(json.dumps($1))');
+ assert.equal(sha(prior),'49c613dea7f3e4f74be796a50dbde9043bda6ca24e86ebf01c2895e14b46080a');
+ return prior;
+}
+
 export function beforeArchiveReader(path,source){
+ source=beforeOwnedFixturePermissions(path,source);
  // Compare the exact prior fixture reader from the pinned historical record.
  // This text is never run or used to select files.
  if(path==='scripts/current-owned-sql-ci-entry.py'&&sha(source)==='49c613dea7f3e4f74be796a50dbde9043bda6ca24e86ebf01c2895e14b46080a'){
