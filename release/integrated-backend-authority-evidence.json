@@ -4155,7 +4155,7 @@
       {
         "path": "scripts/active-work-gps-reader-tests.mjs",
         "mode": "100644",
-        "object_id": "c550016a1106e88d740fdc0900e6645d43f47c64"
+        "object_id": "934751dcfa6494f74f167100aa2a4bfb00d7eac7"
       },
       {
         "path": "scripts/ai-weather-presence-tests.mjs",
@@ -4390,7 +4390,7 @@
       {
         "path": "scripts/assigned-phone-location-tests.mjs",
         "mode": "100644",
-        "object_id": "f346babda261881c9cab6b6bfd1bb5c69360d42d"
+        "object_id": "4c7a43b38db89bdd461d23a97a935c2157a66099"
       },
       {
         "path": "scripts/attendance-chicago-day-tests.mjs",
@@ -4645,7 +4645,7 @@
       {
         "path": "scripts/completion-taxonomy-contract-tests.mjs",
         "mode": "100644",
-        "object_id": "01d0f6ebc44cf0bf6ecb675eb1a9b9d04b1b5d32"
+        "object_id": "fe905a34fe0261f129879d220f0b99ef786bfe26"
       },
       {
         "path": "scripts/completion-taxonomy-database-tests.mjs",
@@ -5123,9 +5123,14 @@
         "object_id": "25afaefb16e48f4ff9b887641feeb7f4d949e02a"
       },
       {
+        "path": "scripts/dashboard-observation-tests.mjs",
+        "mode": "100644",
+        "object_id": "306d208d5a9fde3534d97bee28a7a0115ba9a3f7"
+      },
+      {
         "path": "scripts/dashboard-reader-compatibility-tests.mjs",
         "mode": "100644",
-        "object_id": "813a8dd11f2835463d3c82818084a669e53dbb03"
+        "object_id": "f75713163417085ffcf92c590201424e35f350b6"
       },
       {
         "path": "scripts/dashboard-reader-isolated-database-tests.py",
@@ -5135,7 +5140,7 @@
       {
         "path": "scripts/dashboard-reader-produced-dto-tests.mjs",
         "mode": "100644",
-        "object_id": "9971e307b88558fc8d3e970327252b2d12c00c49"
+        "object_id": "04d8c9691a06d7599e948beb27c98b7ac6056a2d"
       },
       {
         "path": "scripts/dashboard-recent-activity-contract-tests.mjs",
@@ -12060,7 +12065,7 @@
       {
         "path": "scripts/verified-visit-completion-integration-tests.mjs",
         "mode": "100644",
-        "object_id": "10e8b64bc39009231f1b976f7bd13e8fef9cec31"
+        "object_id": "f9b1311b73f13f253d3b8bd3e5e4dca577421dd2"
       },
       {
         "path": "scripts/verified-visit-dashboard-bridge-session-tests.mjs",
@@ -12070,7 +12075,7 @@
       {
         "path": "scripts/verified-visit-dashboard-journey-bridge.mjs",
         "mode": "100644",
-        "object_id": "85efb3a778f48a26d78573a3ce10ce83a988213b"
+        "object_id": "fc56c680ade6ee36daacb2278cdc16fd89f9ad9b"
       },
       {
         "path": "scripts/verified-visit-reminder-database-tests.mjs",
@@ -12640,7 +12645,7 @@
       {
         "path": "src/assigned-phone-location.js",
         "mode": "100644",
-        "object_id": "77b5d976eb8cd137e0f14b781ec53c03d2de0ce0"
+        "object_id": "9d798ed1b8f1a5d49987c069064673045fa7549e"
       },
       {
         "path": "src/attendance-state.js",
@@ -12930,12 +12935,12 @@
       {
         "path": "src/gps-map-history.js",
         "mode": "100644",
-        "object_id": "cba8ebc654d1ca10df39f49c35a5ee50fa37f2d1"
+        "object_id": "7846fa37b18b8c3ef78eff3b3e6bd89d8ac766a3"
       },
       {
         "path": "src/gps-time.js",
         "mode": "100644",
-        "object_id": "097c8f89b55c8c109b896223fd78efd9920327e0"
+        "object_id": "052f6e3ec30479c585e13e4825596dae0d5f3677"
       },
       {
         "path": "src/held-event-correction-canonical-adapter.js",
@@ -12945,7 +12950,7 @@
       {
         "path": "src/index.js",
         "mode": "100644",
-        "object_id": "267ab294b0fc5264a345280ff8a2b5554e07d99d"
+        "object_id": "1d825da7df567cd9a01d13280b935548ec88fa6d"
       },
       {
         "path": "src/integrated-backend-authority-release-evidence.js",
@@ -13490,7 +13495,7 @@
       {
         "path": "src/public-dashboard-details.js",
         "mode": "100644",
-        "object_id": "10a0add21f4cda7a2b2fa81a1a2e881582686ee7"
+        "object_id": "a1e379ba6e15de32502687b76869e4217de54c66"
       },
       {
         "path": "src/public-operations-viewer.js",
@@ -16308,7 +16313,7 @@
         "object_id": "301b988bbb50ead2ae1ca6fada6147d07ba82f35"
       }
     ],
-    "authority_path_count": 3236,
+    "authority_path_count": 3237,
     "migration_path_count": 325,
     "generated_evidence_excluded_path": "release/integrated-backend-authority-evidence.json",
     "binding": "The executable cutover gate verifies one external Ed25519-signed release attestation, deterministically enumerates every tracked entry in its exact backend tree, rejects non-regular or symlink authority entries and forbidden index flags, compares every worktree byte sequence and mode with its exact tree blob and mode, and separately verifies this generated evidence file against the signed digest and exact tree blob."
