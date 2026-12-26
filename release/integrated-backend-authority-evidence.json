@@ -7150,7 +7150,7 @@
       {
         "path": "scripts/fixtures/sealed-canonical304-source-fixture.mjs",
         "mode": "100644",
-        "object_id": "da7b0c4b92719cb6c4f8bcff15576907960ab9e4"
+        "object_id": "30f34333ec7247f11458ce4a9865be93bb4e2250"
       },
       {
         "path": "scripts/fixtures/sealed-repair/CANONICAL304_PLAN.json",
@@ -10945,7 +10945,7 @@
       {
         "path": "scripts/sealed-canonical304-source-fixture-tests.mjs",
         "mode": "100644",
-        "object_id": "f2040b3ccd13a9ed81ac52d81c35bc39dcae04b2"
+        "object_id": "a43b677fe13363095cc3d08b738522b6f8f2d932"
       },
       {
         "path": "scripts/sealed-repair-canonical-database-tests.mjs",
