@@ -30,14 +30,67 @@ const LOCATION = ['location_id','location_code','location_name','location_type',
   'open_session_employee_name','open_session_started_at_display','latest_verified_check_at','latest_verified_checker_name'];
 const TICKET = ['ticket_id','location_code','location_name','maintenance_issue','reported_by',
   'fixture_type','fixture_identifier','issue_source','out_of_order','date_submitted_display','created_at_display'];
+// A public map needs to know whether a native visit had started at the
+// observation, without receiving the private timestamp or device identity.
+function visitMicros(value) {
+  if (value instanceof Date) return Number.isFinite(value.getTime()) ? BigInt(value.getTime()) * 1000n : null;
+  if (typeof value !== 'string' || value.startsWith('0000-')
+    || !/^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d{1,6})?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/.test(value)) return null;
+  const ms = Date.parse(value), day = value.slice(0,10);
+  if (!Number.isFinite(ms) || new Date(day + 'T00:00:00Z').toISOString().slice(0,10) !== day) return null;
+  return BigInt(ms) * 1000n + BigInt((/\.(\d+)/.exec(value)?.[1] || '').padEnd(6,'0').slice(3));
+}
+function publicLocations(source, observed, generated, dayStart) {
+  // Only closed results roll over at the operational boundary. An open
+  // native visit can legitimately have started on the preceding day.
+  const startOfDay=visitMicros(dayStart);
+  const withinDay=value=>{
+    const at=visitMicros(value);
+    return at!==null && observed!==null && generated!==null && at<=observed && at<=generated
+      && (dayStart==null || (startOfDay!==null && startOfDay<=at));
+  };
+  const locations = rows(source, LOCATION, ['services_performed']);
+  for (const [index, location] of locations.entries()) {
+    if (observed!==null) {
+      if (!withinDay(location.latest_completed_at)) {
+        for(const key of ['latest_completed_at','latest_completed_at_display','latest_completed_session_id',
+          'latest_completed_session_uuid','latest_employee_name','duration_display']) location[key]=null;
+        location.services_performed=[];
+        if (['okay','ok'].includes(location.status_code) && !['active','pending_submit'].includes(location.open_session_status)) {
+          location.status_code='unknown';
+          location.status_color=null;
+        }
+      }
+      if (!withinDay(location.latest_checked_at)) location.latest_checked_at=null;
+      if (!withinDay(location.latest_verified_check_at)) {
+        location.latest_verified_checker_name=null;
+        location.latest_verified_check_at=null;
+      }
+    }
+    if (!['active','pending_submit'].includes(location.open_session_status)) continue;
+    const start = source[index].open_session_started_at;
+    if (start == null) continue;
+    const time = visitMicros(start);
+    location.open_session_start_observed = time !== null && observed !== null && generated !== null
+      && time <= observed && time <= generated;
+    // Older viewers also need to withhold the actor when the start is invalid.
+    if (!location.open_session_start_observed) {
+      location.open_session_uuid = null;
+      location.open_session_employee_name = null;
+      location.open_session_started_at_display = null;
+    }
+  }
+  return locations;
+}
 export function publicDashboardDetails(data) {
   if (data?.meta?.contracts?.dashboard !== 'dashboard.v1') throw Error('public_dashboard_contract_unavailable');
+  const observed = visitMicros(data.snapshot?.snapshot_at), generated = visitMicros(data.meta.generated_at);
   return {
     snapshot: pick(data.snapshot, ['snapshot_at','operational_day_start','active_sessions','pending_submit_sessions',
       'closed_sessions_today','open_ticket_count','overdue_locations','due_soon_locations','in_progress_locations','active_locations']),
-    meta: {generated_at:data.meta.generated_at, contracts:{dashboard:'dashboard.v1'},audience:'public_readonly'},
-    restrooms: rows(data.restrooms, LOCATION, ['services_performed']),
-    exhibits: rows(data.exhibits, LOCATION, ['services_performed']),
+    meta: {...pick(data.meta,['generated_at']), contracts:{dashboard:'dashboard.v1'},audience:'public_readonly'},
+    restrooms: publicLocations(data.restrooms, observed, generated, data.snapshot?.operational_day_start),
+    exhibits: publicLocations(data.exhibits, observed, generated, data.snapshot?.operational_day_start),
     open_tickets: rows(data.open_tickets, TICKET),
   };
 }

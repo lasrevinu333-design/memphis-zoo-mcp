@@ -47,7 +47,7 @@ test('off-site advice still requires the original employee and valid observation
   assert.equal(check(receipt,{},new Date(time(850).getTime()+120001)),false);
 });
 
-async function history(native, actor, clock) {
+async function history(native, actor, clock, labels={}) {
   const [lon,lat] = perimeter.record.geometry.coordinates[0][0];
   const row = {
     source_kind:native?'native_offline_context':'session', open_work_id:id(3),
@@ -59,7 +59,7 @@ async function history(native, actor, clock) {
     event_device_id:id(4), event_location_id:id(5), event_session_id:native?null:id(3),
     event_device_identifier:'TEST', event_location_code:'TEST', association_count:1,
     event_result:visit.result, received_at:visit.scanned_at,
-    payload_json:{...visit.payload_json, original_employee_id:actor, client_latitude:lat, client_longitude:lon}
+    payload_json:{...visit.payload_json, original_employee_id:actor, client_latitude:lat, client_longitude:lon,...labels}
   };
   if (clock) {
     row.started_at=clock.started_at;
@@ -170,4 +170,18 @@ test('compare instants across zones and reject even a fractional receipt after g
   assert.equal(validVisitCapture(time(850).getTime(),row,now),false);
   assert.equal(validVisitCapture(time(850).getTime(),{...row,started_at:time(850)},now),true);
   assert.equal(validVisitCapture('2026-02-30T20:40:00Z',row,now),false);
+});
+
+test('Map history rejects the same explicit device or location conflict as Dashboard',async()=>{
+ for(const field of ['location_code','device_identifier']){
+  for(const native of [true,false]){
+   const conflict=await history(native,worker,null,{[field]:'OTHER'});
+   assert.equal(conflict.incomplete,true);
+   assert.deepEqual(conflict.observations,[]);
+   const valid=await history(native,worker,null,{[field]:'TEST'});
+   assert.equal(valid.observations[0].quality,'stored_active_work_measurement');
+   assert.ok(!Object.hasOwn(valid.observations[0].payload_json,field));
+  }
+  assert.ok(HISTORY_SQL.includes("se.payload_json->'"+field+"'"));
+ }
 });

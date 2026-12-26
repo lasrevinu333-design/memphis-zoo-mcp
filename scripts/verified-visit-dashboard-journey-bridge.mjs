@@ -10,7 +10,7 @@ const clone=value=>structuredClone(value);
 const READER='custodial_application_reader';
 function summarySource(root){
  const source=readFileSync(resolve(root,'src/index.js'),'utf8');
- const begin=source.indexOf('async function runPublicDashboardSummary() {');
+ const begin=source.indexOf('async function runPublicDashboardSummary({ includeProtectedTicketNote = false } = {}) {');
  const end=source.indexOf('\nasync function runCanaryChecks()',begin);
  assert.ok(begin>=0&&end>begin,'shipping Dashboard summary source required');
  return source.slice(begin,end);
@@ -41,7 +41,8 @@ export async function qualifyNativeOriginalVisitDashboardJourney({admin,backendR
  const localRoot=fileURLToPath(new URL('..',import.meta.url));
  const body=summarySource(backendRoot);
  assert.equal(sha(body),sha(summarySource(localRoot)),'bridge and shipping summary bytes differ');
- const fixedReads=[...body.matchAll(/runReadOnlySql\(`([\s\S]*?)`\)/g)].map(match=>match[1]);
+ const fixedReads=[...body.matchAll(/runReadOnlySql\(`([\s\S]*?)`\)/g)].map(match=>
+  match[1].replace(/\$\{includeProtectedTicketNote \? "[^"]*" : ""\}/g,''));
  assert.equal(fixedReads.length,4,'all four current shipping Dashboard reads required');
  assert.equal(new Set(fixedReads).size,4);
  const originalRead=fixedReads.filter(sql=>sql.includes('read_current_original_dashboard_completions_v1()'));

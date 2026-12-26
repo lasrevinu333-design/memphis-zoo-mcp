@@ -2076,10 +2076,11 @@ async function runSystemFeedbackReminderSweep() {
   }
 }
 
-async function runPublicDashboardSummary() {
+async function runPublicDashboardSummary({ includeProtectedTicketNote = false } = {}) {
   const [snapshotRows, locationRows, ticketRows, verifiedCheckRows] = await Promise.all([
     runReadOnlySql(`
-      select snapshot_at, operational_day_start, active_sessions, pending_submit_sessions, closed_sessions_today, open_ticket_count,
+      select to_char(snapshot_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as snapshot_at,
+             operational_day_start, active_sessions, pending_submit_sessions, closed_sessions_today, open_ticket_count,
              overdue_locations, due_soon_locations, in_progress_locations, active_locations, operational_day_start::text as operational_day_start_text
       from public.v_admin_health_snapshot
       order by snapshot_at desc
@@ -2087,12 +2088,15 @@ async function runPublicDashboardSummary() {
     `),
     runReadOnlySql(`
       select location.location_id, location.location_code, location.location_name, location.location_type, location.form_type,
-             location.latest_employee_name, location.latest_completed_at, location.latest_checked_at,
+             location.latest_employee_name,
+             to_char(location.latest_completed_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as latest_completed_at,
+             to_char(location.latest_checked_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as latest_checked_at,
              location.latest_completed_session_id, location.latest_completed_session_uuid,
              location.latest_completed_at_display, location.services_performed, location.open_ticket_count,
              location.status_code, location.status_color, location.duration_display,
              location.open_session_status, location.open_session_uuid, location.open_session_device_identifier,
-             location.open_session_employee_name, location.open_session_started_at_display,
+             location.open_session_employee_name,
+             to_char(location.open_session_started_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as open_session_started_at, location.open_session_started_at_display,
              original_completion.latest_original_completion
       from public.v_location_dashboard_status as location
       left join custodial_release_identity.read_current_original_dashboard_completions_v1() as original_completion
@@ -2103,13 +2107,14 @@ async function runPublicDashboardSummary() {
     `),
     runReadOnlySql(`
       select ticket_id, location_code, location_name, maintenance_issue, reported_by, fixture_type, fixture_identifier, issue_source,
-             issue_payload->'top_level_note' as recorded_issue_note,
+             ${includeProtectedTicketNote ? "issue_payload->'top_level_note' as recorded_issue_note," : ""}
              out_of_order, date_submitted_display, created_at_display
       from public.v_open_maintenance_tickets
       order by date_submitted desc nulls last, created_at desc nulls last, location_code
     `),
     runReadOnlySql(`
-      select location_id,latest_verified_check_at,latest_verified_checker_name,
+      select location_id,to_char(latest_verified_check_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as latest_verified_check_at,
+             latest_verified_checker_name,
              latest_verified_check_session_uuid,latest_verified_check_completion_id
       from custodial_release_identity.read_current_verified_dashboard_checks_v1()
     `),
@@ -2121,7 +2126,7 @@ async function runPublicDashboardSummary() {
     // The current completion form's Other issue label retains its explanatory
     // note in protected ticket evidence. Display that existing text without
     // exposing the raw payload or changing the authoritative category/history.
-    if (typeof ticket.maintenance_issue === "string" && ticket.maintenance_issue.trim().toLowerCase() === "other issue"
+    if (includeProtectedTicketNote && typeof ticket.maintenance_issue === "string" && ticket.maintenance_issue.trim().toLowerCase() === "other issue"
       && typeof recorded_issue_note === "string" && recorded_issue_note.trim()) {
       ticket.maintenance_issue = `${ticket.maintenance_issue}: ${recorded_issue_note.trim()}`.slice(0, 500);
     }
@@ -2198,7 +2203,7 @@ async function runCanaryChecks() {
   });
 
   await safeCheck("dashboard_summary", async () => {
-    const summary = await runPublicDashboardSummary();
+    const summary = await runPublicDashboardSummary({ includeProtectedTicketNote: true });
     if (!summary || !summary.meta || summary.meta.version !== APP_VERSION) throw new Error("dashboard summary missing expected meta version");
     if (!Array.isArray(summary.restrooms) || !Array.isArray(summary.exhibits) || !Array.isArray(summary.open_tickets)) throw new Error("dashboard summary missing expected arrays");
     const restroomFound = summary.restrooms.some((row) => row.location_code === CANARY_RESTROOM_CODE);
@@ -2985,7 +2990,7 @@ installAssignedPhoneLocationRoutes(app, {
   verifyNative: verifyNativeDeviceRequestAttestation, runRpc,
 });
 app.get("/dashboard-api/summary", requireOpsManagerAuth, async (_req, res) => {
-  try { const data = await runPublicDashboardSummary(); res.status(200).json({ ok: true, data }); }
+  try { const data = await runPublicDashboardSummary({ includeProtectedTicketNote: true }); res.status(200).json({ ok: true, data }); }
   catch (error) { console.error("dashboard summary failed:", error); res.status(500).json({ ok: false, error: error.message || "Dashboard summary failed" }); }
 });
 app.get("/dashboard-api/work-session-alerts", requireOpsManagerAuth, async (_req, res) => {

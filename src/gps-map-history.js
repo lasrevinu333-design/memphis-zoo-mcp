@@ -71,6 +71,8 @@ const HISTORY_SQL = `
         'client_longitude', se.payload_json->'client_longitude',
         'accuracy_m', se.payload_json->'accuracy_m',
         'motion_speed_mps', se.payload_json->'motion_speed_mps',
+        'location_code', se.payload_json->'location_code',
+        'device_identifier', se.payload_json->'device_identifier',
         'session_state', se.payload_json->'session_state',
         'evidence_scope', se.payload_json->'evidence_scope',
         'session_uuid', se.payload_json->'session_uuid',
@@ -113,6 +115,8 @@ function eventBound(row, session, payload) {
   // value must never be relabeled as the employee on this open visit.
   if (Object.hasOwn(payload, 'original_employee_id') &&
       uuid(payload.original_employee_id) !== session.employeeId) return false;
+  if ((payload.device_identifier != null && payload.device_identifier !== session.deviceIdentifier) ||
+      (payload.location_code != null && payload.location_code !== session.locationCode)) return false;
   if (row.association_count !== 1 || !uuid(row.event_id) ||
       uuid(row.event_device_id) !== session.deviceId || uuid(row.event_location_id) !== session.locationId ||
       row.event_device_identifier !== session.deviceIdentifier || row.event_location_code !== session.locationCode) return false;

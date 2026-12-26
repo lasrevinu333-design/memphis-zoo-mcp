@@ -34,7 +34,7 @@ export const databaseGpsTime = value => value instanceof Date ? value.getTime() 
 
 // Preserve the last three digits of PostgreSQL timestamps when comparing
 // a capture with either scan boundary. Never round a later receipt down.
-function visitMicros(value) {
+export function visitMicros(value) {
   const ms = databaseGpsTime(value);
   if (!Number.isSafeInteger(ms)) return null;
   const fraction = typeof value === 'string' ? /\.(\d+)/.exec(value)?.[1] ?? '' : '';

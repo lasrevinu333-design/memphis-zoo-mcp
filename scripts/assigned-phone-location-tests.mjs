@@ -51,3 +51,39 @@ test('actual HTTP parser preserves signed bytes; anonymous/public cannot read; a
   change=true;assert.equal((await fetch(base+'/dashboard-api/phone-locations',{headers:{'x-synthetic-manager':'yes'}})).status,403);
  }finally{await new Promise(r=>server.close(r));}
 });
+
+test('an invalid assignment or ambiguous identity cannot carry a phone position',()=>{
+ for(const epoch of [null,0,-1,true,[],[1],'','0','-2',' 1','2e0',2.1,'9007199254740992']){
+  assert.throws(()=>phoneLocations([{...row,assignment_epoch:epoch}],now),/phone_identity_unavailable/);
+ }
+ for(const bad of [{device_id:' '},{device_id:' SYNTHETIC_PHONE'},{employee_id:[row.employee_id]}])
+  assert.throws(()=>phoneLocations([{...row,...bad}],now),/phone_identity_unavailable/);
+ assert.equal(phoneLocations([{...row,assignment_epoch:'4'}],now)[0].assignmentEpoch,4);
+ assert.equal(phoneLocations([{...row,sample_id:[row.sample_id]}],now)[0].position,null);
+ const r=request();r.body.assignment_epoch=1;r.memphisDevice.assignment_epoch=true;
+ assert.throws(()=>positionArguments(r,now),/phone_position_identity_invalid/);
+});
+test('a phone fix needs a real calendar instant with an explicit time zone at both ends',()=>{
+ const instant=Date.parse('2026-03-02T12:00:01Z');
+ const base={...row,observed_at:'2026-03-02T06:00:00.000001-06:00',received_at:'2026-03-02T12:00:00.998119+00:00'};
+ const [good]=phoneLocations([base],instant);
+ assert.equal(good.state,'live');assert.equal(good.position.observedAt,'2026-03-02T12:00:00.000Z');
+ assert.equal(good.position.receivedAt,'2026-03-02T12:00:00.998Z');
+ for(const raw of ['2026-02-30T12:00:00Z','2026-03-02T12:00:00','2026-03-02T06:00:00','2026-03-02','2026-03-02 12:00:00Z',['2026-03-02T12:00:00Z']]){
+  for(const key of ['observed_at','received_at']){
+   const [bad]=phoneLocations([{...base,[key]:raw}],instant);
+   assert.equal(bad.position,null);assert.equal(bad.state,'unavailable');
+  }
+ }
+});
+
+test('assigned phone clocks must be ordered before projecting milliseconds',()=>{
+ const point=(seen,received)=>phoneLocations([{...row,observed_at:seen,received_at:received}],now)[0];
+ const at='2026-11-11T16:59:59.999998Z',later='2026-11-11T10:59:59.999999-06:00';
+ assert.equal(point(at,later).state,'live');
+ assert.equal(point(at,at).state,'live');
+ for(const bad of [point(later,at),point(at,'2026-11-11T17:00:00.000001Z')]){
+  assert.equal(bad.position,null);
+  assert.equal(bad.state,'unavailable');
+ }
+});

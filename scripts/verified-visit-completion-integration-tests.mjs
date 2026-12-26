@@ -153,7 +153,7 @@ export async function currentOriginalCompletionDashboardProof({runReadOnlySql,re
  // Execute the actual current summary body, including ALL four fixed
  // reads, the same-snapshot exact-session original join, and its map/filter composition. Never rebuild its DTO here.
  const source=readFileSync(new URL('../src/index.js',import.meta.url),'utf8');
- const start=source.indexOf('async function runPublicDashboardSummary() {');
+ const start=source.indexOf('async function runPublicDashboardSummary({ includeProtectedTicketNote = false } = {}) {');
  const end=source.indexOf('\nasync function runCanaryChecks()',start);
  assert.ok(start>=0&&end>start,'current owning summary source boundary required');
  const version=readFileSync(new URL('../src/app-version.js',import.meta.url),'utf8');
@@ -276,10 +276,11 @@ const hash=value=>createHash('sha256').update(value).digest('hex');
 const json=value=>`${q(JSON.stringify(value))}::jsonb`;
 const iso=value=>new Date(value).toISOString();
 const backendSource=readFileSync(new URL('../src/index.js',import.meta.url),'utf8');
-const checkQueryStart=backendSource.indexOf('select location_id,latest_verified_check_at,latest_verified_checker_name,');
-const checkQueryEnd=backendSource.indexOf('`),',checkQueryStart);
+const checkQueryStart=backendSource.indexOf('select location_id,to_char(latest_verified_check_at at time zone ');
+const checkQueryEnd=backendSource.indexOf('`',checkQueryStart);
 assert.ok(checkQueryStart>=0&&checkQueryEnd>checkQueryStart,'dashboard exact private verified-check reader query must be present');
 const dashboardCheckSql=backendSource.slice(checkQueryStart,checkQueryEnd);
+assert.match(dashboardCheckSql,/latest_verified_checker_name,\s*latest_verified_check_session_uuid,latest_verified_check_completion_id\s+from custodial_release_identity\.read_current_verified_dashboard_checks_v1\(\)\s*$/);
 const dashboardCheck=()=>JSON.parse(sql(`select row_to_json(result) from (${dashboardCheckSql}) result where result.location_id=${q(id.location)}::uuid;`));
 sql(`select public.custodial_configure_backend_execution_key(${q(hash(secret))},'isolated-visit-test');
 select public.custodial_configure_native_route_proof_key(${q(hash(routeSecret))},'isolated-visit-test');

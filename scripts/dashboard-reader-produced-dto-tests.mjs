@@ -97,7 +97,7 @@ for (const name of ['CANARY_RESTROOM_CODE', 'CANARY_EXHIBIT_CODE', 'HEALTH_PROBE
   const declaration = source.match(new RegExp(`const ${name} = [^;]+;`)); assert.ok(declaration); vm.runInContext(declaration[0], context);
 }
 vm.runInContext(between('function buildHealthPayload(', '\nfunction staticWeeklyControlPlanePublicUrl('), context);
-vm.runInContext(between('async function runPublicDashboardSummary()', '\nasync function runCanaryChecks()'), context);
+vm.runInContext(between('async function runPublicDashboardSummary({ includeProtectedTicketNote = false } = {})', '\nasync function runCanaryChecks()'), context);
 vm.runInContext(between('async function runCanaryChecks()', '\nfunction createMcpServer('), context);
 vm.runInContext(source.split('\n').find(line => line.startsWith('app.get("/version",')), context);
 vm.runInContext(between('app.get(["/health", "/health/dependencies"]', '\napp.get("/admin-api/health"'), context);

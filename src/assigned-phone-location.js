@@ -1,3 +1,4 @@
+import { gpsMilliseconds, visitMicros } from './gps-time.js';
 import { hasManagerPermission } from './auth/manager-permissions.js';
 import perimeter from './memphis-zoo-perimeter.cjs';
 
@@ -5,24 +6,27 @@ export const PHONE_POSITION_PATH = '/scan-api/phone-position';
 export const PHONE_LOCATION_PATH = '/dashboard-api/phone-locations';
 export const PHONE_LOCATION_CONTRACT = 'custodial.assigned-phone-location.v1';
 const UUID=/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
+const isUuid=value=>typeof value==='string'&&UUID.test(value);
+// The database exposes bigint as a number or a decimal string. Never coerce
+// missing values, flags or arrays into an assignment.
+function assignmentEpoch(value){
+  const epoch=typeof value==='string'&&/^[1-9]\d*$/.test(value)?Number(value):value;
+  return Number.isSafeInteger(epoch)&&epoch>0?epoch:null;
+}
 const finite=value=>typeof value==='number'&&Number.isFinite(value);
 const fail=(status,code)=>{throw Object.assign(new Error(code),{status,code});};
-const principal=req=>req.memphisAuth?.role==='ops_manager'
-  &&UUID.test(req.memphisAuth.manager_id||'')&&UUID.test(req.memphisAuth.credential_id||'')
-  &&hasManagerPermission(req.memphisAuth,'read')
-  ? JSON.stringify([req.memphisAuth.manager_id,req.memphisAuth.credential_id,req.memphisAuth.device_id]):null;
 
 export function positionArguments(req,now=Date.now()) {
   const b=req.body,d=req.memphisDevice,c=req.memphisDeviceCredential;
   if(req.memphisDeviceAuth?.credentialed!==true||req.memphisDeviceAuth?.offline_recovery_only
-    ||!UUID.test(d?.canonical_device_pk||'')||!UUID.test(c?.credential_id||''))fail(403,'current_phone_authority_required');
+    ||!isUuid(d?.canonical_device_pk)||!isUuid(c?.credential_id))fail(403,'current_phone_authority_required');
   const keys=['schema','employee_id','assignment_epoch','sample_id','observed_at','latitude','longitude','accuracy_m'];
   if(!b||Array.isArray(b)||Object.keys(b).sort().join()!==keys.sort().join()
-    ||b.schema!==PHONE_LOCATION_CONTRACT||!UUID.test(b.employee_id||'')||!UUID.test(b.sample_id||'')
+    ||b.schema!==PHONE_LOCATION_CONTRACT||!isUuid(b.employee_id)||!isUuid(b.sample_id)
     ||!Number.isSafeInteger(b.assignment_epoch)||b.assignment_epoch<1
-    ||b.employee_id!==d.assigned_employee_id||b.assignment_epoch!==Number(d.assignment_epoch))fail(422,'phone_position_identity_invalid');
+    ||b.employee_id!==d.assigned_employee_id||b.assignment_epoch!==assignmentEpoch(d.assignment_epoch))fail(422,'phone_position_identity_invalid');
   const observed=typeof b.observed_at==='string'&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(b.observed_at)?Date.parse(b.observed_at):NaN;
-  if(!Number.isFinite(observed)||new Date(observed).toISOString()!==b.observed_at||observed>now
+  if(!Number.isFinite(now)||!Number.isFinite(observed)||new Date(observed).toISOString()!==b.observed_at||observed>now
     ||![b.latitude,b.longitude,b.accuracy_m].every(finite)||Math.abs(b.latitude)>90
     ||Math.abs(b.longitude)>180||b.accuracy_m<=0)fail(422,'phone_position_measurement_invalid');
   return {p_device_id:d.canonical_device_pk,p_employee_id:b.employee_id,p_assignment_epoch:b.assignment_epoch,
@@ -34,17 +38,19 @@ export function phoneLocations(rows,now=Date.now()) {
   if(!Array.isArray(rows)||!Number.isFinite(now))throw new Error('phone_locations_unavailable');
   const seen=new Set();
   return rows.map(row=>{
-    if(!row||typeof row.device_id!=='string'||!row.device_id||seen.has(row.device_id)
-      ||!UUID.test(row.employee_id||'')||!Number.isSafeInteger(Number(row.assignment_epoch)))throw new Error('phone_identity_unavailable');
+    const epoch=assignmentEpoch(row?.assignment_epoch);
+    if(!row||typeof row.device_id!=='string'||!row.device_id||row.device_id!==row.device_id.trim()
+      ||seen.has(row.device_id)||!isUuid(row.employee_id)||epoch===null)throw new Error('phone_identity_unavailable');
     seen.add(row.device_id);
-    const observed=Date.parse(row.observed_at),received=Date.parse(row.received_at);
-    const measured=UUID.test(row.sample_id||'')&&Number.isFinite(observed)&&Number.isFinite(received)
-      &&observed<=now&&observed<=received&&received<=now
+    const observed=gpsMilliseconds(row.observed_at),received=gpsMilliseconds(row.received_at);
+    const seenAt=visitMicros(row.observed_at),receivedAt=visitMicros(row.received_at);
+    const measured=isUuid(row.sample_id)&&Number.isFinite(observed)&&Number.isFinite(received)
+      &&Number.isSafeInteger(now)&&seenAt<=receivedAt&&receivedAt<=BigInt(now)*1000n
       &&[row.latitude,row.longitude,row.accuracy_m].every(finite)
       &&Math.abs(row.latitude)<=90&&Math.abs(row.longitude)<=180&&row.accuracy_m>0;
     const inZoo=measured&&perimeter.contains(row.latitude,row.longitude);
     return {deviceIdentifier:row.device_id,employeeId:row.employee_id,employeeName:String(row.employee_name||row.device_id),
-      assignmentEpoch:Number(row.assignment_epoch),state:inZoo?(now-observed<=120000?'live':'stale'):'unavailable',
+      assignmentEpoch:epoch,state:inZoo?(now-observed<=120000?'live':'stale'):'unavailable',
       ...(!measured?{}:!inZoo?{reason:'outside_zoo_perimeter',lastObservedAt:new Date(observed).toISOString()}:{}),
       // Existing map freshness window; receipt time never refreshes a capture.
       position:inZoo?{sampleId:row.sample_id,observedAt:new Date(observed).toISOString(),

@@ -118,7 +118,7 @@ for(const [name,[original,current]] of Object.entries(reviewed)){
 assert.equal(createHash('sha256').update(JSON.stringify(priorPlan,null,2)+'\n').digest('hex'),
  'ee5f7f3723028610d296e6cdceec5751644bfe8a2c3e8286d81046a5d1983fe6','entire prior288 manifest/order must remain unchanged');
 const currentIndex = read('src/index.js');
-const summary = currentIndex.slice(currentIndex.indexOf('async function runPublicDashboardSummary()'), currentIndex.indexOf('async function runCanaryChecks()'));
+const summary = currentIndex.slice(currentIndex.indexOf('async function runPublicDashboardSummary({ includeProtectedTicketNote = false } = {})'), currentIndex.indexOf('async function runCanaryChecks()'));
 assert.match(summary, /from custodial_release_identity\.read_current_verified_dashboard_checks_v1\(\)/);
 assert.doesNotMatch(summary, /from public\.custodial_offline_reconciliation_records|join public\.sessions|join public\.completion_responses/,
   'summary must not silently filter the private record join through ordinary reader RLS');
