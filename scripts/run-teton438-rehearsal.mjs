@@ -302,7 +302,8 @@ export async function runPrivate(){
   if(secondaryVm){
     assert.equal(current429Capture,true);
     assert.equal(process.env.RUNNER_ENVIRONMENT,'self-hosted');
-    assert.equal(process.env.RUNNER_NAME,'custodial-foundation-zorin');
+    assert.equal(process.env.GITHUB_JOB,'rehearse');
+    assert.equal(process.env.RUNNER_NAME,'custodial-438-rehearse-'+process.env.GITHUB_RUN_ID);
     assert.equal(process.env.GITHUB_RUN_ATTEMPT,'1');
     const mount=dirname(tmp);
     const prefix='/mnt/actions-runner/.signed-current429.'+process.env.GITHUB_RUN_ID+'.';

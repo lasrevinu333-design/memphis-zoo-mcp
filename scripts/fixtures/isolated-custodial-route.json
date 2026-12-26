@@ -1,0 +1,56 @@
+{
+  ".github/workflows/foundation-security-gate.yml": {
+    "current": "dfb0380ffe34577edf88f50ae2e67da2b0337e5120270d5a26d3db937144b687",
+    "original": "602ec49ba7145ce4d88ecdab613b0da816897ed9ed896ce6dd0a0749b278932d",
+    "edits": [
+      [
+        "    runs-on: ${{ github.event_name == 'push' && github.actor == 'lasrevinu333-design' && (github.ref == 'refs/heads/codex/mod-full-name-20261114' && 'custodial-foundation-isolated' || (github.repository == 'lasrevinu333-design/memphis-zoo-mcp' && github.repository_id == '1211694350' && github.actor_id == '274282025' && github.triggering_actor == github.actor && github.run_attempt == '1' && github.ref == 'refs/heads/codex/custodial-429-rehearsal-preparation' && format('custodial-438-remaining_contracts-{0}', github.run_id))) || 'ubuntu-24.04' }}",
+        "    runs-on: ${{ github.event_name == 'push' && github.actor == 'lasrevinu333-design' && (github.ref == 'refs/heads/codex/mod-full-name-20261114' || (github.repository == 'lasrevinu333-design/memphis-zoo-mcp' && github.repository_id == '1211694350' && github.actor_id == '274282025' && github.triggering_actor == github.actor && github.run_attempt == '1' && github.ref == 'refs/heads/codex/custodial-429-rehearsal-preparation')) && 'custodial-foundation-isolated' || 'ubuntu-24.04' }}"
+      ],
+      [
+        "    runs-on: ${{ github.event_name == 'push' && github.actor == 'lasrevinu333-design' && (github.ref == 'refs/heads/codex/mod-full-name-20261114' && 'custodial-foundation-isolated' || (github.repository == 'lasrevinu333-design/memphis-zoo-mcp' && github.repository_id == '1211694350' && github.actor_id == '274282025' && github.triggering_actor == github.actor && github.run_attempt == '1' && github.ref == 'refs/heads/codex/custodial-429-rehearsal-preparation' && format('custodial-438-validate-{0}', github.run_id))) || 'ubuntu-24.04' }}",
+        "    runs-on: ${{ github.event_name == 'push' && github.actor == 'lasrevinu333-design' && (github.ref == 'refs/heads/codex/mod-full-name-20261114' || (github.repository == 'lasrevinu333-design/memphis-zoo-mcp' && github.repository_id == '1211694350' && github.actor_id == '274282025' && github.triggering_actor == github.actor && github.run_attempt == '1' && github.ref == 'refs/heads/codex/custodial-429-rehearsal-preparation')) && 'custodial-foundation-isolated' || 'ubuntu-24.04' }}"
+      ]
+    ]
+  },
+  ".github/workflows/production-backup-teton438-rehearsal.yml": {
+    "current": "966c879f843b26d2b6ae1bb6810e8cef1e67a98e51d7281a2929d10130182d62",
+    "original": "fbf8b09fa4bbebc912d130062d89734daa8ff80eff910ddb96bc08de5444aa4c",
+    "edits": [
+      [
+        "inputs.use_secondary_drive_vm && format('custodial-438-rehearse-{0}', github.run_id)",
+        "inputs.use_secondary_drive_vm && 'custodial-foundation-isolated'"
+      ]
+    ]
+  },
+  "scripts/run-sealed-canonical304-fixture.mjs": {
+    "current": "1a7b2431dc011e19d72d91e97caf1521c93c282d34b58c0984e160103be2ef74",
+    "original": "f482e41c54934b3f02b5111bc204ad0f8dbeee960b146942b98c6e9904bcbd92",
+    "edits": [
+      [
+        "   assert.equal(process.env.GITHUB_JOB,'validate');\n   assert.equal(process.env.RUNNER_ENVIRONMENT,'self-hosted');\n   assert.match(process.env.GITHUB_RUN_ID||'',/^[1-9][0-9]*$/);\n   assert.equal(process.env.RUNNER_NAME,'custodial-438-validate-'+process.env.GITHUB_RUN_ID,'Unexpected Foundation runner');",
+        "   assert.equal(process.env.RUNNER_NAME,'custodial-foundation-zorin','Unexpected Foundation runner');"
+      ]
+    ]
+  },
+  "scripts/run-teton438-rehearsal.mjs": {
+    "current": "493615b18dc9734522de422d3f2577954ef3af6d6850eebdcd774b220b1a6614",
+    "original": "f2311c0620d1add46e8db8ac3184637a596fbf61d9480766df16a56bca76a4a4",
+    "edits": [
+      [
+        "    assert.equal(process.env.GITHUB_JOB,'rehearse');\n    assert.equal(process.env.RUNNER_NAME,'custodial-438-rehearse-'+process.env.GITHUB_RUN_ID);",
+        "    assert.equal(process.env.RUNNER_NAME,'custodial-foundation-zorin');"
+      ]
+    ]
+  },
+  "scripts/current429-vm-scratch.sh": {
+    "current": "dc20f67752c293d6add804be758e47a2960547ea6c3607935f9191fe2b935749",
+    "original": "8691c827ae8fd20b97a1ac5c5c0fa11c4c0a569772421b78843ecf2aabb61b0b",
+    "edits": [
+      [
+        "  local repo=lasrevinu333-design/memphis-zoo-mcp\n  local ref=refs/heads/codex/custodial-429-rehearsal-preparation\n  local expected\n  case \"${GITHUB_WORKFLOW_REF:-}\" in\n    \"$repo/.github/workflows/production-backup-teton438-rehearsal.yml@$ref\")\n      [[ ${GITHUB_ACTIONS:-} == true && ${GITHUB_EVENT_NAME:-} == workflow_dispatch &&\n         ${GITHUB_REPOSITORY:-} == \"$repo\" && ${GITHUB_REPOSITORY_ID:-} == 1211694350 &&\n         ${GITHUB_REF:-} == \"$ref\" && ${GITHUB_JOB:-} == rehearse &&\n         ${GITHUB_ACTOR:-} == lasrevinu333-design && ${GITHUB_ACTOR_ID:-} == 274282025 &&\n         ${GITHUB_TRIGGERING_ACTOR:-} == lasrevinu333-design ]] || return 1\n      expected=\"custodial-438-rehearse-${GITHUB_RUN_ID:-}\"\n      ;;\n    \"$repo/.github/workflows/production-backup-migration-rehearsal.yml@refs/heads/\"*) expected=custodial-foundation-zorin ;;\n    *) return 1 ;;\n  esac\n  if [[ ${RUNNER_ENVIRONMENT:-} != self-hosted || ${RUNNER_NAME:-} != \"$expected\" ||\n        ${GITHUB_RUN_ATTEMPT:-} != 1 || ! ${GITHUB_RUN_ID:-} =~ ^[1-9][0-9]*$ ]]; then\n",
+        "  if [[ ${RUNNER_ENVIRONMENT:-} != self-hosted || ${RUNNER_NAME:-} != custodial-foundation-zorin ||\n        ${GITHUB_RUN_ATTEMPT:-} != 1 || ! ${GITHUB_RUN_ID:-} =~ ^[1-9][0-9]*$ ]]; then\n"
+      ]
+    ]
+  }
+}

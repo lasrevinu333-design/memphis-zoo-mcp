@@ -33,7 +33,10 @@ await withSealedCanonical304SourceFixture(root,async(fixture,receipt)=>{
       && process.env.GITHUB_REPOSITORY==='lasrevinu333-design/memphis-zoo-mcp'
       && process.env.GITHUB_REF==='refs/heads/codex/custodial-429-rehearsal-preparation'
       && process.env.GITHUB_RUN_ATTEMPT==='1'){
-   assert.equal(process.env.RUNNER_NAME,'custodial-foundation-zorin','Unexpected Foundation runner');
+   assert.equal(process.env.GITHUB_JOB,'validate');
+   assert.equal(process.env.RUNNER_ENVIRONMENT,'self-hosted');
+   assert.match(process.env.GITHUB_RUN_ID||'',/^[1-9][0-9]*$/);
+   assert.equal(process.env.RUNNER_NAME,'custodial-438-validate-'+process.env.GITHUB_RUN_ID,'Unexpected Foundation runner');
    const siblings=cpu=>readFileSync('/sys/devices/system/cpu/cpu'+cpu+'/topology/thread_siblings_list','utf8').trim();
    assert.notEqual(siblings(0),siblings(2),'Distinct cores required');
    const placement=spawnSync('/usr/bin/taskset',['-c','0,2',process.execPath,'-p',

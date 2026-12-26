@@ -86,7 +86,7 @@ jobs:
         inputs.official_local_storage_provider && inputs.use_secondary_drive_vm && inputs.private_current429_forward_capture &&
         !inputs.private_current428_forward_capture && !inputs.private_context_cost_diagnostic_only &&
         inputs.reviewed_disposition_sha256 == '' }}
-    runs-on: ${{ inputs.use_secondary_drive_vm && 'custodial-foundation-isolated' || 'ubuntu-24.04' }}
+    runs-on: ${{ inputs.use_secondary_drive_vm && format('custodial-438-rehearse-{0}', github.run_id) || 'ubuntu-24.04' }}
     timeout-minutes: ${{ inputs.use_secondary_drive_vm && 1140 || (inputs.rehearsal_scope == 'backup_only' && inputs.official_local_storage_provider && !inputs.private_context_cost_diagnostic_only && 350 || 45) }}
     steps:
       - name: Reject mixed rehearsal and promotion inputs

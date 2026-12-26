@@ -60,7 +60,22 @@ require_current429_clean_runner() {
 }
 
 require_current429_runner_identity() {
-  if [[ ${RUNNER_ENVIRONMENT:-} != self-hosted || ${RUNNER_NAME:-} != custodial-foundation-zorin ||
+  local repo=lasrevinu333-design/memphis-zoo-mcp
+  local ref=refs/heads/codex/custodial-429-rehearsal-preparation
+  local expected
+  case "${GITHUB_WORKFLOW_REF:-}" in
+    "$repo/.github/workflows/production-backup-teton438-rehearsal.yml@$ref")
+      [[ ${GITHUB_ACTIONS:-} == true && ${GITHUB_EVENT_NAME:-} == workflow_dispatch &&
+         ${GITHUB_REPOSITORY:-} == "$repo" && ${GITHUB_REPOSITORY_ID:-} == 1211694350 &&
+         ${GITHUB_REF:-} == "$ref" && ${GITHUB_JOB:-} == rehearse &&
+         ${GITHUB_ACTOR:-} == lasrevinu333-design && ${GITHUB_ACTOR_ID:-} == 274282025 &&
+         ${GITHUB_TRIGGERING_ACTOR:-} == lasrevinu333-design ]] || return 1
+      expected="custodial-438-rehearse-${GITHUB_RUN_ID:-}"
+      ;;
+    "$repo/.github/workflows/production-backup-migration-rehearsal.yml@refs/heads/"*) expected=custodial-foundation-zorin ;;
+    *) return 1 ;;
+  esac
+  if [[ ${RUNNER_ENVIRONMENT:-} != self-hosted || ${RUNNER_NAME:-} != "$expected" ||
         ${GITHUB_RUN_ATTEMPT:-} != 1 || ! ${GITHUB_RUN_ID:-} =~ ^[1-9][0-9]*$ ]]; then
     echo 'Unexpected dedicated runner or run identity.' >&2
     return 1

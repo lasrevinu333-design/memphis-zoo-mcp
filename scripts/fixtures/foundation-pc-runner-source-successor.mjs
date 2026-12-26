@@ -2,6 +2,7 @@
 // wall-budget successors may be projected for historical workflow contracts.
 // This grants no SQL/runtime admission. Original checks, per-test limits,
 // resource/storage guards and image/checksums remain required.
+import {beforeDedicatedRoute} from './isolated-custodial-route.mjs';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
@@ -19,7 +20,7 @@ export function restoreFoundationPcRunnerWorkflow(source,name){
  source=restoreSplitFoundationWorkflow(source,name);
  if(name==='foundation-security-gate.yml'&&sha(source)==='4ff403c1cc51c42224d6ab3807b7d9cea8f60d03b263262b4bdb216ea2232ad7'){
   // Exact current observer successor; frozen canonical304 driver/SQL unchanged.
-  const nextLauncher=readFileSync(new URL('../run-sealed-canonical304-fixture.mjs',import.meta.url),'utf8');
+  const nextLauncher=beforeDedicatedRoute('scripts/run-sealed-canonical304-fixture.mjs',readFileSync(new URL('../run-sealed-canonical304-fixture.mjs',import.meta.url),'utf8'));
   assert.equal(sha(nextLauncher),'f482e41c54934b3f02b5111bc204ad0f8dbeee960b146942b98c6e9904bcbd92');
   const launcher=nextLauncher.replaceAll('withStaffedCalendarDriver','withCanonical304KernelResourceDriver');
   const kernel=readFileSync(new URL('../canonical304-kernel-resource-view.mjs',import.meta.url),'utf8');

@@ -1,5 +1,6 @@
 import {beforeCurrent429CommitReceipts} from './current429-commit-receipt-workflow.mjs';
 // Local integrated-source bookkeeping only. No SQL, runtime, release or device admission.
+import {beforeDedicatedRoute} from './isolated-custodial-route.mjs';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
@@ -39,6 +40,7 @@ const fixedWeekWorkflows = new Map([
   ['custodial-production-repair.yml','f051208b7e2fa9ce437b65391eb47db40dfc2f8d9da76fe0839ac4c3540b9b52'],
 ]);
 function beforeFixedWeekWorkflow(source,name) {
+  source=beforeDedicatedRoute('.github/workflows/'+name,source);
   if (sha(source)!==fixedWeekWorkflows.get(name)) return source;
   const prior=source.replace(fixedWeekPackage+'  package.json',priorPackage+'  package.json');
   assert.equal(sha(prior),name==='foundation-security-gate.yml'?foundationTempSha:securityWorkflowPins[name][0]);
@@ -47,6 +49,11 @@ function beforeFixedWeekWorkflow(source,name) {
 // Live input boundary. Historical transforms alone also recognize their own
 // predecessors, so never use successful normalization as proof of currency.
 export function reviewedFixedWeekPredecessor(source,name,packageBytes){
+  if(name==='foundation-security-gate.yml'){
+    const current=beforeDedicatedRoute('.github/workflows/'+name,source);
+    assert.notEqual(current,source,'Exact current fixed-week runner routing required');
+    source=current;
+  }
   assert.equal(sha(source),fixedWeekWorkflows.get(name),'Exact current fixed-week workflow required');
   assert.equal(sha(packageBytes),fixedWeekPackage,'Exact current fixed-week package required');
   const previous=beforeFixedWeekWorkflow(source,name);

@@ -83,6 +83,7 @@ test('independent runner check refuses active engines, mounts, unknown state and
   // Shell test doubles only, no real mount, container, daemon or VM is modified.
   const fixture=`
     source scripts/current429-vm-scratch.sh
+    GITHUB_WORKFLOW_REF=lasrevinu333-design/memphis-zoo-mcp/.github/workflows/production-backup-migration-rehearsal.yml@refs/heads/codex/custodial-429-rehearsal-preparation
     RUNNER_ENVIRONMENT=self-hosted
     RUNNER_NAME=custodial-foundation-zorin
     GITHUB_RUN_ATTEMPT=1
@@ -183,6 +184,7 @@ assert.ok(restored>boundary);
 const readOnlyVm=vmScript.slice(0,boundary)+'  return 86\n}\n'+vmScript.slice(restored);
 function vmProbe(mode,entry='open_current429_vm_scratch') {
   const doubles=`
+    GITHUB_WORKFLOW_REF=lasrevinu333-design/memphis-zoo-mcp/.github/workflows/production-backup-migration-rehearsal.yml@refs/heads/codex/custodial-429-rehearsal-preparation
     RUNNER_ENVIRONMENT=self-hosted RUNNER_NAME=custodial-foundation-zorin GITHUB_RUN_ATTEMPT=1 GITHUB_RUN_ID=123
     mode=$1
     if [[ $mode == identity ]]; then GITHUB_RUN_ATTEMPT=2; fi
