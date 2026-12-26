@@ -53,6 +53,26 @@ for(const [i,path] of protectedPaths.entries()){
 // dynamic modules, with a pre-existing exclusive input file. It must stop
 // exactly at the first attempted input write, before creating a database.
 function checkHistoricalStartup(fixture,driver){
+ // The activation loads these files after the initial source freeze.
+ // Exercise the sealed readers themselves and bind every archived path.
+ execFileSync(process.execPath,['--input-type=module','-e',[
+  "import assert from 'node:assert/strict';",
+  "import {createHash} from 'node:crypto';",
+  "import {join,relative} from 'node:path';",
+  "import {readdirSync,readFileSync} from 'node:fs';",
+  "import {readApprovedManualWeek} from './src/approved-manual-week.js';",
+  "import {readApprovedManualAbsenceObjective} from './src/approved-manual-absence.js';",
+  "import {readApprovedManualGpsReference} from './src/approved-manual-gps.js';",
+  "assert.equal(readApprovedManualAbsenceObjective().approval,'OWNER_APPROVED');",
+  "assert.equal(readApprovedManualGpsReference(readApprovedManualWeek()).groups.length,23);",
+  "const dir='config/schedules/manual-approved-20261030/';",
+  "const sha=b=>createHash('sha256').update(b).digest('hex');",
+  "const files=readdirSync(dir,{recursive:true,withFileTypes:true}).filter(f=>!f.isDirectory());",
+  "const rows=files.map(f=>{assert.ok(f.isFile());const p=join(f.parentPath,f.name);return [relative(dir,p),sha(readFileSync(p))];});",
+  "assert.equal(rows.length,23);",
+  "assert.equal(sha(JSON.stringify(rows.sort())),'a42b0afbb39bd86ff9c4a1cc1a1fd1c9e105d05811026cbe6aed5af937453d68');"
+ ].join('\n')],{cwd:fixture,timeout:30000,env:{TZ:'UTC',HOME:fixture,TMPDIR:fixture}});
+ checks++;
  const output=resolve(fixture,'.check-startup'),input=output+'.INPUT.json';
  writeFileSync(input,'startup boundary',{flag:'wx',mode:0o600});
  const status=execFileSync(process.execPath,['--input-type=module','-e',[

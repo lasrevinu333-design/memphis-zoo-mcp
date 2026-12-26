@@ -138,6 +138,18 @@ export async function withSealedCanonical304SourceFixture(root,run){
     const checked=beforeArchiveMove(path,readFileSync(regular(root,path),'utf8'),true);
     writeFileSync(regular(fixture,path),checked);
    }
+   // These two policy files were renamed without changing their bytes.
+   // Supply the original names only to the frozen readers in this private tree.
+   for(const [input,output,expected] of [
+    ['absence-objective.json','absence-objective-proposal.json','7206ca0624d5052c5e69c0321b4e838f49bf5d033be6e6920bc60dcdfb68f5db'],
+    ['area-gps.json','gps-reference-20261030.json','651ee0aeba8266f4f2b591c13ccc0af86b6fd62b815516ad7f5f10a749ac1c42']
+   ]){
+    const data=readFileSync(regular(root,'config/schedules/accepted-seven-20261115/'+input));
+    assert.equal(sha(data),expected,'Historical schedule policy mismatch: '+input);
+    const name='config/schedules/manual-approved-20261030/'+output;
+    assert.throws(()=>lstatSync(resolve(root,name)),{code:'ENOENT'});
+    writeFileSync(resolve(fixture,name),data,{flag:'wx',mode:0o600});
+   }
    // Never execute current bytes while merely comparing their historical view.
    for(const r of selected.predecessors.files){
     const source=regular(root,'scripts/fixtures/sealed-repair/canonical304-predecessor/'+r.path),target=resolve(fixture,r.path);
