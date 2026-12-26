@@ -9490,7 +9490,7 @@
       {
         "path": "scripts/outlook-event-sync-adapter-tests.mjs",
         "mode": "100644",
-        "object_id": "e92e44d6845970c3357644504df00cfdbcf6d493"
+        "object_id": "f027ba143fa7e0ecba06d0967814d29545e1f9aa"
       },
       {
         "path": "scripts/outlook-event-sync-database-tests.mjs",
@@ -13435,7 +13435,7 @@
       {
         "path": "src/outlook-event-sync.js",
         "mode": "100644",
-        "object_id": "b7a0e38cdb43d00f419bf13b19342b05c4ed42d0"
+        "object_id": "81432414742ce195e7e51654ead7e9c2a1fc3980"
       },
       {
         "path": "src/outlook-published-feed.js",
