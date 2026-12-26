@@ -41,7 +41,8 @@ export const outlookSyncSchema=z.object({contract_version:z.literal(OUTLOOK_SYNC
   request:z.discriminatedUnion('action',[
     z.object({action:z.literal('status'),observation:z.object({include_public_feed:z.literal(true).optional(),
       source_receipt:sourceReceiptSelector.optional()}).strict()}).strict(),
-    z.object({action:z.literal('apply'),observation:z.object({...identity,event}).strict()}).strict(),
+    z.object({action:z.literal('apply'),observation:z.object({...identity,event,
+      source:source.extend({evidence_kind:z.enum(['original_event_notice','event_update'])})}).strict()}).strict(),
     z.object({action:z.literal('cancel'),observation:z.object({...identity,event_id:uuid,expected_revision:z.number().int().positive(),
       source:source.extend({evidence_kind:z.literal('event_cancellation')}),reason:z.string().max(1000).optional()}).strict()}).strict(),
     z.object({action:z.literal('review'),observation:z.object({...identity,reason:z.string().min(1).max(1000)}).strict()}).strict(),
@@ -141,13 +142,27 @@ export async function callOutlookEventSync(args,extra,{client,signal,publishedFe
     &&isDeepStrictEqual(Object.keys(result).sort(),['event_id','ledger_id','replayed','state'])
     &&uuid.safeParse(result.ledger_id).success
     &&(result.event_id===null||uuid.safeParse(result.event_id).success);
+  // Agreement between two replies is insufficient if neither names the
+  // requested event. A review may be unbound, an accepted write may not.
+  if(!checkpoint){
+    const states=action==='apply'?['APPLIED','UNCHANGED','BLOCKED_MANUAL','NEEDS_REVIEW']
+      :action==='cancel'?['CANCELLED','UNCHANGED','NEEDS_REVIEW']:['NEEDS_REVIEW'];
+    // The original writer could block a cancellation on a manual override.
+    // Later SQL still replays that immutable receipt before checking the event.
+    if(exactSqlReplay&&action==='cancel')states.push('BLOCKED_MANUAL');
+    if(!states.includes(row.sync_status)
+      ||(row.event_id!==null&&!uuid.safeParse(row.event_id).success)
+      ||(row.event_id===null&&row.sync_status!=='NEEDS_REVIEW')
+      ||(observation.event_id!==undefined&&observation.event_id.toLowerCase()!==row.event_id?.toLowerCase()))
+      fail('outlook_sync_readback_unconfirmed');
+  }
   if(checkpoint){
     if(result?.state!=='CHECKPOINT_SAVED'||Date.parse(result.through)!==Date.parse(observation.through)
       ||row.sync_status!=='UNCHANGED'||row.event_id!==null)fail('outlook_sync_readback_unconfirmed');
-  }else if((result?.schema!=='custodial.outlook-event-sync.v1'&&!exactSqlReplay)||!['APPLIED','CANCELLED','UNCHANGED','NEEDS_REVIEW','BLOCKED_MANUAL'].includes(result.state)
-    ||row.sync_status!==result.state||row.event_id!==result.event_id||(row.event_id!==null&&!uuid.safeParse(row.event_id).success)
-    ||(result.ledger_id!==undefined&&result.ledger_id!==row.id)
-    ||(result.source_sha256!==undefined&&result.source_sha256!==row.payload_hash))fail('outlook_sync_readback_unconfirmed');
+  }else if((!exactSqlReplay&&(result?.schema!=='custodial.outlook-event-sync.v1'||result.replayed!==false))
+    ||row.sync_status!==result.state||row.event_id!==result.event_id
+    ||result.ledger_id!==row.id
+    ||(!exactSqlReplay&&result.source_sha256!==row.payload_hash))fail('outlook_sync_readback_unconfirmed');
   const verified={contract_version:OUTLOOK_SYNC_CONTRACT,action,state:result.state,ledger_id:row.id,event_id:row.event_id,
     ...(checkpoint?{through:observation.through}:{}),replayed:result.replayed===true,readback_verified:true,
     source_observation_kind:'authenticated_connected_agent_not_provider_attestation',

@@ -70,8 +70,46 @@ test('approved offsite import preserves original outside venue and missing legac
   assert.equal(Object.hasOwn(f.calls[0].body.p_observation.event,'location_group_id'),false);
   assert.equal(f.row.source_payload.event.display_location,'Known outside venue');
 });
+function cancelRequest(){
+  const args=input('cancel',{source:{...source,evidence_kind:'event_cancellation'},event_id:eventId,expected_revision:3});
+  delete args.request.observation.event;
+  return args;
+}
+test('a cancellation notice cannot enter the normal event writer',async()=>{
+  const args=input('apply',{source:{...source,evidence_kind:'event_cancellation'}}),f=fixture(args);
+  await assert.rejects(callOutlookEventSync(args,auth,{client:f.client}));
+  assert.equal(f.calls.length,0);
+  assert.equal(outlookSyncSchema.safeParse(args).success,false);
+});
+for(const [kind,state,returned] of [['cancel','CANCELLED',id],['cancel','APPLIED',eventId],
+    ['apply','APPLIED',null],['apply','CANCELLED',eventId],['cancel','UNCHANGED',null]]){
+  test('refuse contradictory '+kind+' receipt '+state+' '+returned,async()=>{
+    const args=kind==='cancel'?cancelRequest():input();
+    const f=fixture(args,{state,rowDelta:{event_id:returned},resultDelta:{event_id:returned}});
+    await assert.rejects(callOutlookEventSync(args,auth,{client:f.client}),/readback_unconfirmed/);
+    assert.equal(f.calls.length,2);
+  });
+}
+test('original SQL cancellation replay binds the exact event and ledger',async()=>{
+  const args=cancelRequest(),f=fixture(args,{state:'CANCELLED',
+    resultDelta:{schema:undefined,source_sha256:undefined,replayed:true}});
+  const r=await callOutlookEventSync(args,auth,{client:f.client});
+  assert.equal(r.event_id,eventId);assert.equal(r.ledger_id,id);assert.equal(r.replayed,true);
+});
+test('only a verified historical replay may return a manually blocked cancellation',async()=>{
+  const args=cancelRequest(),state='BLOCKED_MANUAL';
+  const old=fixture(args,{state,resultDelta:{schema:undefined,source_sha256:undefined,replayed:true}});
+  const receipt=await callOutlookEventSync(args,auth,{client:old.client});
+  assert.equal(receipt.state,state);assert.equal(receipt.replayed,true);
+  const fresh=fixture(args,{state});
+  await assert.rejects(callOutlookEventSync(args,auth,{client:fresh.client}),/readback_unconfirmed/);
+});
+for(const field of ['ledger_id','source_sha256','replayed'])test('new cancellation needs '+field,async()=>{
+  const args=cancelRequest(),f=fixture(args,{state:'CANCELLED',resultDelta:{[field]:undefined}});
+  await assert.rejects(callOutlookEventSync(args,auth,{client:f.client}),/readback_unconfirmed/);
+});
 for(const state of ['CANCELLED','UNCHANGED','NEEDS_REVIEW','BLOCKED_MANUAL'])test(`${state} remains truthful, not converted to applied`,async()=>{
-  const args=input(),f=fixture(args,{state});assert.equal((await callOutlookEventSync(args,auth,{client:f.client})).state,state);
+  const args=state==='CANCELLED'?cancelRequest():input(),f=fixture(args,{state});assert.equal((await callOutlookEventSync(args,auth,{client:f.client})).state,state);
 });
 test('unknown review can have null event identity',async()=>{const args=input('review',{event:undefined,reason:'End time unresolved.'});delete args.request.observation.event;
   const f=fixture(args,{state:'NEEDS_REVIEW',rowDelta:{event_id:null},resultDelta:{event_id:null}});assert.equal((await callOutlookEventSync(args,auth,{client:f.client})).event_id,null);});
