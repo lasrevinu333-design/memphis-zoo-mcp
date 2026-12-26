@@ -246,7 +246,9 @@ export function summarizeCurrentWeekCoverage(rows, {requireVersion2=false}={}) {
   assert.ok(rows.some(row => row.service_date === today));
   const remaining = rows.filter(row => row.service_date >= today);
   const missing = remaining.filter(row => !row.governed || row.projection_status !== 'current'
-    || !row.reader_execute || row.current_employees !== row.roster_employees
+    // Zero matching zero cannot prove any employee read. Even the
+    // separately attested off-day case needs a real roster.
+    || !row.reader_execute || row.roster_employees === 0 || row.current_employees !== row.roster_employees
     || (row.normal_assignments === 0 && !row.explicit_off_day) || row.assignment_differences !== 0
     || (version2&&row.invalid_capacity_rows!==0)
     || row.employees_missing_assignments !== 0 || !row.lunch_coverage_current);

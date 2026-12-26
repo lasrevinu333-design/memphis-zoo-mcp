@@ -375,6 +375,11 @@ export function createScheduleRouter({
       error.readiness = { service_date: serviceDate, source: readiness.source };
       throw error;
     }
+    // The current weekly projection is not evidence of an individual
+    // service day. Even an entirely uncovered day has OPEN occurrences.
+    if (authority.governed && !segments.length && !historicalDate(serviceDate, authority.current_service_date)) {
+      throw invalidScheduleAuthority(serviceDate);
+    }
     if (rawSegments) return segments;
     // A day with only open work has no employee row to carry the binding.
     // Preserve the same-snapshot identity across grouping without exposing
@@ -1355,8 +1360,13 @@ export function createScheduleRouter({
       if ((current && (!hasPublishedIds(row) || !row.version_id)) || ((!row.governed || current) && !validScheduleCounts(row))) {
         throw invalidScheduleAuthority(requested);
       }
-      const ready = row.governed ? current : row.roster_count > 0 && row.assignment_count > 0;
+      // Retain issued historical empty days. For the active schedule
+      // withhold incomplete counts rather than reporting zero work.
+      const missing = row.governed && current && row.assignment_count === 0
+        && !historicalDate(requested, row.current_service_date);
+      const ready = row.governed ? current && !missing : row.roster_count > 0 && row.assignment_count > 0;
       const { version_id, current_service_date, ...result } = row;
+      if (missing) return { ...result, ready, assignment_count: null, roster_count: null };
       return { ...result, ready };
     });
   }

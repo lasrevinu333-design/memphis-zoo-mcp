@@ -492,3 +492,46 @@ test('Foundation lost reply compares the original ledger before reporting either
   assert.deepEqual(saved,{...attempt,original_transaction_readback:want});
  }
 });
+
+test('no employee evidence cannot qualify a populated Foundation week',async()=>{
+ const {readFrozenApplySchedule}=await import('./apply-teton438-plan.mjs');
+ const {summarizeCurrentWeekCoverage}=await import('./capture-teton438.mjs');
+ const f=frozenScheduleFixture('2026-12-28T05:45:00.000Z');
+ const damaged=async sql=>{
+  const result=await f.query(sql);
+  if(result.rowCount===7&&sql.includes("interval '15 minutes'")){
+   Object.assign(result.rows[4],{roster_employees:0,current_employees:0});
+   assert.deepEqual(summarizeCurrentWeekCoverage(result.rows,{requireVersion2:true}).dates_missing_coverage,['2027-01-01']);
+  }
+  return result;
+ };
+ await assert.rejects(readFrozenApplySchedule(damaged),/Employee calendar unavailable before apply/);
+ assert.deepEqual(f.calls,['week','day','next week']);
+});
+
+test('fresh readback binds the operational date and all employee rows to its own transaction',async()=>{
+ const {readCommittedSchedule}=await import('./apply-teton438-plan.mjs');
+ for(const at of ['2026-12-28T06:00:00.000Z','2026-12-28T10:00:00.000Z','2027-03-14T08:59:59.000Z','2027-11-07T09:46:00.000Z']){
+  const valid=frozenScheduleFixture(at);
+  const {schedule,week}=await readCommittedSchedule(valid.query);
+  assert.equal(schedule.status,'current');
+  assert.equal(week.coverage.working_coverage,true);
+  assert.deepEqual(valid.calls,['day','week']);
+  for(const damage of ['wrong day','mixed transactions','wrong civil date']){
+   const f=frozenScheduleFixture(at);
+   await assert.rejects(readCommittedSchedule(async sql=>{
+    const result=await f.query(sql);
+    if(result.rowCount===1&&damage==='wrong day'){
+     const value=result.rows[0].service_date;
+     const today=week.coverage.today;
+     result.rows[0].service_date=value===today?new Date(Date.parse(today)-86400000).toISOString().slice(0,10):today;
+    }
+    if(result.rowCount===7){
+     if(damage==='mixed transactions')result.rows[5].transaction_at='2026-12-28T06:00:01.000Z';
+     if(damage==='wrong civil date')for(const row of result.rows)row.transaction_at='2027-01-06T06:00:00.000Z';
+    }
+    return result;
+   }),/readback transaction/);
+  }
+ }
+});

@@ -97,5 +97,22 @@ for(const altered of [
  assert.equal((await checkWindow([altered,...rows.slice(1)])).response.statusCode,503);
 }
 
+// Keep the historical empty publication above. A present or future day
+// needs actual dated occurrences, including explicit OPEN intervals.
+for(const now of [dates[0],dates[2]]){
+  const sample=rows.map(row=>({...row,current_service_date:now}));
+  for(const roster_count of [0,5]){
+    sample[2].roster_count=roster_count;
+    const {response}=await checkWindow(sample);
+    assert.equal(response.statusCode,200);
+    const data=response.body.data;
+    assert.equal(data.window[2].ready,false);
+    assert.equal(data.window[2].assignment_count,null);
+    assert.match(data.ai_summary,/Missing days: .*2026-11-02/);
+  }
+  Object.assign(sample[2],{roster_count:0,assignment_count:23});
+  assert.equal((await checkWindow(sample)).response.body.data.window[2].ready,true);
+}
+
 if (process.argv.includes('--print-query')) process.stdout.write(sql);
 else console.log('Published schedule window passed current, stale, published-empty and legacy dates, a DST boundary, incomplete-authority refusals and zero writes.');

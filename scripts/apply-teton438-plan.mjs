@@ -154,6 +154,20 @@ export async function verifyFrozenApplySchedule(query,{day,next}){
   if(next)compare(await readScheduleDay(query,applyEndSql),next);
 }
 
+export async function readCommittedSchedule(readbackQuery){
+  const {summary:schedule}=await readScheduleDay(readbackQuery);
+  const week=await readCurrentWeek(readbackQuery,{requireVersion2:true});
+  assert.equal(week.coverage.working_coverage,true,'Production Chicago week unavailable on commit readback');
+  // The new read-only snapshot may have crossed midnight or 04:00.
+  // Check its own clock before retaining the aggregate-only evidence.
+  const observed=week.days[0].transaction_at;
+  const {first}=applyCalendarWindow(observed);
+  assert.ok(week.days.every(row=>row.transaction_at===observed)
+    &&week.coverage.today===first.today&&schedule.service_date===first.operational,
+    'Schedule dates differ from the readback transaction');
+  return {schedule,week};
+}
+
 export async function commitPreparedCurrent429({db,attempt,directory,ledgerProof,createObserver,assertIdentity=assertProductionDatabaseIdentity,timeoutMs}){
   assert.ok(ledgerProof&&ledgerProof.sourceDigest===current429.sourceTupleSha256&&
     ledgerProof.sourceCount===current429.sourceCount&&ledgerProof.targetCount===current429.sourceCount+1&&
@@ -322,9 +336,7 @@ async function apply(){
     verifyTarget(installed,target,plan);
     assertCurrent438TetonAppend(before.ledger,installed.ledger);
     assert.deepEqual(await readTeton438Registry(readbackQuery),registryAfter);
-    const {summary:schedule}=await readScheduleDay(readbackQuery);
-    const week=await readCurrentWeek(readbackQuery,{requireVersion2:true});
-    assert.equal(week.coverage.working_coverage,true,'Production Chicago week unavailable on commit readback');
+    const {schedule,week}=await readCommittedSchedule(readbackQuery);
     assert.equal((await readbackQuery('rollback')).command,'ROLLBACK');
     transaction=false;
     targetVerified=true;

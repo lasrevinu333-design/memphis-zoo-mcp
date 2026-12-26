@@ -107,6 +107,16 @@ for(const path of ['/day','/audit/day','/current-owner','/generation-window']){
   const historical=await call('/day','2027-02-14');
   assert.equal(historical.response.body.data.authority,undefined);
 }
+// A weekly header alone cannot prove work for a current or upcoming day.
+for(const date of [today,'2027-02-16']){
+  for(const day_roster of [[],[{governed:true,projection_status:'current',version_id:'v',publication_id:'p',projection_id:'x'}]]){
+    const {response}=await call('/day',date,today,true,{day_roster});
+    assert.equal(response.code,503,'No dated occurrences under a current header');
+    assert.equal(response.body.data,undefined);
+  }
+}
+assert.equal((await call('/day','2027-02-14',today,true)).response.code,200,'Retain the issued historical record');
+
 if(process.argv.includes('--print-queries')){
   const queries={};
   for(const [name,path] of Object.entries({window:'/generation-window',day:'/day',audit:'/audit',owner:'/current-owner',detail:'/audit/day'})){
