@@ -111,6 +111,8 @@ function syntheticApply(t){
       dates_missing_coverage:[],working_coverage:true,coverage_version:2,explicit_off_days:[]}};
   const evidence={directory,run:{...description,id:Number(run)},jobs:jobs(run,true),runId:run,
     origin,artifactId:'77',receiptSha256:digest,target};
+  // The fixed readback predates 04:00 in Memphis. Keep the job on its actual fixture dates.
+  Object.assign(evidence.jobs.jobs[2],{started_at:'2026-12-26T08:10:00Z',completed_at:'2026-12-26T08:11:00Z'});
   prepareOriginalMigrationReceipt(attempt,directory);
   writePrivateReceipt(directory,'current429-production-migration-commit-acknowledged.json',acknowledgedCommit(attempt));
   return {file,observed,evidence,attempt,candidate,
@@ -186,4 +188,23 @@ test('stale and partial schedule proofs, failed unlock and uncertain commit stop
     assert.equal(existsSync(file('readback')),false);
     assert.equal(existsSync(file('verified')),false);
   }
+});
+
+test('retained Foundation readback must fit the same original apply job and both Memphis dates',async t=>{
+ const {finish,check,evidence}=syntheticApply(t);
+ await finish();
+ const job=evidence.jobs.jobs[2];
+ const dates=(start,end)=>Object.assign(job,{started_at:start,completed_at:end});
+ // The fixture reports Dec 26 with Dec 25 still operational.
+ dates('2026-12-26T09:59:50Z','2026-12-26T10:00:20Z');
+ assert.equal(check().status,'MATCHED');
+ dates('2026-12-26T10:00:00Z','2026-12-26T10:04:00Z');
+ assert.throws(check,/outside original job/);
+ dates('2026-12-26T05:59:00Z','2026-12-26T05:59:59Z');
+ assert.throws(check,/outside original job/);
+ dates('2026-12-26T08:30:00Z','2026-12-26T08:00:00Z');
+ assert.throws(check);
+ dates('2026-12-26T08:00:00Z','2026-12-26T08:04:00Z');
+ job.run_attempt=2;
+ assert.throws(check);
 });

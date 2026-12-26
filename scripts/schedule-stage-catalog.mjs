@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {isDeepStrictEqual as equal} from 'node:util';
+import {foundationManagerDigest} from './teton438-target.mjs';
 import {regularWeekDataTables} from './regular-week-preservation.mjs';
 import {SCHEMA_CATALOG_NAMES,fingerprintSchemaCatalog} from './schema-fingerprint-catalog.mjs';
 
@@ -170,6 +171,37 @@ export function projectScheduleCatalog(input){
   return {catalog,fingerprint};
 }
 
+// The packet reads the immutable Teton date and source rule. Comparing only
+// changed routines misses a missing rule in BOTH catalog snapshots. Follow
+// the three reviewed Scheduler replacements and later Manager generator.
+const foundation=JSON.parse(readFileSync(new URL('./teton438-pg17-catalog.json',import.meta.url))).after;
+function checkFoundation(c,count){
+  check([438,462,482,483].includes(count),'unknown Foundation successor');
+  for(const row of foundation.functions){
+    const name=nameOf(row);
+    let digest=row.definition_sha256;
+    for(const [end,inventory] of [[462,schedulerFunctions],[482,managerFunctions]]){
+      const change=inventory.replaced[name];
+      if(change&&count>=end){
+        check(change.before===digest&&change.args===row.identity_arguments,'disconnected Foundation successor');
+        digest=change.after;
+      }
+    }
+    const matches=r=>nameOf(r)===name;
+    const fn=c.functions.filter(matches),grants=c.routine_grants.filter(matches);
+    const generator=row.function_name==='reconcile_manual_application_date';
+    check(fn.length===1&&fn[0].owner_name===owner&&fn[0].identity_arguments===row.identity_arguments&&
+      fn[0].definition_sha256===digest&&(generator||fn[0].comment===null),'wrong Foundation routine '+name);
+    // The original generator may have retained grants. They are compared
+    // verbatim across the stage. Added helpers have only owner EXECUTE.
+    const [required]=foundation.routine_grants.filter(matches);
+    check(grants.some(g=>equal(g,required))&&(generator||grants.length===1),'wrong Foundation permissions '+name);
+  }
+  const actor=c.functions.filter(r=>nameOf(r)==='custodial_leadership_private.execute');
+  check(actor.length===1&&actor[0].definition_sha256===foundationManagerDigest&&actor[0].owner_name===owner&&
+    actor[0].identity_arguments==='p_action text, p_data jsonb','wrong Foundation manager routine');
+}
+
 // Verify the handoff even when the next stage runs in another session.
 // Nine existing writers/readers and two new helpers change again in Manager.
 function checkScheduleDefinitions(c,count){
@@ -237,6 +269,7 @@ export function scheduleCatalog(input,count,records,fingerprint){
     for(const [name,args] of Object.entries(routines[end]))checkRoutine(c,name,args);
     for(const [name,guard] of Object.entries(guards[end]))checkTable(c,name,guard,records);
   }
+  checkFoundation(c,count);
   checkScheduleDefinitions(c,count);
   const found=c.functions.filter(r=>nameOf(r)===viewer);
   const hash=count===483?'c0a39a993492c98c2d59477ee7d2eaaeab899ec7bb8b0ab59a1fe37427d9f046':

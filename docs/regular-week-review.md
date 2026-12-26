@@ -273,7 +273,7 @@ declaration and the installed-source directory untouched.
 The foundation capture records the normalized source catalog counts and
 the measured target counts. The verifier requires the complete inventory,
 including schema ownership. Only functions and routine grants increase,
-by three each. The apply job checks the original counts against its locked
+by four each (the Teton rule, view items, weekly reminder and Hospital Monday reminder). The apply job checks the original counts against its locked
 source before executing the reviewed change. It verifies the complete
 catalog and history before commit and again in a fresh read-only snapshot.
 

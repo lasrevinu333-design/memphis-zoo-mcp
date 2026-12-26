@@ -1,4 +1,4 @@
-import {checkScheduleJobs,memphisDates} from './teton438-calendar.mjs';
+import {checkScheduleJobs} from './teton438-calendar.mjs';
 // Read-only reconciliation of original, independently authenticated GitHub
 // responses and downloads. No credential, remote call, activation or signing.
 import assert from 'node:assert/strict';
@@ -20,15 +20,6 @@ import {reviewReleaseBoundaries} from './release-boundaries.mjs';
 const hash=b=>createHash('sha256').update(b).digest('hex');
 const helper=fileURLToPath(new URL('teton438-artifacts.py',import.meta.url));
 const when=text=>{const ms=Date.parse(text);assert.ok(Number.isFinite(ms));return ms;};
-// Link the database's civil and operational dates to the original job.
-// A job can cross midnight or the 04:00 operational boundary.
-function checkReadbackDates(record,started,finished){
-  const first=memphisDates(started),last=memphisDates(finished);
-  const today=record.sql_employee_week_civil_chicago.today;
-  const service=record.sql_operational_day_0400_chicago.service_date;
-  assert.ok(first.today<=today&&today<=last.today&&first.operational<=service&&service<=last.operational,
-    'Readback dates outside original job');
-}
 function unpack(phase,{run,jobs,artifacts},candidate,base,directory){
   const id=String(run.id);
   assert.ok(Number.isSafeInteger(run.id));
@@ -87,7 +78,6 @@ export function readFoundationHandoff(input,candidate,foundation){
       receiptSha256:digest,target:capture.target},candidate,foundation.ledgerSha256);
     const record=part=>object('current429-production-migration-commit-'+part);
     const attempt=record('attempt'),ack=record('acknowledged'),readback=record('readback'),verified=record('verified');
-    checkReadbackDates(readback,started,when(installation.completed_at));
     const {project_ref,...applied}=verified;
     const log=load('current429-apply-receipt.jsonl');
     const journal=Buffer.from([attempt,ack,applied].map(r=>JSON.stringify(r)+'\n').join(''));

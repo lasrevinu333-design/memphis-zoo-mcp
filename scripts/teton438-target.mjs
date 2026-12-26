@@ -45,7 +45,7 @@ export function assertTeton438Catalog(before, after) {
   assert.equal(before.functions.filter(owner).length,1);
   assert.equal(after.functions.filter(owner).length,1);
   assert.equal(sha(entry.definition),previousRoutine);
-  assert.equal(sha(updated.definition),newRoutine);
+  assert.equal(sha(updated.definition),foundationManagerDigest);
   assert.deepEqual({...updated,definition:entry.definition},entry);
   // Normalize only that independently verified body for the original Teton comparison.
   after={...after,functions:after.functions.map(row=>owner(row)?entry:row)};
@@ -118,7 +118,7 @@ export async function readTeton438Registry(query) {
 
 
 const previousRoutine='075a72969b50ddded398a13bde16447dae60d2dc293fcf9cf74b467b60c50b13';
-const newRoutine='a43c513f12ff66cae0b04f1701297101bb6f9e31cef25163355cfc8de0de45d4';
+export const foundationManagerDigest='a43c513f12ff66cae0b04f1701297101bb6f9e31cef25163355cfc8de0de45d4';
 export function assertManagerRegistry(before,after){
   // Verify every registry row. The owner definition and capture timestamp are
   // the only fields updated. Also check both independent original guard reads.
@@ -131,7 +131,7 @@ export function assertManagerRegistry(before,after){
     const {other_rows_sha256,...c}=census;
     return {g,c,unmodified,guards};
   };
-  assert.deepEqual(exact(before,previousRoutine),exact(after,newRoutine));
+  assert.deepEqual(exact(before,previousRoutine),exact(after,foundationManagerDigest));
   assert.notEqual(before.all_sha256,after.all_sha256);
   assert.notEqual(before.gps.other_inventory_sha256,after.gps.other_inventory_sha256);
   assert.notEqual(before.census.other_rows_sha256,after.census.other_rows_sha256);

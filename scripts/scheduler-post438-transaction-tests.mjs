@@ -277,3 +277,20 @@ test('rollback proof refuses an existing or unknown client transaction before to
 checkRollbackCases('Scheduler',bound,fixture);
 
 checkRecordCases('Scheduler',bound,fixture);
+
+test('a consistent ledger and unchanged records cannot stand in for the Foundation rule and reader',async()=>{
+ for(const [label,alter] of [
+  ['rule absent',c=>{c.functions=c.functions.filter(r=>r.function_name!=='teton_weekly_subarea');}],
+  ['wrong first week',c=>{c.functions.find(r=>r.function_name==='teton_weekly_subarea').definition_sha256='e'.repeat(64);}],
+  ['missing rule grant',c=>{c.routine_grants=c.routine_grants.filter(r=>r.function_name!=='teton_weekly_subarea');}],
+  ['missing generator',c=>{c.functions=c.functions.filter(r=>r.function_name!=='reconcile_manual_application_date');}],
+  ['extra helper grant',c=>{c.routine_grants.push({...c.routine_grants.find(r=>r.function_name==='with_weekly_teton_reminder'),grantee:'public'});}],
+  ['old manager browser',c=>{c.functions.find(r=>r.schema_name==='custodial_leadership_private'&&r.function_name==='execute').definition_sha256='0'.repeat(64);}]
+ ]){
+  const {owner,events}=fixture();
+  const read=owner.scheduleRecords;
+  owner.scheduleRecords=async()=>{const result=await read();alter(result.catalog);return result;};
+  await assert.rejects(bound.checkIsolated(owner),/Foundation/,label);
+  assert.ok(!events.includes('body 1'),label);
+ }
+});

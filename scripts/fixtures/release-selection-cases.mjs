@@ -207,6 +207,39 @@ export function checkFollowOnPackage(){
       statements:[observation.readSource(b.source_file,b.source_location).toString('utf8')]}));
     return {rows:observation.rows,additions};
   }
+  test('Scheduler qualification reopens original archives, 208 retained files and the checked selection',async()=>{
+    const {sampleResult,syntheticHandoff}=await import('./teton438-handoff-cases.mjs');
+    const {summarizeCurrentWeekCoverage}=await import('../capture-teton438.mjs');
+    const {readSchedulerQualification}=await import('../scheduler-post438-handoff.mjs');
+    const {reader,bytes,capture,pkg}=fixture();
+    const {observation,called}=capture(438);
+    const {owner}=ownerFixture(pkg.plans[0].plan,observation,called);
+    const proof=await reader.checkIsolated('Scheduler',observation,owner);
+    const result=sampleResult(summarizeCurrentWeekCoverage);
+    const {commit,tree}=reader.summary.candidate;
+    result.source_commit=commit;result.source_tree=tree;
+    result.current428_baseline.application_data_tables=proof.applicationTablesCompared;
+    const cap=result.teton438_target_capture;
+    Object.assign(cap,{candidate_commit:commit,candidate_tree:tree,application_tables_preserved:proof.applicationTablesCompared});
+    cap.target.catalog=proof.sourceCatalog;
+    const counts=proof.sourceCatalog.counts;
+    cap.target.source_catalog_counts={...counts,functions:counts.functions-4,routine_grants:counts.routine_grants-4};
+    await syntheticHandoff(result,async({input,directory,packet})=>{
+      const selection=join(directory,'selection'),retained=join(directory,'retained'),comparison=join(directory,'comparison');
+      reader.saveRetainedStage('Foundation',capture(437).observation,targetCapture(437,438),retained);
+      const encoded=Buffer.from(JSON.stringify(proof)+'\n');
+      saveSelectionFile(comparison,encoded);
+      saveSelectionFile(selection,bytes);
+      const report=readSchedulerQualification({selection,input,retained,comparison,
+        expectedComparison:sha(encoded),expectedFoundation:sha(JSON.stringify(packet)+'\n')});
+      assert.equal(report.targetMetadata,reader.summary.stages[2].ledgerSha256);
+      assert.equal(report.executionAuthorized,false);
+      assert.equal(report.publicationVerified,false);
+      assert.equal(report.recoveryQualified,false);
+      assert.equal(report.retry_safe,false);
+      assert.doesNotMatch(JSON.stringify(report),/statement_sha256|source_file|employee_id|project_ref/);
+    });
+  });
   test('retention reopens all four separate captures with the full ordered originals on disk',()=>{
     const {reader,capture}=fixture();
     const root=mkdtempSync(join(tmpdir(),'retention-'));

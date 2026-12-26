@@ -63,3 +63,17 @@ export function checkScheduleJobs(result,jobs,proof){
   assert.ok(source.end<=sign.start&&sign.start<=signed&&signed<sign.exclusive&&completed<=signed,
     'Rehearsal and signing times disagree');
 }
+
+// The original apply receipt contains aggregate dates only. Check both of
+// them against the actual completed job for every consumer of the receipt.
+export function checkApplyReadbackDates(record,jobs){
+  const job=jobs.jobs.find(j=>j.name==='apply_current429');
+  assert.ok(jobs.jobs.every(j=>j.run_attempt===1),'Wrong job attempt');
+  const start=instant(job.started_at),end=instant(job.completed_at);
+  assert.ok(start<=end,'Reversed apply dates');
+  const first=memphisDates(start),last=memphisDates(end);
+  const today=record.sql_employee_week_civil_chicago.today;
+  const service=record.sql_operational_day_0400_chicago.service_date;
+  assert.ok(first.today<=today&&today<=last.today&&first.operational<=service&&service<=last.operational,
+    'Readback dates outside original job');
+}

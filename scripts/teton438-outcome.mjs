@@ -10,6 +10,7 @@ import {privateSelectionPath,readSelectionFile} from './release-selection-file.m
 import {release} from './teton438-release.mjs';
 import {readCurrent437TetonPlan} from './current437-teton-forward-source.mjs';
 import {assertTeton438Counts} from './teton438-target.mjs';
+import {checkApplyReadbackDates} from './teton438-calendar.mjs';
 import {checkOrigin,checkRun} from './teton438-promotion.mjs';
 
 const filename=part=>'current429-production-migration-commit-'+part+'.json';
@@ -136,6 +137,7 @@ export function checkTeton438Outcome({directory,run,jobs,runId,origin,artifactId
   const observed=load('readback');
   const db=databaseReceipt(attempt,target,observed);
   same(observed,db,'Database readback mismatch');
+  checkApplyReadbackDates(db,jobs);
   assert.equal(db.target_ledger_metadata_sha256,metadata,'Observed history mismatch');
   const result=load('verified');
   same(result,completedReceipt(db,result.schedule_api_liveness,result.elapsed_ms),'Final readback mismatch');

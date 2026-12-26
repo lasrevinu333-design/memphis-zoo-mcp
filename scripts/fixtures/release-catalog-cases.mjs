@@ -125,6 +125,20 @@ export function fixtureCatalog(count,records){
     if(Object.hasOwn(routines[462],name))continue;
     c.functions.push({schema_name,function_name,identity_arguments:entry.args,definition:'earlier '+name,owner_name:owner,comment:null});
   }
+  // Exercise actual Foundation bodies at entry, including the unchanged
+  // policy, which is deliberately absent from the replacement inventory.
+  const definitions=JSON.parse(read('scripts/fixtures/teton438-pg17-functions.json'));
+  const foundation=JSON.parse(read('scripts/teton438-pg17-catalog.json')).after;
+  for(const {definition_sha256,...metadata} of foundation.functions){
+    const definition=definitions[metadata.function_name+':after'];
+    assert.equal(createHash('sha256').update(definition).digest('hex'),definition_sha256);
+    const existing=c.functions.find(r=>r.schema_name===coverall&&r.function_name===metadata.function_name);
+    if(existing)existing.definition=definition;
+    else c.functions.push({...metadata,definition});
+  }
+  c.routine_grants.push(...foundation.routine_grants);
+  c.functions.push({schema_name:'custodial_leadership_private',function_name:'execute',
+    identity_arguments:'p_action text, p_data jsonb',definition:definitions['execute:after'],owner_name:owner,comment:null});
   // The Manager SQL calls this helper and must leave it unchanged.
   c.functions.push({schema_name:'public',function_name:'static_weekly_digest_jsonb',
     identity_arguments:'p_value jsonb',definition:'unchanged helper',owner_name:owner,comment:null});
