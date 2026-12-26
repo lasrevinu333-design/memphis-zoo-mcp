@@ -5655,7 +5655,7 @@
       {
         "path": "scripts/fixtures/archived-week-comparisons.mjs",
         "mode": "100644",
-        "object_id": "b52ff7533a8bfa4b2be1000f7c168bca9d3b1151"
+        "object_id": "2356cad56fc5a8e9c5d155cba9d0f0a7b87f2955"
       },
       {
         "path": "scripts/fixtures/backup-namespace/historical-schema-fingerprint-catalog.mjs",
@@ -7700,7 +7700,7 @@
       {
         "path": "scripts/fixtures/unified-backup-ci-source-successor.mjs",
         "mode": "100644",
-        "object_id": "dd916716e74ade2eaa023eaca8396bd3a6a9912d"
+        "object_id": "b73eb074c1fadb4e0780508e4506f4eb76a419eb"
       },
       {
         "path": "scripts/fixtures/unified-backup-rehearsal-successors.json",
@@ -7718,6 +7718,11 @@
         "object_id": "d569ad5bf1e002ad79a85ad13fd0b1d4c24ee659"
       },
       {
+        "path": "scripts/fixtures/weekly-audit-comparisons.json",
+        "mode": "100644",
+        "object_id": "bb4286005702c742c4fa0a007b5b0ed25444c2b2"
+      },
+      {
         "path": "scripts/fixtures/weekly-comparison-history.json.gz",
         "mode": "100644",
         "object_id": "55bb17e350978b1cffba32aac5e2012f6634ad5b"
@@ -7725,7 +7730,7 @@
       {
         "path": "scripts/fixtures/weekly-comparison-history.mjs",
         "mode": "100644",
-        "object_id": "2f09240021a7db860e0a0477ac1cb2f5275b76ea"
+        "object_id": "4c4c707e130d9e6fa0600bac5e100f032b283cce"
       },
       {
         "path": "scripts/fixtures/weekly-source-comparison.json.gz",
@@ -7735,7 +7740,7 @@
       {
         "path": "scripts/foundation-ci-split-layout-tests.mjs",
         "mode": "100644",
-        "object_id": "7b8844cd333312e55bfa3e8f6330807014be6b00"
+        "object_id": "e5a679c5bacc344e8dc849c542dd914fd8110a7e"
       },
       {
         "path": "scripts/foundation-ci-split-layout.mjs",
@@ -10735,12 +10740,12 @@
       {
         "path": "scripts/scheduler-post438-handoff-tests.mjs",
         "mode": "100644",
-        "object_id": "a02866550b75996111e1277beb06166c77e7dfe5"
+        "object_id": "85552024042068afb0e5fbea10a637ff85833a44"
       },
       {
         "path": "scripts/scheduler-post438-handoff.mjs",
         "mode": "100644",
-        "object_id": "438eabd56f11ed0869682fd9df8e00a33e529f18"
+        "object_id": "18ef53159c26fdb0b5ec5f373d8a50d664f32861"
       },
       {
         "path": "scripts/scheduler-post438-package-tests.mjs",
@@ -10791,6 +10796,11 @@
         "path": "scripts/scheduler-reported-boundaries-tests.mjs",
         "mode": "100644",
         "object_id": "4a2caf33e1c16db8b21e99b71c874d4026f72999"
+      },
+      {
+        "path": "scripts/scheduler-retained-comparison-tests.mjs",
+        "mode": "100644",
+        "object_id": "33a41fd380b5517ecd53f5263689c019db24a8f3"
       },
       {
         "path": "scripts/scheduler-runtime-canonical-tests.mjs",
@@ -11395,7 +11405,7 @@
       {
         "path": "scripts/static-weekly-lunch-fused-seed-construction-tests.mjs",
         "mode": "100644",
-        "object_id": "3e279500e04c46c43554c00afbae468f8a042b88"
+        "object_id": "ed7438957466f17b4e4614831a2237fdf6244eec"
       },
       {
         "path": "scripts/static-weekly-lunch-materialization-integration.mjs",
@@ -11525,7 +11535,7 @@
       {
         "path": "scripts/static-weekly-operation-deadline-ci-wiring.mjs",
         "mode": "100644",
-        "object_id": "0c887ac3cba1a21cbe13588dff363ab353f420b1"
+        "object_id": "496a93c0ab72bac271bb757a768964d6d66c5205"
       },
       {
         "path": "scripts/static-weekly-operation-deadline-tests.mjs",
@@ -12020,17 +12030,17 @@
       {
         "path": "scripts/teton438-calendar.mjs",
         "mode": "100644",
-        "object_id": "252beb679980e462a1e0d9d5d1f3c1f3111188fc"
+        "object_id": "fe37725e886e5b4f894de394200fda1f9871912b"
       },
       {
         "path": "scripts/teton438-handoff.mjs",
         "mode": "100644",
-        "object_id": "6aa4eb3f0976f9e977c54a6235c0606b3f0656df"
+        "object_id": "478cdf9ae22cb8296d94148e5fed73f91c23650a"
       },
       {
         "path": "scripts/teton438-outcome.mjs",
         "mode": "100644",
-        "object_id": "a6628277da8bd1c059937a953f4b5462d48e716e"
+        "object_id": "ec85996c89524e320bb7d0489e6833bf002159c5"
       },
       {
         "path": "scripts/teton438-pg17-catalog.json",
@@ -12040,7 +12050,7 @@
       {
         "path": "scripts/teton438-promotion.mjs",
         "mode": "100644",
-        "object_id": "3df20b21174d163f09ea2f782f31a214af3c975c"
+        "object_id": "ab945fbef415b47566fe25f03454710f96dfea58"
       },
       {
         "path": "scripts/teton438-readback.mjs",
@@ -12065,7 +12075,7 @@
       {
         "path": "scripts/teton438-review-tests.mjs",
         "mode": "100644",
-        "object_id": "811bed11d5967722f3e7d1f776474c2e3c44210b"
+        "object_id": "16c8ca6ec3b3a2807007c9250cf9a4d1093c96dc"
       },
       {
         "path": "scripts/teton438-review.mjs",
@@ -12225,7 +12235,7 @@
       {
         "path": "scripts/weekly-comparison-history-tests.mjs",
         "mode": "100644",
-        "object_id": "d4d5c27d212c0899c0a77fd09c08dbb269531043"
+        "object_id": "ba68857933501edada6841d84426fcc1da813cde"
       },
       {
         "path": "scripts/weekly-comparison-input-tests.py",
@@ -16358,7 +16368,7 @@
         "object_id": "301b988bbb50ead2ae1ca6fada6147d07ba82f35"
       }
     ],
-    "authority_path_count": 3246,
+    "authority_path_count": 3248,
     "migration_path_count": 325,
     "generated_evidence_excluded_path": "release/integrated-backend-authority-evidence.json",
     "binding": "The executable cutover gate verifies one external Ed25519-signed release attestation, deterministically enumerates every tracked entry in its exact backend tree, rejects non-regular or symlink authority entries and forbidden index flags, compares every worktree byte sequence and mode with its exact tree blob and mode, and separately verifies this generated evidence file against the signed digest and exact tree blob."
