@@ -4160,7 +4160,7 @@
       {
         "path": "scripts/active-work-gps-reader-tests.mjs",
         "mode": "100644",
-        "object_id": "934751dcfa6494f74f167100aa2a4bfb00d7eac7"
+        "object_id": "d4be54eefd04ce62a6271cbedf31cae1fa88ead8"
       },
       {
         "path": "scripts/ai-weather-presence-tests.mjs",
@@ -5345,7 +5345,7 @@
       {
         "path": "scripts/event-count-cross-surface-contract-tests.mjs",
         "mode": "100644",
-        "object_id": "22e29bf54ab2ebddf32743180b7e7acb660a4215"
+        "object_id": "e3417784fa6c8d4bfee394a9d49ede110636d47d"
       },
       {
         "path": "scripts/event-manager-cas-database-tests.mjs",
@@ -8615,7 +8615,7 @@
       {
         "path": "scripts/memphis-authoritative-date-tests.mjs",
         "mode": "100644",
-        "object_id": "c8c08c21d85e3613ca8541769bf5f6b173c392e0"
+        "object_id": "23b7cca2cdb76d0e1b19ad9051edaaaa5697a02b"
       },
       {
         "path": "scripts/memphis-cohort-actor-tests.mjs",
@@ -8630,7 +8630,7 @@
       {
         "path": "scripts/memphis-current-authority-route-tests.mjs",
         "mode": "100644",
-        "object_id": "5926ee3abf2474460c88248e0b0f8ae48f92690c"
+        "object_id": "bbe08099a84e057e6917f7e6d2a167ee6082882d"
       },
       {
         "path": "scripts/memphis-current-schedule-database-tests.mjs",
@@ -8665,7 +8665,7 @@
       {
         "path": "scripts/memphis-messaging-regression-tests.mjs",
         "mode": "100644",
-        "object_id": "2097109da6ee58ca3ee3d5fd4fef89435a684719"
+        "object_id": "5026a5db43477304439a28ac1ae52061669bfd3a"
       },
       {
         "path": "scripts/memphis-messaging-route-recovery-tests.mjs",
@@ -8690,7 +8690,7 @@
       {
         "path": "scripts/messaging-cohort-routing-tests.mjs",
         "mode": "100644",
-        "object_id": "8bdfed3fea287ca74fbb94014b8caddbccfb0e83"
+        "object_id": "7bce30bb08177d14e380ac631399b9505eb99e64"
       },
       {
         "path": "scripts/messaging-delete-receipt-contract-tests.mjs",
@@ -8725,7 +8725,7 @@
       {
         "path": "scripts/messaging-read-owner-tests.mjs",
         "mode": "100644",
-        "object_id": "e80fc879dd19755eeab9fd8244631cce798d4330"
+        "object_id": "7b1e75743fe7cd43986d912249540c980f6c9060"
       },
       {
         "path": "scripts/messaging-synthetic-roundtrip-tests.mjs",
@@ -9930,7 +9930,7 @@
       {
         "path": "scripts/public-dashboard-details-tests.mjs",
         "mode": "100644",
-        "object_id": "177fc7286654579e30412ea83ae6efb6711f837e"
+        "object_id": "465cd765d929830c889213fe023c6068b6fcd6cd"
       },
       {
         "path": "scripts/public-operations-viewer-tests.mjs",
@@ -10045,12 +10045,12 @@
       {
         "path": "scripts/regular-week-calendar-review-tests.mjs",
         "mode": "100644",
-        "object_id": "79414c81a6844b4960628f665d83a496b6a16075"
+        "object_id": "44d3eba37180af08131b246091ef4e2117d5b633"
       },
       {
         "path": "scripts/regular-week-calendar-review.mjs",
         "mode": "100644",
-        "object_id": "a058bb107858f2a9573b03d4a3a7ee732281c573"
+        "object_id": "6edb861ca60b9835e3630e146deb2c34f6a841b6"
       },
       {
         "path": "scripts/regular-week-coverall-print-tests.mjs",
@@ -10643,9 +10643,14 @@
         "object_id": "e1d9c1cb1eeada446a97fdf0e78f2850360cbd5e"
       },
       {
+        "path": "scripts/schedule-effective-occurrences-tests.mjs",
+        "mode": "100644",
+        "object_id": "f98c46a5a50bac0ea681998c543870ddf92d005d"
+      },
+      {
         "path": "scripts/schedule-employee-selection-tests.mjs",
         "mode": "100644",
-        "object_id": "a67840e193daf9994614d6d6700b7ca1cf1589be"
+        "object_id": "848eab29e4e8af4a52bd90cc25a14ab2467573ac"
       },
       {
         "path": "scripts/schedule-fixed-week-route-tests.mjs",
@@ -10670,17 +10675,17 @@
       {
         "path": "scripts/schedule-published-audit-tests.mjs",
         "mode": "100644",
-        "object_id": "d555612d340b4991b065797cf7e9387c7bfc2091"
+        "object_id": "c730793f3b6f5b6da6203eb3cce7569b538e2226"
       },
       {
         "path": "scripts/schedule-published-day-detail-tests.mjs",
         "mode": "100644",
-        "object_id": "cd44e38b06758982c27e4986e9eb4bb1f3958c82"
+        "object_id": "c5dfd81a2f27069974e2e32b9b425d07f76f84fb"
       },
       {
         "path": "scripts/schedule-published-days-tests.mjs",
         "mode": "100644",
-        "object_id": "5bb95784a412f67e9371bdfddcb32a2cec1559e9"
+        "object_id": "8735a8b6ce1b4a051250ecda0f4ea58663d24179"
       },
       {
         "path": "scripts/schedule-published-window-tests.mjs",
@@ -11285,7 +11290,7 @@
       {
         "path": "scripts/static-weekly-employee-day-route-tests.mjs",
         "mode": "100644",
-        "object_id": "f5382596d39978936d805621def8a68b7594f6ba"
+        "object_id": "c227acf396a4bdd791bb5b50417cd904fa5b81c6"
       },
       {
         "path": "scripts/static-weekly-existing-employee-restore-database-tests.mjs",
@@ -12235,12 +12240,12 @@
       {
         "path": "scripts/work-session-gps-order-source-tests.mjs",
         "mode": "100644",
-        "object_id": "dcf34dd7149ec58ed8ab8d76587fe0f1eaf7f7b3"
+        "object_id": "8e6e98a2c1015fe4ad0c249a5cd1daa8c50e1b06"
       },
       {
         "path": "scripts/work-session-observation-tests.mjs",
         "mode": "100644",
-        "object_id": "440e13b7e656765c8fb2d3e02f14a350ade40c76"
+        "object_id": "351ba2b599e7520266ffb5ea05b706506882341b"
       },
       {
         "path": "scripts/work-session-offsite-tests.mjs",
@@ -12485,7 +12490,7 @@
       {
         "path": "src/ai/memphis-ai-daily.js",
         "mode": "100644",
-        "object_id": "a0985cf173ccbb746a1735dd75ba741711466cb1"
+        "object_id": "450b2a164a84634cce1387b10999b066857505af"
       },
       {
         "path": "src/ai/memphis-ai-employee-resolver.js",
@@ -12525,7 +12530,7 @@
       {
         "path": "src/ai/memphis-ai-weekly.js",
         "mode": "100644",
-        "object_id": "514eda74bffcf83669c417870f06eb9836a57f2e"
+        "object_id": "bf85632b30f4ae07ee705d6599d2df21c5921c90"
       },
       {
         "path": "src/ai/memphis-ai-work-status.js",
@@ -12985,7 +12990,7 @@
       {
         "path": "src/index.js",
         "mode": "100644",
-        "object_id": "1d825da7df567cd9a01d13280b935548ec88fa6d"
+        "object_id": "a6b9ade7a4c1f4bd2ab0dc4c4f2f3146d9991256"
       },
       {
         "path": "src/integrated-backend-authority-release-evidence.js",
@@ -13115,7 +13120,7 @@
       {
         "path": "src/memphis-ai.js",
         "mode": "100644",
-        "object_id": "39ef5b1b02872f38ee64d6b273305e2e11f7df47"
+        "object_id": "9ad2d2b23469fa4fced876c0727ada46d61b30e9"
       },
       {
         "path": "src/memphis-zoo-perimeter.cjs",
@@ -13125,7 +13130,7 @@
       {
         "path": "src/messaging-api.js",
         "mode": "100644",
-        "object_id": "649f64a0c387a2a00f9f54deeecb85bebba8cc93"
+        "object_id": "29d591a7bbadc62d196c0ca27df19ac6cbcf44d4"
       },
       {
         "path": "src/messaging-original-outcome.js",
@@ -13530,7 +13535,7 @@
       {
         "path": "src/public-dashboard-details.js",
         "mode": "100644",
-        "object_id": "a1e379ba6e15de32502687b76869e4217de54c66"
+        "object_id": "66220d4a10b149401c7eb9b2fb66cf622b17fca9"
       },
       {
         "path": "src/public-operations-viewer.js",
@@ -13720,7 +13725,7 @@
       {
         "path": "src/schedule-api.js",
         "mode": "100644",
-        "object_id": "78d8edda563e02142aa8812e75400948a89452f0"
+        "object_id": "9d0dc2e8ef174ec3d2a90cc0efb0b97a56e790ef"
       },
       {
         "path": "src/schedule-component-weight-authority.js",
@@ -16353,7 +16358,7 @@
         "object_id": "301b988bbb50ead2ae1ca6fada6147d07ba82f35"
       }
     ],
-    "authority_path_count": 3245,
+    "authority_path_count": 3246,
     "migration_path_count": 325,
     "generated_evidence_excluded_path": "release/integrated-backend-authority-evidence.json",
     "binding": "The executable cutover gate verifies one external Ed25519-signed release attestation, deterministically enumerates every tracked entry in its exact backend tree, rejects non-regular or symlink authority entries and forbidden index flags, compares every worktree byte sequence and mode with its exact tree blob and mode, and separately verifies this generated evidence file against the signed digest and exact tree blob."
