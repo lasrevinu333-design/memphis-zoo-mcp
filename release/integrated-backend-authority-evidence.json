@@ -4795,7 +4795,7 @@
       {
         "path": "scripts/current-owned-sql-ci-entry.py",
         "mode": "100644",
-        "object_id": "43daf859b1ffaf7d6743e06d0bf9cc54894a4bfa"
+        "object_id": "c62ab58e9d6dbb2e7c9b77a1c2569c7c2b10db1c"
       },
       {
         "path": "scripts/current-preservation-manager-sql-fixture.mjs",
@@ -5660,7 +5660,7 @@
       {
         "path": "scripts/fixtures/archived-week-comparisons.mjs",
         "mode": "100644",
-        "object_id": "2356cad56fc5a8e9c5d155cba9d0f0a7b87f2955"
+        "object_id": "09c3d5ac50d252e408ad8743fde6f6b258525c80"
       },
       {
         "path": "scripts/fixtures/backup-namespace/historical-schema-fingerprint-catalog.mjs",
@@ -7730,7 +7730,7 @@
       {
         "path": "scripts/fixtures/unified-backup-ci-source-successor.mjs",
         "mode": "100644",
-        "object_id": "15e2c33452733a0294409800427581f0b3a76ff7"
+        "object_id": "a81b8020a42679c80effabf5861780c44dd29b53"
       },
       {
         "path": "scripts/fixtures/unified-backup-rehearsal-successors.json",
@@ -7750,7 +7750,7 @@
       {
         "path": "scripts/fixtures/weekly-audit-comparisons.json",
         "mode": "100644",
-        "object_id": "bb4286005702c742c4fa0a007b5b0ed25444c2b2"
+        "object_id": "9eedaee5d0497a85bb442b9c55c827cff1496106"
       },
       {
         "path": "scripts/fixtures/weekly-comparison-history.json.gz",
@@ -10860,7 +10860,7 @@
       {
         "path": "scripts/scheduler-runtime-phase-identity-tests.mjs",
         "mode": "100644",
-        "object_id": "76a74f2e95f216302f31ab7ccfab3843eddf2897"
+        "object_id": "4e308ff34164c34d88331f0e84f3a30d6e140dea"
       },
       {
         "path": "scripts/scheduler-runtime-postgres-order-tests.mjs",
@@ -12150,7 +12150,7 @@
       {
         "path": "scripts/unified-backup-ci-source-successor-tests.mjs",
         "mode": "100644",
-        "object_id": "e5809d1279e5d2a1646f554cf4644bad06910d10"
+        "object_id": "61739a520aa7844f9ebd1419407d8ef985286114"
       },
       {
         "path": "scripts/verified-visit-completion-integration-tests.mjs",
