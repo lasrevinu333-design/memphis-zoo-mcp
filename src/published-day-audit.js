@@ -106,6 +106,7 @@ function auditWeekly(day) {
   // Warnings here describe a published result. They are never a veto on a
   // Manager publishing the best staffing available, including genuine gaps.
   const readiness_status = incomplete ? 'absence_windows_unavailable'
+    : segments.length && segments.every(row => row.status === 'OPEN') ? 'open_assignments'
     : !workers.length ? 'missing_roster' : !segments.length ? 'missing_assignments'
     : counts.assignments_open ? 'open_assignments' : 'ready';
   const readiness_ok = readiness_status === 'ready';

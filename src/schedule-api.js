@@ -376,7 +376,13 @@ export function createScheduleRouter({
       throw error;
     }
     if (rawSegments) return segments;
-    return { service_date: serviceDate, roster, groups: groupScheduleRows(segments) };
+    // A day with only open work has no employee row to carry the binding.
+    // Preserve the same-snapshot identity across grouping without exposing
+    // additional roster or authority details on historical reads.
+    const binding = authority.governed ? { governed: true, projection_status: readiness.projection_status,
+      version_id: readiness.version_id, publication_id: readiness.publication_id, projection_id: readiness.projection_id } : null;
+    return { service_date: serviceDate, roster, groups: groupScheduleRows(segments),
+      ...(binding ? { authority: binding } : {}) };
   }
   // Published work uses either a 24-hour clock or a civil display time.
   function scheduleSeconds(value) {

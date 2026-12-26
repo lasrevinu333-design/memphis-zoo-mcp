@@ -93,6 +93,20 @@ for(const path of ['/day','/audit/day','/current-owner','/generation-window']){
   assert.equal(response.code,200,path+' retains confirmed history');
   if(path==='/generation-window')assert.equal(response.body.data.ready_days,1);
 }
+// Grouping removes the individual segment bindings. Retain day authority
+// even when there are no roster rows to carry the publication identity.
+{
+  const bound={governed:true,projection_status:'current',version_id:'v',publication_id:'p',projection_id:'x'};
+  const open={...bound,service_date:today,group_code:'AQUARIUM',group_name:'Aquarium',status:'OPEN',
+    owner_type:'OPEN',assigned_employee_id:null,coverage_start:'07:30',coverage_end:'15:00'};
+  const {response}=await call('/day',today,today,true,{day_segments:[open]});
+  assert.equal(response.code,200);
+  assert.deepEqual(response.body.data.authority,bound);
+  assert.deepEqual(response.body.data.roster,[]);
+  assert.equal(response.body.data.groups[0].segments[0].status,'OPEN');
+  const historical=await call('/day','2027-02-14');
+  assert.equal(historical.response.body.data.authority,undefined);
+}
 if(process.argv.includes('--print-queries')){
   const queries={};
   for(const [name,path] of Object.entries({window:'/generation-window',day:'/day',audit:'/audit',owner:'/current-owner',detail:'/audit/day'})){

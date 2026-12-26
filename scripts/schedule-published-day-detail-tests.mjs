@@ -64,6 +64,15 @@ assert.deepEqual(report.working_without_assignments.map(item => item.employee_na
 const gap = report.open_segments[0];
 assert.deepEqual([gap.label, gap.service_date, gap.group_name, gap.coverage_start, gap.coverage_end, gap.time_zone],
   ['UNCOVERED', date, 'Test restroom', '12:05', '12:45', 'America/Chicago']);
+// The Manager may issue every area open without leaving a roster slot.
+const unstaffed = { ...published(), day_roster: [], day_segments: [segment(1, null)] };
+const allOpen = await audit(unstaffed);
+assert.equal(allOpen.readiness_status, 'open_assignments');
+assert.equal(allOpen.readiness_ok, false);
+assert.equal(allOpen.open_segments[0].label, 'UNCOVERED');
+assert.equal(allOpen.counts.active_roster_rows, 0);
+assert.equal((await audit({ ...unstaffed, day_segments: [] })).readiness_status, 'missing_roster');
+assert.equal((await audit({ ...unstaffed, day_segments: [segment(1)] })).readiness_status, 'missing_roster');
 const dated = published();
 dated.day_roster[0].home_record = { ...current, source, contract_version: 'employee-home-time-facts.v1',
   employee_id: id(11), service_date: date, schedule_status: 'scheduled', shift: { active: true, start: '07:00', end: '16:00' } };

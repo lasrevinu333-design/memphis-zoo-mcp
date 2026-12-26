@@ -74,6 +74,13 @@ function prepareDuties(packet,reference,person){
  return {duties,issued};
 }
 
+// Match the native writer's reference-first, same-weekday preference.
+export function regularShiftTemplate(version,slotId,weekday){
+ const candidates=[...(version.regularWeekRevision?.qualificationReference??[]),...version.slotAvailability]
+  .filter(a=>a.slotId===slotId);
+ return candidates.find(a=>a.dayOfWeek===weekday)??candidates[0];
+}
+
 function scheduleSource(packet,parent,ids,person){
  const fixed=parent.version,{request,people,lunches,reviewedDigest}=packet;
  const origin=request.effectiveStart;
@@ -92,8 +99,7 @@ function scheduleSource(packet,parent,ids,person){
  for(const lunch of lunches){
   const {weekday,owner}=lunch,normalOwnerSlotId=person(owner).position;
   const shift=request.plan.days.find(d=>d.weekday===weekday).shifts.find(s=>s.id===owner);
-  const previous=[...(fixed.regularWeekRevision?.qualificationReference??fixed.slotAvailability),...parent.version.slotAvailability].filter(a=>a.slotId===normalOwnerSlotId);
-  const template=previous.find(a=>a.dayOfWeek===weekday)??previous[0];
+  const template=regularShiftTemplate(fixed,normalOwnerSlotId,weekday);
   const maxDutyMinutes=minute(shift.end)-minute(shift.start)-60;
   check(template||packet.qualifiedHireIds.includes(person(owner).hireId));
   const availability={...(template??{qualifications:['general'],qualificationProvenance:provenance,

@@ -1,3 +1,4 @@
+import {replaceShift} from '../src/regular-week-model.mjs';
 import * as regularFrames from '../src/regular-week-projection.js';
 import assert from 'node:assert/strict';
 import {installStaticWeeklySha256HexAccelerator} from '../src/static-weekly-schedule-model.js';
@@ -733,6 +734,71 @@ try{
  for(changeAppointments of [a=>a.pop(),a=>a[0].active=false,a=>a[0].employeeId=id(123),a=>a[0].slotId=a[1].slotId,
    a=>a[1].displayName='Replaced',a=>a.push({...a[0]})])assert.notEqual((await recheck()).status,200);
  changeAppointments=null;
+ // A placed hire may have a whole recurring revision with no shifts.
+ // Reintroducing that employee needs an actual qualification source.
+ {
+  const original={roster,auth,publication,edited,lastProjection};
+  roster=structuredClone(roster);
+  const planFor=async effectiveStart=>{
+   const opened=await get('?effective_start='+effectiveStart);
+   assert.equal(opened.status,200);
+   return {...body(opened.data),effectiveStart,plan:structuredClone(opened.data.savedPlan)};
+  };
+  const parked=await planFor(plus(date,21)),day=parked.plan.days[0];
+  const shift=day.shifts.find(s=>s.id===id(810));
+  const originalHire=await cp.readRegularWeekOutcome({manager:publisher,key:'regular-week-'+id(501)});
+  const returning=peopleByName('Kathy');
+  replaceShift(day,shift.id,null);
+  const withOriginalWorker=structuredClone(parked.plan);
+  for(const d of parked.plan.days)replaceShift(d,returning,null);
+  const check=await verify(parked);
+  assert.equal(check.publicationAvailable,true);
+  assert.deepEqual(check.losingQualificationIds,[shift.id]);
+  const key='regular-week-'+id(515);
+  const {receipt}=await issue({key,request:parked,reviewedDigest:check.reviewedDigest,qualifiedHireIds:[]});
+  const {publicationId,versionId,sourceId,effectiveStart,authorityRevision}=receipt;
+  edited=structuredClone(saved.get(key).request);
+  roster.parentPublication={publicationId,versionId,sourceId,effectiveStart};
+  roster.serviceDate=effectiveStart;
+  roster.authorityRevision=authorityRevision;
+  auth={source_id:sourceId,compiler_input:structuredClone(lastProjection.source)};
+  publication={...auth,version_id:versionId,publication_id:publicationId,authority_revision:authorityRevision};
+  const back=await planFor(plus(date,35));
+  assert.ok(back.plan.days.every(d=>d.shifts.every(s=>s.id!==returning&&s.id!==shift.id)));
+  const supported={...back,plan:withOriginalWorker};
+  back.plan=structuredClone(withOriginalWorker);
+  back.plan.days[0].shifts.push(shift);
+  back.plan.days[0].areas.EXPO[0].owner=shift.id;
+  const next=await verify(back),before=writes;
+  for(const ids of [[],[id(800)]]){
+   await assert.rejects(issue({key:'regular-week-'+id(516),request:back,reviewedDigest:next.reviewedDigest,qualifiedHireIds:ids}));
+  }
+  assert.equal(writes,before);
+  assert.equal(next.publicationAvailable,false);
+  assert.deepEqual(next.publicationHold,{kind:'QUALIFICATION',employeeIds:[shift.id]});
+  // The original reference survives a gap, and the second placed
+  // hire retains a shift. Neither needs another appointment or approval.
+  const readyAgain=await verify(supported);
+  assert.equal(readyAgain.publicationAvailable,true);
+  assert.equal(readyAgain.losingQualificationIds,undefined);
+  const resume={key:'regular-week-'+id(517),request:supported,reviewedDigest:readyAgain.reviewedDigest,qualifiedHireIds:[]};
+  const accepted=await issue(resume);
+  assert.deepEqual(await issue(resume),accepted);
+  assert.equal(writes,before+1);
+  assert.deepEqual(await cp.readRegularWeekOutcome({manager:publisher,key:'regular-week-'+id(501)}),originalHire);
+  for(const employee of [returning,id(811)]){
+   const position=edited.people.find(p=>p.id===employee).position;
+   const available=lastProjection.source.version.slotAvailability.filter(a=>a.slotId===position);
+   assert.ok(available.length);
+   for(const a of available){
+    const prior=regularFrames.regularShiftTemplate(auth.compiler_input.version,position,a.dayOfWeek);
+    assert.deepEqual(a.qualifications,prior.qualifications);
+    assert.equal(a.qualificationProvenance,prior.qualificationProvenance);
+   }
+  }
+  ({roster,auth,publication,edited,lastProjection}=original);
+  console.log('PASS returning placed hire without shift evidence is identified before publication, no invented qualifications');
+ }
  const writer={...operator,auth_mode:'trusted_device',read_only:false,permissions:{schema:'custodial.manager-permissions.v1',owner:true,read:true,regenerate_routes:true}};
  const first=plus(edited.request.binding.publishedThrough,1),baseRevision=roster.authorityRevision;
  // A selected date can be several weeks ahead. Never offer to skip an

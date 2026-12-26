@@ -1,5 +1,6 @@
 import {isDeepStrictEqual as equal} from 'node:util';
 import {checkPublicationBasis,openings,publicationOperations} from './regular-week-publication.js';
+import {regularShiftTemplate} from './regular-week-projection.js';
 import {managerFrame} from './regular-week-scope.js';
 import {readCurrentWeekSource} from './accepted-seven-manual-week.js';
 import {regularVacancyReview} from './regular-vacancy-review.js';
@@ -197,11 +198,22 @@ export function regularWeekOperations({transaction,requireManager,lockStaticWeek
       openings:openings(coverage),qualifiedHireIds:hires.map(p=>p.hireId).sort()};
     let publicationHold;
     try{
+     // A placed hire can have a whole revision without shifts. An
+     // appointment alone does not prove that position's qualifications.
+     const missing=seed.people.filter(p=>!p.hireId&&lunches.some(l=>l.owner===p.id&&
+       !regularShiftTemplate(source.version,p.position,l.weekday))).map(p=>p.id);
      const reason=unavailable??(!hires.every(h=>lunches.some(l=>l.owner===h.id))?'HIRE_SHIFT':
-       !changes.length?'UNCHANGED':null);
-     publicationHold=reason?{kind:reason}:await staffingHold(client,seed.binding,published,ownOnly);
+       missing.length?'QUALIFICATION':!changes.length?'UNCHANGED':null);
+     publicationHold=reason==='QUALIFICATION'?{kind:reason,employeeIds:missing}:
+       reason?{kind:reason}:await staffingHold(client,seed.binding,published,ownOnly);
     }catch{refuse();}
+    // A deliberate shiftless revision is valid. Warn before it drops
+    // the last usable template for a position outside the fixed reference.
+    const reference=source.version.regularWeekRevision?.qualificationReference??source.version.slotAvailability;
+    const losingQualificationIds=seed.people.filter(p=>!p.hireId&&!lunches.some(l=>l.owner===p.id)&&
+      !reference.some(a=>a.slotId===p.position)&&source.version.slotAvailability.some(a=>a.slotId===p.position)).map(p=>p.id);
     const result={schema:'custodial.regular-week-review.v1',binding:seed.binding,counts,gaps,openings:packet.openings,
+      ...(losingQualificationIds.length?{losingQualificationIds}:{}),
       areaMinutes:accountAreaMinutes(seed,request.plan,review),
       assignments:assignments.length,lunches:lunches.length,changes:changes.length,
       reviewedDigest:packet.reviewedDigest,published:false,
