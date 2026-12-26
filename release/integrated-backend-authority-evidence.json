@@ -5555,12 +5555,17 @@
       {
         "path": "scripts/final-closure-database-isolated-tests.mjs",
         "mode": "100644",
-        "object_id": "a132474664ee02d57d2de1beb93ef5f1f1af0e37"
+        "object_id": "dab8f57276322005584cf34ad690e409ce64622c"
       },
       {
         "path": "scripts/final-closure-historical-source-tests.mjs",
         "mode": "100644",
         "object_id": "d3188f44eb082180a7d1726fa25df8d4ba74ccfc"
+      },
+      {
+        "path": "scripts/final-closure-inventory-tests.mjs",
+        "mode": "100644",
+        "object_id": "cbf741ad8f97ba7865384854394289c72be9f591"
       },
       {
         "path": "scripts/final-operational-correction-database-tests.mjs",
@@ -5696,6 +5701,11 @@
         "path": "scripts/fixtures/before-ordinary-catalog-diagnostic.mjs",
         "mode": "100644",
         "object_id": "fb0b9bc54b5e752829f93ff7012b69e37b25a3e1"
+      },
+      {
+        "path": "scripts/fixtures/canonical304-audit-inverse.json",
+        "mode": "100644",
+        "object_id": "31e88b96878a3f1f0a28c2a34f845eff582ca9fa"
       },
       {
         "path": "scripts/fixtures/canonical304-calendar-successor.mjs",
@@ -7120,7 +7130,7 @@
       {
         "path": "scripts/fixtures/sealed-canonical304-source-fixture.mjs",
         "mode": "100644",
-        "object_id": "9e0588e55052d69ae014b93bd79379aad3ca4364"
+        "object_id": "da7b0c4b92719cb6c4f8bcff15576907960ab9e4"
       },
       {
         "path": "scripts/fixtures/sealed-repair/CANONICAL304_PLAN.json",
@@ -16368,7 +16378,7 @@
         "object_id": "301b988bbb50ead2ae1ca6fada6147d07ba82f35"
       }
     ],
-    "authority_path_count": 3248,
+    "authority_path_count": 3250,
     "migration_path_count": 325,
     "generated_evidence_excluded_path": "release/integrated-backend-authority-evidence.json",
     "binding": "The executable cutover gate verifies one external Ed25519-signed release attestation, deterministically enumerates every tracked entry in its exact backend tree, rejects non-regular or symlink authority entries and forbidden index flags, compares every worktree byte sequence and mode with its exact tree blob and mode, and separately verifies this generated evidence file against the signed digest and exact tree blob."
