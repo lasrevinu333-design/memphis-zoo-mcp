@@ -9,7 +9,7 @@ const data=readFileSync(new URL('./archived-week-comparisons.json.gz',import.met
 assert.equal(digest(data),'ee08e04f5a00252a570fc6f8e2f2a242caa5a8bbc3e55afc84c67cde9b34e29e');
 const {changes,packet}=JSON.parse(gunzipSync(data,{maxOutputLength:256*1024}));
 export const packetFiles=Object.freeze(packet);
-export const comparisonInputs=Object.freeze(Object.keys(changes));
+export const comparisonInputs=Object.freeze([...Object.keys(changes),'scripts/scheduler-alerts-gps-foundation-tests.mjs']);
 const adapter='src/static-weekly-recurring-staffing-adaptation.js';
 export function weeklyInputPath(path){
  if(/^src\/static-weekly-recurring-(morning-solver|phase-authority|week-commitment|repair-basis)\.js$/.test(path))
@@ -21,7 +21,7 @@ export function weeklyInputPath(path){
 // Only the exact reviewed test and entry point changes may reach these
 // earlier bytes. Never execute the output.
 const auditBytes=readFileSync(new URL('./weekly-audit-comparisons.json',import.meta.url));
-assert.equal(digest(auditBytes),'b705a0245e5bfe4f34a0603ec5281b2365fb5a719b5576186f5ab981fa10e41e');
+assert.equal(digest(auditBytes),'2b604dc95aa5ac6b77be6b94ab8f4991e69aaef273a553faa3afcfb36ac7fff9');
 const audit=JSON.parse(auditBytes);
 export function beforeAuditChanges(path,value,requireCurrent){
  if(!Object.hasOwn(audit,path))return value;
@@ -38,7 +38,7 @@ export function beforeAuditChanges(path,value,requireCurrent){
  return value;
 }
 export function beforeArchiveMove(path,value,requireCurrent=false){
- if(path==='src/index.js'||path==='scripts/scheduler-runtime-phase-identity-tests.mjs'){
+ if(Object.hasOwn(audit,path)&&path!=='scripts/static-weekly-lunch-fused-seed-construction-tests.mjs'){
   const prior=beforeAuditChanges(path,value,requireCurrent);
   if(prior===value)return value;
   value=prior;

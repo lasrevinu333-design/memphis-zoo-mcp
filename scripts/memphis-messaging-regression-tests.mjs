@@ -300,12 +300,14 @@ const eventCenterEmployees = [
   { employee_id: "66666666-6666-4666-8666-666666666666", employee_name: "Karen Robinson", working: true, shift_start: "07:00", shift_end: "15:00" },
   { employee_id: "77777777-7777-4777-8777-777777777777", employee_name: "Michael McWright", working: true, shift_start: "15:00", shift_end: "21:00" },
 ];
+const eventCenterReads = [];
 const eventCenterResponder = createMemphisResponder({
   runReadOnlySql: async (sql) => {
     const query = String(sql || "");
     if (query.includes("msg_get_memphis_thread_context")) return [];
     if (query.includes("from public.msg_messages")) return [];
-    if (query.includes("sch_service_date")) return [{ service_date: SERVICE_DATE }];
+    // Interval SQL also checks the service clock when verifying a past date.
+    if (query === "select public.sch_service_date(now()) as service_date") return [{ service_date: SERVICE_DATE }];
     if (query.includes("from public.location_groups")) {
       return [
         { location_group_id: "11111111-1111-1111-1111-111111111111", group_name: "Aquarium", group_code: "AQU", aliases: ["aquarium"] },
@@ -318,7 +320,10 @@ const eventCenterResponder = createMemphisResponder({
     }
     if (query.includes("static_weekly_v6_schedule_authority_state")) {
       const dateMatch = query.match(/static_weekly_v6_schedule_authority_state\('([^']+)'::date/);
-      const serviceDate = dateMatch?.[1] || SERVICE_DATE;
+      assert.ok(dateMatch, "The assignment query must identify its service date");
+      const serviceDate = dateMatch[1];
+      assert.ok(query.includes(`static_weekly_v6_read_schedule_segments('${serviceDate}'::date)`));
+      eventCenterReads.push(serviceDate);
       const rows = [
         { service_date: serviceDate, location_group_id: "11111111-1111-1111-1111-111111111111", employee_name: "Aquarium Keeper", group_name: "Aquarium", group_code: "AQU", coverage_start: "07:00:00", coverage_end: "15:00:00", segment_number: 1 },
         { service_date: serviceDate, location_group_id: "22222222-2222-2222-2222-222222222222", employee_name: "Karen Robinson", group_name: "Event Center", group_code: "EC", coverage_start: "07:00:00", coverage_end: "15:00:00", segment_number: 1 },
@@ -342,6 +347,9 @@ const eventCenterWeekly = await eventCenterResponder.generateReply({
   threadId: eventCenterThreadId,
 });
 assert.equal(eventCenterWeekly.meta?.mode, "local_weekly_area_schedule", "Event Center weekly assignment questions should use area-filtered weekly schedule mode");
+assert.deepEqual(eventCenterReads, [
+  "2026-04-25", "2026-04-26", "2026-04-27", "2026-04-28", "2026-04-29", "2026-04-30", "2026-05-01",
+], "Each requested day must read the corresponding assignments, including across month end");
 assert.ok(eventCenterWeekly.text.includes("Event Center"), "Event Center weekly answer should name Event Center");
 assert.ok(eventCenterWeekly.text.includes("Karen Robinson"), "Event Center weekly answer should include assigned custodians");
 assert.ok(!eventCenterWeekly.text.includes("Aquarium Keeper"), "Event Center weekly answer should not include unrelated areas");
@@ -789,9 +797,10 @@ for (const query of [locationNotificationStateSql, offShiftThreadReadCalls.find(
 const EMPLOYEE_USER_ID = '10000000-0000-0000-0000-000000000001';
 const MANAGER_USER_ID = '10000000-0000-0000-0000-000000000002';
 const DIRECT_THREAD_ID = '20000000-0000-4000-8000-000000000001';
-const GROUP_THREAD_ID = '20000000-0000-0000-0000-000000000002';
-const FOREIGN_DIRECT_THREAD_ID = '20000000-0000-0000-0000-000000000003';
+const GROUP_THREAD_ID = '20000000-0000-4000-8000-000000000002';
+const FOREIGN_DIRECT_THREAD_ID = '20000000-0000-4000-8000-000000000003';
 const visibilityReadCalls = [];
+let groupMessagePatch = {};
 let employeeGroupRpcCall = null;
 const visibilityApp = express();
 visibilityApp.use(express.json());
@@ -865,8 +874,10 @@ visibilityApp.use('/messaging-api', createTestMessagingRouter({
     }
     if (query.includes('from public.msg_messages m') && query.includes(GROUP_THREAD_ID)) {
       return [{
-        id: '40000000-0000-0000-0000-000000000002',
+        is_deleted: false,
+        id: '40000000-0000-4000-8000-000000000002',
         thread_id: GROUP_THREAD_ID,
+        ...groupMessagePatch,
         sender_user_id: MANAGER_USER_ID,
         sender_display_name: 'Ops Manager',
         message_type: 'text',
@@ -878,7 +889,8 @@ visibilityApp.use('/messaging-api', createTestMessagingRouter({
     }
     if (query.includes('from public.msg_messages m') && query.includes(FOREIGN_DIRECT_THREAD_ID)) {
       return [{
-        id: '40000000-0000-0000-0000-000000000001',
+        is_deleted: false,
+        id: '40000000-0000-4000-8000-000000000001',
         thread_id: FOREIGN_DIRECT_THREAD_ID,
         sender_user_id: '50000000-0000-0000-0000-000000000001',
         sender_display_name: 'Sherita Wilbon',
@@ -916,6 +928,15 @@ await withServer(visibilityApp, async (baseUrl) => {
   const employeeGroupMessages = await fetch(`${baseUrl}/messaging-api/thread/${GROUP_THREAD_ID}/messages?user_id=${EMPLOYEE_USER_ID}&device_id=KIOSK_04&limit=50`).then((r) => r.json());
   assert.equal(employeeGroupMessages.ok, true);
   assert.equal(employeeGroupMessages.data.length, 1, 'Employee participants should be able to open their group thread messages');
+
+  assert.equal(employeeGroupMessages.data[0].is_deleted, false);
+  for (const patch of [{is_deleted: undefined}, {is_deleted: true}, {id: 'not-a-message-id'}]) {
+    groupMessagePatch = patch;
+    const rejected = await fetch(`${baseUrl}/messaging-api/thread/${GROUP_THREAD_ID}/messages?user_id=${EMPLOYEE_USER_ID}&device_id=KIOSK_04&limit=50`);
+    assert.equal(rejected.status, 503, "An unverified message must fail the whole page");
+    assert.doesNotMatch(await rejected.text(), /Broadcast test/);
+  }
+  groupMessagePatch = {};
 
   const managerThreads = await fetch(`${baseUrl}/messaging-api/threads?user_id=${MANAGER_USER_ID}&device_id=KIOSK_01`).then((r) => r.json());
   assert.equal(managerThreads.ok, true);

@@ -264,6 +264,16 @@ try {
   disposeFixture(positive);
 }
 
+// Even a freshly inventoried, committed tree must not re-enable automatic generation.
+expectCommittedRejected("generation window may not write a schedule", directory => {
+  const path = join(directory, "src/schedule-api.js");
+  const source = readFileSync(path, "utf8");
+  const changed = source.replace("const window = await readPublishedScheduleWindow(serviceDate, days);",
+    "await runCommand('test', {});\n      const window = await readPublishedScheduleWindow(serviceDate, days);");
+  assert.notEqual(changed, source);
+  writeFileSync(path, changed);
+}, /Published schedule window must be read-only/);
+
 // A signed source fixture may describe only its measured rollback scope;
 // source acceptance never promotes that metadata into runtime admission.
 for (const [name, mutate] of [

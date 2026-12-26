@@ -23,7 +23,16 @@ const migration = migrationFiles
 const readiness = schedule.match(/async function assertScheduleReadyForRead[\s\S]*?\n  }\n  async function loadFullDayScheduleItems/)?.[0] || '';
 assert.ok(readiness, 'read-only schedule readiness helper must exist');
 assert.doesNotMatch(readiness, /runRpc|runWriteSql|sch_ensure_daily_schedule/);
-assert.match(readiness, /schedule_not_ready/);
+// The day reader delegates the current-date refusal to the shared history guard.
+// Exercise the actual routes as well as the no-write and error contracts.
+const historyGuard = schedule.match(/function requireHistoricalDate\(requested, current\) \{[\s\S]*?\n  \}/)?.[0] || '';
+assert.match(historyGuard, /if \(!historicalDate\(requested, current\)\)/);
+assert.match(historyGuard, /status: 503, code: 'schedule_not_ready'/);
+assert.match(readiness, /requireHistoricalDate\(requested, authority\.current_service_date\);[\s\S]*requireHistoricalDate\(requested, currentServiceDate\);/);
+assert.match(readiness, /error\.code = "weekly_schedule_rebuild_required"/);
+assert.match(readiness, /error\.code = "schedule_not_found"/);
+await import('./schedule-published-window-tests.mjs');
+await import('./schedule-fixed-week-route-tests.mjs');
 
 const windowRoute = schedule.match(/router\.get\("\/generation-window"[\s\S]*?\n  }\);/)?.[0] || '';
 assert.ok(windowRoute, 'generation-window route must exist');

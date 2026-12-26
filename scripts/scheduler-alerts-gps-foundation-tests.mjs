@@ -160,7 +160,10 @@ assert.match(gpsMotionHardening, /revoke all on function public\.tool_evaluate_l
 
 const gpsOrderReceipt=await runWorkSessionGpsOrderSourceTests();
 assert.equal(gpsOrderReceipt.status,'PASS');
-assert.equal(gpsOrderReceipt.checks,19);
+// Includes exact session, read completeness, capture ordering and invalid timestamp checks.
+assert.equal(gpsOrderReceipt.checks,70);
+assert.equal(gpsOrderReceipt.actual_handler_body,true);
+assert.equal(gpsOrderReceipt.synthetic_reader,true);
 assert.equal(gpsOrderReceipt.actual_SQL,false);
 assert.equal(gpsOrderReceipt.manager_login_proof,false);
 assert.equal(gpsOrderReceipt.geographic_alignment,false);

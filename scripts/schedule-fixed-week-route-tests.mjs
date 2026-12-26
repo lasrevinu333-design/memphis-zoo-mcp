@@ -74,7 +74,8 @@ await withServer(staleApp, async (baseUrl) => {
     const r=await fetch(baseUrl+'/schedule-api/'+retired+'/'+action,{method});
     assert.equal(r.status,404);
   }
-  for (const path of ["manual-absences/publish","manual-absences/return","absence-preview","absence-publish","coverall/slots"]) {
+  for (const path of ["generate-daily","generate-range","sch2/preview","sch2/publish",
+      "manual-absences/publish","manual-absences/return","absence-preview","absence-publish","coverall/slots"]) {
     for(const admin of [false,true]){
       const response = await fetch(`${baseUrl}/schedule-api/${path}`, {
         method: "POST",
@@ -85,6 +86,7 @@ await withServer(staleApp, async (baseUrl) => {
       if(admin){
         const payload=await response.json();
         assert.equal(payload.ok,false);
+        assert.equal(payload.code,"schedule_generation_retired");
         assert.match(payload.error,/Weekly Schedule/);
       }
       assert.equal(authorityReads,0,'Retired write attempted a schedule read');

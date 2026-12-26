@@ -137,5 +137,52 @@
     ]
    ]
   }
+ ],
+ "scripts/current-owned-sql-ci-entry.py": [
+  {
+   "current": "7d5289349cdae61a1dcf3fc060ad248408545533b7067a8282a703abce853763",
+   "prior": "49c613dea7f3e4f74be796a50dbde9043bda6ca24e86ebf01c2895e14b46080a",
+   "edits": [
+    [
+     102,
+     20,
+     [
+      "print(json.dumps({'exit':result.returncode,'evidence':str(E),'source_unchanged':True}));raise SystemExit(result.returncode)\n"
+     ]
+    ],
+    [
+     100,
+     1,
+     [
+      " result=subprocess.run(['python3',str(S/'scripts'/constructor),'--workspace',str(T/'database'),'--evidence',str(E),'--vendor-fixture',str(B/'scripts/fixtures/current-replay-vendor-sql'),'--consumer-spec',str(p)],env=env,stdout=log,stderr=subprocess.STDOUT)\n"
+     ]
+    ],
+    [
+     96,
+     3,
+     []
+    ],
+    [
+     85,
+     5,
+     []
+    ]
+   ]
+  }
+ ],
+ "scripts/scheduler-alerts-gps-foundation-tests.mjs": [
+  {
+   "current": "1f487facb0f1094b75113d72c7c574d89f69c29ab87e6f87f8a345df468e52e0",
+   "prior": "c1a769bd32d5acfc8e012dd200692643f505864fdbc9f3bae2e6f10a5a374761",
+   "edits": [
+    [
+     162,
+     4,
+     [
+      "assert.equal(gpsOrderReceipt.checks,19);\n"
+     ]
+    ]
+   ]
+  }
  ]
 }

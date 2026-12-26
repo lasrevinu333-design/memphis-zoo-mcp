@@ -484,7 +484,28 @@ assert.match(index, /getDeviceCredentialSecretReadiness/);
 assert.match(deviceCredentialAuth, /device-credential-hmac\.v1/);
 assert.match(deviceCredentialAuth, /device_credential_recovery_required/);
 assert.doesNotMatch(scheduleApi, /maybeAutoRestroomRebalance|setInterval\([\s\S]{0,300}restroomRebalance/);
-assert.match(scheduleApi, /owner:\s*"static_weekly_authority"/);
+// Inspect the signed router bytes. The obsolete automatic-generation status
+// label cannot establish where the dates or assignments came from.
+assert.match(scheduleApi, /const historicalDailySql = .\(not a\.governed[\s\S]*?and a\.service_date < public\.sch_service_date\(now\(\)\)\)/);
+assert.match(scheduleApi, /const publishedDaySql = .\(a\.governed and a\.authority_source = 'static_weekly_projection'\s+and a\.projection_status = 'current' and a\.publication_id is not null and a\.projection_id is not null\)/);
+const scheduleWindow = scheduleApi.match(/^  router\.get\("\/generation-window", requireManagerRead,[\s\S]*?^  \}\);/m)?.[0];
+const publishedReader = scheduleApi.match(/^  async function readPublishedScheduleWindow\(startDate, days\) \{[\s\S]*?^  \}/m)?.[0];
+assert.ok(scheduleWindow && publishedReader, "Published schedule window and reader are required");
+assert.doesNotMatch(scheduleWindow + publishedReader, /\b(?:runCommand|runRpc|runWriteSql|sch_ensure_daily_schedule)\b/,
+  "Published schedule window must be read-only");
+assert.match(scheduleWindow, /const window = await readPublishedScheduleWindow\(serviceDate, days\);/);
+assert.match(scheduleWindow, /generated_days: 0,[\s\S]*trigger_auto_ignored: triggerAutoRequested,[\s\S]*generation_endpoint: null,/);
+assert.match(publishedReader, /const rows = await runReadOnlySql\(/);
+for (const fn of ["read_roster", "read_schedule_segments", "schedule_authority_state"]) {
+  assert.ok(publishedReader.includes("public.static_weekly_v6_" + fn + "(d.service_date)"), "Missing dated authority " + fn);
+}
+assert.match(scheduleApi, /function retiredScheduleGeneration\(_req, res\) \{\s*return res\.status\(410\)\.json\(\{\s*ok: false,\s*code: "schedule_generation_retired"/);
+for (const route of ["generate-daily", "generate-range", "sch2/preview", "sch2/publish",
+  "manual-absences/publish", "manual-absences/return", "absence-preview", "absence-publish", "coverall/slots"]) {
+  const start = 'router.post("/' + route + '",';
+  assert.equal(scheduleApi.split(start).length, 2, "Exactly one retired route required for " + route);
+  assert.ok(scheduleApi.includes(start + " requireSchedulePin, retiredScheduleGeneration);"), "Retired write route " + route);
+}
 assert.match(index, /tool_complete_session_authoritative/);
 assert.match(phaseCText, /custodial_backend_authority_health/);
 assert.match(phaseCText, /length\(coalesce\(p_execution_secret,''\)\)<32/);
