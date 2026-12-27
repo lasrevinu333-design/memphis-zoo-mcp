@@ -139,7 +139,11 @@ test('recorder readiness and cleanup regression runs in a separate process', asy
   const {spawnSync}=await import('node:child_process');
   const {fileURLToPath}=await import('node:url');
   const script=fileURLToPath(new URL('./recorder-startup-tests.mjs',import.meta.url));
-  const result=spawnSync(process.execPath,[script],{encoding:'utf8',timeout:15000});
+  // This child reports its own TAP counts. An outer node --test runs
+  // with a private binary reporter that the standalone child cannot use.
+  const env={...process.env};
+  delete env.NODE_TEST_CONTEXT;
+  const result=spawnSync(process.execPath,[script],{env,encoding:'utf8',timeout:15000});
   assert.ifError(result.error);
   assert.equal(result.status,0,result.stderr+result.stdout);
   assert.match(result.stdout,/^# pass 2$/m);
@@ -168,3 +172,36 @@ if(process.env.GITHUB_ACTIONS==='true'&&process.env.GITHUB_EVENT_NAME==='push'
   console.log(JSON.stringify(await measureCapacity()));
  });
 }
+
+// A SQL sequence number may stay unchanged across many scheduling calls.
+// This diagnostic is independent of the fixture's verdict and never reads
+// inputs or results from the operation journal.
+test('the archived scheduling failure report identifies the last unambiguous step without opening records',async()=>{
+ const {lastSchedulingMarker}=await import('./canonical304-last-operation.mjs');
+ const {mkdtempSync,writeFileSync,mkdirSync,symlinkSync,rmSync}=await import('node:fs');
+ const {tmpdir}=await import('node:os');
+ const {join}=await import('node:path');
+ const root=mkdtempSync(join(tmpdir(),'canonical304-markers-'));
+ const out=join(root,'journal');
+ const marker=(n,kind)=>join(out,'SCHEDULING_OPERATION_'+n+'_'+kind+'.json');
+ const add=(n,kind)=>writeFileSync(marker(n,kind),'private-not-json',{mode:0o000,flag:'wx'});
+ try{
+  assert.equal(lastSchedulingMarker(out),null);
+  mkdirSync(out);
+  assert.equal(lastSchedulingMarker(out),null);
+  add(9,'BEFORE');add(9,'ERROR');add(10,'BEFORE');
+  add('012','BEFORE');add('1000','BEFORE');add(99,'UNREVIEWED');
+  symlinkSync(marker(9,'ERROR'),marker(98,'ERROR'));
+  mkdirSync(marker(97,'BEFORE'));
+  assert.deepEqual(lastSchedulingMarker(out),{operation:10,marker:'BEFORE'});
+  add(10,'RETURNED');
+  assert.deepEqual(lastSchedulingMarker(out),{operation:10,marker:'RETURNED'});
+  add(11,'ERROR');assert.equal(lastSchedulingMarker(out),null);
+  add(11,'BEFORE');
+  assert.deepEqual(lastSchedulingMarker(out),{operation:11,marker:'ERROR'});
+  add(11,'RETURNED');assert.equal(lastSchedulingMarker(out),null);
+  symlinkSync(out,join(root,'alias'));
+  add(12,'BEFORE');assert.equal(lastSchedulingMarker(join(root,'alias')),null);
+  assert.deepEqual(lastSchedulingMarker(out),{operation:12,marker:'BEFORE'});
+ }finally{rmSync(root,{recursive:true});}
+});

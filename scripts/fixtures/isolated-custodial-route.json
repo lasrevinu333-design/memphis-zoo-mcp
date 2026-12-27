@@ -24,9 +24,17 @@
     ]
   },
   "scripts/run-sealed-canonical304-fixture.mjs": {
-    "current": "1a7b2431dc011e19d72d91e97caf1521c93c282d34b58c0984e160103be2ef74",
+    "current": "c750a27a9c9b8546a126818810378dcdd2651197f5f5ec7d4f7daa87fa457942",
     "original": "f482e41c54934b3f02b5111bc204ad0f8dbeee960b146942b98c6e9904bcbd92",
     "edits": [
+      [
+        "import assert from 'node:assert/strict';\nimport {lastSchedulingMarker} from './canonical304-last-operation.mjs';\n",
+        "import assert from 'node:assert/strict';\n"
+      ],
+      [
+        " if(result.error||result.signal||result.status!==0){\n  console.log(JSON.stringify({fixture:'canonical304',lastSchedulingMarker:lastSchedulingMarker(out)}));\n",
+        " if(result.error||result.signal||result.status!==0){\n"
+      ],
       [
         "   assert.equal(process.env.GITHUB_JOB,'validate');\n   assert.equal(process.env.RUNNER_ENVIRONMENT,'self-hosted');\n   assert.match(process.env.GITHUB_RUN_ID||'',/^[1-9][0-9]*$/);\n   assert.equal(process.env.RUNNER_NAME,'custodial-438-validate-'+process.env.GITHUB_RUN_ID,'Unexpected Foundation runner');",
         "   assert.equal(process.env.RUNNER_NAME,'custodial-foundation-zorin','Unexpected Foundation runner');"

@@ -1,5 +1,6 @@
 // Historical baseline only; actual current source has separate required tests.
 import assert from 'node:assert/strict';
+import {lastSchedulingMarker} from './canonical304-last-operation.mjs';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {dirname,resolve} from 'node:path';
@@ -51,6 +52,7 @@ await withSealedCanonical304SourceFixture(root,async(fixture,receipt)=>{
    {cwd:fixture,env:{...process.env,TMPDIR:diskTmp},stdio:'inherit'});
  });
  if(result.error||result.signal||result.status!==0){
+  console.log(JSON.stringify({fixture:'canonical304',lastSchedulingMarker:lastSchedulingMarker(out)}));
   for(const name of readdirSync(diskTmp).filter(name=>/^custodial-ci-fixture-[A-Za-z0-9]+$/.test(name))){
    const directory=resolve(diskTmp,name),s=lstatSync(directory);
    assert.ok(s.isDirectory()&&!s.isSymbolicLink());

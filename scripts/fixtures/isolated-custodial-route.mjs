@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 const sha=source=>createHash('sha256').update(source).digest('hex');
 const bytes=readFileSync(new URL('./isolated-custodial-route.json',import.meta.url));
-assert.equal(sha(bytes),'d310970c377ee36f8834933f74511a94a4454b2111c0c02f5f771eb146df362b');
+assert.equal(sha(bytes),'9d8294c0d39c73b725a51eca46e168a66f0387de65e1043b0111e1a79137f8e7');
 const revisions=JSON.parse(bytes);
 export function beforeDedicatedRoute(path,source){
   const row=revisions[path];
