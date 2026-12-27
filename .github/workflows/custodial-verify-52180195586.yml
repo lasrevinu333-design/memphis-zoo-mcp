@@ -1,0 +1,41 @@
+name: Verify Custodial backup 52180195586
+on:
+  push:
+    branches:
+      - codex/custodial-429-rehearsal-preparation
+    paths:
+      - .github/workflows/custodial-verify-52180195586.yml
+permissions: {}
+jobs:
+  verify:
+    if: >-
+      github.repository == 'lasrevinu333-design/memphis-zoo-mcp' &&
+      github.repository_id == '1211694350' &&
+      github.actor == 'lasrevinu333-design' &&
+      github.actor_id == '274282025' &&
+      github.triggering_actor == github.actor &&
+      github.event_name == 'push' &&
+      github.ref == 'refs/heads/codex/custodial-429-rehearsal-preparation' &&
+      github.event.before == 'c841d225084bc42db3d5ead346e85ce7a672f1a4' &&
+      github.event.after == github.sha &&
+      github.event.head_commit.id == github.sha &&
+      !github.event.forced && !github.event.created && !github.event.deleted &&
+      github.run_attempt == '1'
+    environment: custodial-production
+    runs-on: ${{ format('custodial-438-verify-{0}', github.run_id) }}
+    timeout-minutes: 15
+    steps:
+      - name: Check the isolated reader and original encrypted input
+        shell: /bin/bash --noprofile --norc -e -o pipefail {0}
+        run: |
+          ulimit -c 0
+          exec /usr/bin/python3 -IB /opt/custodial/verify.py preflight 52180195586
+      - name: Authenticate the signed backup offline without restoring
+        shell: /bin/bash --noprofile --norc -e -o pipefail {0}
+        env:
+          BACKUP_ENCRYPTION_PASSPHRASE: ${{ secrets.BACKUP_ENCRYPTION_PASSPHRASE }}
+          RESTORE_ARCHIVE_VERIFY_KEY: ${{ secrets.BACKUP_MANIFEST_SIGNING_KEY }}
+          RESTORE_ARCHIVE_VERIFY_KEY_ID: ${{ vars.BACKUP_MANIFEST_SIGNING_KEY_ID }}
+        run: |
+          ulimit -c 0
+          exec /usr/bin/python3 -IB /opt/custodial/verify.py compare 52180195586
