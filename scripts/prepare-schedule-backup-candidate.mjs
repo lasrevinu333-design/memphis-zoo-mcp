@@ -18,7 +18,7 @@ export function prepareScheduleBackupCandidate({prior,binding,release,retained,o
   validateBackupLedgerDeclarationV2(prior);
   assert.equal(prior.observed_ledger_count,437);
   assert.equal(prior.activation_status,'active');
-  assert.deepEqual(prior,JSON.parse(readFileSync(new URL('../release/production-backup-source-extension-v2.active.json',import.meta.url))));
+  assert.deepEqual(prior,JSON.parse(readFileSync(new URL('../release/production-backup-source-extension-v2.ledger437.active.json',import.meta.url))));
   assert.equal(release.status,'deployed');
   for(const [k,v] of Object.entries(prior.deployed_release))assert.equal(release[k],v,'Application identity changed');
   const n=binding.target_ledger_count;

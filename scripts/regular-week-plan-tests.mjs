@@ -17,7 +17,7 @@ const raw=file=>readFileSync(new URL('../'+file,import.meta.url));
 const row=u=>({version:u.version,name:u.file.slice(15,-4),statement_sha256:[hash(u.sql)]});
 const source=prepareSchedulerPlan(compileSchedulerPackage());
 const previous=JSON.parse(source);
-const before=[...JSON.parse(raw('release/production-backup-source-extension-v2.active.json')).ledger,
+const before=[...JSON.parse(raw('release/production-backup-source-extension-v2.ledger437.active.json')).ledger,
   row(readCurrent437TetonPlan().pending[0]),...previous.pending.map(row)];
 const reviewed=reviewWeekBoundaries();
 const bytes=prepareRegularWeekPlan(),plan=readRegularWeekPlan(bytes);
@@ -139,7 +139,7 @@ test('operating notes track the release order, rollback exclusions and transacti
 const after=[...before,...plan.pending.map(row)];
 const binding=u=>({ledger_version:u.version,ledger_name:u.file.slice(15,-4),statement_index:0,
   source_location:'retained_installed',source_file:u.file,sql_sha256:hash(u.sql)});
-const earlier=[...JSON.parse(raw('release/production-backup-source-extension-v2.active.json')).source_bindings,
+const earlier=[...JSON.parse(raw('release/production-backup-source-extension-v2.ledger437.active.json')).source_bindings,
   binding(readCurrent437TetonPlan().pending[0]),...previous.pending.map(binding)];
 const later=[...earlier,...plan.pending.map(binding)];
 test('a later read must match one complete boundary, including ordered statement hashes',()=>{

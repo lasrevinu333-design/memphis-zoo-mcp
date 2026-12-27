@@ -36,7 +36,7 @@ function project(rows,bindings,{file,version,sha256,sql}){
     source_location:'retained_installed',source_file:file,sql_sha256:sha256});
 }
 function predecessor(prior){
-  const original=JSON.parse(read('release/production-backup-source-extension-v2.active.json'));
+  const original=JSON.parse(read('release/production-backup-source-extension-v2.ledger437.active.json'));
   validateBackupLedgerDeclarationV2(original);
   assert.equal(original.activation_status,'active');
   const rows=[...original.ledger],bindings=[...original.source_bindings];

@@ -5,7 +5,7 @@ import {projectViewerTarget} from './viewer-plan.mjs';
 import {validateBackupLedgerDeclarationV2,bindBackupLedgerV2,ledgerMetadataDigest,sourceBindingsDigest}
   from './backup-ledger-binding-v2.mjs';
 
-const original=JSON.parse(readFileSync(new URL('../release/production-backup-source-extension-v2.active.json',import.meta.url)));
+const original=JSON.parse(readFileSync(new URL('../release/production-backup-source-extension-v2.ledger437.active.json',import.meta.url)));
 assert.equal(original.observed_ledger_count,437);
 const {rows,bindings}=projectViewerTarget();
 assert.deepEqual(rows.slice(0,437),original.ledger);

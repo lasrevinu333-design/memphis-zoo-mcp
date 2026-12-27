@@ -193,7 +193,7 @@ function checkReleaseCopies(bindings,pins,readInput,listReleaseNames) {
 // manifest is not the predecessor of the forward upgrade.
 function checkPredecessor(readInput,listReleaseNames) {
   const pins=witnessedPins();
-  const d=JSON.parse(readInput('release/production-backup-source-extension-v2.active.json'));
+  const d=JSON.parse(readInput('release/production-backup-source-extension-v2.ledger437.active.json'));
   validateBackupLedgerDeclarationV2(d);
   assert.equal(d.activation_status,'active');
   assert.equal(d.observed_ledger_count,437);

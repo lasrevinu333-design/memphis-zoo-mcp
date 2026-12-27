@@ -16,7 +16,7 @@ const sha=v=>createHash('sha256').update(v).digest('hex');
 const read=f=>readFileSync(new URL('../'+f,import.meta.url));
 const source=compileSchedulerPackage(),packet=JSON.parse(source);
 const bytes=prepareSchedulerPlan(source),plan=readSchedulerPlan(bytes);
-const prior=JSON.parse(read('release/production-backup-source-extension-v2.active.json'));
+const prior=JSON.parse(read('release/production-backup-source-extension-v2.ledger437.active.json'));
 const [foundation]=readCurrent437TetonPlan().pending;
 const row=({version,file,sql})=>({version,name:file.slice(15,-4),statement_sha256:[sha(sql)]});
 const binding=entry=>({ledger_version:entry.version,ledger_name:entry.file.slice(15,-4),statement_index:0,

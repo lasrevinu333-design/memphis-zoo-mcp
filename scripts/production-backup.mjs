@@ -22,6 +22,7 @@ import { captureCronSequenceCounter } from "./disaster-recovery-cron.mjs";
 import { createBackupPgDumpExecutor, captureBackupExporterIdentity } from "./production-backup-pg-dump-retry.mjs";
 import {captureCatalogFromSnapshot} from "./schema-catalog-readonly-client.mjs";
 import {bindBackupSchemaExtension} from "./backup-release-schema-binding.mjs";
+import {readBackupSource,checkBackupInstallation} from "./backup-installed-sources.mjs";
 import {assertBackupSchemaBoundary} from "./backup-source-preflight.mjs";
 import { captureProductionBackupOriginalMetadata,readProductionBackupOriginalRelease } from "./production-backup-original-metadata.mjs";
 import {
@@ -79,6 +80,13 @@ if (backupExecutionMode === "task-local" && String(process.env.GITHUB_ACTIONS ||
   throw new Error("Task-local backup execution cannot claim GitHub Actions runtime provenance.");
 }
 const pgDumpNetworkHost = pgDumpNetworkHostInput === "true";
+
+const declaration=JSON.parse(readFileSync(new URL("../release/production-backup-source-extension-v2.active.json",import.meta.url),"utf8"));
+try {
+  checkBackupInstallation(declaration);
+} catch {
+  throw new Error("Backup installation differs from its reviewed originals. Verify the active release before connecting.");
+}
 
 if (!/^[a-z0-9]{20}$/.test(projectRef)) throw new Error("SUPABASE_PROJECT_REF must be the 20-character project reference.");
 if (!secret) throw new Error("SUPABASE_SECRET or SUPABASE_SERVICE_ROLE_KEY is required for Storage object backup.");
@@ -371,11 +379,10 @@ try {
     // Always enforce the selected exact ledger/catalog contract. Equal heads
     // do not prove an unchanged deployed identity or an approved database.
     // Preserve both true identities; never invent an application upgrade.
-    const declaration=JSON.parse(readFileSync(new URL("../release/production-backup-source-extension-v2.active.json",import.meta.url),"utf8"));
     assertBackupSchemaBoundary({projectRef,releaseIdentity,migrationLedger,declaration});
     const catalog=await captureCatalogFromSnapshot(client);
     sourceSchemaBinding=bindBackupSchemaExtension({projectRef,releaseIdentity,migrationLedger,catalog,declaration,
-      readSource:(filename,location)=>readFileSync(new URL((location==="retained_installed"?"../release/installed-source/":"../supabase/migrations/")+filename,import.meta.url))});
+      readSource:readBackupSource});
     writeJson(join(backupDir,"inventory","source-catalog.json"),catalog);
     writeJson(join(backupDir,"inventory","source-schema-binding.json"),sourceSchemaBinding);
   }

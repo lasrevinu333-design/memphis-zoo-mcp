@@ -167,7 +167,7 @@ test('match each earlier review copy against the installed SQL without replaying
 });
 
 test('reject drift in retained sources at the first and last binding and in the declaration',()=>{
-  const file='release/production-backup-source-extension-v2.active.json';
+  const file='release/production-backup-source-extension-v2.ledger437.active.json';
   const d=JSON.parse(bytes(file));
   for(const row of [d.source_bindings[0],d.source_bindings.at(-1)]){
     const victim='release/installed-source/'+row.source_file;

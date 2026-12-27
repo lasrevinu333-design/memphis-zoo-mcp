@@ -14,7 +14,7 @@ const source=compileSchedulerPackage();
 const bytes=prepareSchedulerPlan(source),p=JSON.parse(bytes);
 const sha=s=>createHash('sha256').update(s).digest('hex');
 const raw=f=>readFileSync(new URL('../'+f,import.meta.url));
-const declared=JSON.parse(raw('release/production-backup-source-extension-v2.active.json'));
+const declared=JSON.parse(raw('release/production-backup-source-extension-v2.ledger437.active.json'));
 const row=u=>({version:u.version,name:u.file.slice(15,-4),statement_sha256:[sha(u.sql)]});
 const before=[...declared.ledger,row(readCurrent437TetonPlan().pending[0])];
 const steps=reviewSchedulerSources().steps;

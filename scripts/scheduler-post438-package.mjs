@@ -82,7 +82,7 @@ export function compileSchedulerPackage(){
 // This predicts metadata only. Never present five disjoint numbered rows
 // as an installable continuation or assign a version to fill a gap.
 function ledgerPlan(p){
-  const prior=JSON.parse(readRegular(new URL('../release/production-backup-source-extension-v2.active.json',import.meta.url)));
+  const prior=JSON.parse(readRegular(new URL('../release/production-backup-source-extension-v2.ledger437.active.json',import.meta.url)));
   assert.equal(prior.ledger.length,437);
   assert.equal(ledgerMetadataDigest(prior.ledger),p.predecessor.ledgerSha256);
   assert.equal(sourceBindingsDigest(prior.source_bindings),p.predecessor.bindingSha256);

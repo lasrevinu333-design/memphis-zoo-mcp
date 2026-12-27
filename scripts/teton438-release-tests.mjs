@@ -436,7 +436,7 @@ test('Foundation lost reply compares the original ledger before reporting either
  const {join}=await import('node:path');
  const {EventEmitter}=await import('node:events');
  const {commitPreparedCurrent429}=await import('./apply-teton438-plan.mjs');
- const prior=read('../release/production-backup-source-extension-v2.active.json').ledger;
+ const prior=read('../release/production-backup-source-extension-v2.ledger437.active.json').ledger;
  const step=readCurrent437TetonPlan().pending[0];
  const target=[...prior,{version:step.version,name:step.file.slice(15,-4),statement_sha256:[step.sha256]}];
  const ledgerProof={sourceCount:437,targetCount:438,sourceDigest:ledgerDigest(prior),targetDigest:ledgerDigest(target)};

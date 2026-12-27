@@ -48,7 +48,7 @@ function schedulerTarget(sourceBytes){
   assert.equal(allocation.entries.length,24);
   assert.equal(receipt.steps,24);
   const [foundation]=readCurrent437TetonPlan().pending;
-  const prior=JSON.parse(releaseFile('production-backup-source-extension-v2.active.json'));
+  const prior=JSON.parse(releaseFile('production-backup-source-extension-v2.ledger437.active.json'));
   validateBackupLedgerDeclarationV2(prior);
   assert.equal(prior.activation_status,'active');
   const rows=[...prior.ledger,metadata(foundation)];

@@ -1,6 +1,7 @@
 import {createHash} from 'node:crypto';
 import {captureCronSequenceCounter} from './disaster-recovery-cron.mjs';
 import {stableJsonFile} from './disaster-recovery-crypto.mjs';
+import {readBackupSource,checkBackupInstallation} from './backup-installed-sources.mjs';
 import {ledgerMetadataDigest} from './backup-ledger-binding-v2.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -25,7 +26,7 @@ assert.ok(start>=0&&end>start);
 const AsyncFunction=Object.getPrototypeOf(async function(){}).constructor;
 const execute=new AsyncFunction('io',`
  const {client,Client,captureCronSequenceCounter,stableJsonFile,backupNativeTextOutputStatements,captureBackupExporterIdentity,productionBackupSnapshotStatements,projectRef,captureApplicationSchema,captureCatalogFromSnapshot,
- readFileSync,bindBackupSchemaExtension,assertBackupSchemaBoundary,
+ declaration,readBackupSource,bindBackupSchemaExtension,assertBackupSchemaBoundary,
  readProductionBackupOriginalRelease,loadRecoveryRuntimeContract,
  validateRecoveryRuntimeConfiguration,writeJson,join}=io;
  const backupDir='/synthetic-backup',runtimeContractPath='/synthetic-contract',runtimeConfigurationInput='{}';
@@ -50,7 +51,7 @@ async function run(change=()=>{}){
  const f=fixture();change(f);const events=[];
  const select=rows=>({command:'SELECT',rowCount:rows.length,rows});
  const counter='9007199254740993';
- const io={captureCronSequenceCounter,stableJsonFile,backupNativeTextOutputStatements,projectRef:original.project_ref,join,...schemaBinding,assertBackupSchemaBoundary,readProductionBackupOriginalRelease,productionBackupSnapshotStatements,Client:{prototype:{end:async()=>{events.push('close');}}},
+ const io={readBackupSource,captureCronSequenceCounter,stableJsonFile,backupNativeTextOutputStatements,projectRef:original.project_ref,join,...schemaBinding,assertBackupSchemaBoundary,readProductionBackupOriginalRelease,productionBackupSnapshotStatements,Client:{prototype:{end:async()=>{events.push('close');}}},
   client:{async connect(){events.push('connect');},async query(sql){
    if(sql==='rollback'){events.push('rollback');return select([]);}
    if(productionBackupSnapshotStatements.includes(sql)||backupNativeTextOutputStatements.includes(sql)){events.push(sql);return select([]);}
@@ -84,7 +85,7 @@ async function run(change=()=>{}){
   async captureBackupExporterIdentity(){return Object.freeze({backend_pid:23,virtualxid:'3/4'});},
   async captureApplicationSchema(snapshot){assert.equal(snapshot,'synthetic-snapshot');events.push('pg_dump');return ['synthetic-schema'];},
   async captureCatalogFromSnapshot(){events.push('catalog');return f.catalog;},
-  readFileSync(url){if(String(url).endsWith('/production-backup-source-extension-v2.active.json'))return JSON.stringify(f.declaration);return readFileSync(url);},
+  declaration:f.declaration,
   loadRecoveryRuntimeContract(){return {};},
   validateRecoveryRuntimeConfiguration(){events.push('runtime-contract');if(f.runtimeFailure)throw f.runtimeFailure;return {};},
   writeJson(){events.push('inventory-write');}
@@ -188,13 +189,35 @@ test('active selector is reviewed v2 and v1 declaration remains historical 235',
  assert.equal((source.match(/from supabase_migrations\.schema_migrations/g)||[]).length,1,'one ledger query; head derived from its same-snapshot rows');
  assert.equal((source.match(/from public\.release_deployment_manifest r/g)||[]).length,1,'one release query');
 });
+test('selected backup inventory is verified before a connection and the shipping reader rejects substituted history',async()=>{
+ const checked=source.indexOf('checkBackupInstallation(declaration)');
+ assert.ok(checked>0&&checked<source.indexOf('await client.connect()'));
+ assert.match(source,/const declaration=JSON.parse\(readFileSync\(new URL\("\.\.\/release\/production-backup-source-extension-v2\.active\.json"/);
+ const declaration=JSON.parse(readFileSync(new URL('../release/production-backup-source-extension-v2.active.json',import.meta.url)));
+ assert.equal(checkBackupInstallation(declaration),declaration.observed_ledger_count-230);
+ assert.throws(()=>checkBackupInstallation({...declaration,activation_status:'candidate'}));
+ const r=await run(f=>{
+  f.declaration=declaration;
+  f.release={...declaration.deployed_release,status:'deployed'};
+  f.ledger=declaration.ledger.map(row=>{
+   const s=declaration.source_bindings.find(s=>s.ledger_version===row.version);
+   return {version:row.version,name:row.name,statements:[s?readBackupSource(s.source_file,s.source_location).toString('utf8'):'synthetic private history']};
+  });
+ });
+ assert.equal(r.error?.code,'BACKUP_SOURCE_CONTRACT_MISMATCH');
+ assert.equal(r.error.retryable,false);
+ assert.deepEqual(r.events.slice(-2),['rollback','close']);
+ for(const step of ['catalog','pg_dump','inventory-write'])assert.ok(!r.events.includes(step));
+});
 test('current 419-row observation against historical v1 gives the exact actionable mismatch',async()=>{
  const r=await run(f=>{const declared=f.declaration;v2Fixture(f);f.declaration=declared;});
  assert.equal(r.error.code,'BACKUP_SOURCE_CONTRACT_MISMATCH');assert.deepEqual(r.error.details,{stage:'source-preflight',expected_ledger_count:235,observed_ledger_count:419,expected_ledger_head:'20261021111917',observed_ledger_head:'20261111161430'});assert.match(r.error.message,/Qualify the complete installed ledger/);assert.deepEqual(r.events.slice(-2),['rollback','close']);assert.equal(r.events.includes('catalog'),false);assert.equal(r.events.includes('pg_dump'),false);
 });
-test('reviewed active v2 path completes full synthetic source binding in one snapshot before pg_dump',async()=>{
+// The new stages pin all statement hashes, including history whose SQL is private.
+// Keep exercising a complete snapshot with the original reviewed 437 inputs.
+test('reviewed 437 path completes full synthetic source binding in one snapshot before pg_dump',async()=>{
  const r=await run(f=>{
-  f.declaration=JSON.parse(readFileSync(new URL('../release/production-backup-source-extension-v2.active.json',import.meta.url),'utf8'));
+  f.declaration=JSON.parse(readFileSync(new URL('../release/production-backup-source-extension-v2.ledger437.active.json',import.meta.url),'utf8'));
   f.release={...f.declaration.deployed_release,status:'deployed'};
   // Retained installed statements are exact; unavailable historical strings are
   // synthetic fixture data. Rehash only this in-memory fixture, not release files.

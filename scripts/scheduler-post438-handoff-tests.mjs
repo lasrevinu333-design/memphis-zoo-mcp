@@ -16,7 +16,7 @@ import {scheduleCatalog} from './schedule-stage-catalog.mjs';
 
 const sha=b=>createHash('sha256').update(b).digest('hex');
 const bytes=prepareSchedulerPlan(compileSchedulerPackage()),plan=JSON.parse(bytes);
-const declaration=JSON.parse(readFileSync(new URL('../release/production-backup-source-extension-v2.active.json',import.meta.url)));
+const declaration=JSON.parse(readFileSync(new URL('../release/production-backup-source-extension-v2.ledger437.active.json',import.meta.url)));
 const foundation=readCurrent437TetonPlan();
 const ledger=[...declaration.ledger,...[...foundation.pending,...plan.pending].map(u=>({
   version:u.version,name:u.file.slice(15,-4),statement_sha256:[sha(u.sql)]}))];

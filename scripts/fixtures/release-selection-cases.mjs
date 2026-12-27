@@ -17,7 +17,7 @@ const sha=b=>createHash('sha256').update(b).digest('hex');
 const read=path=>readFileSync(new URL('../../'+path,import.meta.url));
 
 function captureFixture(plans){
-  const {ledger:rows,source_bindings:bindings}=JSON.parse(read('release/production-backup-source-extension-v2.active.json'));
+  const {ledger:rows,source_bindings:bindings}=JSON.parse(read('release/production-backup-source-extension-v2.ledger437.active.json'));
   const sources=new Map(bindings.map(s=>[s.source_file,read('release/installed-source/'+s.source_file)]));
   const [foundation]=readCurrent437TetonPlan().pending;
   for(const u of [foundation,...plans.flatMap(p=>p.plan.pending)]){
