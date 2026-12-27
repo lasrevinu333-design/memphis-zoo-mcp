@@ -1838,6 +1838,11 @@
         "object_id": "d483630b78236d821d33cefc004ad97e081cabc5"
       },
       {
+        "path": "release/installed-schedule-source/20261214131300_teton_weekly_and_manager_browser.sql",
+        "mode": "100644",
+        "object_id": "fe0c84e823c54b8d6c93aed12ae7b7572a82bd4e"
+      },
+      {
         "path": "release/installed-source/20260922050000_lunch_delivery_failure_manager_alert.sql",
         "mode": "100644",
         "object_id": "bcf98139043f7aedf15ab07751b0961b23849bf0"
@@ -3115,7 +3120,7 @@
       {
         "path": "release/production-backup-source-extension-v2.active.json",
         "mode": "100644",
-        "object_id": "1560d44469649aefe4dd1fcd4faa1c24424ad7be"
+        "object_id": "e8f57598ca3de6a38ade094c8b0234ed415a6ce3"
       },
       {
         "path": "release/production-backup-source-extension-v2.basecamp426.active.json",
@@ -16433,7 +16438,7 @@
         "object_id": "301b988bbb50ead2ae1ca6fada6147d07ba82f35"
       }
     ],
-    "authority_path_count": 3261,
+    "authority_path_count": 3262,
     "migration_path_count": 325,
     "generated_evidence_excluded_path": "release/integrated-backend-authority-evidence.json",
     "binding": "The executable cutover gate verifies one external Ed25519-signed release attestation, deterministically enumerates every tracked entry in its exact backend tree, rejects non-regular or symlink authority entries and forbidden index flags, compares every worktree byte sequence and mode with its exact tree blob and mode, and separately verifies this generated evidence file against the signed digest and exact tree blob."
