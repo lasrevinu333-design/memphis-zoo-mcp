@@ -215,6 +215,12 @@ function assertExactCommandsInJob(source, jobName, requiredCommands, label) {
   }
 }
 
+// Only the reviewed backup launcher runs the separately pinned producer.
+const backupLauncher = "production-disaster-recovery-backup.yml";
+assert.equal(createHash("sha256").update(readFileSync(resolve(workflowDirectory, backupLauncher))).digest("hex"),
+  "a3d0d0fa017596f987d9d975a725078697de8b5d6f6f0a85ccf30dbb43ced47c",
+  "The exact reviewed backup launcher, tool checkout and signed readback are required");
+
 for (const name of workflowNames) {
   const source = readFileSync(resolve(workflowDirectory, name), "utf8");
   assert.doesNotMatch(source, /runs-on:\s*ubuntu-latest/, `${name} must pin its runner image`);
@@ -224,7 +230,8 @@ for (const name of workflowNames) {
   if (source.includes("actions/setup-node")) {
     const versions = [...source.matchAll(/node-version:\s*['"]?([^'"\s]+)['"]?/g)].map((match) => match[1]);
     assert.ok(versions.length > 0, `${name} must declare a Node version`);
-    assert.deepEqual([...new Set(versions)], ["22.23.1"], `${name} must use Node 22.23.1 exactly`);
+    const expectedNode = name === backupLauncher ? "22.23.4" : "22.23.1";
+    assert.deepEqual([...new Set(versions)], [expectedNode], `${name} must use Node ${expectedNode} exactly`);
   }
   for (const match of source.matchAll(/uses:\s*([^@\s#]+)@([^\s#]+)(?:\s+#\s*(v\d+(?:\.\d+){0,2}))?/g)) {
     const [, action, revision, comment] = match;

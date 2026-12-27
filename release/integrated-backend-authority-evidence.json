@@ -225,7 +225,7 @@
       {
         "path": ".github/workflows/production-disaster-recovery-backup.yml",
         "mode": "100644",
-        "object_id": "f8fe629865f41156928c139e6bb7829114420931"
+        "object_id": "b4427d5b12f8f6c427f15f43465930c9f80027cc"
       },
       {
         "path": ".github/workflows/production-release-deployment-record.yml",
@@ -1135,7 +1135,7 @@
       {
         "path": "scripts/ci-workflow-contract-tests.mjs",
         "mode": "100644",
-        "object_id": "a68c9960ce53e1041890850181ce4ea7b3073c25"
+        "object_id": "d05d1cf9b65bf9e8e71c7e86046c86e7af71b4e7"
       },
       {
         "path": "scripts/cleaning-identity-gps-database-tests.mjs",
