@@ -70,9 +70,14 @@
     ]
   },
   ".github/workflows/foundation-security-gate.yml": {
-    "current": "e4fc60bc08fef6f8e24d8faf316976b221311fef9936426ac40918a5c7288ad1",
+    "current": "afaaaa105a32a0abfd65edbf79e6f0ad0f0a06d701a8b2a308e0d58ce7660f13",
     "previous": "dfb0380ffe34577edf88f50ae2e67da2b0337e5120270d5a26d3db937144b687",
     "restore": [
+      [
+        37,
+        1,
+        "          9c330f91a9795187cbfb1edb92f2283b121935b609169e33effdb07f52e88e12  scripts/run-isolated-release-recorder-tests.mjs"
+      ],
       [
         33,
         2,
@@ -82,9 +87,14 @@
     ]
   },
   ".github/workflows/custodial-production-repair.yml": {
-    "current": "be31953ecd11e99c21bb7be34f2fcee5ee94c1545e02e6ffe5d00d7ef590763c",
+    "current": "5baf380c6d33a9f4bfb8d595916732b19875726291cb4268147a8dcbce4baead",
     "previous": "f051208b7e2fa9ce437b65391eb47db40dfc2f8d9da76fe0839ac4c3540b9b52",
     "restore": [
+      [
+        40,
+        1,
+        "          9c330f91a9795187cbfb1edb92f2283b121935b609169e33effdb07f52e88e12  scripts/run-isolated-release-recorder-tests.mjs"
+      ],
       [
         36,
         2,

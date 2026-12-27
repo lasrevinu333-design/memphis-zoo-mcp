@@ -207,5 +207,13 @@ export function currentUnifiedPackageRegressionView(source){
   assert.ok(declared[i].endsWith('  '+name)&&historical[i].endsWith('  '+name));
   source=source.replace(historical[i],declared[i]);
  }
+ // The historical layout keeps the prior recorder pin. The actual execution
+ // boundary must verify the runner that is present in the live checkout.
+ const recorder='scripts/run-isolated-release-recorder-tests.mjs';
+ const oldPin='          9c330f91a9795187cbfb1edb92f2283b121935b609169e33effdb07f52e88e12  '+recorder;
+ const actualPin='          '+sha(readFileSync(new URL('../../'+recorder,import.meta.url)))+'  '+recorder;
+ assert.equal(source.split(oldPin).length,2);
+ assert.equal(current.split(actualPin).length,2);
+ source=source.replace(oldPin,actualPin);
  return source;
 }
