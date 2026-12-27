@@ -4620,7 +4620,7 @@
       {
         "path": "scripts/ci-workflow-contract-tests.mjs",
         "mode": "100644",
-        "object_id": "bed108426deead78b68d2bc39bcff1ec1889fe84"
+        "object_id": "31bbf2f7f7cf348837a65dd0d0ff03ce1f349c88"
       },
       {
         "path": "scripts/city-work-orders-tests.mjs",
@@ -10318,6 +10318,11 @@
         "object_id": "19eaaf2c53fd298347416ab2bbc15e32db35e548"
       },
       {
+        "path": "scripts/release-migration-image-tests.mjs",
+        "mode": "100644",
+        "object_id": "9fb076c9945a18ea05556c9f1812d4ff5f5ae346"
+      },
+      {
         "path": "scripts/release-migration-isolated-preservation-archive.mjs",
         "mode": "100644",
         "object_id": "8c69d01ff8954b3704868399b0c51441439fdc08"
@@ -10335,7 +10340,7 @@
       {
         "path": "scripts/release-migration-plan-database-isolated-tests.sh",
         "mode": "100644",
-        "object_id": "8d85bb7fdd6d680ce11a5542c78cfe5df4b97ea7"
+        "object_id": "328e5ec5ea9dc2144877ac163c2f26a7c4e5f41b"
       },
       {
         "path": "scripts/release-migration-plan-database-tests.mjs",
@@ -16408,7 +16413,7 @@
         "object_id": "301b988bbb50ead2ae1ca6fada6147d07ba82f35"
       }
     ],
-    "authority_path_count": 3256,
+    "authority_path_count": 3257,
     "migration_path_count": 325,
     "generated_evidence_excluded_path": "release/integrated-backend-authority-evidence.json",
     "binding": "The executable cutover gate verifies one external Ed25519-signed release attestation, deterministically enumerates every tracked entry in its exact backend tree, rejects non-regular or symlink authority entries and forbidden index flags, compares every worktree byte sequence and mode with its exact tree blob and mode, and separately verifies this generated evidence file against the signed digest and exact tree blob."
