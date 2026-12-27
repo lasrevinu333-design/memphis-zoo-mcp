@@ -144,3 +144,27 @@ test('recorder readiness and cleanup regression runs in a separate process', asy
   assert.equal(result.status,0,result.stderr+result.stdout);
   assert.match(result.stdout,/^# pass 2$/m);
 });
+
+// Keep the historical Scheduler wall-clock limit intact. Its client uses
+// CPUs 0 and 2 while the isolated PostgreSQL workload runs alongside it.
+// The host launcher separately checks its own quota and physical placement.
+test('the temporary Foundation runner has the reviewed four-core layout',async()=>{
+ const {checkLayout}=await import('./foundation-guest-capacity.mjs');
+ const valid={online:'0-3',allowed:'0-3',parallelism:4,siblings:['0','1','2','3']};
+ assert.doesNotThrow(()=>checkLayout(valid));
+ for(const change of [{online:'0-1'},{allowed:'0,2'},{parallelism:2},
+   {siblings:['0,1','0,1','2,3','2,3']},{siblings:['0','1','3','2']},{siblings:['0','1','2']}])
+  assert.throws(()=>checkLayout({...valid,...change}));
+});
+
+if(process.env.GITHUB_ACTIONS==='true'&&process.env.GITHUB_EVENT_NAME==='push'
+ &&process.env.GITHUB_REPOSITORY==='lasrevinu333-design/memphis-zoo-mcp'
+ &&process.env.GITHUB_REF==='refs/heads/codex/custodial-429-rehearsal-preparation'){
+ test('observe the original guest before the expensive integration suites',async()=>{
+  assert.equal(process.env.RUNNER_ENVIRONMENT,'self-hosted');
+  assert.ok(['validate','remaining_contracts'].includes(process.env.GITHUB_JOB));
+  assert.equal(process.env.RUNNER_NAME,'custodial-438-'+process.env.GITHUB_JOB+'-'+process.env.GITHUB_RUN_ID);
+  const {measureCapacity}=await import('./foundation-guest-capacity.mjs');
+  console.log(JSON.stringify(await measureCapacity()));
+ });
+}
