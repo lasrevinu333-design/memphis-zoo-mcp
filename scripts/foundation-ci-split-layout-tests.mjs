@@ -205,3 +205,38 @@ test('the archived scheduling failure report identifies the last unambiguous ste
   assert.deepEqual(lastSchedulingMarker(out),{operation:12,marker:'BEFORE'});
  }finally{rmSync(root,{recursive:true});}
 });
+
+test('an isolated SQL job needs an uninterrupted guest maintenance window',async()=>{
+ const {checkMaintenanceWindow}=await import('./foundation-guest-capacity.mjs');
+ const now=Date.UTC(2026,11,27,18,29),limit=4950_000;
+ const service={Job:'',ActiveState:'active',SubState:'running',InvocationID:'d'.repeat(32)};
+ const maintenance={Job:'',ActiveState:'inactive',SubState:'dead',Result:'success'};
+ const timer={Job:'',ActiveState:'active',SubState:'waiting',Persistent:'yes',RandomizedDelayUSec:'0',
+  NextElapseUSecRealtime:'Mon 2026-12-28 06:00:00 UTC'};
+ const good={docker:service,containerd:{...service,InvocationID:'c'.repeat(32)},
+  refresh:maintenance,upgrade:maintenance,refreshTimer:timer,upgradeTimer:timer};
+ const original=checkMaintenanceWindow(good,now);
+ assert.match(original,/^[a-f0-9]{64}$/);
+ assert.equal(checkMaintenanceWindow(structuredClone(good),now+5),original);
+ const change=(role,fields)=>({...good,[role]:{...good[role],...fields}});
+ for(const role of Object.keys(good)){
+  for(const Job of ['1146','894','0',undefined])assert.throws(()=>checkMaintenanceWindow(change(role,{Job}),now));
+ }
+ for(const role of ['refresh','upgrade']){
+  for(const patch of [{ActiveState:'active'},{SubState:'running'},{Result:'exit-code'}])
+   assert.throws(()=>checkMaintenanceWindow(change(role,patch),now));
+  for(const patch of [{ActiveState:'inactive'},{SubState:'elapsed'},{Persistent:'no'},{RandomizedDelayUSec:'1h'},
+    {NextElapseUSecRealtime:undefined},{NextElapseUSecRealtime:'n/a'},
+    {NextElapseUSecRealtime:'Sun 2026-12-27 18:46:16 UTC'},
+    {NextElapseUSecRealtime:'Mon 2026-12-28 06:00:00 CST'}])
+   assert.throws(()=>checkMaintenanceWindow(change(role+'Timer',patch),now));
+ }
+ assert.throws(()=>checkMaintenanceWindow(good,Date.UTC(2026,11,28,6)-limit));
+ assert.throws(()=>checkMaintenanceWindow(good,NaN));
+ for(const role of ['docker','containerd']){
+  for(const patch of [{ActiveState:'reloading'},{SubState:'auto-restart'},{InvocationID:''},{InvocationID:'0'.repeat(32)}])
+   assert.throws(()=>checkMaintenanceWindow(change(role,patch),now));
+  assert.notEqual(checkMaintenanceWindow(change(role,{InvocationID:'1'.repeat(32)}),now),original);
+ }
+ assert.throws(()=>checkMaintenanceWindow(change('docker',{InvocationID:good.containerd.InvocationID}),now));
+});
