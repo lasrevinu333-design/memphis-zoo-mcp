@@ -7785,7 +7785,7 @@
       {
         "path": "scripts/foundation-ci-split-layout-tests.mjs",
         "mode": "100644",
-        "object_id": "13d3e9e7da54fd34f58d806eb0735edfd5abb192"
+        "object_id": "6a39564bb9869ec3ba274f813fd2b0a10e7a890e"
       },
       {
         "path": "scripts/foundation-ci-split-layout.mjs",
@@ -7796,6 +7796,11 @@
         "path": "scripts/foundation-current429-plan-tests.mjs",
         "mode": "100644",
         "object_id": "c0af5874bec6e53e753800accf2ee604bcfeb550"
+      },
+      {
+        "path": "scripts/foundation-guest-capacity.mjs",
+        "mode": "100644",
+        "object_id": "d7d95fc7c8686d25e8b142aa82204b67ef7f4e97"
       },
       {
         "path": "scripts/foundation-repair-tests.mjs",
@@ -16443,7 +16448,7 @@
         "object_id": "301b988bbb50ead2ae1ca6fada6147d07ba82f35"
       }
     ],
-    "authority_path_count": 3263,
+    "authority_path_count": 3264,
     "migration_path_count": 325,
     "generated_evidence_excluded_path": "release/integrated-backend-authority-evidence.json",
     "binding": "The executable cutover gate verifies one external Ed25519-signed release attestation, deterministically enumerates every tracked entry in its exact backend tree, rejects non-regular or symlink authority entries and forbidden index flags, compares every worktree byte sequence and mode with its exact tree blob and mode, and separately verifies this generated evidence file against the signed digest and exact tree blob."
