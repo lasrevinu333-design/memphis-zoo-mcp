@@ -4583,6 +4583,11 @@
         "object_id": "192229f6aecef2f35a0fcd37b06056b0769d998d"
       },
       {
+        "path": "scripts/canonical304-last-operation.mjs",
+        "mode": "100644",
+        "object_id": "4ce58c69b5799f03ab434f91e0d21a2645ecbaff"
+      },
+      {
         "path": "scripts/capture-private-json-stdin.mjs",
         "mode": "100644",
         "object_id": "b810c414cdd3096491b0b7d8825207b8e5b22e4f"
@@ -6525,12 +6530,12 @@
       {
         "path": "scripts/fixtures/isolated-custodial-route.json",
         "mode": "100644",
-        "object_id": "4c16847b86cc6e526cb330f9df8d9362754d8e70"
+        "object_id": "6e4cf728fd6ab7e00e3e28411ffe72deec6aa9f2"
       },
       {
         "path": "scripts/fixtures/isolated-custodial-route.mjs",
         "mode": "100644",
-        "object_id": "0b0dee58baf711b835ae5daec37b7099d4a3b12a"
+        "object_id": "fb568b255d94c3db0a7a3b03539fff1da789051d"
       },
       {
         "path": "scripts/fixtures/local-enrollment-retention-database-regression.sql",
@@ -7785,7 +7790,7 @@
       {
         "path": "scripts/foundation-ci-split-layout-tests.mjs",
         "mode": "100644",
-        "object_id": "6a39564bb9869ec3ba274f813fd2b0a10e7a890e"
+        "object_id": "2850475efeb8c924529626e197c69a09d1f7e353"
       },
       {
         "path": "scripts/foundation-ci-split-layout.mjs",
@@ -10600,7 +10605,7 @@
       {
         "path": "scripts/run-sealed-canonical304-fixture.mjs",
         "mode": "100644",
-        "object_id": "95377b030fb321c02cbaa74a2f3bc5ba13159766"
+        "object_id": "27c95e92159361d80049e420a722d62f90e07490"
       },
       {
         "path": "scripts/run-sealed-legacy-scheduler-database-tests.mjs",
@@ -16448,7 +16453,7 @@
         "object_id": "301b988bbb50ead2ae1ca6fada6147d07ba82f35"
       }
     ],
-    "authority_path_count": 3264,
+    "authority_path_count": 3265,
     "migration_path_count": 325,
     "generated_evidence_excluded_path": "release/integrated-backend-authority-evidence.json",
     "binding": "The executable cutover gate verifies one external Ed25519-signed release attestation, deterministically enumerates every tracked entry in its exact backend tree, rejects non-regular or symlink authority entries and forbidden index flags, compares every worktree byte sequence and mode with its exact tree blob and mode, and separately verifies this generated evidence file against the signed digest and exact tree blob."
