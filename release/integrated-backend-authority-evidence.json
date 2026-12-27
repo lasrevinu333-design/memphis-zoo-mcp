@@ -150,7 +150,7 @@
       {
         "path": ".github/workflows/custodial-production-repair.yml",
         "mode": "100644",
-        "object_id": "d6c410e932736ce23e2aae297c58aee3f98d7493"
+        "object_id": "d20d829ab76ceee3a7cbb10f20ce04740e09567b"
       },
       {
         "path": ".github/workflows/device-credential-foundation.yml",
@@ -1135,7 +1135,7 @@
       {
         "path": "scripts/ci-workflow-contract-tests.mjs",
         "mode": "100644",
-        "object_id": "55a403bfc6655a916e5314c8e82fa157d9a4b8a1"
+        "object_id": "38bb8a1382ca99f1dea64991dd36ff7a97dc4cc3"
       },
       {
         "path": "scripts/cleaning-identity-gps-database-tests.mjs",

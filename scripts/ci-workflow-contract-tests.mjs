@@ -52,7 +52,7 @@ const freshReplayWorkflowPaths = new Set([
 // its earlier recorder retains the distinct rehearsal image. Bind the whole
 // reviewed workflow so this exception cannot admit another image caller.
 const mixedFreshRepairWorkflowPath = resolve(workflowDirectory, "custodial-production-repair.yml");
-const mixedFreshRepairWorkflowSha256 = "8340c43b387e1706fdb27bb8d860b675a6a63d633ef2c45705826eb14c6528e0";
+const mixedFreshRepairWorkflowSha256 = "4d32900a8bbe7f2f9053a745ec17779e7d5a0a68543aae186d066847ae8c465d";
 // Foundation provisions the exact manifest-selected fresh fixture image before
 // its existing constructor; the earlier recorder keeps its rehearsal image.
 const mixedFreshFoundationWorkflowPath = resolve(workflowDirectory, "foundation-security-gate.yml");
@@ -63,15 +63,15 @@ const postgresImagePins = postgresPinSources.flatMap((path) => {
     .map((match) => match[0]);
   if (path === thisContractPath) {
     assert.deepEqual([...new Set(pins)].sort(), [rehearsalPostgresImage, qualifiedFreshReplayImage, qualifiedFreshReplayMirror].sort(),
-      "this contract declares two immutable identities, with one exact-index mirror permitted only for Foundation preseed");
+      "this contract declares two immutable identities, with one exact-index mirror for Foundation and Repair preseeding");
   } else if (freshReplayWorkflowPaths.has(path)) {
     assert.deepEqual([...new Set(pins)], [qualifiedFreshReplayImage],
       `${path} must use only the exact qualified fresh-only replay image`);
   } else if (path === mixedFreshRepairWorkflowPath) {
     assert.equal(createHash("sha256").update(readFileSync(path)).digest("hex"), mixedFreshRepairWorkflowSha256,
-      "mixed-image Repair must be the exact reviewed workflow with only two explicit fresh-only construction steps");
-    assert.deepEqual([...new Set(pins)].sort(), [rehearsalPostgresImage, qualifiedFreshReplayImage].sort(),
-      "Repair must retain its distinct recorder rehearsal pin and qualified fresh-only fixture pin");
+      "Repair must use the reviewed provisioning step before its two fresh-only construction steps");
+    assert.deepEqual([...new Set(pins)].sort(), [rehearsalPostgresImage, qualifiedFreshReplayImage, qualifiedFreshReplayMirror].sort(),
+      "Repair must retain its recorder pin and verify the original ECR image after preseeding");
   } else if (path === mixedFreshFoundationWorkflowPath) {
     assert.equal(createHash("sha256").update(readFileSync(path)).digest("hex"), mixedFreshFoundationWorkflowSha256,
       "mixed-image Foundation must be the exact reviewed workflow with only fixed manifest-selected fresh image provisioning");
@@ -87,7 +87,7 @@ assert.ok(postgresImagePins.length > 0, "the repository must retain immutable re
 assert.deepEqual(
   [...new Set(postgresImagePins)].sort(),
   [rehearsalPostgresImage, qualifiedFreshReplayImage, qualifiedFreshReplayMirror].sort(),
-  "only the exact rehearsal and qualified fresh identity plus its Foundation-only same-index preseed mirror may occur in admitted source paths",
+  "only the exact rehearsal and qualified fresh identity plus its same-index preseed mirror in the two reviewed gates may occur in admitted source paths",
 );
 
 function workflowJobs(source) {
@@ -245,12 +245,33 @@ for (const name of workflowNames) {
 const schedulerGate = readFileSync(resolve(workflowDirectory, "foundation-security-gate.yml"), "utf8");
 assert.match(schedulerGate, /if: failure\(\)[\s\S]*name: ci-fresh-only-failure-evidence-\$\{\{ github\.run_id \}\}[\s\S]*path: \$\{\{ runner\.temp \}\}\/ci-fresh-only-failure-evidence\/[\s\S]*if-no-files-found: warn/,
   "failed fresh fixtures must export only their fixed bounded evidence path without changing required provenance upload");
-assert.match(schedulerGate, /name: Provision exact selected fresh PostgreSQL image[\s\S]*timeout-minutes: 5[\s\S]*timeout --signal=TERM --kill-after=5s 45s docker pull "\$image"[\s\S]*toomanyrequests\|rate exceeded/,
-  "the selected fresh image must be explicitly provisioned with finite rate-limit-only retries and retained original failures");
-assert.match(schedulerGate, /timeout --signal=TERM --kill-after=5s 120s docker pull "\$mirror"[\s\S]*mirror-image\.json[\s\S]*e\.id!==m\.id[\s\S]*e\.repo_digests\.includes\(process\.argv\[3\]\)/,
-  "same-index official mirror may only preseed blobs; success still requires original ECR RepoDigest and identical config image ID");
-assert.doesNotMatch(schedulerGate, /docker (?:tag|import|load) /,
-  "Foundation may not fabricate a selected-registry alias or unverified image identity");
+for (const selectedFreshWorkflow of [schedulerGate, readFileSync(mixedFreshRepairWorkflowPath, "utf8")]) {
+  assert.match(selectedFreshWorkflow, /name: Provision exact selected fresh PostgreSQL image[\s\S]*timeout-minutes: 5[\s\S]*timeout --signal=TERM --kill-after=5s 45s docker pull "\$image"[\s\S]*toomanyrequests\|rate exceeded/,
+    "the selected fresh image must be explicitly provisioned with finite rate-limit-only retries and retained original failures");
+  assert.match(selectedFreshWorkflow, /timeout --signal=TERM --kill-after=5s 120s docker pull "\$mirror"[\s\S]*mirror-image\.json[\s\S]*e\.id!==m\.id[\s\S]*e\.repo_digests\.includes\(process\.argv\[3\]\)/,
+    "same-index official mirror may only preseed blobs; success still requires original ECR RepoDigest and identical config image ID");
+  assert.doesNotMatch(selectedFreshWorkflow, /docker (?:tag|import|load) /,
+    "Fresh gates may not fabricate a selected-registry alias or unverified image identity");
+}
+
+const provisionLabel = "      - name: Provision exact selected fresh PostgreSQL image";
+function selectedProvisioning(workflow, nextStep) {
+  const lines = workflow.split("\n");
+  const start = lines.indexOf(provisionLabel);
+  assert.ok(start >= 0 && start === lines.lastIndexOf(provisionLabel));
+  const end = lines.findIndex((line, index) => index > start && line.startsWith("      - "));
+  assert.equal(lines[end], "      - name: " + nextStep);
+  return lines.slice(start, end).join("\n");
+}
+const repairWorkflow = readFileSync(mixedFreshRepairWorkflowPath, "utf8");
+const repairNext = "Empty database migration rebuild and database concurrency";
+const foundationProvision = selectedProvisioning(schedulerGate, "Authentication and integration contracts");
+assert.equal(selectedProvisioning(repairWorkflow, repairNext), foundationProvision);
+assert.throws(() => selectedProvisioning(repairWorkflow.replace(provisionLabel, ""), repairNext));
+assert.throws(() => selectedProvisioning(repairWorkflow.replace(provisionLabel,
+  provisionLabel + "\n" + provisionLabel), repairNext));
+assert.throws(() => selectedProvisioning(repairWorkflow.replace(repairNext, "Other step"), repairNext));
+
 const packageManifest = readFileSync(resolve(root, "package.json"), "utf8");
 const parsedPackageManifest = JSON.parse(packageManifest);
 assert.match(schedulerGate, /^on:\n\s+pull_request:\s*\n\s+push:\s*$/m, "the scheduler authority gate must run for every pull request and every pushed branch");
