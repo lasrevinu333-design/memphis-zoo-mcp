@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import './release-migration-image-tests.mjs';
 import {withRehearsalContext} from './fixtures/rehearsal-shell-source.mjs';
 import {historicalInput,restoreUnifiedBackupWorkflow,verifyUnifiedBackupCiInputs,currentUnifiedPackageRegressionView} from './fixtures/unified-backup-ci-source-successor.mjs';
 import {restoreCurrentDepartureProofSource} from './fixtures/current-departure-source-successor.mjs';

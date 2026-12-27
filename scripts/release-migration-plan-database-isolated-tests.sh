@@ -108,7 +108,21 @@ fi
 cd "$project_root"
 owner_token="$(node -e "process.stdout.write(require('node:crypto').randomBytes(16).toString('hex'))")"
 container="mz_schema_rebuild_releaseplan_${owner_token}"
-image_id="$(docker image inspect --format '{{.Id}}' "$image")"
+# Split jobs use independent Docker stores. Only an exact cache miss can
+# fetch the historical fixture. Never substitute the fresh-replay image.
+if ! image_id="$(docker image inspect --format '{{.Id}}' "$image" 2>&1)"; then
+  case "${image_id#$'\n'}" in
+    "Error response from daemon: No such image: $image"|"Error: No such image: $image")
+      timeout --signal=TERM --kill-after=5s 180s docker pull "$image"
+      image_id="$(docker image inspect --format '{{.Id}}' "$image")"
+      ;;
+    *)
+      printf '%s\n' 'Cannot verify the historical PostgreSQL image.' >&2
+      exit 1
+      ;;
+  esac
+fi
+[[ "$image_id" =~ ^sha256:[a-f0-9]{64}$ ]] || exit 1
 node scripts/release-migration-fixture-guard-tests.mjs
 node scripts/release-migration-fixture-inspect-tests.mjs
 docker info --format '{{.ID}}' >/dev/null
@@ -178,7 +192,7 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 
 container_may_exist=true
-container_id="$(docker run --rm -d --no-healthcheck --name "$container" \
+container_id="$(docker run --pull=never --rm -d --no-healthcheck --name "$container" \
   --network none --label "org.memphiszoo.custodial.releaseplan.owner=$owner_token" \
   --label 'org.memphiszoo.custodial.releaseplan.purpose=isolated-test' \
   --tmpfs /var/lib/postgresql/data:rw,size=2g \
