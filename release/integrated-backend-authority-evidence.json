@@ -4455,12 +4455,12 @@
       {
         "path": "scripts/backup-ledger-binding-v2-tests.mjs",
         "mode": "100644",
-        "object_id": "303bf615fcbb71b620a80ce61693e2eef83f1df0"
+        "object_id": "5e018163b37dc6a4fd1cc050e4e93466e0e9a202"
       },
       {
         "path": "scripts/backup-ledger-binding-v2.mjs",
         "mode": "100644",
-        "object_id": "d28f4f86e1632204b3b689d5b6bab36f065b0cc8"
+        "object_id": "87fd28d30e313c8f15ec1faff52ad7ce903d8b73"
       },
       {
         "path": "scripts/backup-private-namespace-compatibility-tests.mjs",
@@ -9673,6 +9673,11 @@
         "object_id": "413106dc2a8ccde9fdee3593c86dc3714e5ebfa0"
       },
       {
+        "path": "scripts/prepare-schedule-backup-candidate.mjs",
+        "mode": "100644",
+        "object_id": "8f699614f4144f532c158f3218bd9cd9525a564b"
+      },
+      {
         "path": "scripts/prepare-teton438-context.sh",
         "mode": "100644",
         "object_id": "debea0a17951f13e69197e41109134c2df71256d"
@@ -10671,6 +10676,11 @@
         "path": "scripts/schedule-ai-tests.mjs",
         "mode": "100644",
         "object_id": "6522130ef401898e14460699cdfffb78c8319ce5"
+      },
+      {
+        "path": "scripts/schedule-backup-boundary-tests.mjs",
+        "mode": "100644",
+        "object_id": "64847ff6d8fa3f7726f0c9040d73d15c344f8a00"
       },
       {
         "path": "scripts/schedule-bound-reminder-integration.mjs",
@@ -16413,7 +16423,7 @@
         "object_id": "301b988bbb50ead2ae1ca6fada6147d07ba82f35"
       }
     ],
-    "authority_path_count": 3257,
+    "authority_path_count": 3259,
     "migration_path_count": 325,
     "generated_evidence_excluded_path": "release/integrated-backend-authority-evidence.json",
     "binding": "The executable cutover gate verifies one external Ed25519-signed release attestation, deterministically enumerates every tracked entry in its exact backend tree, rejects non-regular or symlink authority entries and forbidden index flags, compares every worktree byte sequence and mode with its exact tree blob and mode, and separately verifies this generated evidence file against the signed digest and exact tree blob."
