@@ -150,7 +150,7 @@
       {
         "path": ".github/workflows/custodial-production-repair.yml",
         "mode": "100644",
-        "object_id": "738266f04354df2b43fe428576e8a26f7db7be01"
+        "object_id": "d6c410e932736ce23e2aae297c58aee3f98d7493"
       },
       {
         "path": ".github/workflows/device-credential-foundation.yml",
@@ -170,7 +170,7 @@
       {
         "path": ".github/workflows/foundation-security-gate.yml",
         "mode": "100644",
-        "object_id": "2446b3b80503e6fa196a5b588e91ac6748694040"
+        "object_id": "82e8ff07b899b936ab3664b6df6d6b2df3d9345d"
       },
       {
         "path": ".github/workflows/integrated-release-attestation.yml",
@@ -455,12 +455,12 @@
       {
         "path": "package-lock.json",
         "mode": "100644",
-        "object_id": "df320ed6bb79cf4defea21e1c23fb8e62d4de321"
+        "object_id": "06c180d723101b5b22a258fbb4bf98dfc2640cd3"
       },
       {
         "path": "package.json",
         "mode": "100644",
-        "object_id": "04dce09a94a0abb085ccb1c9914a2d9a5e9559b1"
+        "object_id": "a88127755489f08e5232c8deaef00372cc022e67"
       },
       {
         "path": "proposals/immutable-original-authority-reconciliation.sql",
@@ -1135,7 +1135,7 @@
       {
         "path": "scripts/ci-workflow-contract-tests.mjs",
         "mode": "100644",
-        "object_id": "d05d1cf9b65bf9e8e71c7e86046c86e7af71b4e7"
+        "object_id": "55a403bfc6655a916e5314c8e82fa157d9a4b8a1"
       },
       {
         "path": "scripts/cleaning-identity-gps-database-tests.mjs",
@@ -1415,7 +1415,7 @@
       {
         "path": "scripts/events-parser-tests.mjs",
         "mode": "100644",
-        "object_id": "8a172c9b6127ceff8dd238ca845ad0218e4e6b4e"
+        "object_id": "66d63e9c531a723e70cc8c18173d66131636aa2b"
       },
       {
         "path": "scripts/expire-leadership-contexts-tests.mjs",

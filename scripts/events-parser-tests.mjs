@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { mock } from "node:test";
 import { aiParseEventTexts } from "../src/events-ai-parser.js";
 
 const locationGroups = [
@@ -223,8 +224,28 @@ assert.match(compact.event_date, /^\d{4}-05-09$/);
 assertTime(compact, "09:00:00", "18:00:00");
 assert.equal(compact.attendee_count, "500");
 
-const undatedPastMonthStaysThisYear = await parseOne("Test event at Event Center on January 10 from 9am to 10am");
-assert.equal(undatedPastMonthStaysThisYear.event_date, `${new Date().getFullYear()}-01-10`, "undated test/normal events stay in the current year unless it is within the year-end rollover window");
+// Keep the original current-year rule and exercise both sides of the
+// December 17 boundary, regardless of the date the release checks run.
+const januaryEvent = "Test event at Event Center on January 10 from 9am to 10am";
+const originalDate = Date;
+try {
+  mock.timers.enable({ apis: ["Date"], now: new Date(2026, 11, 16, 23, 59, 59, 999).getTime() });
+  assert.equal((await parseOne(januaryEvent)).event_date, "2026-01-10",
+    "before rollover, an undated past month stays in the current year");
+  mock.timers.tick(1);
+  assert.equal((await parseOne(januaryEvent)).event_date, "2027-01-10",
+    "at the start of the rollover window, January means next year");
+  assert.equal((await parseOne("Test event at Event Center on December 24 from 9am to 10am")).event_date,
+    "2026-12-24", "future dates this year must not roll forward");
+  assert.equal((await parseOne("Test event at Event Center on January 10, 2026 from 9am to 10am")).event_date,
+    "2026-01-10", "an explicit year must survive rollover");
+  mock.timers.setTime(new originalDate(2027, 0, 1, 0, 0, 0, 0).getTime());
+  assert.equal((await parseOne(januaryEvent)).event_date, "2027-01-10",
+    "January returns to the ordinary current-year rule");
+} finally {
+  mock.timers.reset();
+}
+assert.equal(Date, originalDate, "restore the real clock for subsequent cases");
 
 const compactHyphenDateOnly = await parseOne("Baby Day EC 5-9 500 guests");
 assert.equal(compactHyphenDateOnly.event_name, "Baby Day");
