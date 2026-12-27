@@ -3153,6 +3153,11 @@
         "object_id": "2e19d98576b4b1613474c8a6dd58c716eaf63df3"
       },
       {
+        "path": "release/production-backup-source-extension-v2.ledger437.active.json",
+        "mode": "100644",
+        "object_id": "1560d44469649aefe4dd1fcd4faa1c24424ad7be"
+      },
+      {
         "path": "release/production-backup-source-extension-v2.messenger425.active.json",
         "mode": "100644",
         "object_id": "6ee7699d98a117aa94b4261f982337574c807605"
@@ -4445,7 +4450,12 @@
       {
         "path": "scripts/backup-contract-ci-wiring-tests.mjs",
         "mode": "100644",
-        "object_id": "2bb6088fae31b1920acad70853cee3488319462e"
+        "object_id": "fd1631517a0ad6e0af8dbf00daa8cbec3ae55bf2"
+      },
+      {
+        "path": "scripts/backup-installed-sources.mjs",
+        "mode": "100644",
+        "object_id": "d1812faea89bb06d2fcc55178e79eae5e18056fa"
       },
       {
         "path": "scripts/backup-launcher-source-binding-tests.mjs",
@@ -6895,7 +6905,7 @@
       {
         "path": "scripts/fixtures/release-selection-cases.mjs",
         "mode": "100644",
-        "object_id": "68baad2563dcf05178d9e3d384d02cc6573aa62c"
+        "object_id": "a7a566a79717fc99517f486a1350f9e5a185d6d9"
       },
       {
         "path": "scripts/fixtures/reminder-timing-source-successor.json",
@@ -9675,7 +9685,7 @@
       {
         "path": "scripts/prepare-schedule-backup-candidate.mjs",
         "mode": "100644",
-        "object_id": "8f699614f4144f532c158f3218bd9cd9525a564b"
+        "object_id": "e0e7a75c19f9a2a42614cddcdf04dc102599789a"
       },
       {
         "path": "scripts/prepare-teton438-context.sh",
@@ -9775,12 +9785,12 @@
       {
         "path": "scripts/production-backup-source-preflight-tests.mjs",
         "mode": "100644",
-        "object_id": "561a77d96ae996903bf52a7049b363ce1b713bdb"
+        "object_id": "fcfe930a35c06176c39521735ffd250b3ecc4e23"
       },
       {
         "path": "scripts/production-backup.mjs",
         "mode": "100644",
-        "object_id": "b354a95c392a11e44b7204ff40dbd36b335a981a"
+        "object_id": "25177baf7d3e4d562540104c58f2944e2bb9e7cf"
       },
       {
         "path": "scripts/production-database-credential-bridge.mjs",
@@ -10140,12 +10150,12 @@
       {
         "path": "scripts/regular-week-plan-tests.mjs",
         "mode": "100644",
-        "object_id": "a06c7b5f441a60c88099eed0744d17096cecfdac"
+        "object_id": "cf8809e30acb90a419d39ce96a069841f23118c3"
       },
       {
         "path": "scripts/regular-week-plan.mjs",
         "mode": "100644",
-        "object_id": "94676ab13c6329d30371f4ea82ef7f4e357077f8"
+        "object_id": "19977b1d4ed5a82e803c22ee5a9342e4ca45a998"
       },
       {
         "path": "scripts/regular-week-preservation-tests.mjs",
@@ -10680,7 +10690,7 @@
       {
         "path": "scripts/schedule-backup-boundary-tests.mjs",
         "mode": "100644",
-        "object_id": "64847ff6d8fa3f7726f0c9040d73d15c344f8a00"
+        "object_id": "82c640fec9aaa1dab93d609b231d54a6c4977c36"
       },
       {
         "path": "scripts/schedule-bound-reminder-integration.mjs",
@@ -10795,7 +10805,7 @@
       {
         "path": "scripts/scheduler-post438-handoff-tests.mjs",
         "mode": "100644",
-        "object_id": "85552024042068afb0e5fbea10a637ff85833a44"
+        "object_id": "e55744bc4cc6c1ba6dc334791cc43db2d0faa0e8"
       },
       {
         "path": "scripts/scheduler-post438-handoff.mjs",
@@ -10810,17 +10820,17 @@
       {
         "path": "scripts/scheduler-post438-package.mjs",
         "mode": "100644",
-        "object_id": "d002451e65e7ceb014bc571c97b30442cb28f850"
+        "object_id": "b9d8e24cc8976d5334c365cea744f2223624a739"
       },
       {
         "path": "scripts/scheduler-post438-plan-tests.mjs",
         "mode": "100644",
-        "object_id": "6fbe0644eb70ae07d5576a83b0cfab5b03165e31"
+        "object_id": "5a2ff315b2cf666ca58f794c1ba71aa16ecdd986"
       },
       {
         "path": "scripts/scheduler-post438-plan.mjs",
         "mode": "100644",
-        "object_id": "d29ea5343e1ea0939acb917275c2c4fd8be67a95"
+        "object_id": "ff2edd113c8286ab8eca149b74085bee8db4d94e"
       },
       {
         "path": "scripts/scheduler-post438-settings-fixture.mjs",
@@ -10830,17 +10840,17 @@
       {
         "path": "scripts/scheduler-post438-source-review.mjs",
         "mode": "100644",
-        "object_id": "f0ad5a53833c05624af23776a418ff1d8d0d07a9"
+        "object_id": "675ff624b528bf18f8ffca3a730befa175ca8160"
       },
       {
         "path": "scripts/scheduler-post438-source-tests.mjs",
         "mode": "100644",
-        "object_id": "39293d5e333b7189b1e5514d780077ef4b9b269f"
+        "object_id": "ab27cc05d3402b61371b9641fb8e3b8dd87ca673"
       },
       {
         "path": "scripts/scheduler-post438-transaction-tests.mjs",
         "mode": "100644",
-        "object_id": "45b25de3a1daf48818a981219da7ab43dfd71951"
+        "object_id": "d9e760b6bbe33d2e21d12e325607e5615a0695a6"
       },
       {
         "path": "scripts/scheduler-post438-transaction.mjs",
@@ -12120,7 +12130,7 @@
       {
         "path": "scripts/teton438-release-tests.mjs",
         "mode": "100644",
-        "object_id": "cc034f9376e7989cc66439342d6ec3e927bb6f2d"
+        "object_id": "76fb1882fadda762850e75af54b999ec8e74b990"
       },
       {
         "path": "scripts/teton438-release.mjs",
@@ -16423,7 +16433,7 @@
         "object_id": "301b988bbb50ead2ae1ca6fada6147d07ba82f35"
       }
     ],
-    "authority_path_count": 3259,
+    "authority_path_count": 3261,
     "migration_path_count": 325,
     "generated_evidence_excluded_path": "release/integrated-backend-authority-evidence.json",
     "binding": "The executable cutover gate verifies one external Ed25519-signed release attestation, deterministically enumerates every tracked entry in its exact backend tree, rejects non-regular or symlink authority entries and forbidden index flags, compares every worktree byte sequence and mode with its exact tree blob and mode, and separately verifies this generated evidence file against the signed digest and exact tree blob."
