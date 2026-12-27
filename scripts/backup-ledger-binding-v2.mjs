@@ -17,6 +17,14 @@ const REVIEWED_BOUNDARIES=Object.freeze({
  '429':Object.freeze({head:'20261122145828',added:194,sources:'d50fb0c6b3c72c928ab26db046cf6b3d2a3dd3d193df129c88fda6d119e6f967'}),
  '433':Object.freeze({head:'20261126010802',added:198,sources:'496f3a84846817aed972c7a0f4a44a8a5fa4b1d55de03860faa367e698ef8b14'}),
  '437':Object.freeze({head:'20261130160100',added:202,sources:'a393de3eda45c31863a3255ac8e2d142d279028b4c0cb5acc17b0b2485ab8f36'}),
+ // The complete metadata and original source sets are independently pinned.
+ // Neither a count nor the head can select a partial Scheduler installation.
+ '438':Object.freeze({head:'20261214131300',added:203,
+   sources:'8cc2fd0b743fda7d37fb9db40e19dcdef325059f7d5ba7bc7b04c3cac94eb4f4',
+   metadata:'c681bfc04e83426c9bd41f1c1c18f0ecb9ab80d45c709f9a30e21bd14b97bc7d'}),
+ '462':Object.freeze({head:'20261220013224',added:227,
+   sources:'bc2b04975ce9ff81a6858e9da3f21e81946e8c6e52159e75cc18b47568892208',
+   metadata:'baf73ca74f202620219bf3f025b87695489210f250249ec4dd01838185ceeff5'}),
 });
 const sha=value=>createHash('sha256').update(value).digest('hex');
 // Canonical encoding is UTF-8 JSON of arrays, never locale sorting or object-key order.
@@ -50,6 +58,7 @@ function validateContract(d){
  assert.match(d.deployed_release.migration_head,VERSION);assert.match(d.deployed_release.migration_manifest_sha256,HASH);
  const rows=validateRows(d.ledger,{hashed:true,expectedCount:d.observed_ledger_count});assert.equal(rows.at(-1).version,d.observed_ledger_head);
  assert.match(d.ledger_sha256,HASH);assert.equal(ledgerMetadataDigest(rows),d.ledger_sha256,'Declared ledger digest changed');
+ if(boundary.metadata)assert.equal(d.ledger_sha256,boundary.metadata,'Exact Scheduler history required');
  assert.ok(Array.isArray(d.historical_baseline)&&d.historical_baseline.length===235,'Historical membership must contain exactly 235 rows');
  let previous='';const historical=new Set();const byVersion=new Map(rows.map(r=>[r.version,r]));
  for(const r of d.historical_baseline){exactKeys(r,['version','name'],'Historical member fields');assert.match(r.version,VERSION);assert.ok(r.version>previous);previous=r.version;assert.equal(byVersion.get(r.version)?.name,r.name);historical.add(r.version);}

@@ -1,3 +1,4 @@
+import './schedule-backup-boundary-tests.mjs';
 import './backup-launcher-source-binding-tests.mjs';
 import './current433-backup-declaration-tests.mjs';
 import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import {createHash} from 'node:crypto';
