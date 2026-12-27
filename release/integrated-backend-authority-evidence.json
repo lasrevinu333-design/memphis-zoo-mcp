@@ -153,6 +153,11 @@
         "object_id": "a28547391eb9dc236fe3ba551e918586db8f5ba9"
       },
       {
+        "path": ".github/workflows/custodial-verify-52180195586.yml",
+        "mode": "100644",
+        "object_id": "5e1f0d93de3ae67aba5564ed8d1730fabed332ff"
+      },
+      {
         "path": ".github/workflows/device-credential-foundation.yml",
         "mode": "100644",
         "object_id": "3a8a10a1f756847fed42361fc21eba914e288b3e"
@@ -16453,7 +16458,7 @@
         "object_id": "301b988bbb50ead2ae1ca6fada6147d07ba82f35"
       }
     ],
-    "authority_path_count": 3265,
+    "authority_path_count": 3266,
     "migration_path_count": 325,
     "generated_evidence_excluded_path": "release/integrated-backend-authority-evidence.json",
     "binding": "The executable cutover gate verifies one external Ed25519-signed release attestation, deterministically enumerates every tracked entry in its exact backend tree, rejects non-regular or symlink authority entries and forbidden index flags, compares every worktree byte sequence and mode with its exact tree blob and mode, and separately verifies this generated evidence file against the signed digest and exact tree blob."
