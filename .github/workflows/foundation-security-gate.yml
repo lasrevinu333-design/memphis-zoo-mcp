@@ -35,7 +35,7 @@ jobs:
           07b4862edb5c429225ce13f7eba9a7fd245fd5dd9b253fdc786f4e7ec2879d59  package-lock.json
           6437d19f892910fda47da67c7a85a0ac9cbdf80a06955f481f46e32f6a19b37e  scripts/legacy-activation-http-tests.mjs
           b2fe3d3dd2c1b7619d5cb7869a865ef44284269264cd6e0f931cdbbf930141d0  scripts/release-pair-consumer-regression-tests.mjs
-          d8f49c60e5a76981f5278ca471af1a9284beae57c931b210d5269acf3066674c  scripts/run-isolated-release-recorder-tests.mjs
+          60383faff0cddd14c8d4275e8bc698cc9d33cb363d1b417427ff6ceee1b91c1f  scripts/run-isolated-release-recorder-tests.mjs
           c2b5f2f3324cd7615844cfb3c458c4e1febc11ce7e8c4f05368567fce1e64cfe  scripts/production-release-recorder-database-tests.mjs
           6a0c4211cedb1379501769b6944c4821762a4015cb00dca09f40fe1f647a1329  scripts/fixtures/exact-frontend-pair.mjs
           REVIEWED_INPUTS

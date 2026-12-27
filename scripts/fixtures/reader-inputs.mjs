@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 const sha = value => createHash('sha256').update(value).digest('hex');
 const bytes = readFileSync(new URL('./reader-inputs.json',import.meta.url));
-assert.equal(sha(bytes),'da24ff659262834ae868020c38b56750df7d85d3baaf8de00a690fa131c24644');
+assert.equal(sha(bytes),'379d6c12f99a9a59fb69369af307a9a32759e9be60849c523521e94ebc0da676');
 const revisions = new Map(Object.entries(JSON.parse(bytes)));
 
 export function beforeReaderUpdate(path,source) {

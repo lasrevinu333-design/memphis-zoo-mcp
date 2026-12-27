@@ -54,3 +54,38 @@ test('recorder waits through socket-only bootstrap and restarts, then removes it
     process.exitCode=original;
   }
 });
+
+test('failed start recovers only the labeled container and attempts socket cleanup even if chown fails', async () => {
+  const id='b'.repeat(64), original=process.exitCode;
+  let socket, label, name, removed=false, chown=false;
+  mock.method(childProcess,'execFileSync',(bin,args)=>{
+    assert.equal(bin,'docker');
+    if(args[0]==='image')return '[]';
+    if(args[0]==='run'){
+      socket=args[args.indexOf('--mount')+1].split('source=')[1].split(',')[0];
+      name=args[args.indexOf('--name')+1];
+      label=args[args.indexOf('--label')+1];
+      throw new Error('start failed after allocation');
+    }
+    if(args[0]==='ps' && !removed){
+      assert.match(label,/^mz[.]recorder=[a-f0-9-]{36}$/);
+      assert.ok(args.includes('label='+label) && args.includes('name=^/'+name+'$') && args.includes('--no-trunc'));
+      return id+'\n';
+    }
+    if(args[0]==='ps')return '';
+    if(args.includes('chown') && args.includes(id)){chown=true;throw new Error('not running');}
+    assert.deepEqual(args,['rm','-f',id]);
+    assert.equal(removed,false);removed=true;return id+'\n';
+  });
+  mock.method(childProcess,'spawn',()=>assert.fail('no child on failed launch'));
+  syncBuiltinESMExports();
+  try {
+    await assert.rejects(import('./run-isolated-release-recorder-tests.mjs?failed-start'),/start failed after allocation/);
+    assert.ok(chown && removed);
+    assert.equal(existsSync(socket),false);
+  } finally {
+    mock.restoreAll();
+    syncBuiltinESMExports();
+    process.exitCode=original;
+  }
+});

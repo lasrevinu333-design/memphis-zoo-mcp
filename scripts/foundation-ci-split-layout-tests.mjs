@@ -142,5 +142,5 @@ test('recorder readiness and cleanup regression runs in a separate process', asy
   const result=spawnSync(process.execPath,[script],{encoding:'utf8',timeout:15000});
   assert.ifError(result.error);
   assert.equal(result.status,0,result.stderr+result.stdout);
-  assert.match(result.stdout,/^# pass 1$/m);
+  assert.match(result.stdout,/^# pass 2$/m);
 });
