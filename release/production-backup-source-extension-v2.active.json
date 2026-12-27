@@ -11,9 +11,9 @@
     "migration_head": "20261130160100",
     "migration_manifest_sha256": "e71df8b49f9b2c409231a4aff7d2a536fa59c364ca2d4f423eee149f16b8a635"
   },
-  "observed_ledger_count": 437,
-  "observed_ledger_head": "20261130160100",
-  "observed_catalog_fingerprint": "92614a0dd598ecc261d634e00819cd045bb42acb50418b7222471559b08fc850",
+  "observed_ledger_count": 438,
+  "observed_ledger_head": "20261214131300",
+  "observed_catalog_fingerprint": "89d15e26199131c340b4a580c4abedc0f40048c7b8fc1df70f6f5d303539e76b",
   "ledger": [
     {
       "version": "20260514224806",
@@ -3073,9 +3073,16 @@
       "statement_sha256": [
         "315b1817511a2a1898a2bf89aafcbe743e953eefb7fdb855146c8cb3e7cb740a"
       ]
+    },
+    {
+      "version": "20261214131300",
+      "name": "teton_weekly_and_manager_browser",
+      "statement_sha256": [
+        "b2c77ff04067be2f38a15062624276b7cc47dad7118da5315c99e392c9a48343"
+      ]
     }
   ],
-  "ledger_sha256": "3511f022c90c4fc606163b7c271c008b7c2467c5f9fb121fd4a0a4006f7fa305",
+  "ledger_sha256": "c681bfc04e83426c9bd41f1c1c18f0ecb9ab80d45c709f9a30e21bd14b97bc7d",
   "historical_baseline": [
     {
       "version": "20260514224806",
@@ -5713,7 +5720,15 @@
       "source_location": "retained_installed",
       "source_file": "20261130160100_manager_inspection_history_pages.sql",
       "sql_sha256": "315b1817511a2a1898a2bf89aafcbe743e953eefb7fdb855146c8cb3e7cb740a"
+    },
+    {
+      "ledger_version": "20261214131300",
+      "ledger_name": "teton_weekly_and_manager_browser",
+      "statement_index": 0,
+      "source_location": "retained_installed",
+      "source_file": "20261214131300_teton_weekly_and_manager_browser.sql",
+      "sql_sha256": "b2c77ff04067be2f38a15062624276b7cc47dad7118da5315c99e392c9a48343"
     }
   ],
-  "source_bindings_sha256": "a393de3eda45c31863a3255ac8e2d142d279028b4c0cb5acc17b0b2485ab8f36"
+  "source_bindings_sha256": "8cc2fd0b743fda7d37fb9db40e19dcdef325059f7d5ba7bc7b04c3cac94eb4f4"
 }
