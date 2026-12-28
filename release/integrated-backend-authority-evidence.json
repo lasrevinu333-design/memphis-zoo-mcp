@@ -155,7 +155,7 @@
       {
         "path": ".github/workflows/custodial-verify-52180195586.yml",
         "mode": "100644",
-        "object_id": "5e1f0d93de3ae67aba5564ed8d1730fabed332ff"
+        "object_id": "710dc769cb43882911c6858ea5c5fc98e3f23400"
       },
       {
         "path": ".github/workflows/device-credential-foundation.yml",
@@ -170,7 +170,7 @@
       {
         "path": ".github/workflows/foundation-security-gate.yml",
         "mode": "100644",
-        "object_id": "9e5b125d8cbe985d4dc9ffdb7228b3d124aad59d"
+        "object_id": "2fe32c8fa629a08acefae733bb0af39fea7be89c"
       },
       {
         "path": ".github/workflows/integrated-release-attestation.yml",
@@ -6775,12 +6775,12 @@
       {
         "path": "scripts/fixtures/reader-inputs.json",
         "mode": "100644",
-        "object_id": "a494c9d1adb74ac8717c530d3acb25ad73451a5d"
+        "object_id": "8b741a8a54c7f342001e241a764a3c187ec88559"
       },
       {
         "path": "scripts/fixtures/reader-inputs.mjs",
         "mode": "100644",
-        "object_id": "cb45e2bff0119ed17415b7af087bccfc5ef92c1d"
+        "object_id": "64d20784273488902f5fa636c59f52ce06b491c7"
       },
       {
         "path": "scripts/fixtures/recurring-identity-retained-failure.json",
@@ -7795,7 +7795,7 @@
       {
         "path": "scripts/foundation-ci-split-layout-tests.mjs",
         "mode": "100644",
-        "object_id": "e69ee3c74bd5d7539c81459672fa7768fe5c362f"
+        "object_id": "f900f7b8e177e07380676bddfbadbde0bbc0b328"
       },
       {
         "path": "scripts/foundation-ci-split-layout.mjs",
@@ -7810,7 +7810,7 @@
       {
         "path": "scripts/foundation-guest-capacity.mjs",
         "mode": "100644",
-        "object_id": "be8e685bc7748d759c035890e10d4b0171fdf356"
+        "object_id": "46c33d86db8c6aeac84b6ea61d1621939db5bd34"
       },
       {
         "path": "scripts/foundation-repair-tests.mjs",
