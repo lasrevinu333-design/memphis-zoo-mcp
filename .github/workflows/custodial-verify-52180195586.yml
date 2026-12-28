@@ -16,7 +16,7 @@ jobs:
       github.triggering_actor == github.actor &&
       github.event_name == 'push' &&
       github.ref == 'refs/heads/codex/custodial-429-rehearsal-preparation' &&
-      github.event.before == '488ae9a7cec42a32e68c472e62524228d83e2a6f' &&
+      github.event.before == 'df5f001ee8e98bdae983b5cfb4d4232d1b9291ac' &&
       github.event.after == github.sha &&
       github.event.head_commit.id == github.sha &&
       !github.event.forced && !github.event.created && !github.event.deleted &&
