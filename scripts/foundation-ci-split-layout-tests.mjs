@@ -33,6 +33,20 @@ function script(source,label){
  const header='      - name: '+label+'\n        run: |\n',at=source.indexOf(header);assert.ok(at>=0);
  const start=at+header.length,end=source.indexOf('\n      - ',start);return source.slice(start,end<0?source.length:end)+'\n';
 }
+test('live Foundation gives only the remaining SQL suite 90 minutes, preserving every other byte',()=>{
+ const source=live.toString(), sections=jobs(source);
+ assert.deepEqual(Object.keys(sections),['validate','remaining_contracts']);
+ const section=sections.remaining_contracts;
+ assert.match(sections.validate,/^    timeout-minutes: 60$/m);
+ assert.match(section,/^    timeout-minutes: 90$/m);
+ assert.equal(section.match(/^    timeout-minutes:/gm).length,1);
+ const previous=source.replace(/^    timeout-minutes: 90$/m,'    timeout-minutes: 60');
+ assert.equal(digest(previous),'fa4564549fcbef9bab9c414b0d6f19638de80835fcf47ab0403c8fa94b5b69e8');
+ for(const change of ['60','89','91','120']){
+  const altered=source.replace('timeout-minutes: 90','timeout-minutes: '+change);
+  assert.throws(()=>reviewedFixedWeekPredecessor(altered,name,packageBytes),/Exact current fixed-week/);
+ }
+});
 const calls=source=>source.split('\n').map(x=>x.trim()).filter(x=>/^(?:npm run|node |python3 |TMPDIR=)/.test(x));
 test('complete exact previous workflow is recoverable from the reviewed two-job layout',()=>{
  assert.equal(createHash('sha256').update(prior).digest('hex'),priorFoundationWorkflowSha);
@@ -208,7 +222,7 @@ test('the archived scheduling failure report identifies the last unambiguous ste
 
 test('an isolated SQL job needs an uninterrupted guest maintenance window',async()=>{
  const {checkMaintenanceWindow}=await import('./foundation-guest-capacity.mjs');
- const now=Date.UTC(2026,11,27,18,29),limit=4950_000;
+ const now=Date.UTC(2026,11,27,18,29),limit=7200_000;
  const service={Job:'',ActiveState:'active',SubState:'running',InvocationID:'d'.repeat(32)};
  const maintenance={Job:'',ActiveState:'inactive',SubState:'dead',Result:'success'};
  const timer={Job:'',ActiveState:'active',SubState:'waiting',Persistent:'yes',RandomizedDelayUSec:'0',
@@ -232,6 +246,8 @@ test('an isolated SQL job needs an uninterrupted guest maintenance window',async
    assert.throws(()=>checkMaintenanceWindow(change(role+'Timer',patch),now));
  }
  assert.throws(()=>checkMaintenanceWindow(good,Date.UTC(2026,11,28,6)-limit));
+ assert.equal(checkMaintenanceWindow(good,Date.UTC(2026,11,28,6)-limit-1),original);
+ assert.throws(()=>checkMaintenanceWindow(good,Date.UTC(2026,11,28,6)-5_400_000));
  assert.throws(()=>checkMaintenanceWindow(good,NaN));
  for(const role of ['docker','containerd']){
   for(const patch of [{ActiveState:'reloading'},{SubState:'auto-restart'},{InvocationID:''},{InvocationID:'0'.repeat(32)}])

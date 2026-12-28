@@ -70,9 +70,14 @@
     ]
   },
   ".github/workflows/foundation-security-gate.yml": {
-    "current": "fa4564549fcbef9bab9c414b0d6f19638de80835fcf47ab0403c8fa94b5b69e8",
+    "current": "db6760a455bcd90b39c8392a6de8e1b0a83aee047e7207a307ef4c9ec4b81a0b",
     "previous": "dfb0380ffe34577edf88f50ae2e67da2b0337e5120270d5a26d3db937144b687",
     "restore": [
+      [
+        205,
+        1,
+        "    timeout-minutes: 60"
+      ],
       [
         37,
         1,

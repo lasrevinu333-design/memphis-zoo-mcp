@@ -17,7 +17,7 @@ const cpus=[0,1,2,3];
 // An Ubuntu cloud image can be due for a missed package run at boot.
 // Require both timers to be active and outside the entire guest lifetime.
 // A normal listener exit does not attest to an uninterrupted Docker engine.
-const guestLifetimeMs=4_950_000;
+const guestLifetimeMs=7_200_000;
 export function checkMaintenanceWindow(state,now){
  assert.ok(Number.isSafeInteger(now)&&now>0);
  for(const key of ['docker','containerd','refresh','upgrade','refreshTimer','upgradeTimer']){
