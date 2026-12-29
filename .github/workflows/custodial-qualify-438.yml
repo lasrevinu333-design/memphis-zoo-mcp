@@ -1,0 +1,41 @@
+name: Qualify Custodial recovery 438 from backup 52180195586
+on:
+  push:
+    branches:
+      - codex/custodial-429-rehearsal-preparation
+    paths:
+      - .github/workflows/custodial-qualify-438.yml
+permissions: {}
+jobs:
+  qualify:
+    if: >-
+      github.repository == 'lasrevinu333-design/memphis-zoo-mcp' &&
+      github.repository_id == '1211694350' &&
+      github.actor == 'lasrevinu333-design' &&
+      github.actor_id == '274282025' &&
+      github.triggering_actor == github.actor &&
+      github.event_name == 'push' &&
+      github.ref == 'refs/heads/codex/custodial-429-rehearsal-preparation' &&
+      github.event.before == '8abadd1efbb96c91681dee6cf8570c5c713f4a02' &&
+      github.event.after == github.sha &&
+      github.event.head_commit.id == github.sha &&
+      !github.event.forced && !github.event.created && !github.event.deleted &&
+      github.run_attempt == '1'
+    environment: custodial-production
+    runs-on: ${{ format('custodial-438-qualify-{0}', github.run_id) }}
+    timeout-minutes: 1260
+    steps:
+      - name: Check the isolated recovery environment and original input
+        shell: /bin/bash --noprofile --norc -e -o pipefail {0}
+        run: |
+          ulimit -c 0
+          exec /usr/bin/python3 -IB /opt/custodial/qualify.py preflight 52180195586
+      - name: Qualify the original backup in the isolated recovery environment
+        shell: /bin/bash --noprofile --norc -e -o pipefail {0}
+        env:
+          BACKUP_ENCRYPTION_PASSPHRASE: ${{ secrets.BACKUP_ENCRYPTION_PASSPHRASE }}
+          RESTORE_ARCHIVE_VERIFY_KEY: ${{ secrets.BACKUP_MANIFEST_SIGNING_KEY }}
+          RESTORE_ARCHIVE_VERIFY_KEY_ID: ${{ vars.BACKUP_MANIFEST_SIGNING_KEY_ID }}
+        run: |
+          ulimit -c 0
+          exec /usr/bin/python3 -IB /opt/custodial/qualify.py qualify 52180195586
